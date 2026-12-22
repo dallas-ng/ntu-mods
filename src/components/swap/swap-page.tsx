@@ -119,11 +119,14 @@ const SwapPage = () => {
           <TabsTrigger value="browse">Browse</TabsTrigger>
           <TabsTrigger value="mine">My swaps</TabsTrigger>
         </TabsList>
-        {board && isSwapOpen(board.phase) && (
-          <Button className="max-sm:w-full" onClick={() => openForm()}>
-            New swap request
-          </Button>
-        )}
+        {/* Always here, so its row does not push the page down on a phone. The
+            bar below says when requests open. */}
+        <Button
+          className="max-sm:w-full"
+          disabled={!board || !isSwapOpen(board.phase)}
+          onClick={() => openForm()}>
+          New swap request
+        </Button>
       </div>
       <TabsContent
         value="browse"

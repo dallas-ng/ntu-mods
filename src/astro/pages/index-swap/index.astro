@@ -58,10 +58,19 @@ const NOTES = [
     <SwapPage client:load />
   </div>
 
-  <section class="space-y-3">
+  <section class="space-y-3" data-after-swaps>
     <SectionHeading>Before you swap</SectionHeading>
     <ul class="list-disc space-y-1 pl-5 text-sm">
       {NOTES.map((note) => <li>{note}</li>)}
     </ul>
   </section>
 </BaseLayout>
+
+<style is:global>
+  /* A short list would pull these up into view as it loads, which counts as the
+     page jumping. They appear with it instead. */
+  html:has([data-state="active"] [data-loading])
+    :is([data-after-swaps], footer) {
+    display: none;
+  }
+</style>

@@ -58,31 +58,8 @@ type Filter = "level" | "school"
 const NO_PLAN: BoardContext["plan"] = {}
 const NO_FILTERS: BoardFilters = { query: "", levels: [], schools: [] }
 
-const ListSkeleton = () => (
-  <div className="space-y-2">
-    {Array.from({ length: 8 }, (_, i) => (
-      <div
-        key={i}
-        className={cn(
-          cardVariants(),
-          "flex items-center gap-4 py-3 pr-14 pl-5"
-        )}>
-        <div className="min-w-0 flex-1">
-          <div className="flex h-5 items-center">
-            <Skeleton className="h-4 w-48 max-w-full" />
-          </div>
-          <div className="flex h-4 items-center sm:hidden">
-            <Skeleton className="h-3 w-28" />
-          </div>
-        </div>
-        <Skeleton className="h-3 w-28 max-sm:hidden" />
-      </div>
-    ))}
-  </div>
-)
-
 const BrowseSkeleton = () => (
-  <div className="space-y-6" aria-label="Loading swaps">
+  <div className="min-h-svh space-y-6" data-loading aria-label="Loading swaps">
     <div className={TOOLBAR}>
       <Skeleton className="h-9 w-full sm:w-auto sm:flex-1" />
       <Skeleton className="h-8 w-20 rounded-full" />
@@ -92,7 +69,26 @@ const BrowseSkeleton = () => (
       <div className="flex h-7 items-center">
         <Skeleton className="h-5 w-32" />
       </div>
-      <ListSkeleton />
+      <div className="space-y-2">
+        {Array.from({ length: 8 }, (_, i) => (
+          <div
+            key={i}
+            className={cn(
+              cardVariants(),
+              "flex items-center gap-4 py-3 pr-14 pl-5"
+            )}>
+            <div className="min-w-0 flex-1">
+              <div className="flex h-5 items-center">
+                <Skeleton className="h-4 w-48 max-w-full" />
+              </div>
+              <div className="flex h-4 items-center sm:hidden">
+                <Skeleton className="h-3 w-28" />
+              </div>
+            </div>
+            <Skeleton className="h-3 w-28 max-sm:hidden" />
+          </div>
+        ))}
+      </div>
     </div>
   </div>
 )
@@ -210,8 +206,9 @@ const Browse = ({
     )
   }
 
-  if (!board)
-    return failed ? (
+  // Without the modules, rows have no titles and some of theirs are missing.
+  if (!board || modulesLoading)
+    return failed && !board ? (
       <LoadError what="swaps" onRetry={onRetry} />
     ) : (
       <BrowseSkeleton />
@@ -243,9 +240,6 @@ const Browse = ({
       },
       context
     ).length
-
-  // Filtering before the schools arrive would show the wrong results.
-  const pending = schools.length > 0 && modulesLoading
 
   const held = (code: string) =>
     plan[code] ? { code, index: plan[code] } : null
@@ -354,13 +348,10 @@ const Browse = ({
         />
       </div>
       <p aria-live="polite" className="sr-only">
-        {!pending &&
-          `${formatCount(groups.length)} ${groups.length === 1 ? "module" : "modules"}`}
+        {`${formatCount(groups.length)} ${groups.length === 1 ? "module" : "modules"}`}
       </p>
 
-      {pending ? (
-        <ListSkeleton />
-      ) : groups.length === 0 ? (
+      {groups.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           No swap requests match your search.{" "}
           <button

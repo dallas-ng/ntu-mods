@@ -29,7 +29,8 @@ const SwapStatus = ({
       {(text || !failed) && (
         <div
           className={cn(
-            "flex items-center gap-3 px-5 py-4",
+            // The most lines a phase's detail takes on a phone.
+            "flex min-h-[5.25rem] items-center gap-3 px-5 py-4 max-[22.5rem]:min-h-[6.25rem] sm:min-h-0",
             board && !open ? "bg-warning-subtle" : "bg-primary-subtle"
           )}>
           {text ? (
@@ -40,7 +41,8 @@ const SwapStatus = ({
                   open ? "text-success" : "text-warning"
                 )}
               />
-              <div className="min-w-0">
+              {/* Keyed so it is not the placeholder, moved. */}
+              <div key="text" className="min-w-0">
                 <p className="text-sm font-semibold">{text.title}</p>
                 <p className="text-muted-foreground text-xs">{text.detail}</p>
               </div>

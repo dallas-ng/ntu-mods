@@ -2,7 +2,9 @@
 
 import { useEffect, useRef } from "react"
 
-import { useSwapMe } from "@/hooks/use-swap-me"
+import { useAllModules } from "@/hooks/use-all-modules"
+import { hasSignedInBefore, useSwapMe } from "@/hooks/use-swap-me"
+import { useVacanciesSettled } from "@/hooks/use-vacancies"
 import { latestSemester, latestYear } from "@/lib/semesters"
 import { isSwapOpen } from "@/lib/swap/phase"
 import type { SwapBoard } from "@/lib/swap/types"
@@ -29,6 +31,8 @@ const MySwaps = ({
   onTargetShown?: () => void
 }) => {
   const { me, failed, refresh } = useSwapMe()
+  const { isLoading: modulesLoading } = useAllModules()
+  const vacanciesSettled = useVacanciesSettled(hasSignedInBefore())
   const step = !me
     ? "loading"
     : !me.signedIn
@@ -55,8 +59,10 @@ const MySwaps = ({
   if (!me.signedIn || !me.onboarded)
     return requesting ? null : <GetStarted me={me} focus={movedRef.current} />
 
-  // The semester decides which indexes the form offers.
-  if (!board && !boardFailed) return <MySwapsSkeleton />
+  // The semester decides which indexes the form offers. Titles and vacancies
+  // add lines to a request, so they come with it.
+  if ((!board && !boardFailed) || modulesLoading || !vacanciesSettled)
+    return <MySwapsSkeleton />
 
   return (
     <Dashboard

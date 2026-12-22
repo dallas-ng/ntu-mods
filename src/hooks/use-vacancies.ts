@@ -43,3 +43,9 @@ export function useCourseVacancies(
   if (!enabled || !feed || feed.semester !== semester) return null
   return feed.courses[moduleKey] ?? null
 }
+
+/** The feed has arrived or failed, or is not wanted. */
+export function useVacanciesSettled(enabled: boolean) {
+  const { data, failed } = store.use(enabled)
+  return !enabled || !!data || failed
+}

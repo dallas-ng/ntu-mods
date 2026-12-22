@@ -166,7 +166,11 @@ const swapPage = async (query: string) => {
   // Its parts load on demand.
   await vi.waitFor(async () => {
     await tools.settle()
-    expect(text()).toContain("New swap request")
+    expect(
+      [...document.querySelectorAll("button")].find(
+        (b) => b.textContent === "New swap request"
+      )!.disabled
+    ).toBe(false)
   })
   return tools
 }
