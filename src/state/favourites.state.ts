@@ -3,7 +3,7 @@ import { StateCreator } from "zustand"
 export interface FavouritesSlice {
   favouriteModules: string[]
   toggleFavourite: (moduleKey: string) => void
-  /** Kept under "Your modules" on the Index Marketplace. */
+  /** Kept under "Swaps for you" on the Index Marketplace. */
   watchedModules: string[]
   toggleWatch: (moduleKey: string) => void
 }

@@ -646,6 +646,7 @@ describe("Browse", () => {
         active
         onRetry={() => {}}
         onForm={onForm}
+        onStart={() => {}}
         onMine={onMine}
       />
     )

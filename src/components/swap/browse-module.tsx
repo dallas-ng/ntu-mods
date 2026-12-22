@@ -32,6 +32,8 @@ export interface ModuleContext {
   /** Null when posting is not open. */
   onSwap: ((picked: Picked) => void) | null
   onMine: () => void
+  /** Opens the full form for a module. */
+  onStart: (code: string) => void
 }
 
 /** Stands in for the column heading on phones. */
@@ -167,6 +169,25 @@ const BrowseModule = ({
   const shown = group.offers.length <= limit + 2 ? undefined : limit
   const offers = group.offers.slice(0, shown)
   const taken = group.taken[0]
+
+  if (!group.offers.length)
+    return (
+      <div className="border-background flex flex-wrap items-center justify-between gap-3 border-t-2 px-5 py-4 text-sm">
+        <p className="text-muted-foreground">
+          Nobody has posted a swap for {group.code} yet.
+          {context.onSwap && " Post yours and we match you when someone does."}
+        </p>
+        {context.onSwap && (
+          <Button
+            variant="outline"
+            size="sm"
+            className={controlOnCard}
+            onClick={() => context.onStart(group.code)}>
+            New swap request
+          </Button>
+        )}
+      </div>
+    )
 
   return (
     <div className={cn(CARD_ROWS, "border-background border-t-2")}>

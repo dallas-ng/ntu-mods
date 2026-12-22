@@ -87,6 +87,22 @@ describe("groupBoard", () => {
     expect(view().some((g) => g.mine)).toBe(false)
   })
 
+  it("lists my modules with no offers, under the same filters", () => {
+    const mine = { favourites: ["SC9001"] }
+    const titles = new Map([...context.titles, ["SC9001", "Quiet Module"]])
+    const patch = { ...mine, titles }
+    expect(view({}, patch)[0]).toMatchObject({
+      code: "SC9001",
+      mine: true,
+      offers: [],
+      requests: 0
+    })
+    expect(codes({ query: "quiet" }, patch)).toEqual(["SC9001"])
+    expect(codes({ query: "algorithm" }, patch)).toEqual(["SC2001"])
+    // A code that is no longer a module.
+    expect(codes({}, { favourites: ["XX0000"] })).not.toContain("XX0000")
+  })
+
   it("puts offers wanting an index I hold first", () => {
     expect(rows({}, { plan: { SC2001: "13" } }).slice(0, 2)).toEqual([
       "SC2001 12",

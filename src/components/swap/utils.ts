@@ -25,6 +25,8 @@ export const swapLabel = (give: IndexRef, get: IndexRef) =>
   `${give.code} ${give.index} for ${get.index}`
 
 export interface Prefill {
+  /** The module, when neither index is known yet. */
+  code?: string
   have: IndexRef | null
   wants: IndexRef[]
 }

@@ -21,6 +21,7 @@ export interface BoardContext {
 
 export interface Group {
   code: string
+  /** Empty for a module of theirs that nobody has posted for. */
   offers: BoardOffer[]
   taken: TakenSwap[]
   /** Open requests across the offers. */
@@ -76,17 +77,12 @@ export function groupBoard(
   { titles, plan, favourites, watched, schools: schoolOf }: BoardContext
 ): Group[] {
   const hit = matcher(query, titles)
+  const allowed = (code: string) =>
+    (levels.length === 0 || levels.includes(levelOf(code))) &&
+    (schools.length === 0 || schools.includes(schoolOf.get(code) ?? ""))
+  const mine = new Set([...Object.keys(plan), ...favourites, ...watched])
   const groups = new Map<string, Group>()
-  for (const offer of board.offers) {
-    const { code } = offer
-    if (levels.length > 0 && !levels.includes(levelOf(code))) continue
-    if (schools.length > 0 && !schools.includes(schoolOf.get(code) ?? ""))
-      continue
-    if (
-      !hit(offer) &&
-      !offer.wants.some(([c, index]) => hit({ code: c, index }))
-    )
-      continue
+  const groupOf = (code: string) => {
     let group = groups.get(code)
     if (!group)
       groups.set(
@@ -97,16 +93,30 @@ export function groupBoard(
           taken: board.recentlyTaken.filter((taken) => taken.a.code === code),
           requests: 0,
           latest: 0,
-          mine:
-            code in plan || favourites.includes(code) || watched.includes(code),
+          mine: mine.has(code),
           wanted: null
         })
       )
+    return group
+  }
+  for (const offer of board.offers) {
+    const { code } = offer
+    if (!allowed(code)) continue
+    if (
+      !hit(offer) &&
+      !offer.wants.some(([c, index]) => hit({ code: c, index }))
+    )
+      continue
+    const group = groupOf(code)
     group.offers.push(offer)
     group.requests += offer.count
     group.latest = Math.max(group.latest, offer.updatedAt)
     group.wanted ??= heldWant(offer, plan)?.index ?? null
   }
+  // Theirs show even with no offers, or a favourite would seem to be lost.
+  for (const code of mine)
+    if (titles.has(code) && allowed(code) && hit({ code, index: "" }))
+      groupOf(code)
 
   const wantsMine = (offer: BoardOffer) => Number(!!heldWant(offer, plan))
   for (const { offers } of groups.values())

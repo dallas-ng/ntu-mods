@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 
 import { useAllModules } from "@/hooks/use-all-modules"
 import { useFavourites } from "@/hooks/use-favourites"
@@ -41,12 +41,13 @@ import ShowMore from "@/components/mods/show-more"
 
 import BrowseFilters from "./browse-filters"
 import BrowseModule, { type ModuleContext } from "./browse-module"
-import ModuleSources from "./module-sources"
+import ModuleSources, { sourcesWidth } from "./module-sources"
 import SwapDialog, { type Picked } from "./swap-dialog"
 import { useNow } from "./use-now"
 import { agoLabel, isLive, students } from "./utils"
 
 const MODULES_SHOWN = 20
+const MINE_SHOWN = 10
 const SEARCH_SETTLE_MS = 1000
 const CLICK_SETTLE_MS = 800
 
@@ -100,6 +101,7 @@ const Browse = ({
   active,
   onRetry,
   onForm,
+  onStart,
   onMine
 }: {
   board: SwapBoard | null
@@ -109,6 +111,8 @@ const Browse = ({
   onRetry: () => void
   /** Opens the full request form, filled in. */
   onForm: (have: IndexRef | null, want: IndexRef) => void
+  /** Opens it for a module, with the index they hold if known. */
+  onStart: (code: string, have: IndexRef | null) => void
   onMine: () => void
 }) => {
   const [picked, setPicked] = useState<Picked | null>(null)
@@ -148,6 +152,7 @@ const Browse = ({
   // Only a click opens or closes a row: searching and filtering leave it alone.
   const [open, setOpen] = useState<string[]>([])
   const filterKey = [query.trim(), levels, schools].join("|")
+  const [mineLimit, setMineLimit] = useState(MINE_SHOWN)
   const [view, setView] = useState({ key: filterKey, limit: MODULES_SHOWN })
   if (view.key !== filterKey) setView({ key: filterKey, limit: MODULES_SHOWN })
 
@@ -158,7 +163,7 @@ const Browse = ({
   }, [])
 
   const resultCount = useRef(0)
-  resultCount.current = groups.length
+  resultCount.current = groups.filter((g) => g.offers.length).length
   const lastSearch = useRef("")
   useEffect(() => {
     const value = query.trim()
@@ -216,7 +221,12 @@ const Browse = ({
       <BrowseSkeleton />
     )
 
-  if (board.offers.length === 0)
+  const everything = groupBoard(
+    board,
+    { query: "", levels: [], schools: [] },
+    context
+  )
+  if (everything.length === 0)
     return (
       <p
         className={cn(
@@ -227,7 +237,7 @@ const Browse = ({
       </p>
     )
 
-  const boardCodes = new Set(board.offers.map((o) => o.code))
+  const boardCodes = new Set(everything.map((g) => g.code))
   const present = {
     moduleLevel: new Set([...boardCodes].map(levelOf)),
     moduleFaculty: new Set(
@@ -259,61 +269,84 @@ const Browse = ({
         : []
     ),
     onSwap: isSwapOpen(board.phase) ? setPicked : null,
-    onMine
+    onMine,
+    onStart: (code) =>
+      onStart(code, plan[code] ? { code, index: plan[code] } : null)
   }
   const mine = groups.filter((group) => group.mine)
   const others = groups.filter((group) => !group.mine)
   const shown = others.slice(0, view.limit)
 
-  const list = (listed: Group[]) => (
-    <Accordion
-      type="multiple"
-      value={open}
-      onValueChange={setOpen}
-      className="space-y-2">
-      {listed.map((group) => (
-        <AccordionItem
-          key={group.code}
-          value={group.code}
-          className={cn(cardVariants(), "overflow-hidden border-b-0")}>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 px-5">
-            <AccordionTrigger className="min-w-0 items-center py-3 hover:no-underline">
-              <span className="flex min-w-0 flex-1 flex-col gap-y-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                <span className="flex min-w-0 items-baseline gap-2 sm:gap-4">
-                  <span className="shrink-0 font-semibold sm:w-16">
-                    {group.code}
-                  </span>
-                  <span className="font-normal sm:truncate">
-                    {titles.get(group.code)}
-                  </span>
-                </span>
-                <span className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-xs font-normal tabular-nums">
-                  {group.wanted && (
-                    <span
-                      className={cn(
-                        chipBase,
-                        "bg-primary-subtle text-primary font-medium"
-                      )}>
-                      Someone wants your {group.wanted}
+  const list = (listed: Group[]) => {
+    const columns = {
+      planned: listed.some(({ code }) => code in plan),
+      favourite: listed.some(({ code }) => favouriteModules.includes(code))
+    }
+    return (
+      <Accordion
+        type="multiple"
+        value={open}
+        onValueChange={setOpen}
+        className="space-y-2">
+        {listed.map((group) => (
+          <AccordionItem
+            key={group.code}
+            value={group.code}
+            className={cn(cardVariants(), "overflow-hidden border-b-0")}>
+            {/* The icons sit in a gap the trigger leaves before its chevron,
+              since a button cannot hold others. */}
+            <div
+              className="relative px-5"
+              style={
+                { "--sources": `${sourcesWidth(columns)}rem` } as CSSProperties
+              }>
+              <AccordionTrigger className="min-w-0 items-center gap-2 py-3 hover:no-underline [&>svg]:ml-(--sources)">
+                <span className="flex min-w-0 flex-1 flex-col gap-y-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                  <span className="flex min-w-0 items-baseline gap-2 sm:gap-4">
+                    <span className="shrink-0 font-semibold sm:w-16">
+                      {group.code}
                     </span>
-                  )}
-                  <span>
-                    {students(group.requests)}
-                    {now !== null &&
-                      ` · ${agoLabel("posted", group.latest, now)}`}
+                    <span className="font-normal sm:truncate">
+                      {titles.get(group.code)}
+                    </span>
+                  </span>
+                  <span className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-xs font-normal tabular-nums">
+                    {group.wanted && (
+                      <span
+                        className={cn(
+                          chipBase,
+                          "bg-primary-subtle text-primary font-medium"
+                        )}>
+                        Someone wants your {group.wanted}
+                      </span>
+                    )}
+                    <span>
+                      {group.requests
+                        ? students(group.requests)
+                        : "No requests yet"}
+                      {group.requests > 0 &&
+                        now !== null &&
+                        ` · ${agoLabel("posted", group.latest, now)}`}
+                    </span>
                   </span>
                 </span>
-              </span>
-            </AccordionTrigger>
-            <ModuleSources code={group.code} planned={group.code in plan} />
-          </div>
-          <AccordionContent className="pb-0">
-            <BrowseModule group={group} {...moduleContext} />
-          </AccordionContent>
-        </AccordionItem>
-      ))}
-    </Accordion>
-  )
+              </AccordionTrigger>
+              <div className="absolute inset-y-0 right-10 flex items-center">
+                <ModuleSources
+                  code={group.code}
+                  planned={group.code in plan}
+                  columns={columns}
+                />
+              </div>
+            </div>
+            <AccordionContent className="pb-0">
+              <BrowseModule group={group} {...moduleContext} />
+            </AccordionContent>
+          </AccordionItem>
+        ))}
+      </Accordion>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -364,7 +397,14 @@ const Browse = ({
                   and the ones you watch.
                 </p>
               </div>
-              {list(mine)}
+              {list(mine.slice(0, mineLimit))}
+              {mine.length > mineLimit && (
+                <ShowMore
+                  shown={mineLimit}
+                  total={mine.length}
+                  onClick={() => setMineLimit((n) => n + MODULES_SHOWN)}
+                />
+              )}
             </section>
           )}
           {others.length > 0 && (

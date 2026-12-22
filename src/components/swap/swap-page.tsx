@@ -137,6 +137,7 @@ const SwapPage = () => {
           active={tab === "browse"}
           onRetry={() => void refresh()}
           onForm={(have, want) => openForm({ have, wants: [want] })}
+          onStart={(code, have) => openForm({ code, have, wants: [] })}
           onMine={goToMine}
         />
       </TabsContent>

@@ -60,14 +60,26 @@ const IconTip = ({
   )
 }
 
+export interface SourceColumns {
+  planned: boolean
+  favourite: boolean
+}
+
+/** How wide a row's icons are, in rem. */
+export const sourcesWidth = ({ planned, favourite }: SourceColumns) =>
+  2.25 + 1.75 * (Number(planned) + Number(favourite))
+
 /** Why a module is under "Swaps for you", and the button that puts it there. */
 const ModuleSources = ({
   code,
-  planned
+  planned,
+  columns
 }: {
   code: string
   /** In the timetable. */
   planned: boolean
+  /** Icons some row of the list has: the others leave a gap for them. */
+  columns: SourceColumns
 }) => {
   const favourite = useBoundState((s) => s.favouriteModules.includes(code))
   const watching = useBoundState((s) => s.watchedModules.includes(code))
@@ -76,7 +88,8 @@ const ModuleSources = ({
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div id={id} className="-mr-2.5 flex items-center">
+      <div id={id} className="flex items-center">
+        {columns.planned && !planned && <span className="w-7" />}
         {planned && (
           <IconTip
             icon={CalendarDays}
@@ -86,6 +99,7 @@ const ModuleSources = ({
             tip="This module is in your timetable, so its swaps are shown first."
           />
         )}
+        {columns.favourite && !favourite && <span className="w-7" />}
         {favourite && (
           <IconTip
             icon={Heart}

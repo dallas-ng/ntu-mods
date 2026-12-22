@@ -46,8 +46,8 @@ export interface Draft {
   wants: string[]
 }
 
-export const draftOf = ({ have, wants }: Prefill): Draft => ({
-  code: have?.code ?? wants[0]?.code ?? "",
+export const draftOf = ({ code, have, wants }: Prefill): Draft => ({
+  code: have?.code ?? wants[0]?.code ?? code ?? "",
   held: have?.index ?? "",
   wants: wants
     .map((want) => want.index)
