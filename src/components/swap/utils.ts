@@ -70,6 +70,15 @@ const TIME = new Intl.DateTimeFormat("en-GB", {
 export const sgtDay = (at: number) => DAY.format(at)
 export const sgtDayTime = (at: number) => TIME.format(at)
 
+/** "19 hr left": days from two on, minutes in the last hour. Rounds down. */
+export function timeLeft(at: number, now: number) {
+  const minutes = Math.floor((at - now) / 60_000)
+  if (minutes < 1) return "Time is up"
+  if (minutes < 60) return `${minutes} min left`
+  const hours = Math.floor(minutes / 60)
+  return hours < 48 ? `${hours} hr left` : `${Math.floor(hours / 24)} days left`
+}
+
 export const students = (count: number) =>
   `${count} ${count === 1 ? "student" : "students"}`
 

@@ -4,6 +4,7 @@ import {
   agoLabel,
   parsePrefill,
   phaseText,
+  timeLeft,
   swapHref
 } from "@/components/swap/utils"
 import { swapWindow } from "@/lib/swap/phase"
@@ -53,6 +54,17 @@ describe("labels", () => {
     expect(
       phaseText({ phase: "closed", matchingOpensAt: null, closesAt: null })
     ).toBe("Not open yet. You can browse until then.")
+  })
+
+  it("counts down in days, hours, then minutes", () => {
+    const hours = (n: number) => timeLeft(n * 3_600_000, 0)
+    expect([hours(50), hours(47.9), hours(1), hours(0.5), hours(0)]).toEqual([
+      "2 days left",
+      "47 hr left",
+      "1 hr left",
+      "30 min left",
+      "Time is up"
+    ])
   })
 
   it("labels how long ago a swap was taken", () => {

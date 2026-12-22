@@ -14,10 +14,11 @@ import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { textLinkVariants } from "@/components/ui/text-link"
 import { SectionHeading } from "@/components/header"
 
+import { Deadline } from "./deadline"
 import { FieldError, useAction } from "./form-parts"
 import { CARD_ROWS, IndexRow, ModuleTitle } from "./index-row"
 import { MatchContact } from "./match-contact"
-import { sgtDayTime, swapLabel } from "./utils"
+import { swapLabel } from "./utils"
 
 const REASONS: [ReportReason, string][] = [
   ["not_holding", "They do not hold that index"],
@@ -174,23 +175,34 @@ const MatchCard = ({
 
   return (
     <li className={cn(cardVariants(), CARD_ROWS)}>
-      <div className="space-y-0.5 px-5 py-4">
-        <SectionHeading as="h3">
-          {accepted ? "Match accepted" : "You have a match"}
-        </SectionHeading>
-        <p className="text-sm">
-          {give.code} <ModuleTitle code={give.code} />
-        </p>
+      <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-0.5">
+          <SectionHeading as="h3">
+            {accepted ? "Match accepted" : "You have a match"}
+          </SectionHeading>
+          <p className="text-sm">
+            {give.code} <ModuleTitle code={give.code} />
+          </p>
+        </div>
+        {accepted ? (
+          <Deadline at={match.expiresAt + MATCH_TTL_MS} label="Tell us by" />
+        ) : (
+          <Deadline
+            at={match.expiresAt}
+            label={match.iAccepted ? "They answer by" : "Answer by"}
+            mine={!match.iAccepted}
+          />
+        )}
       </div>
       <IndexRow label="You give" {...give} semester={semester} />
       <IndexRow label="You get" {...get} semester={semester} />
       <div className="space-y-3 px-5 py-4">
         <p className="text-muted-foreground text-sm">
           {accepted
-            ? `Tell us how it goes. If neither of you does by ${sgtDayTime(match.expiresAt + MATCH_TTL_MS)}, we take it that you swapped and both requests come off the board.`
+            ? "Email them to arrange the swap, then tell us how it went. If neither of you does in time, we take it that you swapped and both requests come off the board."
             : match.iAccepted
-              ? `You accepted. Waiting for the other student until ${sgtDayTime(match.expiresAt)}.`
-              : `${match.theyAccepted ? "The other student has accepted. " : ""}Answer by ${sgtDayTime(match.expiresAt)}. If you do not, it counts as not accepted and your request is paused.`}
+              ? "You accepted. If the other student does not in time, your request goes back on the board."
+              : `${match.theyAccepted ? "The other student has accepted. " : ""}If you do not answer in time, it counts as not accepted and your request is paused.`}
         </p>
 
         {accepted && contact && (

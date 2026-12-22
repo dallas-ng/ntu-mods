@@ -260,6 +260,7 @@ const AskedMatch = ({ match }: { match: MyMatch }) => {
         give={match.give}
         get={match.get}
         contact={match.contact}
+        deadline={match.expiresAt}
         busy={busy}
         onAnswer={(action) => void run(() => answerMatch(match.id, action))}
       />

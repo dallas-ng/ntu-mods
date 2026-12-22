@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { controlOnCard } from "@/components/ui/card"
 import { SectionHeading } from "@/components/header"
 
+import { Deadline } from "./deadline"
 import { MatchContact } from "./match-contact"
 import { swapLabel } from "./utils"
 
@@ -23,6 +24,7 @@ const OutcomeQuestion = ({
   options = OUTCOMES,
   primary = "completed",
   heading = true,
+  deadline,
   busy,
   onAnswer
 }: {
@@ -34,12 +36,19 @@ const OutcomeQuestion = ({
   primary?: OutcomeAction
   /** Off where the page title already asks. */
   heading?: boolean
+  /** When the answer is due, shown beside the question. */
+  deadline?: number
   busy: boolean
   onAnswer: (action: OutcomeAction) => void
 }) => (
   <div className="space-y-3">
-    {heading && <SectionHeading as="h3">Did you swap?</SectionHeading>}
-    <p className="text-sm font-medium">{swapLabel(give, get)}</p>
+    <div className="flex flex-col justify-between gap-3 sm:flex-row">
+      <div className="space-y-1">
+        {heading && <SectionHeading as="h3">Did you swap?</SectionHeading>}
+        <p className="text-sm font-medium">{swapLabel(give, get)}</p>
+      </div>
+      {deadline !== undefined && <Deadline at={deadline} label="Answer by" />}
+    </div>
     {contact && <MatchContact contact={contact} give={give} get={get} />}
     <div className="flex flex-wrap gap-2">
       {options.map(([action, label]) => (
