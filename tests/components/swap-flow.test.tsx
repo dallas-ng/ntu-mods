@@ -1,0 +1,284 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import type { Prefill } from "@/components/swap/utils"
+import type { SwapBoard, SwapMe } from "@/lib/swap/types"
+
+const track = vi.fn()
+
+const reply = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status })
+
+const SIGNED_OUT: SwapMe = {
+  signedIn: false,
+  signInReady: true,
+  turnstileSiteKey: null
+}
+
+const signedIn = (patch: object = {}): SwapMe => ({
+  signedIn: true,
+  onboarded: true,
+  email: "me@e.ntu.edu.sg",
+  name: null,
+  autoAccept: false,
+  expiresAt: Date.parse("2027-02-24T00:00:00+08:00"),
+  requests: [],
+  matches: [],
+  watches: [],
+  ...patch
+})
+
+const match = (contact: { email: string; name: string | null } | null) => ({
+  id: "m1",
+  requestId: "r1",
+  status: contact ? "accepted" : "proposed",
+  give: { code: "SC2002", index: "10234" },
+  get: { code: "SC2002", index: "10235" },
+  iAccepted: !!contact,
+  theyAccepted: !!contact,
+  createdAt: 0,
+  expiresAt: Date.now() + 3_600_000,
+  closedAt: null,
+  contact
+})
+
+const BOARD: SwapBoard = {
+  semester: "2026_2",
+  phase: "matching",
+  matchingOpensAt: 0,
+  closesAt: 0,
+  offers: [],
+  recentlyTaken: [
+    {
+      a: { code: "SC2002", index: "10234" },
+      b: { code: "SC2002", index: "10235" },
+      at: Date.now() - 5 * 60_000
+    }
+  ],
+  stats: {}
+}
+
+/** `METHOD path` -> the response for it. */
+let routes: Record<string, () => Response>
+let calls: { key: string; body: unknown }[]
+let unmount: () => Promise<void>
+
+const load = async () => {
+  vi.resetModules()
+  const React = await import("react")
+  const { createRoot } = await import("react-dom/client")
+  const container = document.createElement("div")
+  document.body.append(container)
+  const root = createRoot(container)
+  unmount = async () => {
+    await React.act(async () => root.unmount())
+    container.remove()
+  }
+  const settle = () =>
+    React.act(async () => {
+      for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0))
+    })
+  const render = async (element: React.ReactNode) => {
+    await React.act(async () => root.render(element))
+    await settle()
+  }
+  const find = <T extends Element = HTMLElement>(selector: string) =>
+    document.querySelector<T & HTMLElement>(selector)!
+  const click = async (target: string | Element) => {
+    const el =
+      typeof target !== "string"
+        ? target
+        : (Array.from(document.querySelectorAll("button")).find(
+            (b) => b.textContent === target
+          ) ?? find(target))
+    await React.act(async () => (el as HTMLElement).click())
+    await settle()
+  }
+  const type = async (selector: string, value: string) => {
+    const input = find<HTMLInputElement>(selector)
+    await React.act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value"
+      )!.set!.call(input, value)
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    await settle()
+  }
+  return { React, render, find, click, type }
+}
+
+const mySwaps = async (prefill: Prefill = { have: null, wants: [] }) => {
+  const tools = await load()
+  const { default: MySwaps } = await import("@/components/swap/my-swaps")
+  await tools.render(
+    <MySwaps
+      board={BOARD}
+      boardFailed={false}
+      prefill={prefill}
+      prefillNonce={0}
+    />
+  )
+  return tools
+}
+
+const text = () => document.body.textContent ?? ""
+const events = () => track.mock.calls.map(([name]) => name)
+const sent = (key: string) => calls.filter((call) => call.key === key)
+
+beforeEach(() => {
+  ;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
+  vi.doMock("@/lib/analytics", () => ({
+    track,
+    reportError: vi.fn(),
+    setPageViewProperties: vi.fn()
+  }))
+  vi.doMock("@/lib/toast", () => ({
+    toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() }
+  }))
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  )
+  calls = []
+  routes = {}
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? "GET"} ${url}`
+    calls.push({ key, body: init?.body && JSON.parse(init.body as string) })
+    return routes[key]?.() ?? reply({})
+  })
+})
+
+afterEach(async () => {
+  await unmount()
+  vi.unstubAllGlobals()
+  track.mockReset()
+  localStorage.clear()
+  // Files share one module cache and URL (isolate: false).
+  window.history.replaceState(null, "", "/")
+  vi.doUnmock("@/lib/analytics")
+  vi.doUnmock("@/lib/toast")
+  vi.resetModules()
+})
+
+describe("My swaps", () => {
+  it("steps from email to code to consent to the dashboard", async () => {
+    let attempt = 0
+    routes["GET /api/swaps/me"] = () => reply(SIGNED_OUT)
+    routes["POST /api/swaps/auth/code"] = () => reply({ challengeId: "c1" })
+    routes["POST /api/swaps/auth/verify"] = () =>
+      attempt++ === 0
+        ? reply({ error: "That code is not right." }, 400)
+        : reply(signedIn({ onboarded: false }))
+    routes["POST /api/swaps/me"] = () => reply(signedIn())
+    const { find, click, type } = await mySwaps()
+
+    await type("#swap-email", "someone@gmail.com")
+    await click("Email me a code")
+    expect(text()).toContain("ending in @e.ntu.edu.sg")
+    expect(sent("POST /api/swaps/auth/code")).toHaveLength(0)
+
+    await type("#swap-email", "Me@E.NTU.EDU.SG")
+    await click("Email me a code")
+    expect(sent("POST /api/swaps/auth/code")[0].body).toEqual({
+      email: "me@e.ntu.edu.sg",
+      turnstileToken: null
+    })
+    expect(document.activeElement).toBe(find("#swap-code"))
+
+    // The sixth digit submits; a wrong code fires nothing.
+    await type("#swap-code", "111111")
+    expect(text()).toContain("That code is not right.")
+    expect(events()).toEqual(["index_swap_code_requested"])
+
+    await type("#swap-code", "222222")
+    expect(text()).toContain("Set up index swap")
+    expect(find("#swap-consent").getAttribute("aria-checked")).toBe("false")
+
+    await click("Continue")
+    expect(text()).toContain("Tick the box to continue.")
+    expect(sent("POST /api/swaps/me")).toHaveLength(0)
+
+    await click("#swap-consent")
+    await click("Continue")
+    expect(sent("POST /api/swaps/me")[0].body).toEqual({
+      name: null,
+      autoAccept: false,
+      consent: true
+    })
+    expect(text()).toContain("My requests")
+    expect(track.mock.calls).toEqual([
+      ["index_swap_code_requested"],
+      ["index_swap_signed_in", { onboarded: false }],
+      ["index_swap_onboarded", { auto_accept: false }]
+    ])
+  })
+
+  it("says when sign-in is not open", async () => {
+    routes["GET /api/swaps/me"] = () =>
+      reply({ ...SIGNED_OUT, signInReady: false })
+    await mySwaps()
+    expect(text()).toContain("Sign-in is not open yet.")
+    expect(document.querySelector("#swap-email")).toBeNull()
+  })
+
+  it("posts a prefilled request", async () => {
+    routes["GET /api/swaps/me"] = () => reply(signedIn())
+    routes["GET /data/api/indexes/2026_2.json"] = () =>
+      reply({ SC2002: { "10234": [], "10235": [] } })
+    routes["POST /api/swaps/requests"] = () => reply(signedIn())
+    const have = { code: "SC2002", index: "10234" }
+    const wants = [{ code: "SC2002", index: "10235" }]
+    const { click } = await mySwaps({ have, wants })
+
+    await click("Post request")
+    expect(sent("POST /api/swaps/requests")[0].body).toEqual({ have, wants })
+    expect(events()).toEqual(["index_swap_request_posted"])
+  })
+
+  it("shows no contact before both accept", async () => {
+    routes["GET /api/swaps/me"] = () =>
+      reply(signedIn({ matches: [match(null)] }))
+    await mySwaps()
+    expect(text()).toContain("Answer by")
+    expect(document.querySelector('a[href^="mailto:"]')).toBeNull()
+  })
+
+  it("shows the contact once it is sent", async () => {
+    routes["GET /api/swaps/me"] = () =>
+      reply(
+        signedIn({
+          matches: [match({ email: "them@e.ntu.edu.sg", name: "Sam" })]
+        })
+      )
+    const { find } = await mySwaps()
+    expect(text()).toContain("Sam")
+    expect(find('a[href^="mailto:"]').getAttribute("href")).toContain(
+      "them@e.ntu.edu.sg"
+    )
+  })
+})
+
+describe("Browse", () => {
+  it("lists a taken swap with no action", async () => {
+    routes["GET /data/api/modules.json"] = () => reply({ modules: [] })
+    const { render } = await load()
+    const { default: Browse } = await import("@/components/swap/browse")
+    await render(
+      <Browse
+        board={BOARD}
+        failed={false}
+        onRetry={() => {}}
+        onHave={() => {}}
+        onPost={() => {}}
+      />
+    )
+    const row = document.querySelector("[data-taken]")!
+    expect(row.textContent).toBe("10234 and 10235Taken 5 min ago")
+    expect(row.querySelector("button")).toBeNull()
+  })
+})

@@ -1,5 +1,6 @@
 import { LANDING_PAGES } from "@/config/landing-pages"
 import { siteConfig } from "@/config/site"
+import { INDEX_SWAP_LIVE, SWAP_PATH } from "@/lib/swap/config"
 import { formatCount } from "@/lib/format"
 import { MCP_TOOLS } from "@/lib/mcp/tools"
 import { VACANCY_CADENCE_SHORT } from "@/lib/vacancy/format"
@@ -79,9 +80,9 @@ export function getLlmsContent(facts: SiteFacts): string {
 
   return `# NTUMods
 
-> NTUMods is a free, independent timetable planner, module browser, and exam schedule for Nanyang Technological University (NTU) students in Singapore. Build and share timetables, browse ${modules} modules across all faculties, check exam schedules, and export to calendar. No login or account required.
+> NTUMods is a free, independent timetable planner, module browser, and exam schedule for Nanyang Technological University (NTU) students in Singapore. Build and share timetables, browse ${modules} modules across all faculties, check exam schedules, and export to calendar. ${INDEX_SWAP_LIVE ? `No account is needed except to post or watch swaps in [Index swap](${url}${SWAP_PATH}).` : "No login or account required."}
 
-NTUMods is not affiliated with or endorsed by Nanyang Technological University. All timetable data is stored in the user's browser (localStorage); nothing is sent to NTUMods servers. Current semester: ${facts.semesterLabel}. Historical data is available from AY2014 Semester 1. Free to use. No account required. The site is built with Astro and hosted on Cloudflare.
+NTUMods is not affiliated with or endorsed by Nanyang Technological University. All timetable data is stored in the user's browser (localStorage); nothing is sent to NTUMods servers${INDEX_SWAP_LIVE ? " (Index swap stores its accounts and requests on the server)" : ""}. Current semester: ${facts.semesterLabel}. Historical data is available from AY2014 Semester 1. Free to use. ${INDEX_SWAP_LIVE ? "" : "No account required. "}The site is built with Astro and hosted on Cloudflare.
 
 NTU terminology used throughout this site: STARS (Student Allocation of Registered Subjects) is NTU's official course registration system. NTUMods helps students plan before STARS opens, but does not perform registration. Module pages show index vacancies and waitlists from NTU's public vacancy page. ${VACANCY_CADENCE_SHORT} They can lag STARS. An index is a specific class group for a module with fixed timeslots and venues. AU (Academic Unit) is NTU's credit system, roughly one contact hour per week per semester. BDE (Broadening and Deepening Elective) is a flexible elective module taken outside a student's core curriculum. CC (Common Core) modules are interdisciplinary courses required for most NTU undergraduates. NUSMods (nusmods.com) is a comparable tool for NUS (National University of Singapore), a separate university and an unrelated project.
 

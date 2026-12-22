@@ -1,15 +1,20 @@
 import astro from "@astrojs/cloudflare/entrypoints/server"
 
+import { scheduledSwapJob } from "@/lib/server/swap/job"
 import { runVacancySweep } from "@/lib/server/vacancy/sweep"
 
 /**
  * The Worker entry (`main` in wrangler.jsonc). Astro's adapter handles every
  * request, except historical offering HTML/Markdown and fallback `/_astro/*`
  * assets, which are proxied to the `ntu-mods-archive` worker via the ARCHIVE
- * service binding when present. This file also adds the cron trigger, which
- * runs one slice of the vacancy sweep a minute while NTU's vacancy page is open
- * (docs/vacancies.md).
+ * service binding when present. This file also adds the cron triggers: one
+ * slice of the vacancy sweep a minute while NTU's vacancy page is open
+ * (docs/vacancies.md), and the index swap job every minute of the day
+ * (docs/index-swap.md).
  */
+
+/** The cron in wrangler.jsonc that also runs the vacancy sweep. */
+const SWEEP_CRON = "* 1-13 * * *"
 
 const ARCHIVE_OFFERING_PATH = /^\/mods\/[A-Z0-9]+\/\d{4}\/(?:1|2|S|T)(?:\.md)?$/
 const ARCHIVE_ASSET_PATH = /^\/_astro\//
@@ -98,6 +103,15 @@ export default {
     env: WorkerEnv,
     ctx: ExecutionContext
   ) {
+    // Separate waitUntil and error handling: neither job can break the other.
+    ctx.waitUntil(
+      scheduledSwapJob(env, controller.scheduledTime).catch((error) =>
+        console.error(
+          JSON.stringify({ swapJob: "error", error: String(error) })
+        )
+      )
+    )
+    if (controller.cron !== SWEEP_CRON) return
     if (env.VACANCY_SWEEP_DISABLED || !env.DB) return
     ctx.waitUntil(
       runVacancySweep({ db: env.DB }, controller.scheduledTime).then(

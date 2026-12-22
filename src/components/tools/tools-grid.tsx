@@ -108,7 +108,27 @@ const WallpaperPreview = () => (
   </div>
 )
 
+const SwapPreview = () => (
+  <div className="w-full max-w-xs space-y-1.5 text-xs" aria-hidden>
+    {[
+      ["You have", "SC2002 10234"],
+      ["You want", "SC2002 10235"]
+    ].map(([label, index]) => (
+      <div
+        key={label}
+        className="bg-muted flex items-center justify-between rounded-lg px-3 py-2">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="font-mono">{index}</span>
+      </div>
+    ))}
+    <p className="bg-primary-subtle rounded-lg px-3 py-2 font-medium">
+      Match found
+    </p>
+  </div>
+)
+
 const PREVIEWS: Record<string, () => React.JSX.Element> = {
+  "/index-swap": SwapPreview,
   "/tools/fgo-optimiser": FgoPreview,
   "/tools/cgpa-planner": CgpaPreview,
   "/screenshot": WallpaperPreview,

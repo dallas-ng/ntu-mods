@@ -21,6 +21,7 @@ import {
   snapshotFingerprint,
   versionedYearCutoff
 } from "../src/lib/sitemap-policy.ts"
+import { INDEX_SWAP_LIVE, SWAP_PATH } from "../src/lib/swap/config.ts"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(__dirname, "..")
@@ -174,6 +175,7 @@ const CORE_ROUTES = [
   "/exams",
   "/faq",
   "/feedback",
+  ...(INDEX_SWAP_LIVE ? [SWAP_PATH] : []),
   "/links",
   "/llms.txt",
   "/llms.md",

@@ -1,0 +1,140 @@
+import { isSwapOpen, swapPhase, swapWindow } from "@/lib/swap/phase"
+import type { BoardOffer, IndexSwapStats, SwapBoard } from "@/lib/swap/types"
+
+import { currentSwap, isMissingTable } from "./semester"
+
+/** The public board: counts only, no id, name or address. */
+
+const TAKEN_DAYS_MS = 7 * 86_400_000
+
+async function readSemester(db: D1Database, sem: string, now: number) {
+  const results = await db.batch([
+    db
+      .prepare(
+        `SELECT have_code AS code, have_index AS "index", COUNT(*) AS count,
+           MAX(updated_at) AS updatedAt
+         FROM requests WHERE sem = ?1 AND status = 'open'
+         GROUP BY have_code, have_index ORDER BY have_code, have_index`
+      )
+      .bind(sem),
+    db
+      .prepare(
+        `SELECT r.have_code AS haveCode, r.have_index AS haveIndex, w.code,
+           w.index_key AS "index", COUNT(*) AS count
+         FROM requests r JOIN request_wants w ON w.request_id = r.id
+         WHERE r.sem = ?1 AND r.status = 'open'
+         GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, count DESC, 3, 4`
+      )
+      .bind(sem),
+    db
+      .prepare(
+        "SELECT code, index_key, taken, updated_at, taken_at FROM index_stats WHERE sem = ?1"
+      )
+      .bind(sem),
+    db
+      .prepare(
+        `SELECT a_code, a_index, b_code, b_index, at FROM taken_swaps
+         WHERE sem = ?1 AND at > ?2 ORDER BY at DESC, id DESC LIMIT 50`
+      )
+      .bind(sem, now - TAKEN_DAYS_MS)
+  ])
+  const rows = <T>(i: number) => (results[i].results ?? []) as T[]
+  return {
+    offers: rows<Omit<BoardOffer, "wants">>(0),
+    wants: rows<{
+      haveCode: string
+      haveIndex: string
+      code: string
+      index: string
+      count: number
+    }>(1),
+    stats: rows<{
+      code: string
+      index_key: string
+      taken: number
+      updated_at: number
+      taken_at: number | null
+    }>(2),
+    taken: rows<{
+      a_code: string
+      a_index: string
+      b_code: string
+      b_index: string
+      at: number
+    }>(3)
+  }
+}
+
+export async function readBoard(
+  { db, data }: { db?: D1Database; data?: D1Database },
+  now: number
+): Promise<SwapBoard> {
+  const current = await currentSwap(data, now)
+  const board = (sem: string | null): SwapBoard => {
+    const window = sem ? swapWindow(sem) : null
+    return {
+      semester: sem,
+      phase: swapPhase(window, now),
+      matchingOpensAt: window?.matchingOpensAt ?? null,
+      closesAt: window?.closesAt ?? null,
+      offers: [],
+      recentlyTaken: [],
+      stats: {}
+    }
+  }
+  const empty = { ...board(current.sem), semester: null }
+  if (!db || !current.sem) return empty
+
+  let sem = current.sem
+  let read
+  try {
+    read = await readSemester(db, sem, now)
+    // Off season, show the last semester that had any swaps.
+    if (!read.stats.length && !isSwapOpen(current.phase)) {
+      const last = await db
+        .prepare("SELECT MAX(sem) AS sem FROM index_stats")
+        .first<{ sem: string | null }>()
+      if (last?.sem) {
+        sem = last.sem
+        read = await readSemester(db, sem, now)
+      }
+    }
+  } catch (error) {
+    if (isMissingTable(error)) return empty
+    throw error
+  }
+
+  const result = board(sem)
+  const offers = new Map(
+    read.offers.map((offer) => [
+      `${offer.code} ${offer.index}`,
+      { ...offer, wants: [] } as BoardOffer
+    ])
+  )
+  const wanted = new Map<string, number>()
+  for (const want of read.wants) {
+    offers
+      .get(`${want.haveCode} ${want.haveIndex}`)
+      ?.wants.push([want.code, want.index, want.count])
+    const key = `${want.code} ${want.index}`
+    wanted.set(key, (wanted.get(key) ?? 0) + want.count)
+  }
+  result.offers = [...offers.values()]
+  for (const row of read.stats) {
+    const key = `${row.code} ${row.index_key}`
+    const stats: IndexSwapStats = [
+      offers.get(key)?.count ?? 0,
+      wanted.get(key) ?? 0,
+      row.taken,
+      row.updated_at,
+      row.taken_at
+    ]
+    ;(result.stats[row.code] ??= {})[row.index_key] = stats
+  }
+  result.recentlyTaken = read.taken.map((t) => ({
+    a: { code: t.a_code, index: t.a_index },
+    b: { code: t.b_code, index: t.b_index },
+    at: t.at
+  }))
+  return result
+}

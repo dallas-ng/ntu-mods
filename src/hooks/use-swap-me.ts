@@ -1,0 +1,178 @@
+"use client"
+
+import { useSyncExternalStore } from "react"
+
+import { track } from "@/lib/analytics"
+import type {
+  IndexRef,
+  MatchAction,
+  ReportReason,
+  SwapMe
+} from "@/lib/swap/types"
+
+import { createPolledStore } from "./use-swap-board"
+
+/** Set while signed in, so module pages know whether asking is worthwhile. */
+const SIGNED_IN_KEY = "swap-signed-in"
+
+export function hasSignedInBefore() {
+  try {
+    return localStorage.getItem(SIGNED_IN_KEY) === "1"
+  } catch {
+    return false
+  }
+}
+
+const remember = (me: SwapMe) => {
+  try {
+    if (me.signedIn) localStorage.setItem(SIGNED_IN_KEY, "1")
+    else localStorage.removeItem(SIGNED_IN_KEY)
+  } catch {
+    // Module pages then link to the swap page instead.
+  }
+}
+
+const store = createPolledStore<SwapMe>({
+  url: "/api/swaps/me",
+  feature: "swap_me_fetch",
+  interval: (me) => (me.signedIn ? 60_000 : null),
+  onData: remember
+})
+
+const noSubscribe = () => () => {}
+
+/** The signed-in student's state. Every change replies with the whole of it. */
+export function useSwapMe(enabled = true) {
+  const state = useSyncExternalStore(
+    enabled ? store.subscribe : noSubscribe,
+    store.get,
+    store.getServer
+  )
+  return { me: state.data, failed: state.failed, refresh: store.refresh }
+}
+
+type Reply<T> = { data: T; error: null } | { data: null; error: string }
+
+async function send<T>(
+  path: string,
+  method: "POST" | "DELETE",
+  body?: unknown
+): Promise<Reply<T>> {
+  try {
+    const res = await fetch(`/api/swaps/${path}`, {
+      method,
+      ...(body !== undefined && {
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      })
+    })
+    const json = await res.json().catch(() => null)
+    if (res.ok && json) return { data: json as T, error: null }
+    // The session ended or the item changed under us: show what is true now.
+    if ([401, 404, 409].includes(res.status)) void store.refresh()
+    return {
+      data: null,
+      error: json?.error ?? "Something went wrong. Try again later."
+    }
+  } catch {
+    return {
+      data: null,
+      error: "Could not reach NTUMods. Check your connection and try again."
+    }
+  }
+}
+
+/**
+ * Sends a change and keeps the reply. `done` runs only after the server says
+ * ok, which is the one place each analytics event is sent. Resolves with the
+ * error to show, or null.
+ */
+async function change(
+  path: string,
+  method: "POST" | "DELETE",
+  body: unknown,
+  done?: (me: SwapMe) => void
+): Promise<string | null> {
+  const { data, error } = await send<SwapMe>(path, method, body)
+  if (data === null) return error
+  store.set(data)
+  done?.(data)
+  return null
+}
+
+export async function requestCode(
+  email: string,
+  turnstileToken: string | null
+) {
+  const reply = await send<{ challengeId: string }>("auth/code", "POST", {
+    email,
+    turnstileToken
+  })
+  if (reply.error === null) track("index_swap_code_requested")
+  return reply
+}
+
+export const verifyCode = (challengeId: string, code: string) =>
+  change("auth/verify", "POST", { challengeId, code }, (me) =>
+    track("index_swap_signed_in", {
+      onboarded: me.signedIn && me.onboarded
+    })
+  )
+
+export const signOut = () => change("auth/logout", "POST", {})
+
+export function saveProfile(
+  profile: { name: string | null; autoAccept: boolean },
+  onboarding: boolean
+) {
+  return change("me", "POST", { ...profile, consent: true }, () =>
+    track(onboarding ? "index_swap_onboarded" : "index_swap_settings_changed", {
+      auto_accept: profile.autoAccept
+    })
+  )
+}
+
+export const deleteAccount = () =>
+  change("me", "DELETE", undefined, () => track("index_swap_account_deleted"))
+
+export function postRequest(
+  have: IndexRef,
+  wants: IndexRef[],
+  matchingOpen: boolean
+) {
+  return change("requests", "POST", { have, wants }, () =>
+    track("index_swap_request_posted", {
+      have_code: have.code,
+      want_count: wants.length,
+      cross_module: wants.some((want) => want.code !== have.code),
+      matching_open: matchingOpen
+    })
+  )
+}
+
+export const changeRequest = (id: string, action: "cancel" | "reopen") =>
+  change(`requests/${encodeURIComponent(id)}`, "POST", { action }, () =>
+    track("index_swap_request_changed", { action })
+  )
+
+export const answerMatch = (id: string, action: MatchAction) =>
+  change(`matches/${encodeURIComponent(id)}`, "POST", { action }, () =>
+    track("index_swap_match_answered", { action })
+  )
+
+export const reportMatch = (id: string, reason: ReportReason) =>
+  change(
+    `matches/${encodeURIComponent(id)}`,
+    "POST",
+    { action: "report", reason },
+    () => track("index_swap_match_answered", { action: "report", reason })
+  )
+
+export const setWatch = (
+  { code, index }: IndexRef,
+  on: boolean,
+  source: "swap_page" | "module_page"
+) =>
+  change("watches", "POST", { code, index, on }, () =>
+    track("index_swap_watch_toggled", { code, on, source })
+  )

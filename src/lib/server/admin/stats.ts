@@ -1,4 +1,8 @@
 import { env } from "cloudflare:workers"
+
+import { currentSwap, isMissingTable } from "@/lib/server/swap/semester"
+import { readSwapStats, type SwapStats } from "@/lib/server/swap/stats"
+import type { SwapPhase } from "@/lib/swap/phase"
 export interface CommandCenterStats {
   d1:
     | {
@@ -29,7 +33,13 @@ export interface CommandCenterStats {
     updated: string | null
   } | null
   dataVersion: string | null
-  switches: { mcpDisabled: boolean; vacancySweepDisabled: boolean }
+  /** Null when the swap database is not set up. */
+  swaps: (SwapStats & { phase: SwapPhase }) | { error: string } | null
+  switches: {
+    mcpDisabled: boolean
+    vacancySweepDisabled: boolean
+    indexSwapDisabled: boolean
+  }
 }
 type Semester = {
   sem: string
@@ -167,6 +177,19 @@ async function readD1(): Promise<CommandCenterStats["d1"]> {
     return { error: msg(error) }
   }
 }
+async function readSwaps(): Promise<CommandCenterStats["swaps"]> {
+  if (!env.SWAPS_DB) return null
+  try {
+    const now = Date.now()
+    const [{ phase }, stats] = await Promise.all([
+      currentSwap(env.DB, now),
+      readSwapStats(env.SWAPS_DB, now)
+    ])
+    return { phase, ...stats }
+  } catch (error) {
+    return isMissingTable(error) ? null : { error: msg(error) }
+  }
+}
 export async function getCommandCenterStats(
   origin: string
 ): Promise<CommandCenterStats> {
@@ -178,8 +201,9 @@ export async function getCommandCenterStats(
     now - cache[1] < CACHE_MS
   )
     return cache[2]
-  const [d1, status, version] = await Promise.all([
+  const [d1, swaps, status, version] = await Promise.all([
     readD1(),
+    readSwaps(),
     readAssets<{
       year: string
       semester: string
@@ -200,7 +224,9 @@ export async function getCommandCenterStats(
         }
       : null,
     dataVersion: typeof version?.version === "string" ? version.version : null,
+    swaps,
     switches: {
+      indexSwapDisabled: Boolean(env.INDEX_SWAP_DISABLED),
       mcpDisabled: Boolean(env.MCP_DISABLED),
       vacancySweepDisabled: Boolean(env.VACANCY_SWEEP_DISABLED)
     }

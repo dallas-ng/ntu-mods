@@ -1,5 +1,12 @@
 import { env } from "cloudflare:workers"
 
+import {
+  fromBase64Url,
+  hmacKey,
+  sameBytes,
+  toBase64Url,
+  utf8
+} from "@/lib/server/crypto"
 import { bodyTooLarge, isCrossSite, rateLimit } from "@/lib/server/guard"
 
 export const ADMIN_HEADERS = {
@@ -11,47 +18,18 @@ export const ADMIN_HEADERS = {
 const COOKIE = "ntumods_admin",
   TTL = 7 * 24 * 60 * 60 * 1000,
   MAX_AHEAD = 8 * 24 * 60 * 60 * 1000
-const encoder = new TextEncoder()
-const enc = (value: string) => encoder.encode(value)
 export function adminEnabled(): boolean {
   const password = env.ADMIN_PASSWORD
   if (!password || !env.ADMIN_SESSION_SECRET) return false
   return import.meta.env.DEV || password.length >= 16
 }
-const hmacKey = (secret: string, usage: KeyUsage) =>
-  crypto.subtle.importKey(
-    "raw",
-    enc(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    [usage]
-  )
-const toBase64Url = (bytes: Uint8Array) =>
-  btoa(String.fromCharCode(...bytes))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "")
-function fromBase64Url(value: string): Uint8Array | null {
-  if (!/^[A-Za-z0-9_-]+$/.test(value)) return null
-  const padded =
-    value.replaceAll("-", "+").replaceAll("_", "/") +
-    "=".repeat((4 - (value.length % 4)) % 4)
-  try {
-    return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0))
-  } catch {
-    return null
-  }
-}
-const sameBytes = (a: Uint8Array, b: Uint8Array) =>
-  a.length === b.length &&
-  a.reduce((diff, byte, i) => diff | (byte ^ b[i]), 0) === 0
 async function passwordMatches(input: string): Promise<boolean> {
   const { ADMIN_SESSION_SECRET: secret, ADMIN_PASSWORD: expected } = env
   if (!secret || !expected) return false
   const key = await hmacKey(secret, "sign")
   const [a, b] = await Promise.all(
     [input, expected].map((value) =>
-      crypto.subtle.sign("HMAC", key, enc(value))
+      crypto.subtle.sign("HMAC", key, utf8(value))
     )
   )
   return sameBytes(new Uint8Array(a), new Uint8Array(b))
@@ -73,7 +51,7 @@ export async function isSignedIn(request: Request): Promise<boolean> {
   const signature = fromBase64Url(sigPart)
   if (!signature) return false
   const key = await hmacKey(secret, "verify")
-  return crypto.subtle.verify("HMAC", key, signature, enc(`admin:${expPart}`))
+  return crypto.subtle.verify("HMAC", key, signature, utf8(`admin:${expPart}`))
 }
 const secureSuffix = (url: URL) => (url.protocol === "https:" ? "; Secure" : "")
 async function sessionCookie(url: URL): Promise<string> {
@@ -83,7 +61,7 @@ async function sessionCookie(url: URL): Promise<string> {
   const signature = await crypto.subtle.sign(
     "HMAC",
     await hmacKey(secret, "sign"),
-    enc(`admin:${exp}`)
+    utf8(`admin:${exp}`)
   )
   return `${COOKIE}=${exp}.${toBase64Url(new Uint8Array(signature))}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${TTL / 1000}${secureSuffix(url)}`
 }

@@ -14,6 +14,7 @@ import {
 import { fillLabel } from "@/lib/vacancy/history"
 import type { VacancyCounts } from "@/lib/vacancy/parse"
 
+import ModuleSwapCell from "../swap/module-swap-cell"
 import {
   Tooltip,
   TooltipContent,
@@ -40,6 +41,8 @@ interface Props {
   /** Whether the vacancy feed has not settled yet. */
   vacanciesLoading: boolean
   fillTimes: Record<string, number> | null
+  /** Set to add the index swap column. */
+  swaps?: { code: string; semester: string }
 }
 
 const dayName = (day: number) =>
@@ -118,7 +121,8 @@ const ModsIndexesTable = ({
   course,
   showVacancies,
   vacanciesLoading,
-  fillTimes
+  fillTimes,
+  swaps
 }: Props) => {
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT)
   const [expanded, setExpanded] = useState(false)
@@ -184,6 +188,7 @@ const ModsIndexesTable = ({
                       />
                     </th>
                   )}
+                  {swaps && <th>Swaps</th>}
                 </tr>
               </thead>
               <tbody>
@@ -297,6 +302,11 @@ const ModsIndexesTable = ({
                           ) : (
                             <p className="text-muted-foreground">Not listed</p>
                           )}
+                        </td>
+                      )}
+                      {swaps && (
+                        <td className="w-px">
+                          <ModuleSwapCell {...swaps} index={index} />
                         </td>
                       )}
                     </tr>

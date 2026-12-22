@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   BookOpen,
   Bot,
   Braces,
@@ -87,6 +88,10 @@ export interface CardMenu extends MenuBase {
 export type Menu = ListMenu | CardMenu
 
 const TOOL_DETAILS: Record<string, { icon: LucideIcon; desc: string }> = {
+  "/index-swap": {
+    icon: ArrowLeftRight,
+    desc: "Swap class indexes during add/drop"
+  },
   "/developers/mcp": {
     icon: Bot,
     desc: "Ask Claude or ChatGPT about modules and exams"

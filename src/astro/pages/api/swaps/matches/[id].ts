@@ -1,0 +1,18 @@
+import type { APIRoute } from "astro"
+
+import { reply, studentMutation } from "@/lib/server/swap/http"
+import { actOnMatch } from "@/lib/server/swap/matches"
+import { readMe } from "@/lib/server/swap/me"
+
+export const prerender = false
+
+export const POST: APIRoute = ({ request, params }) =>
+  studentMutation(
+    request,
+    // A swap done near the end can still be confirmed or reported afterwards.
+    { open: (body) => body.action === "accept" || body.action === "decline" },
+    async ({ db, body, student, now }) => {
+      await actOnMatch(db, student.id, params.id!, body, now)
+      return reply(await readMe(db, student))
+    }
+  )

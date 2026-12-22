@@ -1,3 +1,5 @@
+import { INDEX_SWAP_LIVE, SWAP_PATH } from "../lib/swap/config"
+
 export const siteConfig = {
   url: "https://ntumods.com",
   name: "NTUMods",
@@ -104,6 +106,10 @@ export const siteConfig = {
       title: "NTU Student Links",
       desc: "Quick links to the most-used NTU student portals: STARS, NTULearn, Degree Audit, CareerAxis, GEM, library booking, and more."
     },
+    indexSwap: {
+      title: "NTU Index Swap",
+      desc: "Find another NTU student to swap class indexes with during add/drop. Browse open swaps, post what you have and want, and get matched."
+    },
     tools: {
       title: "NTU Student Tools",
       desc: "Free tools for NTU students: the FGO Optimiser for choosing which modules to Flexible-Grade, a CGPA planner for honours classes, a timetable wallpaper maker, and more."
@@ -141,6 +147,19 @@ export const siteConfig = {
     { label: "Developers", route: "/developers" }
   ],
   tools: [
+    ...(INDEX_SWAP_LIVE
+      ? [
+          {
+            name: "Index Swap",
+            href: SWAP_PATH,
+            isNew: true,
+            desc: "Find another student to swap class indexes with during add/drop",
+            facts: ["NTU email to post", "Matched in add/drop"],
+            time: "2 min",
+            guide: null
+          }
+        ]
+      : []),
     {
       name: "AI Assistant Connector",
       href: "/developers/mcp",

@@ -1,0 +1,215 @@
+"use client"
+
+import { useEffect, useRef, useState } from "react"
+
+import { requestCode, verifyCode } from "@/hooks/use-swap-me"
+import { parseStudentEmail } from "@/lib/swap/config"
+import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
+import { cardVariants } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { textLinkVariants } from "@/components/ui/text-link"
+import { SectionHeading } from "@/components/header"
+
+import { FieldError } from "./form-parts"
+import Turnstile from "./turnstile"
+
+const RESEND_SECONDS = 60
+const linkButton = cn(textLinkVariants({ variant: "action" }), "text-sm")
+
+interface Challenge {
+  email: string
+  id: string
+  sentAt: number
+}
+
+/** The email and code steps of signing in. */
+const SignIn = ({ siteKey }: { siteKey: string | null }) => {
+  const [challenge, setChallenge] = useState<Challenge | null>(null)
+  const [email, setEmail] = useState("")
+  const [code, setCode] = useState("")
+  const [token, setToken] = useState<string | null>(null)
+  const [resetKey, setResetKey] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [wait, setWait] = useState(0)
+  const emailRef = useRef<HTMLInputElement>(null)
+  const codeRef = useRef<HTMLInputElement>(null)
+  // Focus follows a change of step, never the first paint.
+  const moved = useRef(false)
+
+  const onCodeStep = challenge !== null
+  useEffect(() => {
+    if (!moved.current) return
+    ;(onCodeStep ? codeRef : emailRef).current?.focus()
+  }, [onCodeStep])
+
+  useEffect(() => {
+    if (!challenge) return
+    const tick = () =>
+      setWait(
+        Math.max(
+          0,
+          Math.ceil(
+            (challenge.sentAt + RESEND_SECONDS * 1000 - Date.now()) / 1000
+          )
+        )
+      )
+    tick()
+    const id = setInterval(tick, 1000)
+    return () => clearInterval(id)
+  }, [challenge])
+
+  const send = async (address: string) => {
+    if (siteKey && !token) {
+      setError("Wait for the bot check to finish, then try again.")
+      return
+    }
+    setBusy(true)
+    setError(null)
+    const reply = await requestCode(address, token)
+    setBusy(false)
+    // The token is spent either way.
+    setToken(null)
+    setResetKey((key) => key + 1)
+    if (reply.error !== null) return setError(reply.error)
+    moved.current = true
+    setCode("")
+    setWait(RESEND_SECONDS)
+    setChallenge({
+      email: address,
+      id: reply.data.challengeId,
+      sentAt: Date.now()
+    })
+  }
+
+  const verify = async (digits: string) => {
+    if (!challenge || busy) return
+    setBusy(true)
+    setError(null)
+    // A success replaces this component with the next step.
+    const failure = await verifyCode(challenge.id, digits)
+    setBusy(false)
+    setError(failure)
+    if (failure !== null) codeRef.current?.select()
+  }
+
+  const bot = siteKey ? (
+    <Turnstile
+      siteKey={siteKey}
+      resetKey={resetKey}
+      onToken={setToken}
+      onError={() =>
+        setError("The bot check did not load. Reload the page to try again.")
+      }
+    />
+  ) : null
+
+  if (!challenge)
+    return (
+      <form
+        noValidate
+        className={cn(cardVariants(), "space-y-3 p-5")}
+        onSubmit={(event) => {
+          event.preventDefault()
+          const address = parseStudentEmail(email)
+          if (!address) {
+            setError("Use your NTU student address, ending in @e.ntu.edu.sg.")
+            emailRef.current?.focus()
+            return
+          }
+          void send(address)
+        }}>
+        <SectionHeading as="h3">Sign in with your NTU email</SectionHeading>
+        <p className="text-muted-foreground text-sm">
+          We email you a 6-digit code. There is no password.
+        </p>
+        <div className="space-y-2">
+          <Label htmlFor="swap-email">NTU email</Label>
+          <Input
+            ref={emailRef}
+            id="swap-email"
+            type="email"
+            autoComplete="email"
+            placeholder="name@e.ntu.edu.sg"
+            className="bg-background"
+            value={email}
+            aria-invalid={error !== null}
+            aria-describedby={error ? "swap-email-error" : undefined}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+        {bot}
+        <FieldError id="swap-email-error" error={error} />
+        <Button type="submit" disabled={busy}>
+          {busy ? "Sending" : "Email me a code"}
+        </Button>
+      </form>
+    )
+
+  return (
+    <form
+      className={cn(cardVariants(), "space-y-3 p-5")}
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (code.length === 6) void verify(code)
+        else setError("Enter all 6 digits.")
+      }}>
+      <SectionHeading as="h3">Enter your code</SectionHeading>
+      <p className="text-muted-foreground text-sm" aria-live="polite">
+        We sent a 6-digit code to {challenge.email}. It may land in Junk.
+      </p>
+      <div className="space-y-2">
+        <Label htmlFor="swap-code">Code</Label>
+        <Input
+          ref={codeRef}
+          id="swap-code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          className="bg-background max-w-40 tabular-nums"
+          value={code}
+          readOnly={busy}
+          aria-invalid={error !== null}
+          aria-describedby={error ? "swap-code-error" : undefined}
+          onChange={(e) => {
+            const digits = e.target.value.replace(/\D/g, "").slice(0, 6)
+            setCode(digits)
+            if (digits.length === 6 && digits !== code) void verify(digits)
+          }}
+        />
+      </div>
+      {wait === 0 && bot}
+      <FieldError id="swap-code-error" error={error} />
+      <div className="flex flex-wrap items-center gap-4">
+        <Button type="submit" disabled={busy}>
+          {busy ? "Checking" : "Sign in"}
+        </Button>
+        {wait > 0 ? (
+          <span className="text-muted-foreground text-sm tabular-nums">
+            Resend in {wait}s
+          </span>
+        ) : (
+          <button
+            type="button"
+            className={linkButton}
+            disabled={busy}
+            onClick={() => void send(challenge.email)}>
+            Resend code
+          </button>
+        )}
+        <button
+          type="button"
+          className={linkButton}
+          onClick={() => {
+            setError(null)
+            setChallenge(null)
+          }}>
+          Change email
+        </button>
+      </div>
+    </form>
+  )
+}
+
+export default SignIn

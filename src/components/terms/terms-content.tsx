@@ -11,7 +11,7 @@ const TermsContent = () => {
       <div>
         <Header
           title="Terms of Use"
-          subtitle="Last updated: 27 November 2026"
+          subtitle="Last updated: 22 December 2026"
         />
       </div>
 
@@ -32,6 +32,38 @@ const TermsContent = () => {
           files and MCP server, or bypass its rate limits. The MCP server is
           read-only and free to use from AI assistants, but it is provided as is
           and its answers may be late, incomplete or wrong.
+        </p>
+      </section>
+
+      <section
+        id="index-swap"
+        className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
+        <SectionHeading>Index swap</SectionHeading>
+
+        <p>
+          Index swap is for students with an @e.ntu.edu.sg address. Posting and
+          matching are only open around registration and add/drop. When you use
+          it:
+        </p>
+
+        <ul className="list-outside list-disc pl-10">
+          <li>Only offer indexes you hold.</li>
+          <li>Do not sell or pay for places.</li>
+          <li>Do not harass anyone.</li>
+          <li>
+            Use another student&apos;s contact details only to arrange that
+            swap.
+          </li>
+          <li>
+            Never share your STARS password, or ask for someone else&apos;s.
+          </li>
+        </ul>
+
+        <p>
+          We do not verify that anyone holds an index, and we are not a party to
+          any swap: you arrange it between yourselves and carry it out in STARS.
+          We do not guarantee a match or that a swap will succeed. We may block
+          or remove an account or request.
         </p>
       </section>
 
@@ -75,8 +107,9 @@ const TermsContent = () => {
         <SectionHeading>Your data and privacy</SectionHeading>
 
         <p>
-          Your timetable and settings are stored in your browser. How we handle
-          analytics, cookies and your choices is described in the{" "}
+          Your timetable and settings are stored in your browser, and an Index
+          swap account is stored on our servers. How we handle analytics,
+          cookies and your choices is described in the{" "}
           <TextLink href="/privacy">Privacy Policy</TextLink>.
         </p>
       </section>

@@ -2,6 +2,7 @@
 import * as auth from "@/lib/server/admin/auth"
 import { getScrapeStatus } from "@/lib/server/admin/scrapes"
 import { getCommandCenterStats } from "@/lib/server/admin/stats"
+import { SWAP_EMAIL_DAILY_CAP } from "@/lib/server/swap/cap"
 import { cn } from "@/lib/utils"
 import * as schedule from "@/lib/vacancy/schedule"
 import Header from "@/components/header"
@@ -94,7 +95,8 @@ const build = stats?.build ?? null
 const dataVersion = stats?.dataVersion ?? null
 const switches = stats?.switches ?? {
   mcpDisabled: false,
-  vacancySweepDisabled: false
+  vacancySweepDisabled: false,
+  indexSwapDisabled: false
 }
 const d1 = stats && !("error" in stats.d1) ? stats.d1 : null
 const d1Error = stats && "error" in stats.d1 ? stats.d1.error : null
@@ -235,8 +237,31 @@ const onOff = (off: boolean) => ({
 })
 const switchRows = [
   { label: "MCP server", ...onOff(switches.mcpDisabled) },
-  { label: "Vacancy sweep", ...onOff(switches.vacancySweepDisabled) }
+  { label: "Vacancy sweep", ...onOff(switches.vacancySweepDisabled) },
+  { label: "Index swap", ...onOff(switches.indexSwapDisabled) }
 ]
+const swaps = stats?.swaps ?? null
+const swapData = swaps && !("error" in swaps) ? swaps : null
+const swapError = swaps && "error" in swaps ? swaps.error : null
+const byStatus = (rows: { status: string; n: number }[]) =>
+  rows.map((row) => `${num(row.n)} ${row.status}`).join(", ") || "None"
+const swapRows = swapData
+  ? [
+      { label: "Phase", value: swapData.phase },
+      { label: "Live requests", value: byStatus(swapData.requests) },
+      { label: "Matches", value: byStatus(swapData.matches) },
+      { label: "Swaps completed", value: num(swapData.completed) },
+      {
+        label: "Reports",
+        value: `${num(swapData.reports)} on ${num(swapData.reported)} students, ${num(swapData.blocked)} blocked`
+      },
+      {
+        label: "Emails today",
+        value: `${num(swapData.emailsToday)} of ${num(SWAP_EMAIL_DAILY_CAP)}`
+      },
+      { label: "Unsent items", value: num(swapData.unsent) }
+    ]
+  : [{ label: "Database", value: "Not set up" }]
 const tableSizeRows = tables.map((table) => ({
   label: table.name,
   value: num(table.rows)
@@ -421,11 +446,19 @@ const recentEmpty = `No runs yet. The first scheduled run is at ${formatSg(nextR
               <section class="min-w-0 space-y-6">
                 <Section
                   title="Kill switches"
-                  tip="Worker secrets that turn a feature off without a deploy. MCP_DISABLED makes /mcp answer 503; VACANCY_SWEEP_DISABLED stops the vacancy sweep."
+                  tip="Worker secrets that turn a feature off without a deploy. MCP_DISABLED makes /mcp answer 503; VACANCY_SWEEP_DISABLED stops the vacancy sweep; INDEX_SWAP_DISABLED stops the swap job and swap changes."
                   rows={switchRows}
                 />
               </section>
             </div>
+            <section class="min-w-0 space-y-6 lg:col-span-2">
+              <Section
+                title="Index swap"
+                tip="Counts from the swap database (docs/index-swap.md). No names or addresses."
+                error={swapError}
+                rows={swapRows}
+              />
+            </section>
             <section class="min-w-0 space-y-6 lg:col-span-2">
               <Section
                 title="Semesters in D1"

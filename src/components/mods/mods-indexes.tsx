@@ -5,6 +5,7 @@ import { CalendarDays, Table2 } from "lucide-react"
 
 import { useVacancyHistory } from "@/hooks/use-vacancy-history"
 import { fetchVacancies, useCourseVacancies } from "@/hooks/use-vacancies"
+import { INDEX_SWAP_LIVE } from "@/lib/swap/config"
 import { cn } from "@/lib/utils"
 
 import { cardVariants } from "@/components/ui/card"
@@ -26,6 +27,9 @@ import ModsIndexesTable from "./mods-vacancies"
 const STORAGE_KEY = "mods-index-view"
 
 type IndexView = "table" | "timetable"
+
+/** The swap column shows in development before launch. */
+const SWAPS_ENABLED = INDEX_SWAP_LIVE || import.meta.env.DEV
 
 interface Props {
   moduleKey: string
@@ -155,6 +159,11 @@ const ModsIndexes = ({
             fillTimes={fillTimes}
             showVacancies={showVacancies}
             vacanciesLoading={vacanciesLoading}
+            swaps={
+              SWAPS_ENABLED && showVacancies
+                ? { code: moduleKey, semester }
+                : undefined
+            }
           />
         ) : (
           <div className={cn(cardVariants(), "p-5 text-center text-sm")}>

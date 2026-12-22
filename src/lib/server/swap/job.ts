@@ -1,0 +1,748 @@
+import type { AnalyticsEvent } from "@/lib/analytics-events"
+import { createPostHogClient } from "@/lib/posthog-server"
+import { CONSENT_VERSION, MATCH_TTL_MS } from "@/lib/swap/config"
+import { isSwapOpen } from "@/lib/swap/phase"
+
+import {
+  addEmails,
+  emailCountKey,
+  emailsToday,
+  SWAP_EMAIL_DAILY_CAP
+} from "./cap"
+import { getSender, renderDigest, type DigestItem } from "./email"
+import type { SendEmail } from "./email"
+import {
+  DIGEST_DELAY_MS,
+  MY_ACCEPT,
+  queueMatch,
+  touchStats,
+  URGENT_KINDS,
+  type OutboxKind
+} from "./outbox"
+import { deleteStudents } from "./release"
+import { currentSwap, isMissingTable, type CurrentSwap } from "./semester"
+
+/**
+ * The index swap job, run once a minute by the cron trigger in src/worker.ts:
+ * expire, match, vacancy alerts, send email, purge. docs/index-swap.md
+ */
+
+const LEASE_MS = 120_000
+/** Pairs claimed per batch: one set of statements, whatever the size. */
+const CLAIM_CHUNK = 500
+const ALERT_GAP_MS = 2 * 3_600_000
+const VACANCY_STALE_MS = 2 * 3_600_000
+const EMAIL_GAP_MS = 15 * 60_000
+const RETRY_MS = 5 * 60_000
+const MAX_ATTEMPTS = 3
+const STUDENTS_PER_RUN = 200
+const SEND_CONCURRENCY = 5
+/** Share of the daily cap each sort of email may fill. */
+const VACANCY_SHARE = 0.6
+const DIGEST_SHARE = 0.8
+const PURGE_EVERY_MS = 3_600_000
+const DAY_MS = 86_400_000
+
+export interface JobDeps {
+  /** SWAPS_DB. */
+  db: D1Database
+  /** DB: course data and vacancy readings. */
+  data: D1Database
+  /** Null when email is not hooked up: items wait in the outbox. */
+  send: SendEmail | null
+}
+
+export interface JobCounts {
+  matched: number
+  /** Matches where both sides had auto accept on, so contacts went out. */
+  auto_released: number
+  expired: number
+  vacancy_alerts: number
+  emails_sent: number
+  emails_failed: number
+}
+
+export interface JobResult extends JobCounts {
+  /** `unavailable`: the tables are not there yet. */
+  status: "done" | "busy" | "unavailable"
+  errors: string[]
+}
+
+export async function runSwapJob(
+  deps: JobDeps,
+  now: number
+): Promise<JobResult> {
+  const { db } = deps
+  const result: JobResult = {
+    status: "done",
+    matched: 0,
+    auto_released: 0,
+    expired: 0,
+    vacancy_alerts: 0,
+    emails_sent: 0,
+    emails_failed: 0,
+    errors: []
+  }
+
+  // The expiry doubles as this run's token, as in lib/server/vacancy/sweep.ts.
+  const token = String(now + LEASE_MS)
+  try {
+    const lease = await db
+      .prepare(
+        `INSERT INTO swap_state (key, value) VALUES ('lease', ?1)
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value
+         WHERE CAST(swap_state.value AS INTEGER) < ?2`
+      )
+      .bind(token, now)
+      .run()
+    if (!lease.meta.changes) return { ...result, status: "busy" }
+  } catch (error) {
+    if (isMissingTable(error)) return { ...result, status: "unavailable" }
+    throw error
+  }
+
+  const step = async (name: string, run: () => Promise<void>) => {
+    try {
+      await run()
+    } catch (error) {
+      result.errors.push(`${name}: ${String(error)}`)
+    }
+  }
+  try {
+    let swap: CurrentSwap | undefined
+    await step("semester", async () => {
+      swap = await currentSwap(deps.data, now)
+    })
+    await step("expire", () => expire(db, now, result))
+    await step("match", async () => {
+      if (swap?.phase === "matching") await match(db, swap, now, result)
+    })
+    await step("vacancy", async () => {
+      if (swap?.sem && isSwapOpen(swap.phase))
+        await vacancyAlerts(deps, swap.sem, now, result)
+    })
+    await step("send", () => sendOutbox(deps, now, result))
+    await step("purge", () => purge(db, now))
+  } finally {
+    await db
+      .prepare("DELETE FROM swap_state WHERE key = 'lease' AND value = ?1")
+      .bind(token)
+      .run()
+  }
+  return result
+}
+
+async function expire(db: D1Database, now: number, result: JobResult) {
+  const due = "status IN ('proposed','accepted') AND expires_at <= "
+  const sides = (where: (side: "a" | "b") => string) =>
+    `SELECT a_request FROM matches WHERE ${where("a")}
+     UNION SELECT b_request FROM matches WHERE ${where("b")}`
+  const later = now + DIGEST_DELAY_MS
+  const results = await db.batch([
+    queueMatch(
+      db,
+      "match_expired",
+      later,
+      `m.${due}?3 AND (m.status = 'accepted' OR ${MY_ACCEPT} IS NOT NULL)`,
+      now
+    ),
+    queueMatch(
+      db,
+      "request_paused",
+      later,
+      `m.${due}?3 AND m.status = 'proposed' AND ${MY_ACCEPT} IS NULL`,
+      now
+    ),
+    touchStats(
+      db,
+      sides(() => `${due}?2`),
+      now,
+      now
+    ),
+    // Whoever did not answer waits until they reopen it; the rest go back.
+    db
+      .prepare(
+        `UPDATE requests SET status = 'stale', updated_at = ?1
+         WHERE status = 'matched' AND id IN (${sides(
+           (side) =>
+             `status = 'proposed' AND expires_at <= ?1 AND ${side}_accept_at IS NULL`
+         )})`
+      )
+      .bind(now),
+    db
+      .prepare(
+        `UPDATE requests SET status = 'open', updated_at = ?1
+         WHERE status = 'matched' AND id IN (${sides(() => `${due}?1`)})`
+      )
+      .bind(now),
+    db
+      .prepare(
+        `UPDATE matches SET status = 'expired', closed_at = ?1 WHERE ${due}?1`
+      )
+      .bind(now)
+  ])
+  result.expired = results.at(-1)?.meta?.changes ?? 0
+}
+
+export interface Candidate {
+  id: string
+  student: string
+  /** "SC2001 10001". */
+  have: string
+  /** Favourite first. */
+  wants: string[]
+  createdAt: number
+}
+
+export const pairKey = (a: string, b: string) =>
+  a < b ? `${a}|${b}` : `${b}|${a}`
+
+/**
+ * Greedy over every mutual pair, best first: lowest rank sum, then the older
+ * request, then ids. Each request is used once and a pair in `seen` never
+ * again. Walked from the requests rather than built as a list of pairs: two
+ * popular indexes make a pair of every holder with every wanter, a million of
+ * them for 2,000 requests.
+ */
+export function pickMatches(
+  requests: Candidate[],
+  seen: ReadonlySet<string> = new Set()
+): [a: string, b: string][] {
+  const order = [...requests].sort(
+    (x, y) => x.createdAt - y.createdAt || (x.id < y.id ? -1 : 1)
+  )
+  // "<have>|<want>|<rank>" -> requests holding `have`, oldest first.
+  const buckets = new Map<string, { list: Candidate[]; head: number }>()
+  let ranks = 0
+  for (const request of order) {
+    ranks = Math.max(ranks, request.wants.length)
+    request.wants.forEach((want, i) => {
+      const key = `${request.have}|${want}|${i}`
+      const bucket = buckets.get(key) ?? { list: [], head: 0 }
+      bucket.list.push(request)
+      buckets.set(key, bucket)
+    })
+  }
+
+  const used = new Set<string>()
+  const picked: [string, string][] = []
+  const partner = (key: string, mine: Candidate) => {
+    const bucket = buckets.get(key)
+    if (!bucket) return undefined
+    const { list } = bucket
+    while (bucket.head < list.length && used.has(list[bucket.head].id))
+      bucket.head++
+    for (let i = bucket.head; i < list.length; i++) {
+      const other = list[i]
+      if (
+        !used.has(other.id) &&
+        other.student !== mine.student &&
+        !seen.has(pairKey(mine.id, other.id))
+      )
+        return other
+    }
+  }
+  // Ranks are 0-based here; `sum` is the two sides' ranks added together.
+  for (let sum = 0; sum <= 2 * (ranks - 1); sum++) {
+    for (const mine of order) {
+      if (used.has(mine.id)) continue
+      let best: Candidate | undefined
+      for (let i = 0; i < mine.wants.length && i <= sum; i++) {
+        const found = partner(`${mine.wants[i]}|${mine.have}|${sum - i}`, mine)
+        if (
+          found &&
+          (!best ||
+            found.createdAt < best.createdAt ||
+            (found.createdAt === best.createdAt && found.id < best.id))
+        )
+          best = found
+      }
+      if (!best) continue
+      used.add(mine.id).add(best.id)
+      picked.push(mine.id < best.id ? [mine.id, best.id] : [best.id, mine.id])
+    }
+  }
+  return picked
+}
+
+// Open requests of students who can be matched, one row per want.
+const CANDIDATES_SQL = `
+  SELECT r.id, r.student_id AS student, r.have_code || ' ' || r.have_index AS have,
+    r.created_at AS createdAt, w.code || ' ' || w.index_key AS want
+  FROM requests r
+  JOIN students s ON s.id = r.student_id
+    AND s.blocked_at IS NULL AND s.consent_version = ?2
+  JOIN request_wants w ON w.request_id = r.id
+  WHERE r.sem = ?1 AND r.status = 'open'
+  ORDER BY r.id, w.rank`
+
+// Pairs already proposed whose requests are both open again.
+const SEEN_SQL = `
+  SELECT m.a_request AS a, m.b_request AS b FROM matches m
+  JOIN requests x ON x.id = m.a_request AND x.status = 'open'
+  JOIN requests y ON y.id = m.b_request AND y.status = 'open'
+  WHERE m.sem = ?1`
+
+/**
+ * Claims pairs `[matchId, a, b]`. The insert only takes a pair whose requests
+ * are both still open, and everything after it follows from the match rows.
+ */
+export async function claimMatches(
+  db: D1Database,
+  sem: string,
+  claims: [id: string, a: string, b: string][],
+  closesAt: number,
+  now: number
+) {
+  const json = JSON.stringify(claims)
+  const ids = (n: number) =>
+    `(SELECT json_extract(value, '$[0]') FROM json_each(?${n}))`
+  const requestsOf = (n: number) =>
+    `SELECT a_request FROM matches WHERE id IN ${ids(n)}
+     UNION SELECT b_request FROM matches WHERE id IN ${ids(n)}`
+  const results = await db.batch([
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO matches (id, sem, a_request, b_request,
+           a_accept_at, b_accept_at, status, created_at, expires_at)
+         SELECT json_extract(j.value, '$[0]'), ?2, ra.id, rb.id,
+           CASE WHEN sa.auto_accept THEN ?3 END,
+           CASE WHEN sb.auto_accept THEN ?3 END,
+           CASE WHEN sa.auto_accept AND sb.auto_accept THEN 'accepted' ELSE 'proposed' END,
+           ?3,
+           CASE WHEN sa.auto_accept AND sb.auto_accept THEN ?3 + ?4
+             ELSE min(?3 + ?4, ?5) END
+         FROM json_each(?1) j
+         JOIN requests ra ON ra.id = json_extract(j.value, '$[1]') AND ra.status = 'open'
+         JOIN requests rb ON rb.id = json_extract(j.value, '$[2]') AND rb.status = 'open'
+         JOIN students sa ON sa.id = ra.student_id
+         JOIN students sb ON sb.id = rb.student_id`
+      )
+      .bind(json, sem, now, MATCH_TTL_MS, closesAt),
+    db
+      .prepare(
+        `UPDATE requests SET status = 'matched', updated_at = ?2
+         WHERE status = 'open' AND id IN (${requestsOf(1)})`
+      )
+      .bind(json, now),
+    queueMatch(
+      db,
+      "match_proposed",
+      now,
+      `m.id IN ${ids(3)} AND m.status = 'proposed' AND ${MY_ACCEPT} IS NULL`,
+      json
+    ),
+    queueMatch(
+      db,
+      "match_accepted",
+      now,
+      `m.id IN ${ids(3)} AND m.status = 'accepted'`,
+      json
+    ),
+    touchStats(db, requestsOf(2), now, json),
+    db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM matches WHERE id IN ${ids(1)} AND status = 'accepted'`
+      )
+      .bind(json)
+  ])
+  return {
+    matched: results[0].meta?.changes ?? 0,
+    autoReleased: (results[5].results as { n: number }[])[0]?.n ?? 0
+  }
+}
+
+async function match(
+  db: D1Database,
+  { sem, window }: CurrentSwap,
+  now: number,
+  result: JobResult
+) {
+  if (!sem || !window) return
+  const [candidates, previous] = await db.batch([
+    db.prepare(CANDIDATES_SQL).bind(sem, CONSENT_VERSION),
+    db.prepare(SEEN_SQL).bind(sem)
+  ])
+  const requests = new Map<string, Candidate>()
+  for (const row of (candidates.results ?? []) as (Omit<Candidate, "wants"> & {
+    want: string
+  })[]) {
+    const { want, ...rest } = row
+    const request = requests.get(row.id) ?? { ...rest, wants: [] }
+    request.wants.push(want)
+    requests.set(row.id, request)
+  }
+  const seen = new Set(
+    ((previous.results ?? []) as { a: string; b: string }[]).map(({ a, b }) =>
+      pairKey(a, b)
+    )
+  )
+  const claims = pickMatches([...requests.values()], seen).map(
+    ([a, b]): [string, string, string] => [crypto.randomUUID(), a, b]
+  )
+  for (let i = 0; i < claims.length; i += CLAIM_CHUNK) {
+    const chunk = claims.slice(i, i + CLAIM_CHUNK)
+    const done = await claimMatches(db, sem, chunk, window.closesAt, now)
+    result.matched += done.matched
+    result.auto_released += done.autoReleased
+  }
+}
+
+interface Watch {
+  student_id: string
+  code: string
+  index_key: string
+  last_vacancies: number | null
+  notified_at: number | null
+}
+
+async function vacancyAlerts(
+  { db, data }: JobDeps,
+  sem: string,
+  now: number,
+  result: JobResult
+) {
+  const { results: watched = [] } = await db
+    .prepare("SELECT DISTINCT code FROM watches WHERE sem = ?1")
+    .bind(sem)
+    .all<{ code: string }>()
+  if (!watched.length) return
+  const codes = JSON.stringify(watched.map((row) => row.code))
+  const cursor = await db
+    .prepare("SELECT value FROM swap_state WHERE key = 'vacancy_cursor'")
+    .first<{ value: string }>()
+  const { results: rows = [] } = await data
+    .prepare(
+      `SELECT code, at, data FROM vacancy_latest WHERE sem = ?1 AND at > ?2
+       AND code IN (SELECT value FROM json_each(?3))`
+    )
+    .bind(sem, Number(cursor?.value ?? 0), codes)
+    .all<{ code: string; at: number; data: string }>()
+  if (!rows.length) return
+
+  const readings = new Map<
+    string,
+    { at: number; indexes: Record<string, [number, number]> }
+  >()
+  for (const row of rows) {
+    try {
+      readings.set(row.code, { at: row.at, indexes: JSON.parse(row.data) })
+    } catch {
+      console.error(`[swaps] unreadable vacancy row for ${row.code}`)
+    }
+  }
+  const { results: watches = [] } = await db
+    .prepare(
+      `SELECT student_id, code, index_key, last_vacancies, notified_at
+       FROM watches WHERE sem = ?1 AND code IN (SELECT value FROM json_each(?2))`
+    )
+    .bind(sem, JSON.stringify([...readings.keys()]))
+    .all<Watch>()
+
+  const seen: [string, string, string, number, number | null][] = []
+  const alerts: [string, string, string, number, number][] = []
+  for (const watch of watches) {
+    const reading = readings.get(watch.code)
+    const vacancies = reading?.indexes[watch.index_key]?.[0]
+    if (!reading || vacancies === undefined) continue
+    const alert =
+      watch.last_vacancies === 0 &&
+      vacancies > 0 &&
+      now - (watch.notified_at ?? 0) >= ALERT_GAP_MS
+    const key = [watch.student_id, watch.code, watch.index_key] as const
+    if (alert) alerts.push([...key, vacancies, reading.at])
+    if (alert || vacancies !== watch.last_vacancies)
+      seen.push([...key, vacancies, alert ? now : null])
+  }
+
+  const field = (i: number) => `json_extract(j.value, '$[${i}]')`
+  const writes = [
+    db
+      .prepare(
+        `UPDATE watches SET last_vacancies = ${field(3)},
+           notified_at = coalesce(${field(4)}, notified_at)
+         FROM json_each(?1) AS j
+         WHERE watches.student_id = ${field(0)} AND watches.sem = ?2
+           AND watches.code = ${field(1)} AND watches.index_key = ${field(2)}`
+      )
+      .bind(JSON.stringify(seen), sem),
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO outbox (student_id, kind, dedupe_key, payload, send_after)
+         SELECT ${field(0)}, 'vacancy_open',
+           'vacancy:' || ${field(0)} || ':' || ${field(1)} || ':' || ${field(2)} || ':' || ${field(4)},
+           json_object('code', ${field(1)}, 'index', ${field(2)},
+             'vacancies', ${field(3)}, 'queuedAt', ?2), ?2
+         FROM json_each(?1) AS j
+         JOIN students s ON s.id = ${field(0)} AND s.blocked_at IS NULL`
+      )
+      .bind(JSON.stringify(alerts), now),
+    db
+      .prepare(
+        `INSERT INTO swap_state (key, value) VALUES ('vacancy_cursor', ?1)
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value`
+      )
+      .bind(String(Math.max(...rows.map((row) => row.at))))
+  ]
+  const results = await db.batch(writes)
+  result.vacancy_alerts = results[1].meta?.changes ?? 0
+}
+
+interface Pending {
+  id: number
+  student_id: string
+  kind: OutboxKind
+  payload: string
+  to: string
+  match_status: string | null
+  my_accept: number | null
+  contact_email: string | null
+  contact_name: string | null
+  watched: number
+}
+
+const URGENT = `(${URGENT_KINDS.map((kind) => `'${kind}'`).join(",")})`
+
+const PENDING_SQL = `
+  SELECT o.id, o.student_id, o.kind, o.payload, s.email AS "to",
+    m.status AS match_status,
+    CASE WHEN mine.id = m.a_request THEN m.a_accept_at ELSE m.b_accept_at END AS my_accept,
+    them.email AS contact_email, them.name AS contact_name,
+    EXISTS (SELECT 1 FROM watches w WHERE w.student_id = o.student_id
+      AND w.code = json_extract(o.payload, '$.code')
+      AND w.index_key = json_extract(o.payload, '$.index')) AS watched
+  FROM outbox o
+  JOIN students s ON s.id = o.student_id
+  LEFT JOIN matches m ON m.id = json_extract(o.payload, '$.matchId')
+  LEFT JOIN requests mine ON mine.id IN (m.a_request, m.b_request)
+    AND mine.student_id = o.student_id
+  LEFT JOIN requests theirs ON theirs.id =
+    CASE WHEN mine.id = m.a_request THEN m.b_request ELSE m.a_request END
+  LEFT JOIN students them ON them.id = theirs.student_id
+  WHERE o.sent_at IS NULL AND o.attempts < ${MAX_ATTEMPTS}
+    AND o.student_id IN (SELECT json_extract(value, '$[0]') FROM json_each(?1))
+    AND (o.send_after <= ?2 OR o.student_id IN
+      (SELECT json_extract(value, '$[0]') FROM json_each(?1)
+       WHERE json_extract(value, '$[1]')))
+  ORDER BY o.id`
+
+/** The email item, or null when it is no longer true. */
+function digestItem(row: Pending): DigestItem | null {
+  const payload = JSON.parse(row.payload)
+  switch (row.kind) {
+    case "vacancy_open":
+      return row.watched ? { kind: row.kind, ...payload } : null
+    case "match_proposed":
+      return row.match_status === "proposed" && row.my_accept === null
+        ? { kind: row.kind, give: payload.give, get: payload.get }
+        : null
+    case "match_accepted":
+      return row.match_status === "accepted" && row.contact_email
+        ? {
+            kind: row.kind,
+            give: payload.give,
+            get: payload.get,
+            contact: { email: row.contact_email, name: row.contact_name }
+          }
+        : null
+    default:
+      return { kind: row.kind, give: payload.give, get: payload.get }
+  }
+}
+
+/** Once a day, not once a minute. */
+async function logCap(db: D1Database, now: number) {
+  const { meta } = await db
+    .prepare("INSERT OR IGNORE INTO swap_state (key, value) VALUES (?1, '1')")
+    .bind(`${emailCountKey(now)}:capped`)
+    .run()
+  if (meta.changes)
+    console.warn("[swaps] daily email cap reached, holding email")
+}
+
+async function sendOutbox(
+  { db, send }: JobDeps,
+  now: number,
+  result: JobResult
+) {
+  await db
+    .prepare(
+      `DELETE FROM outbox WHERE sent_at IS NULL AND kind = 'vacancy_open'
+       AND json_extract(payload, '$.queuedAt') < ?1`
+    )
+    .bind(now - VACANCY_STALE_MS)
+    .run()
+  if (!send) return
+
+  const { results: students = [] } = await db
+    .prepare(
+      `SELECT o.student_id AS id, max(o.kind IN ${URGENT}) AS urgent
+       FROM outbox o JOIN students s ON s.id = o.student_id
+       WHERE o.sent_at IS NULL AND o.attempts < ${MAX_ATTEMPTS} AND o.send_after <= ?1
+         AND (o.kind IN ${URGENT} OR s.last_emailed_at IS NULL OR s.last_emailed_at <= ?2)
+       GROUP BY o.student_id ORDER BY urgent DESC, min(o.send_after)
+       LIMIT ${STUDENTS_PER_RUN}`
+    )
+    .bind(now, now - EMAIL_GAP_MS)
+    .all<{ id: string; urgent: number }>()
+  if (!students.length) return
+
+  const { results: rows = [] } = await db
+    .prepare(PENDING_SQL)
+    .bind(JSON.stringify(students.map((s) => [s.id, s.urgent])), now)
+    .all<Pending>()
+
+  const stale: number[] = []
+  const emails = new Map<
+    string,
+    { to: string; ids: number[]; items: DigestItem[] }
+  >()
+  for (const row of rows) {
+    const item = digestItem(row)
+    if (!item) {
+      stale.push(row.id)
+      continue
+    }
+    const email = emails.get(row.student_id) ?? {
+      to: row.to,
+      ids: [],
+      items: []
+    }
+    email.ids.push(row.id)
+    email.items.push(item)
+    emails.set(row.student_id, email)
+  }
+
+  // Keep room in the day's cap for what matters most.
+  let used = await emailsToday(db, now)
+  const due: [string, { to: string; ids: number[]; items: DigestItem[] }][] = []
+  let capped = false
+  for (const { id, urgent } of students) {
+    const email = emails.get(id)
+    if (!email) continue
+    const share = urgent
+      ? 1
+      : email.items.every((item) => item.kind === "vacancy_open")
+        ? VACANCY_SHARE
+        : DIGEST_SHARE
+    if (used >= SWAP_EMAIL_DAILY_CAP * share) {
+      capped = true
+      continue
+    }
+    used++
+    due.push([id, email])
+  }
+  if (capped) await logCap(db, now)
+
+  const ids = due.flatMap(([, email]) => email.ids)
+  if (stale.length)
+    await db
+      .prepare(
+        "DELETE FROM outbox WHERE id IN (SELECT value FROM json_each(?1))"
+      )
+      .bind(JSON.stringify(stale))
+      .run()
+  if (!due.length) return
+  // Claimed before sending: a crash mid-run retries later, not at once.
+  await db
+    .prepare(
+      `UPDATE outbox SET attempts = attempts + 1, send_after = ?1
+       WHERE id IN (SELECT value FROM json_each(?2))`
+    )
+    .bind(now + RETRY_MS, JSON.stringify(ids))
+    .run()
+  await addEmails(db, now, due.length)
+
+  const queue = [...due]
+  const worker = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const [studentId, email] = next
+      try {
+        await send({ to: email.to, ...renderDigest(email.items) })
+      } catch (error) {
+        result.emails_failed++
+        // The code only: a provider's message can quote the address.
+        const { code, name } = error as { code?: string; name?: string }
+        result.errors.push(`send: ${code ?? name ?? "unknown"}`)
+        continue
+      }
+      result.emails_sent++
+      await db.batch([
+        db
+          .prepare(
+            "UPDATE outbox SET sent_at = ?1 WHERE id IN (SELECT value FROM json_each(?2))"
+          )
+          .bind(now, JSON.stringify(email.ids)),
+        db
+          .prepare("UPDATE students SET last_emailed_at = ?1 WHERE id = ?2")
+          .bind(now, studentId)
+      ])
+    }
+  }
+  await Promise.all(Array.from({ length: SEND_CONCURRENCY }, worker))
+}
+
+async function purge(db: D1Database, now: number) {
+  const turn = await db
+    .prepare(
+      `INSERT INTO swap_state (key, value) VALUES ('purged_at', ?1)
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value
+       WHERE CAST(swap_state.value AS INTEGER) <= ?2`
+    )
+    .bind(now, now - PURGE_EVERY_MS)
+    .run()
+  if (!turn.meta.changes) return
+
+  const { results = [] } = await db
+    .prepare(
+      `SELECT id FROM students
+       WHERE expires_at < ?1 OR (consent_version IS NULL AND blocked_at IS NULL AND created_at < ?2)
+       LIMIT 500`
+    )
+    .bind(now, now - DAY_MS)
+    .all<{ id: string }>()
+  if (results.length)
+    await deleteStudents(
+      db,
+      results.map((row) => row.id),
+      now
+    )
+
+  const old = now - 7 * DAY_MS
+  await db.batch([
+    db
+      .prepare("DELETE FROM login_codes WHERE expires_at < ?1")
+      .bind(now - 3_600_000),
+    db.prepare("DELETE FROM sessions WHERE expires_at < ?1").bind(now),
+    db
+      .prepare(
+        `DELETE FROM outbox WHERE sent_at < ?1
+         OR (sent_at IS NULL AND attempts >= ${MAX_ATTEMPTS} AND send_after < ?1)`
+      )
+      .bind(old),
+    db
+      .prepare("DELETE FROM swap_state WHERE key LIKE 'emails:%' AND key < ?1")
+      .bind(emailCountKey(now - DAY_MS))
+  ])
+}
+
+/** The cron entry: quiet unless something happened or went wrong. */
+export async function scheduledSwapJob(env: WorkerEnv, now: number) {
+  if (env.INDEX_SWAP_DISABLED || !env.SWAPS_DB || !env.DB) return
+  const { status, errors, ...counts } = await runSwapJob(
+    { db: env.SWAPS_DB, data: env.DB, send: getSender(env) },
+    now
+  )
+  for (const error of errors)
+    console.error(JSON.stringify({ swapJob: "error", error }))
+  if (!Object.values(counts).some(Boolean)) return
+  console.log(JSON.stringify({ swapJob: { status, ...counts } }))
+  if (!env.PUBLIC_POSTHOG_TOKEN) return
+  const client = createPostHogClient(env.PUBLIC_POSTHOG_TOKEN)
+  client.capture({
+    event: "index_swap_job_ran" satisfies AnalyticsEvent,
+    distinctId: "server",
+    properties: { ...counts, $process_person_profile: false }
+  })
+  await client.shutdown()
+}

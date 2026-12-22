@@ -99,6 +99,10 @@ npx wrangler d1 migrations apply DB --remote
 
 Until then each run logs an error and `/api/vacancies` returns an empty feed, so the order is not critical. Preview deployments do not run cron triggers. Kill switch: the `VACANCY_SWEEP_DISABLED` secret, set and removed like `MCP_DISABLED` below.
 
+## Index swap
+
+A second cron (`* 0,14-23 * * *`) makes the swap job run every minute of the day. It needs its own database, secrets and email sending; until then it does nothing. Steps and the `INDEX_SWAP_DISABLED` kill switch: [index-swap.md](index-swap.md#going-live).
+
 ## MCP server
 
 `/mcp` is public and needs no secret to run. It adds one rate limit binding, `MCP_LIMITER` (3000 a minute per IP, a flood ceiling rather than a per-user limit), declared in `wrangler.jsonc`. Previews do not inherit it, so previews are not limited. Design and limits: [mcp.md](mcp.md).

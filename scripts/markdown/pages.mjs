@@ -142,6 +142,13 @@ function campusMap(context) {
   )
 }
 
+function indexSwap(context) {
+  discardIslands(context, ["swap-page"])
+  context.append.push(
+    `## Browse and post swaps\n\n[Open index swap](${context.url.href}) in your browser.`
+  )
+}
+
 function sharedTimetable({ url }) {
   return `# Shared NTU timetable
 
@@ -278,6 +285,7 @@ const pages = new Map([
   ["/exams", exams],
   ["/faq", prose],
   ["/feedback", feedback],
+  ["/index-swap", indexSwap],
   ["/links", studentLinks],
   ["/maps", campusMap],
   ["/mods", modules],

@@ -10,7 +10,7 @@ const PrivacyContent = () => {
       <div>
         <Header
           title="Privacy Policy"
-          subtitle="Last updated: 18 December 2026"
+          subtitle="Last updated: 22 December 2026"
         />
       </div>
 
@@ -24,8 +24,9 @@ const PrivacyContent = () => {
           ntumods.com
         </TextLink>{" "}
         (the &quot;Service&quot;). NTUMods is a free, open-source timetable
-        planning tool for NTU students. We do not sell your data, and we do not
-        require an account to use the Service.
+        planning tool for NTU students. We do not sell your data. You do not
+        need an account to use the Service, except to post or watch swaps in{" "}
+        <TextLink href="#index-swap">Index swap</TextLink>.
       </p>
 
       <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
@@ -39,8 +40,10 @@ const PrivacyContent = () => {
           Your timetable selections, academic year/semester preferences, and
           display settings are saved in your browser&apos;s{" "}
           <strong>localStorage</strong>. This data is not transmitted to our
-          servers unless you choose to attach it when submitting feedback. You
-          can clear it at any time by clearing your browser&apos;s site data.
+          servers unless you choose to attach it when submitting feedback or
+          post an index in Index swap. If you sign in to Index swap, we also
+          keep a marker there so module pages know you have signed in. You can
+          clear it at any time by clearing your browser&apos;s site data.
         </p>
 
         <SectionHeading as="h3" id="analytics" className="mt-4">
@@ -228,6 +231,64 @@ const PrivacyContent = () => {
           PostHog ID.
         </p>
 
+        <SectionHeading as="h3" id="index-swap" className="mt-4">
+          Index swap
+        </SectionHeading>
+
+        <p>
+          Index swap matches NTU students who want to exchange class indexes.
+          Browsing needs no account. If you sign in with your NTU email, we
+          store:
+        </p>
+
+        <ul className="list-outside list-disc pl-10">
+          <li>
+            Your NTU email address and, if you give one, the name shown to a
+            match
+          </li>
+          <li>
+            Your swap requests, matches, watched indexes, settings and any
+            report you make or that is made about you
+          </li>
+          <li>The time you consented and which version of the wording</li>
+          <li>
+            What we need to run sign-in and email: hashed sign-in codes and
+            session tokens, emails waiting to be sent, when we last emailed you,
+            and whether the account is blocked
+          </li>
+        </ul>
+
+        <p>
+          We use this only to sign you in, match requests, email you about
+          matches and vacancy alerts, and prevent abuse. The public board shows
+          indexes with counts and times, grouped so that no row is tied to a
+          person. When you and another student both accept a match, each of you
+          sees the other&apos;s email address and name. With &quot;Accept
+          matches for me&quot; on, your side is accepted as soon as you are
+          matched, so the other student sees your details once they accept. We
+          cannot take back details another student has already seen.
+        </p>
+
+        <p>
+          Cloudflare stores this data and sends the emails, and Cloudflare
+          Turnstile checks for bots when you sign in. Your account and requests
+          are deleted 30 days after add/drop ends, and sign-in codes within
+          about a day. Anonymous counts per index, and which two indexes were
+          swapped and when, are kept with nothing that identifies you. You can
+          delete everything about your account at any time from the Index swap
+          page, which also withdraws your consent. If your account was blocked
+          after reports, we keep only your email address and the block until
+          that 30-day date.
+        </p>
+
+        <p>
+          If you accept analytics, PostHog receives usage events for Index swap,
+          such as posting a request or answering a match, with details like the
+          module code and settings but never your email address or name. Our
+          server also sends PostHog counts of what the matching job did, with
+          nothing that identifies a student.
+        </p>
+
         <SectionHeading as="h3" className="mt-4">
           Public API and open data
         </SectionHeading>
@@ -316,6 +377,10 @@ const PrivacyContent = () => {
             prioritise improvements.
           </li>
           <li>
+            <strong>To run Index swap</strong>: your account data is used to
+            match requests and to email you, on the basis of your consent.
+          </li>
+          <li>
             <strong>To respond to feedback</strong>: if you provide an email
             address with your feedback, we may reply to it.
           </li>
@@ -328,7 +393,8 @@ const PrivacyContent = () => {
         <p>
           We do not use your data for advertising, and we do not sell or share
           your personal information with third parties for their own marketing
-          purposes.
+          purposes. The one time we share your contact details with another
+          person is an Index swap match, as described above.
         </p>
       </section>
 
@@ -372,7 +438,9 @@ const PrivacyContent = () => {
           Outside Singapore we rely on your consent for optional browser
           analytics. In Singapore we rely on your deemed consent through this
           notice, and on our legitimate interest in understanding and improving
-          a free service. We use browser storage to provide features you
+          a free service. Index swap is separate: we store and share that data
+          only if you tick its consent box, and you can withdraw consent by
+          deleting your account. We use browser storage to provide features you
           request, such as saving your timetable, applying your display settings
           and remembering your analytics choice.
         </p>
@@ -382,7 +450,9 @@ const PrivacyContent = () => {
         <SectionHeading>Cookies</SectionHeading>
 
         <p>
-          We do not set our own cookies. Google Analytics sets cookies, and
+          We set one cookie of our own, only if you sign in to Index swap: a
+          strictly necessary sign-in cookie that lasts 30 days. It is not used
+          for analytics or advertising. Google Analytics sets cookies, and
           PostHog stores a random identifier in a cookie and in your
           browser&apos;s localStorage, to distinguish visitors and sessions.
           Both are only set after you accept analytics, except in Singapore,
@@ -398,8 +468,8 @@ const PrivacyContent = () => {
         <p>
           Google, PostHog (United States), Cloudflare and Resend process data in
           countries that may differ from yours, including outside the EEA, the
-          UK and Switzerland. You can ask the maintainer about international
-          transfers through the{" "}
+          UK and Switzerland. This includes Index swap data held by Cloudflare.
+          You can ask the maintainer about international transfers through the{" "}
           <TextLink href="/feedback">feedback page</TextLink>.
         </p>
       </section>
@@ -411,6 +481,11 @@ const PrivacyContent = () => {
           <li>
             <strong>LocalStorage data</strong>: retained in your browser until
             you clear site data or uninstall the browser.
+          </li>
+          <li>
+            <strong>Index swap accounts</strong>: deleted 30 days after add/drop
+            ends, or as soon as you delete them. Sign-in codes are removed
+            within about a day. Anonymous counts per index stay.
           </li>
           <li>
             <strong>Feedback submissions</strong>: retained until we have
@@ -440,7 +515,8 @@ const PrivacyContent = () => {
           the <TextLink href="/feedback">feedback page</TextLink>. Since
           timetable and settings data is stored only in your browser, you can
           delete it yourself at any time through your browser&apos;s site data
-          settings.
+          settings. You can delete your Index swap account and everything in it
+          from the Index swap page.
         </p>
 
         <p>
@@ -448,10 +524,10 @@ const PrivacyContent = () => {
           or Singapore&apos;s PDPA), you may also have the right to access,
           correct, delete or restrict the use of personal data we hold about
           you, to object to its processing, to withdraw consent, and to lodge a
-          complaint with your data protection authority. Because we do not
-          require accounts and analytics data is tied to a random identifier, we
-          may ask you for that identifier to find your data. To make a request,
-          contact us through the feedback page.
+          complaint with your data protection authority. Because analytics data
+          is tied to a random identifier rather than an account, we may ask you
+          for that identifier to find it. To make a request, contact us through
+          the feedback page.
         </p>
       </section>
 

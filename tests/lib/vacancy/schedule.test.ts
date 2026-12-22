@@ -73,7 +73,8 @@ describe("the cron trigger", () => {
       new URL("../../../wrangler.jsonc", import.meta.url),
       "utf8"
     )
-    const [, from, to] = /"crons": \["\* (\d+)-(\d+) \* \* \*"\]/.exec(config)!
+    const [, from, to] = /"crons": \["\* (\d+)-(\d+) \* \* \*"/.exec(config)!
+    // The first cron runs the sweep; the second is index swap only.
     // The cron is in UTC; Singapore is UTC+8.
     expect(Number(from) + 8).toBe(NTU_VACANCY_HOURS.open)
     expect(Number(to) + 8 + 1).toBe(NTU_VACANCY_HOURS.close)

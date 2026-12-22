@@ -16,6 +16,7 @@ declare namespace Astro {
 // rather than a D1 value union because every call site passes strings.
 interface D1Result<T> {
   results?: T[]
+  meta?: { changes: number }
 }
 
 interface D1PreparedStatement {
@@ -32,6 +33,17 @@ interface D1Database {
 
 interface RateLimiter {
   limit(options: { key: string }): Promise<{ success: boolean }>
+}
+
+// Cloudflare Email Service, the send_email binding.
+interface SendEmailBinding {
+  send(message: {
+    to: string
+    from: { email: string; name: string }
+    subject: string
+    text: string
+    html: string
+  }): Promise<{ messageId: string }>
 }
 
 interface AnalyticsEngineDataset {
@@ -58,6 +70,19 @@ interface WorkerEnv {
   MCP_LIMITER?: RateLimiter
   VACANCY_HISTORY_LIMITER?: RateLimiter
   ADMIN_LOGIN_LIMITER?: RateLimiter
+  SWAP_AUTH_LIMITER?: RateLimiter
+  SWAP_LIMITER?: RateLimiter
+  // Index swap (docs/index-swap.md). Its own database because it holds
+  // personal data. Absent until created, and in previews.
+  SWAPS_DB?: D1Database
+  // Signs sign-in codes. Sign-in is off without it.
+  SWAP_SECRET?: string
+  // Not bound in wrangler.jsonc yet; sign-in is not ready without it.
+  SWAP_EMAIL?: SendEmailBinding
+  TURNSTILE_SECRET_KEY?: string
+  TURNSTILE_SITE_KEY?: string
+  // Any value stops the swap job and every swap change. A secret.
+  INDEX_SWAP_DISABLED?: string
   // Password and session HMAC secret for /cmd. Admin is disabled when either
   // is unset, or in production when the password is under 16 characters.
   ADMIN_PASSWORD?: string
