@@ -6,7 +6,7 @@ const give = { code: "SC2001", index: "10243" }
 const get = { code: "SC2001", index: "10244" }
 const URL = "https://ntumods.com/index-swap"
 
-const contact = { email: "a@e.ntu.edu.sg", name: "Sam" }
+const contact = { email: "a@e.ntu.edu.sg", telegram: null, name: "Sam" }
 
 const times = {
   askAt: Date.UTC(2027, 0, 12, 7),
@@ -42,11 +42,12 @@ describe("swap emails", () => {
   })
 
   it("gives the contact with a link and a result for every outcome", () => {
-    const item: DigestItem = {
+    const item: Extract<DigestItem, { kind: "match_accepted" }> = {
       kind: "match_accepted",
       give,
       get,
       contact,
+      emailHidden: false,
       token: "m.a.sig",
       ...times
     }
@@ -67,6 +68,16 @@ describe("swap emails", () => {
     expect(renderDigest([{ ...item, token: null }], null).html).not.toContain(
       "/answer"
     )
+    expect(text).not.toContain("Emailing them shows")
+    expect(renderDigest([{ ...item, emailHidden: true }], null).text).toContain(
+      "Emailing them shows it to them"
+    )
+    const telegram = renderDigest(
+      [{ ...item, contact: { name: "Sam", telegram: "sam_ntu", email: null } }],
+      null
+    )
+    expect(telegram.text).toContain("Sam, @sam_ntu on Telegram")
+    expect(telegram.html).toContain(`<a href="https://t.me/sam_ntu">`)
   })
 
   it("says a vacancy needs no swap and what to do next", () => {
@@ -97,6 +108,7 @@ describe("swap emails", () => {
           give,
           get,
           contact: { ...contact, name: "<b>x</b>" },
+          emailHidden: false,
           token: `"><script>`,
           ...times
         }

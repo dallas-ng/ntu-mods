@@ -11,6 +11,7 @@ import { json } from "@/lib/server/json"
 import { CONSENT_VERSION } from "@/lib/swap/config"
 import { isSwapOpen } from "@/lib/swap/phase"
 
+import { logActivity, type Activity } from "./activity"
 import { BlockedError, markActive, readSession, type Student } from "./auth"
 import { SwapHttpError } from "./errors"
 import { currentSwap, isMissingTable, type CurrentSwap } from "./semester"
@@ -46,6 +47,11 @@ export interface RouteOptions {
   anyConsent?: boolean
   /** Allowed for a blocked student: only deleting their own data. */
   anyBlocked?: boolean
+}
+
+export interface StudentOptions extends RouteOptions {
+  /** What the activity log says once the change has gone through. */
+  log: (body: Body, student: Student) => Activity
 }
 
 const NOT_SET_UP = "Index Marketplace is not set up yet."
@@ -115,7 +121,7 @@ export async function mutation(
 /** A change by a signed-in student, opted in unless `anyConsent`. */
 export const studentMutation = (
   request: Request,
-  options: RouteOptions,
+  options: StudentOptions,
   run: (context: StudentContext) => Promise<Response>
 ) =>
   mutation(request, options, async (context) => {
@@ -130,7 +136,11 @@ export const studentMutation = (
       ...context,
       student: { ...student, active_at: context.now, auto_hold: 0 }
     })
-    await markActive(context.db, student.id, context.now)
+    const { db, body, now } = context
+    await db.batch([
+      markActive(db, student.id, now),
+      logActivity(db, student.id, options.log(body, student), now)
+    ])
     return response
   })
 

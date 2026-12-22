@@ -127,12 +127,56 @@ export function saveProfile(
   profile: { name: string | null; autoAccept: boolean },
   onboarding: boolean
 ) {
-  return change("me", "POST", { ...profile, consent: true }, () =>
+  return change("me", "POST", { ...profile, consent: true }, (me) =>
     track(onboarding ? "index_swap_onboarded" : "index_swap_settings_changed", {
-      auto_accept: profile.autoAccept
+      auto_accept: profile.autoAccept,
+      ...(onboarding && { telegram: me.signedIn && me.telegram !== null })
     })
   )
 }
+
+/** Tells the page behind the Telegram window that it has finished. */
+const TELEGRAM_CHANNEL = "swap-telegram"
+
+/**
+ * Opens Telegram's login in a small window, so nothing filled in here is lost.
+ * Its last page calls `finishTelegram`. Null once opened, or the error to
+ * show.
+ */
+export async function connectTelegram(): Promise<string | null> {
+  // Before the request, or the browser blocks it as not coming from the click.
+  const popup = window.open("", "swap-telegram", "popup,width=480,height=640")
+  const { data, error } = await send<{ url: string }>("telegram", "POST", {})
+  if (data === null) {
+    popup?.close()
+    return error
+  }
+  if (!popup) {
+    location.assign(data.url)
+    return null
+  }
+  const channel = new BroadcastChannel(TELEGRAM_CHANNEL)
+  channel.onmessage = () => {
+    channel.close()
+    void store.refresh()
+  }
+  popup.opener = null
+  popup.location.href = data.url
+  return null
+}
+
+export const finishTelegram = (code: string, state: string) =>
+  change("telegram/finish", "POST", { code, state }, () => {
+    track("index_swap_settings_changed", { telegram: true })
+    const channel = new BroadcastChannel(TELEGRAM_CHANNEL)
+    channel.postMessage("done")
+    channel.close()
+  })
+
+export const disconnectTelegram = () =>
+  change("telegram", "DELETE", undefined, () =>
+    track("index_swap_settings_changed", { telegram: false })
+  )
 
 export const deleteAccount = () =>
   change("me", "DELETE", undefined, () => track("index_swap_account_deleted"))

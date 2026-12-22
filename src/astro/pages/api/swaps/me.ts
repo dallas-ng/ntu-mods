@@ -29,7 +29,19 @@ export const GET: APIRoute = ({ request }) =>
 export const POST: APIRoute = ({ request }) =>
   studentMutation(
     request,
-    { anyConsent: true },
+    {
+      anyConsent: true,
+      log: (body, student) => [
+        student.consent_version === CONSENT_VERSION
+          ? "settings_saved"
+          : "set_up",
+        {
+          auto_accept: body.autoAccept,
+          named: !!parseName(body.name),
+          telegram: student.telegram !== null
+        }
+      ]
+    },
     async ({ db, body, student, swap, now }) => {
       const name = parseName(body.name)
       if (name === undefined)
@@ -69,7 +81,7 @@ export const POST: APIRoute = ({ request }) =>
 export const DELETE: APIRoute = ({ request }) =>
   studentMutation(
     request,
-    { anyConsent: true, anyBlocked: true },
+    { anyConsent: true, anyBlocked: true, log: () => ["account_deleted"] },
     async ({ db, student, swap, now }) => {
       await deleteStudents(db, [student.id], now, student)
       return reply(signedOut(env, swap), 200, {

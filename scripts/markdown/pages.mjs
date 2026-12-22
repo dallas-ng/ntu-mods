@@ -161,6 +161,10 @@ function indexSwapAnswer({ url }) {
   return `# Did you swap?\n\nOpen the link from your index swap email, or go to [index swap](${new URL("/index-swap.md", url).href}).`
 }
 
+function indexSwapTelegram({ url }) {
+  return `# Connect Telegram\n\nTelegram opens this page at the end of its login. Start from [index swap](${new URL("/index-swap.md", url).href}).`
+}
+
 function sharedTimetable({ url }) {
   return `# Shared NTU timetable
 
@@ -299,6 +303,7 @@ const pages = new Map([
   ["/feedback", feedback],
   ["/index-swap", indexSwap],
   ["/index-swap/answer", indexSwapAnswer],
+  ["/index-swap/telegram", indexSwapTelegram],
   ["/links", studentLinks],
   ["/maps", campusMap],
   ["/mods", modules],

@@ -1,6 +1,6 @@
 # Index Marketplace
 
-Part of [NTUMods](../README.md). A student posts "I hold index A, I would take B, C or D"; a cron job matches two students who each hold what the other wants; both accept, then each sees the other's email. The swap itself happens in STARS. A request stays within one module, since STARS only swaps indexes of the same module; the server refuses anything else.
+Part of [NTUMods](../README.md). A student posts "I hold index A, I would take B, C or D"; a cron job matches two students who each hold what the other wants; both accept, then each sees the other's Telegram username, or their email if they have not connected Telegram. The swap itself happens in STARS. A request stays within one module, since STARS only swaps indexes of the same module; the server refuses anything else.
 
 The page is `/index-swap`, hidden until `INDEX_SWAP_LIVE` in [config.ts](../src/lib/swap/config.ts). API routes are in `src/astro/pages/api/swaps/`, logic in `src/lib/server/swap/`, shapes in [types.ts](../src/lib/swap/types.ts). The Browse tab groups the board by module ([board-view.ts](../src/lib/swap/board-view.ts)) and lists the student's own modules first (their timetable and watched modules, with or without offers; `watchedModules` is saved in the browser and sends no email). Every index number there shows its classes on hover or tap, next to the student's own ([index-peek.tsx](../src/components/swap/index-peek.tsx)), and "See all indexes" opens the module page's table and timetable in a dialog ([indexes-dialog.tsx](../src/components/swap/indexes-dialog.tsx)), where Swap goes on to the full form. Its `level` and `school` filters are in the URL; the search text is not. Its Swap button posts from a dialog ([swap-dialog.tsx](../src/components/swap/swap-dialog.tsx)) without leaving the tab; a module has one live request at a time (`idx_requests_live`), since a student holds one of its indexes: another want is added to it (`add`, also while it is matched, for if that swap does not happen), and one for a different index replaces it (`replace`), once the student has said which index they hold. A match waiting for an answer is asked about first ([answer-first.tsx](../src/components/swap/answer-first.tsx)), then the student is back where they were; a signed-out student goes on to the full form, filled in. That form is a dialog of its own ([request-dialog.tsx](../src/components/swap/request-dialog.tsx)), opened over either tab by "New swap request" or by a `?have=&want=` link: it holds sign-in, a match to answer first and what happens next, and keeps what was filled in when closed. My swaps only lists what exists. Data is in its own D1 database (`SWAPS_DB`, [db/swaps-migrations](../db/swaps-migrations/0001_init.sql)) so that `db:pull`, the data publish and previews never see it.
 
@@ -50,6 +50,24 @@ Contacts and reports are counted in `contact_log`, which has no foreign keys so 
 
 We cannot check that anyone holds the index they claim, and one person with several NTU inboxes gets the limits once for each.
 
+## Telegram
+
+Everyone signs in with their NTU email. Connecting Telegram is optional and recommended, at set-up and in Swap settings: a match is then given the Telegram username and never the email (`contactOf` in [telegram.ts](../src/lib/server/swap/telegram.ts)). Removing it shows the email to current matches too, so the page asks first.
+
+- The username is proven with [Telegram's login](https://core.telegram.org/widgets/login) (OpenID Connect, code flow with PKCE), never typed in. `POST /api/swaps/telegram` gives the address to open; Telegram returns to `/index-swap/telegram`, which posts the code to `telegram/finish`. That step is a page because the session cookie is `SameSite=Strict`. `state` is signed for one student and lasts an hour.
+- We store the username and an HMAC of the account id, which is unique, so one Telegram account serves one student.
+- A username is read once. Someone who changes theirs has to connect again; an account without one is told to add one.
+- Someone hidden who emails a match shows their own address, so the contact panel and the email warn them.
+- It is offered only when `TELEGRAM_CLIENT_ID` and `TELEGRAM_CLIENT_SECRET` are set. In dev without them, Connect gives you `@dev_student`.
+
+## Activity log
+
+`activity_log` keeps who did what, for analytics, and is never deleted: not by the purge, not with the account, and a trigger refuses `DELETE`. It holds the student's coded id, an action and ids, indexes or settings, never an address, name or Telegram username. The privacy page and set-up say so.
+
+- Student actions: `log` is required by `studentMutation`, so a new route cannot leave it out. The list is `ActivityAction` in [activity.ts](../src/lib/server/swap/activity.ts). Failed changes and page views are not logged.
+- `match` rows, one per side, come from triggers on `matches`, so the job's changes are in too. In D1 `meta.changes` counts rows written by triggers: use `RETURNING` to count matches.
+- Rotating `SWAP_SECRET` gives everyone a new id, which splits their history.
+
 ## Email
 
 The job runs every minute. Each student gets at most one email per run, holding everything due.
@@ -77,7 +95,7 @@ curl "http://localhost:4321/cdn-cgi/handler/scheduled?cron=*+0,14-23+*+*+*&time=
 
 ## Data and retention
 
-Email, optional name, requests, matches, contacts given, reports and when they were last active, deleted 30 days after add/drop ends, or at once when the student deletes the account (live partners are reopened). A blocked student who deletes keeps only the address and the block until the purge. Accounts that never opted in go after a day. `contact_log` keeps coded ids for 30 days whatever happens to the account. Codes and session tokens are stored hashed. `index_stats` and `taken_swaps` are anonymous and kept. Nothing logs an address, code, name or token.
+Email, optional name and Telegram username, requests, matches, contacts given, reports and when they were last active, deleted 30 days after add/drop ends, or at once when the student deletes the account (live partners are reopened). A blocked student who deletes keeps only the address and the block until the purge. Accounts that never opted in go after a day. `contact_log` keeps coded ids for 30 days whatever happens to the account, and `activity_log` keeps them for good. Codes and session tokens are stored hashed. `index_stats` and `taken_swaps` are anonymous and kept. Nothing logs an address, code, name, Telegram username or token.
 
 ## Kill switch
 
@@ -88,9 +106,10 @@ The `INDEX_SWAP_DISABLED` secret (any value): the job does nothing and every cha
 1. `npx wrangler d1 create ntu-mods-swaps` and put the `database_id` in `wrangler.jsonc`. Do this before the first deploy with the binding: without an id, `wrangler deploy` tries to create a database of that name itself.
 2. `npx wrangler d1 migrations apply SWAPS_DB --remote`.
 3. Create a Turnstile widget for ntumods.com. Set the secrets `SWAP_SECRET` (`openssl rand -base64 32`), `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`.
-4. Enable Cloudflare Email Sending for ntumods.com (`swap@`), and check SPF, DKIM and DMARC still pass alongside Resend's records.
-5. Add `"send_email": [{ "name": "EMAIL" }]` to `wrangler.jsonc`, deploy, and send a code to a real NTU inbox (check spam).
-6. Set `INDEX_SWAP_LIVE` and add a changelog entry.
+4. For Telegram, create a bot with [@BotFather](https://t.me/BotFather), open its Login Widget settings, allow `https://ntumods.com/index-swap/telegram`, and set the secrets `TELEGRAM_CLIENT_ID` and `TELEGRAM_CLIENT_SECRET`. Connect a real account before launch: this has only been tested against a stand-in.
+5. Enable Cloudflare Email Sending for ntumods.com (`swap@`), and check SPF, DKIM and DMARC still pass alongside Resend's records.
+6. Add `"send_email": [{ "name": "EMAIL" }]` to `wrangler.jsonc`, deploy, and send a code to a real NTU inbox (check spam).
+7. Set `INDEX_SWAP_LIVE` and add a changelog entry.
 
 Until then the deployed site has an empty board and sign-in "not ready".
 
@@ -99,6 +118,17 @@ Until then the deployed site has an empty board and sign-in "not ready".
 Run with `npx wrangler d1 execute SWAPS_DB --remote --command "..."`. Addresses are personal data: keep the output to yourself.
 
 ```sql
+-- What students did, per day.
+SELECT date(at / 1000, 'unixepoch', '+8 hours') AS day, action,
+  json_extract(detail, '$.action') AS what, json_extract(detail, '$.status') AS status,
+  COUNT(*) AS times, COUNT(DISTINCT student_id) AS students
+FROM activity_log GROUP BY 1, 2, 3, 4 ORDER BY day DESC, times DESC;
+
+-- Everyone who has registered. The address is there until the account goes.
+SELECT l.student_id, s.email, MIN(l.at) AS registered_at
+FROM activity_log l LEFT JOIN students s ON s.id = l.student_id
+WHERE l.action = 'registered' GROUP BY l.student_id ORDER BY registered_at;
+
 -- Who has been given the most contacts, and how many reports they have.
 SELECT s.email, SUM(l.kind = 'contact') AS contacts, SUM(l.kind <> 'contact') AS reports
 FROM contact_log l LEFT JOIN students s ON s.id = l.student_id

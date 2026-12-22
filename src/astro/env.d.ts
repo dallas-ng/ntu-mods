@@ -81,6 +81,10 @@ interface WorkerEnv {
   EMAIL?: SendEmailBinding
   TURNSTILE_SECRET_KEY?: string
   TURNSTILE_SITE_KEY?: string
+  // The bot's login credentials from @BotFather. Telegram is not offered
+  // without both.
+  TELEGRAM_CLIENT_ID?: string
+  TELEGRAM_CLIENT_SECRET?: string
   // Any value stops the swap job and every swap change. A secret.
   INDEX_SWAP_DISABLED?: string
   // Password and session HMAC secret for /cmd. Admin is disabled when either

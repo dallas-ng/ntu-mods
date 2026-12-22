@@ -248,6 +248,11 @@ const PrivacyContent = () => {
             match
           </li>
           <li>
+            If you connect Telegram, your Telegram username and a coded form of
+            your Telegram account id. Telegram also sends us your Telegram name
+            and picture, which we do not store
+          </li>
+          <li>
             Your swap requests, matches, settings and any report you make or
             that is made about you
           </li>
@@ -266,11 +271,13 @@ const PrivacyContent = () => {
           Links in those emails let you answer without signing in, so do not
           forward them. The public board shows indexes with counts and times,
           grouped so that no row is tied to a person. When you and another
-          student both accept a match, each of you sees the other&apos;s email
-          address and name. With &quot;Accept matches for me&quot; on, your side
-          is accepted as soon as you are matched, so the other student sees your
-          details once they accept. We cannot take back details another student
-          has already seen.
+          student both accept a match, each of you sees the other&apos;s name
+          and contact: the Telegram username if they connected Telegram,
+          otherwise their NTU email address. We recommend connecting Telegram to
+          keep your email private, but it is your choice. With &quot;Accept
+          matches for me&quot; on, your side is accepted as soon as you are
+          matched, so the other student sees your details once they accept. We
+          cannot take back details another student has already seen.
         </p>
 
         <p>
@@ -279,14 +286,24 @@ const PrivacyContent = () => {
           are deleted 30 days after add/drop ends, and sign-in codes within
           about a day. Anonymous counts per index, and which two indexes were
           swapped and when, are kept with nothing that identifies you. You can
-          delete everything about your account at any time from the Index
-          Marketplace page, which also withdraws your consent. If your account
-          was blocked after reports, we keep only your email address and the
-          block until that 30-day date. To stop anyone collecting addresses, we
-          also log each time a student is given another&apos;s contact or is
-          reported. The log holds coded account ids, not addresses or names. It
-          stays after an account is deleted, or deleting would reset the limits,
-          and each entry is removed within 30 days.
+          delete your account at any time from the Index Marketplace page, which
+          also withdraws your consent. If your account was blocked after
+          reports, we keep only your email address and the block until that
+          30-day date. To stop anyone collecting addresses, we also log each
+          time a student is given another&apos;s contact or is reported. The log
+          holds coded account ids, not addresses or names. It stays after an
+          account is deleted, or deleting would reset the limits, and each entry
+          is removed within 30 days.
+        </p>
+
+        <p>
+          We also keep a permanent log of what each account did, such as
+          registering, signing in, changing settings, posting a request and
+          answering a match, with the time, module codes and indexes. We use it
+          to understand how Index Marketplace is used, and do not delete it when
+          an account is deleted. It holds a coded account id, never your email
+          address, name or Telegram username. The code is made from your email
+          address with a secret key, so signing up again gives the same one.
         </p>
 
         <p>
@@ -494,8 +511,9 @@ const PrivacyContent = () => {
             <strong>Index Marketplace accounts</strong>: deleted 30 days after
             add/drop ends, or as soon as you delete them. Sign-in codes are
             removed within about a day. The log of contacts given and reports,
-            under coded ids, goes within 30 days. Anonymous counts per index
-            stay.
+            under coded ids, goes within 30 days. The log of what accounts did,
+            also under coded ids, is kept permanently. Anonymous counts per
+            index stay.
           </li>
           <li>
             <strong>Feedback submissions</strong>: retained until we have

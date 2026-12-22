@@ -1,0 +1,32 @@
+---
+import { SWAP_PATH } from "@/lib/swap/config"
+import Header from "@/components/header"
+import TelegramReturn from "@/components/swap/telegram-return"
+import BaseLayout from "@/astro/layouts/BaseLayout.astro"
+
+export const prerender = true
+---
+
+<BaseLayout
+  title="Connect Telegram"
+  description="Finish connecting Telegram to Index Marketplace."
+  canonical={`${SWAP_PATH}/telegram`}
+  noindex
+  size="sm"
+  containerClassName="space-y-8">
+  {
+    /* Telegram returns here with a one-time code. As in answer.astro, it leaves
+      the address bar before analytics loads. */
+  }
+  <script is:inline slot="head">
+    ;(function () {
+      if (!location.search) return
+      window.__swapTelegram = location.search
+      history.replaceState(null, "", location.pathname)
+    })()
+  </script>
+  <Header title="Connect Telegram" />
+  <div>
+    <TelegramReturn client:load />
+  </div>
+</BaseLayout>

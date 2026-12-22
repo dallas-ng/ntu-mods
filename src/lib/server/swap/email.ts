@@ -1,5 +1,5 @@
 import { SWAP_PATH, SWAP_TIMING } from "@/lib/swap/config"
-import type { IndexRef } from "@/lib/swap/types"
+import type { IndexRef, MatchContact } from "@/lib/swap/types"
 import { renderEmail, type EmailLine } from "@/lib/server/email/layout"
 import { sgtDay, sgtDayTime, swapLabel } from "@/components/swap/utils"
 
@@ -17,7 +17,9 @@ export type DigestItem =
       kind: "match_accepted"
       give: IndexRef
       get: IndexRef
-      contact: { email: string; name: string | null }
+      contact: MatchContact
+      /** They connected Telegram, so the match has that and not their email. */
+      emailHidden: boolean
       /** Null when links cannot be signed: they then go to the page. */
       token: string | null
       /** When we ask how it went. Null once we have. */
@@ -83,8 +85,19 @@ const TEMPLATES: Templates = {
     blocks: (item, starsOpensAt) => [
       ["You both accepted this swap.", ...swapLines(item)],
       [
-        `Your match: ${item.contact.name ? `${item.contact.name}, ` : ""}${item.contact.email}`,
-        `Email them to agree a time, then swap in STARS together${from(starsOpensAt)}. Your index does not change until you do.`
+        `Your match: ${item.contact.name ? `${item.contact.name}, ` : ""}${item.contact.telegram ? `@${item.contact.telegram} on Telegram` : item.contact.email}`,
+        ...(item.contact.telegram
+          ? [
+              {
+                label: "Message them on Telegram",
+                url: `https://t.me/${item.contact.telegram}`,
+                result: "agree a time to swap."
+              }
+            ]
+          : [
+              `Email them to agree a time to swap.${item.emailHidden ? " They have your Telegram username, not your email. Emailing them shows it to them." : ""}`
+            ]),
+        `Then swap in STARS together${from(starsOpensAt)}. Your index does not change until you do.`
       ],
       [
         "After you swap, or if it falls through, tell us how it went:",
@@ -141,8 +154,8 @@ const TEMPLATES: Templates = {
         {
           label: "If you accept",
           result: item.theyAccepted
-            ? `you get each other's email straight away and swap in STARS together${from(starsOpensAt)}.`
-            : `once they accept too, you get each other's email and swap in STARS together${from(starsOpensAt)}. If they do not, your request opens again by itself.`
+            ? `you get each other's contact straight away and swap in STARS together${from(starsOpensAt)}.`
+            : `once they accept too, you get each other's contact and swap in STARS together${from(starsOpensAt)}. If they do not, your request opens again by itself.`
         },
         {
           label: "If you decline",

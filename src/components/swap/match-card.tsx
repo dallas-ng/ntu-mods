@@ -51,7 +51,7 @@ const CONFIRMS = {
   failed: {
     title: "Did the swap not happen?",
     description:
-      "Both requests open again and we look for someone else. You can no longer see each other's email here.",
+      "Both requests open again and we look for someone else. You can no longer see each other's contact here.",
     label: "We did not swap",
     done: "Match closed"
   },
@@ -196,6 +196,7 @@ const MatchCard = ({
   const { give, get, contact } = match
   const accepted = match.status === "accepted"
   const starsOpensAt = useStarsOpensAt()
+  const write = contact?.telegram ? "Message" : "Email"
   const tellUsBy = match.expiresAt + SWAP_TIMING.answerHours * HOUR_MS
 
   return (
@@ -235,7 +236,7 @@ const MatchCard = ({
       <div className="space-y-3 py-4">
         <p className="text-muted-foreground text-sm">
           {accepted
-            ? `${starsOpensAt === null ? "Email them and swap in STARS, then press Swap done." : `Nothing more to do here until ${sgtDay(starsOpensAt)}, but email them now to plan it. Then swap in STARS and press Swap done by ${sgtDayTime(tellUsBy)}.`} If neither of you tells us how it went, we assume you swapped and close both requests.`
+            ? `${starsOpensAt === null ? `${write} them and swap in STARS, then press Swap done.` : `Nothing more to do here until ${sgtDay(starsOpensAt)}, but ${write.toLowerCase()} them now to plan it. Then swap in STARS and press Swap done by ${sgtDayTime(tellUsBy)}.`} If neither of you tells us how it went, we assume you swapped and close both requests.`
             : match.iAccepted
               ? "You accepted. If they do not in time, your request opens again."
               : `${match.theyAccepted ? "The other student has accepted. " : ""}If you do not answer in time, your request is paused.`}

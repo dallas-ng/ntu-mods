@@ -29,6 +29,7 @@ import MatchCard, { ClosedMatchRow } from "./match-card"
 import NextSwap from "./next-swap"
 import OutcomeQuestion from "./outcome-question"
 import { AutoAcceptField, NameField, SETTING_ROW } from "./onboarding"
+import TelegramField from "./telegram-field"
 import { betterChoices, owesAnswer, sgtDay, sgtDayTime } from "./utils"
 
 type SignedIn = Extract<SwapMe, { signedIn: true }>
@@ -254,6 +255,7 @@ const Settings = ({ me }: { me: SignedIn }) => {
           {/* Mounted with the modal, so it reads `me` afresh on each open. */}
           <ProfileSettings me={me} />
           <div className="space-y-4 border-t pt-4">
+            <TelegramField className={SETTING_ROW} />
             <ModalOption
               title="Signed in"
               hint={me.email}
@@ -291,7 +293,7 @@ const Settings = ({ me }: { me: SignedIn }) => {
         open={deleting}
         onOpenChange={setDeleting}
         title="Delete your account?"
-        description="Your account, requests and matches are deleted now. This cannot be undone."
+        description="Your account, requests and matches are deleted now. This cannot be undone. Our log of what you did stays, without your email, name or Telegram username."
         confirmLabel="Delete account"
         destructive
         onConfirm={() => leave.run(deleteAccount, "Account deleted")}

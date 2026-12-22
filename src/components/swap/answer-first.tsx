@@ -78,8 +78,8 @@ const AnswerFirst = ({
           <ul className="text-muted-foreground list-disc space-y-1 pl-5">
             <li>
               {theyAccepted
-                ? "Accept: you get each other's email and swap in STARS."
-                : "Accept: once they accept too, you get each other's email and swap in STARS."}
+                ? "Accept: you get each other's contact and swap in STARS."
+                : "Accept: once they accept too, you get each other's contact and swap in STARS."}
             </li>
             <li>
               Decline: both requests open again and we look for someone else.
@@ -99,7 +99,7 @@ const AnswerFirst = ({
                 answer(
                   "accept",
                   theyAccepted
-                    ? "Match accepted. Their email is in My swaps."
+                    ? "Match accepted. Their contact is in My swaps."
                     : "Match accepted. We email you when they answer."
                 )
               }>

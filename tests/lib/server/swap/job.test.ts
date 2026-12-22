@@ -274,7 +274,7 @@ describe("match actions", () => {
       auto_released: 0
     })
     expect(sent.map((m) => m.to)).toEqual(["b@e.ntu.edu.sg"])
-    await markActive(dbs.db, "b", ADD_DROP)
+    await markActive(dbs.db, "b", ADD_DROP).run()
     expect(
       one(dbs.swaps, "SELECT auto_hold FROM students WHERE id = 'b'")
     ).toEqual({ auto_hold: 0 })
@@ -374,6 +374,51 @@ describe("limits on collecting contacts", () => {
     expect(JSON.stringify(rows)).not.toMatch(/@|Name/)
     await run(ADD_DROP + 31 * DAY_MS)
     expect(count("contact_log")).toBe(0)
+  })
+})
+
+describe("activity log", () => {
+  const log = () =>
+    all<{ student_id: string; action: string; detail: string | null }>(
+      dbs.swaps,
+      "SELECT student_id, action, detail FROM activity_log ORDER BY id"
+    )
+  const statuses = () =>
+    log().map((row) => [
+      row.student_id,
+      row.detail ? JSON.parse(row.detail).status : row.action
+    ])
+
+  it("follows a match for both sides, whoever changes it", async () => {
+    addPair(dbs.swaps)
+    expect((await run()).matched).toBe(1)
+    expect((await run(ADD_DROP + 2 * DAY_MS)).expired).toBe(1)
+    expect(statuses()).toEqual([
+      ["a", "proposed"],
+      ["b", "proposed"],
+      ["a", "expired"],
+      ["b", "expired"]
+    ])
+    expect(JSON.parse(log()[0].detail!)).toMatchObject({
+      request: "ra",
+      code: "SC2001",
+      index: "10001"
+    })
+  })
+
+  it("is kept when accounts are purged, and cannot be deleted", async () => {
+    addPair(dbs.swaps, { aAuto: true, bAuto: true })
+    dbs.swaps.exec("UPDATE students SET telegram = 'handle_' || id")
+    await run()
+    const before = log().length
+    await deleteStudents(dbs.db, ["a", "b"], ADD_DROP)
+    expect(count("students")).toBe(0)
+    expect(log().length).toBeGreaterThan(before)
+    expect(log().filter((r) => r.action === "account_expired")).toHaveLength(2)
+    expect(JSON.stringify(log())).not.toMatch(/@|Name|handle_/)
+    expect(() => dbs.swaps.exec("DELETE FROM activity_log")).toThrow(
+      "never deleted"
+    )
   })
 })
 

@@ -4,6 +4,7 @@ import type { MatchStatus, RequestStatus } from "@/lib/swap/types"
 
 import { sgtDay } from "@/components/swap/utils"
 
+import { logStudents } from "./activity"
 import { SwapHttpError } from "./errors"
 import { logContacts, queueMatch, touchStats } from "./outbox"
 import { releasePartners } from "./release"
@@ -365,7 +366,14 @@ async function report(
          AND (SELECT COUNT(DISTINCT other_id) FROM contact_log
            WHERE student_id = ?2 AND kind <> 'contact') >= ${REPORTS_TO_BLOCK}`
       )
-      .bind(now, mine.their_id)
+      .bind(now, mine.their_id),
+    logStudents(
+      db,
+      "blocked",
+      now,
+      "id = ?3 AND blocked_at = ?1",
+      mine.their_id
+    )
   ])
   const blocked = await db
     .prepare(

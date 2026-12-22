@@ -1,12 +1,15 @@
 -- Index swap (docs/index-swap.md). A separate database from ntu-mods because it
 -- holds personal data: `pnpm db:pull` and preview deployments must never see it.
 -- Times are epoch milliseconds. Every row about a person hangs off students, so
--- deleting the student deletes all of it.
+-- deleting the student deletes it, apart from contact_log and activity_log, which
+-- hold coded ids only.
 
 CREATE TABLE students (
   id              TEXT PRIMARY KEY,          -- keyed hash of the email, the same after a delete
   email           TEXT NOT NULL UNIQUE,      -- lowercase @e.ntu.edu.sg
   name            TEXT,                      -- optional, shown to a match
+  telegram        TEXT,                      -- proven username, shown to a match instead of email
+  telegram_key    TEXT,                      -- keyed hash of the Telegram account
   auto_accept     INTEGER NOT NULL DEFAULT 0,
   consent_version TEXT,                      -- NULL until they opt in
   consent_at      INTEGER,
@@ -19,6 +22,8 @@ CREATE TABLE students (
   auto_hold       INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX idx_students_expires ON students(expires_at);
+-- One Telegram account per student.
+CREATE UNIQUE INDEX idx_students_telegram ON students(telegram_key);
 
 -- One row per code sent. The id goes back to the browser that asked, so nobody
 -- else can use up its attempts.
@@ -105,6 +110,44 @@ CREATE TABLE contact_log (
   at         INTEGER NOT NULL,
   PRIMARY KEY (student_id, kind, match_id, other_id)
 ) WITHOUT ROWID;
+
+-- Everything students did and what became of their matches, for analytics. Kept
+-- for good, whatever happens to the account, so it never holds an email address,
+-- a name or a Telegram username. src/lib/server/swap/activity.ts
+CREATE TABLE activity_log (
+  id         INTEGER PRIMARY KEY,
+  at         INTEGER NOT NULL,
+  student_id TEXT NOT NULL,                  -- the keyed hash, no foreign key
+  action     TEXT NOT NULL,                  -- ActivityAction, or 'match'
+  detail     TEXT                            -- JSON
+);
+CREATE INDEX idx_activity_student ON activity_log(student_id, at);
+CREATE INDEX idx_activity_action ON activity_log(action, at);
+
+CREATE TRIGGER activity_log_kept BEFORE DELETE ON activity_log
+BEGIN
+  SELECT RAISE(ABORT, 'activity_log is never deleted');
+END;
+
+-- One row for each side whenever a match is made or changes state.
+CREATE TRIGGER activity_match_made AFTER INSERT ON matches
+BEGIN
+  INSERT INTO activity_log (at, student_id, action, detail)
+  SELECT unixepoch() * 1000, r.student_id, 'match', json_object(
+    'match', NEW.id, 'status', NEW.status, 'request', r.id,
+    'code', r.have_code, 'index', r.have_index)
+  FROM requests r WHERE r.id IN (NEW.a_request, NEW.b_request);
+END;
+
+CREATE TRIGGER activity_match_changed AFTER UPDATE OF status, assumed ON matches
+WHEN NEW.status <> OLD.status OR NEW.assumed <> OLD.assumed
+BEGIN
+  INSERT INTO activity_log (at, student_id, action, detail)
+  SELECT unixepoch() * 1000, r.student_id, 'match', json_object(
+    'match', NEW.id, 'status', NEW.status, 'assumed', NEW.assumed,
+    'request', r.id, 'code', r.have_code, 'index', r.have_index)
+  FROM requests r WHERE r.id IN (NEW.a_request, NEW.b_request);
+END;
 
 -- Email waiting to go. Everything due for one student goes out as one email.
 CREATE TABLE outbox (

@@ -17,6 +17,7 @@ import { SectionHeading } from "@/components/header"
 
 import { FieldError, useAction } from "./form-parts"
 import { ON_CARD } from "./index-row"
+import TelegramField from "./telegram-field"
 
 export const SET_UP_TITLE = "Set up Index Marketplace"
 
@@ -40,7 +41,7 @@ export const AutoAcceptField = ({
     // Only what the switch is set to now, so there is one thing to read.
     hint={
       checked
-        ? "Your side is accepted straight away. Once the other student accepts, you get each other's email. Pauses if you do nothing here for a day or a match says you never replied."
+        ? "Your side is accepted straight away. Once the other student accepts, you get each other's contact. Pauses if you do nothing here for a day or a match says you never replied."
         : "We email you each match. If you do not accept in time, your request is paused."
     }>
     <Switch
@@ -134,26 +135,29 @@ const Onboarding = ({
           Signed in as {email}. {purpose}
         </p>
       </div>
+      <TelegramField className={bare ? undefined : "bg-background"} />
       <AutoAcceptField checked={autoAccept} onChange={setAutoAccept} />
       <NameField value={name} invalid={nameError} onChange={setName} />
       <div className="space-y-2">
         <p className="text-sm font-medium">What happens to your data</p>
         <ul id="swap-consent-list" className="list-disc space-y-1 pl-5 text-sm">
           <li>
-            NTUMods stores your NTU email and swap requests, and emails you
-            about matches, vacancies in indexes you want and whether you
-            swapped.
+            NTUMods stores your NTU email, your Telegram username if you connect
+            it, and your swap requests. We email you about matches, vacancies in
+            indexes you want and whether you swapped.
           </li>
           <li>
-            Your email and name go to a student you match with once you both
-            accept. &quot;Accept matches for me&quot; counts as accepting every
-            match in advance.
+            Once you both accept, a student you match with gets your name and
+            your Telegram username, or your NTU email if you have not connected
+            Telegram. &quot;Accept matches for me&quot; counts as accepting
+            every match in advance.
           </li>
           <li>
-            Everything is deleted {SWAP_TIMING.retentionDays} days after
-            add/drop, or whenever you delete it. To stop misuse, a coded record
-            of who you matched with and any reports, without your email or name,
-            stays for up to 30 days.
+            Your account is deleted {SWAP_TIMING.retentionDays} days after
+            add/drop, or whenever you delete it. We permanently keep a log of
+            what you did here, such as sign-ins, requests and matches, to see
+            how it is used. It has a coded id, not your email, name or Telegram
+            username.
           </li>
         </ul>
       </div>

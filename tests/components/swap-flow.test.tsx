@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Prefill } from "@/components/swap/utils"
-import type { SwapBoard, SwapMe } from "@/lib/swap/types"
+import type { MatchContact, SwapBoard, SwapMe } from "@/lib/swap/types"
 
 const track = vi.fn()
 
@@ -20,6 +20,8 @@ const signedIn = (patch: object = {}): SwapMe => ({
   onboarded: true,
   email: "me@e.ntu.edu.sg",
   name: null,
+  telegram: null,
+  telegramReady: true,
   autoAccept: false,
   autoAcceptPaused: false,
   contactLimit: null,
@@ -29,7 +31,7 @@ const signedIn = (patch: object = {}): SwapMe => ({
   ...patch
 })
 
-const match = (contact: { email: string; name: string | null } | null) => ({
+const match = (contact: MatchContact | null) => ({
   id: "m1",
   requestId: "r1",
   status: contact ? "accepted" : "proposed",
@@ -250,7 +252,7 @@ describe("My swaps", () => {
     expect(track.mock.calls).toEqual([
       ["index_swap_code_requested"],
       ["index_swap_signed_in", { onboarded: false }],
-      ["index_swap_onboarded", { auto_accept: false }]
+      ["index_swap_onboarded", { auto_accept: false, telegram: false }]
     ])
   })
 
@@ -442,7 +444,9 @@ describe("My swaps", () => {
     routes["GET /api/swaps/me"] = () =>
       reply(
         signedIn({
-          matches: [match({ email: "them@e.ntu.edu.sg", name: "Sam" })]
+          matches: [
+            match({ email: "them@e.ntu.edu.sg", telegram: null, name: "Sam" })
+          ]
         })
       )
     const { find } = await mySwaps()
@@ -450,6 +454,36 @@ describe("My swaps", () => {
     expect(find('a[href^="mailto:"]').getAttribute("href")).toContain(
       "them@e.ntu.edu.sg"
     )
+    expect(text()).not.toContain("Emailing them shows")
+  })
+
+  it("links to Telegram when that is the contact", async () => {
+    routes["GET /api/swaps/me"] = () =>
+      reply(
+        signedIn({
+          matches: [match({ email: null, telegram: "sam_ntu", name: "Sam" })]
+        })
+      )
+    const { find } = await mySwaps()
+    expect(text()).toContain("@sam_ntu")
+    expect(find('a[href^="https://t.me/sam_ntu"]').textContent).toBe(
+      "Message on Telegram"
+    )
+    expect(document.querySelector('a[href^="mailto:"]')).toBeNull()
+  })
+
+  it("warns a hidden student that emailing shows their address", async () => {
+    routes["GET /api/swaps/me"] = () =>
+      reply(
+        signedIn({
+          telegram: "me_ntu",
+          matches: [
+            match({ email: "them@e.ntu.edu.sg", telegram: null, name: "Sam" })
+          ]
+        })
+      )
+    await mySwaps()
+    expect(text()).toContain("Emailing them shows it to them")
   })
 })
 
@@ -461,7 +495,11 @@ describe("Outcomes", () => {
     wants: [{ code: "SC2002", index: "10235", vacancyEmailedAt: null }],
     createdAt: 0
   }
-  const contact = { email: "them@e.ntu.edu.sg", name: "Sam" }
+  const contact = {
+    email: "them@e.ntu.edu.sg",
+    telegram: null,
+    name: "Sam"
+  }
   const asked = { ...match(contact), asking: true }
 
   it("holds Swap done back until STARS opens, and says when", async () => {
@@ -486,7 +524,9 @@ describe("Outcomes", () => {
     routes["GET /api/swaps/me"] = () =>
       reply(
         signedIn({
-          matches: [match({ email: "them@e.ntu.edu.sg", name: null })]
+          matches: [
+            match({ email: "them@e.ntu.edu.sg", telegram: null, name: null })
+          ]
         })
       )
     const { click } = await mySwaps()

@@ -14,7 +14,16 @@ export const POST: APIRoute = ({ request, params }) =>
       open: (body) =>
         body.action === "accept" ||
         body.action === "decline" ||
-        body.action === "undo"
+        body.action === "undo",
+      log: ({ action, reason }) => [
+        "match_answered",
+        {
+          match: params.id,
+          action,
+          ...(action === "report" && { reason }),
+          source: "page"
+        }
+      ]
     },
     async ({ db, body, student, now, swap }) => {
       await actOnMatch(db, student.id, params.id!, body, swap.window, now)

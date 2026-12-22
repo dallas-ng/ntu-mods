@@ -1,5 +1,6 @@
 import { hmac, sameBytes, sha256, toBase64Url, utf8 } from "@/lib/server/crypto"
 
+import { logActivity } from "./activity"
 import { SwapHttpError } from "./errors"
 
 /** Email codes and sessions. Nothing here logs an address, code or token. */
@@ -142,20 +143,27 @@ export async function signIn(
        ON CONFLICT (email) DO UPDATE
        SET expires_at = max(students.expires_at, excluded.expires_at),
          active_at = excluded.active_at
-       RETURNING id, blocked_at`
+       RETURNING id, blocked_at, created_at`
     )
     // The same id if they delete the account and come back, so limits hold.
     .bind(await hmac(secret, `student:${email}`), email, now, purgeAt)
-    .first<{ id: string; blocked_at: number | null }>()
+    .first<{ id: string; blocked_at: number | null; created_at: number }>()
   if (!student) throw new Error("student upsert returned nothing")
   if (student.blocked_at !== null) throw new BlockedError()
   const token = toBase64Url(crypto.getRandomValues(new Uint8Array(32)))
-  await db
-    .prepare(
-      "INSERT INTO sessions (token_hash, student_id, expires_at) VALUES (?1, ?2, ?3)"
+  await db.batch([
+    db
+      .prepare(
+        "INSERT INTO sessions (token_hash, student_id, expires_at) VALUES (?1, ?2, ?3)"
+      )
+      .bind(await sha256(token), student.id, now + SESSION_MS),
+    logActivity(
+      db,
+      student.id,
+      [student.created_at === now ? "registered" : "signed_in"],
+      now
     )
-    .bind(await sha256(token), student.id, now + SESSION_MS)
-    .run()
+  ])
   return token
 }
 
@@ -177,6 +185,7 @@ export interface Student {
   id: string
   email: string
   name: string | null
+  telegram: string | null
   auto_accept: number
   consent_version: string | null
   expires_at: number
@@ -195,7 +204,7 @@ export async function readSession(
   if (!token) return null
   return db
     .prepare(
-      `SELECT s.id, s.email, s.name, s.auto_accept, s.consent_version,
+      `SELECT s.id, s.email, s.name, s.telegram, s.auto_accept, s.consent_version,
          s.expires_at, s.blocked_at, s.active_at, s.auto_hold
        FROM sessions x JOIN students s ON s.id = x.student_id
        WHERE x.token_hash = ?1 AND x.expires_at > ?2`
@@ -204,20 +213,24 @@ export async function readSession(
     .first<Student>()
 }
 
-export async function endSession(db: D1Database, request: Request) {
+export async function endSession(
+  db: D1Database,
+  request: Request,
+  now: number
+) {
   const token = readToken(request)
-  if (token)
-    await db
-      .prepare("DELETE FROM sessions WHERE token_hash = ?1")
-      .bind(await sha256(token))
-      .run()
+  if (!token) return
+  const ended = await db
+    .prepare("DELETE FROM sessions WHERE token_hash = ?1 RETURNING student_id")
+    .bind(await sha256(token))
+    .first<{ student_id: string }>()
+  if (ended) await logActivity(db, ended.student_id, ["signed_out"], now).run()
 }
 
 export const markActive = (db: D1Database, studentId: string, now: number) =>
   db
     .prepare("UPDATE students SET active_at = ?1, auto_hold = 0 WHERE id = ?2")
     .bind(now, studentId)
-    .run()
 
 /** An empty token clears the cookie. */
 export const sessionCookie = (request: Request, token: string) =>

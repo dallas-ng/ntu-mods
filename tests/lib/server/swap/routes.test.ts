@@ -479,6 +479,7 @@ describe("a swap from start to finish", () => {
     )
     expect(second.body.matches[0].contact).toEqual({
       email: "aaa@e.ntu.edu.sg",
+      telegram: null,
       name: null
     })
     const done = await call(

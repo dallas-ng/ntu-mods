@@ -1,3 +1,5 @@
+import { env } from "cloudflare:workers"
+
 import { CONSENT_VERSION, DAY_MS, SWAP_LIMITS } from "@/lib/swap/config"
 import { isSwapOpen } from "@/lib/swap/phase"
 import type {
@@ -12,6 +14,7 @@ import type {
 import { swapSecret, type Student } from "./auth"
 import { canUndo } from "./matches"
 import { idleCutoff, type CurrentSwap } from "./semester"
+import { contactOf, telegramReady } from "./telegram"
 
 type ContactLimit = Extract<SwapMe, { signedIn: true }>["contactLimit"]
 
@@ -67,6 +70,7 @@ interface MatchRow {
   get_index: string
   email: string | null
   name: string | null
+  telegram: string | null
 }
 
 export async function readMe(
@@ -98,7 +102,8 @@ export async function readMe(
            mine.have_code AS give_code, mine.have_index AS give_index,
            theirs.have_code AS get_code, theirs.have_index AS get_index,
            CASE WHEN m.status = 'accepted' THEN them.email END AS email,
-           CASE WHEN m.status = 'accepted' THEN them.name END AS name
+           CASE WHEN m.status = 'accepted' THEN them.name END AS name,
+           CASE WHEN m.status = 'accepted' THEN them.telegram END AS telegram
          FROM requests mine
          JOIN matches m ON m.a_request = mine.id OR m.b_request = mine.id
          JOIN requests theirs ON theirs.id =
@@ -136,6 +141,8 @@ export async function readMe(
     onboarded: student.consent_version === CONSENT_VERSION,
     email: student.email,
     name: student.name,
+    telegram: student.telegram,
+    telegramReady: telegramReady(env),
     autoAccept: !!student.auto_accept,
     autoAcceptPaused:
       !!student.auto_accept &&
@@ -170,7 +177,7 @@ export async function readMe(
       asking: m.status === "accepted" && m.asked_at !== null,
       assumed: !!m.assumed,
       canUndo: isSwapOpen(phase) && canUndo(m, now),
-      contact: m.email ? { email: m.email, name: m.name } : null
+      contact: m.email ? contactOf({ ...m, email: m.email }) : null
     }))
   }
   return me

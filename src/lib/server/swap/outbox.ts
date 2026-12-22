@@ -1,8 +1,8 @@
 /**
  * Email waiting to go (table `outbox`). Only what a student has to act on, or
  * their partner's contact: other news is on the page. Payloads hold indexes and
- * match ids, never an email address or a name: those are read when the email is
- * sent.
+ * match ids, never an email address, a name or a Telegram username: those are
+ * read when the email is sent.
  */
 export type OutboxKind = "match_proposed" | "match_accepted" | "vacancy_open"
 

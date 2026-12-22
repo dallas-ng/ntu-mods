@@ -1,6 +1,7 @@
 "use client"
 
-import type { IndexRef, MyMatch } from "@/lib/swap/types"
+import { useSwapMe } from "@/hooks/use-swap-me"
+import type { IndexRef, MatchContact as Contact } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
@@ -15,37 +16,48 @@ export const MatchContact = ({
   primary = false,
   className
 }: {
-  contact: NonNullable<MyMatch["contact"]>
+  contact: Contact
   give: IndexRef
   get: IndexRef
-  /** Emailing them is the main thing to do here. */
+  /** Writing to them is the main thing to do here. */
   primary?: boolean
   className?: string
 }) => {
-  const subject = `Index Marketplace: ${swapLabel(give, get)}`
+  const { me } = useSwapMe()
+  const { name, telegram, email } = contact
+  const text = encodeURIComponent(`Index Marketplace: ${swapLabel(give, get)}`)
+  const shown = telegram ? `@${telegram}` : email!
   return (
-    <div
-      className={cn(
-        "bg-background flex flex-wrap items-center justify-between gap-3 rounded-lg p-3",
-        className
-      )}>
-      <p className="text-sm break-all">
-        {contact.name && (
-          <span className="block font-medium">{contact.name}</span>
-        )}
-        {contact.email}
-      </p>
-      <div className="ml-auto flex gap-2">
-        <CopyButton label value={contact.email} variant="outline" />
-        <a
-          className={buttonVariants({
-            variant: primary ? "default" : "outline",
-            size: "xs"
-          })}
-          href={`mailto:${contact.email}?subject=${encodeURIComponent(subject)}`}>
-          Email them
-        </a>
+    <div className={cn("bg-background space-y-2 rounded-lg p-3", className)}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm break-all">
+          {name && <span className="block font-medium">{name}</span>}
+          {shown}
+        </p>
+        <div className="ml-auto flex gap-2">
+          <CopyButton label value={shown} variant="outline" />
+          <a
+            className={buttonVariants({
+              variant: primary ? "default" : "outline",
+              size: "xs"
+            })}
+            {...(telegram
+              ? {
+                  href: `https://t.me/${telegram}?text=${text}`,
+                  target: "_blank",
+                  rel: "noopener noreferrer"
+                }
+              : { href: `mailto:${email}?subject=${text}` })}>
+            {telegram ? "Message on Telegram" : "Email them"}
+          </a>
+        </div>
       </div>
+      {email && me?.signedIn && me.telegram && (
+        <p className="text-muted-foreground text-xs">
+          They have your Telegram username, not your email. Emailing them shows
+          it to them.
+        </p>
+      )}
     </div>
   )
 }

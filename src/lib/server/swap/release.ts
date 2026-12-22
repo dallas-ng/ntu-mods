@@ -1,3 +1,4 @@
+import { logStudents } from "./activity"
 import type { Student } from "./auth"
 import { touchStats } from "./outbox"
 
@@ -40,10 +41,10 @@ export function releasePartners(
 
 /**
  * Deletes everything about these students, live partners released first.
- * Anonymous counts (index_stats, taken_swaps) stay, and contact_log for 30
- * days. `self` is a student deleting their own account: if they are blocked,
- * the address and the block stay until the usual purge, or signing up again
- * would lift it.
+ * Anonymous counts (index_stats, taken_swaps) and activity_log stay, and
+ * contact_log for 30 days. `self` is a student deleting their own account: if
+ * they are blocked, the address and the block stay until the usual purge, or
+ * signing up again would lift it.
  */
 export async function deleteStudents(
   db: D1Database,
@@ -54,6 +55,9 @@ export async function deleteStudents(
   const ids = JSON.stringify(studentIds)
   await db.batch([
     ...releasePartners(db, studentIds, now),
+    ...(self
+      ? []
+      : [logStudents(db, "account_expired", now, `id IN ${IDS(3)}`, ids)]),
     // Codes hang off the address, not the student row.
     db
       .prepare(

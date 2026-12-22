@@ -67,6 +67,11 @@ export interface MyRequest {
   updatedAt: number
 }
 
+/** How to reach a match: their Telegram username if connected, else email. */
+export type MatchContact = { name: string | null } & (
+  { telegram: string; email: null } | { telegram: null; email: string }
+)
+
 export interface MyMatch {
   id: string
   requestId: string
@@ -87,7 +92,7 @@ export interface MyMatch {
   /** "It did not happen" can still be said. */
   canUndo: boolean
   /** Only once both have accepted, and until the match closes. */
-  contact: { email: string; name: string | null } | null
+  contact: MatchContact | null
 }
 
 /** GET /api/swaps/me, and the reply to every change, so the page has one state. */
@@ -104,6 +109,10 @@ export type SwapMe =
       onboarded: boolean
       email: string
       name: string | null
+      /** Their proven username, which a match sees instead of the email. */
+      telegram: string | null
+      /** Telegram can be connected. */
+      telegramReady: boolean
       autoAccept: boolean
       /** Auto accept is on but not counting until they do something. */
       autoAcceptPaused: boolean

@@ -38,6 +38,7 @@ import {
   isMissingTable,
   type CurrentSwap
 } from "./semester"
+import { contactOf } from "./telegram"
 
 /**
  * The index swap job, run once a minute by the cron trigger in src/worker.ts:
@@ -195,7 +196,7 @@ async function expire(db: D1Database, now: number, result: JobResult) {
     db
       .prepare(
         `UPDATE matches SET status = 'completed', assumed = 1, closed_at = ?1
-         WHERE ${silent}`
+         WHERE ${silent} RETURNING id`
       )
       .bind(now, emailed),
     db
@@ -227,13 +228,15 @@ async function expire(db: D1Database, now: number, result: JobResult) {
       .bind(now),
     db
       .prepare(
-        `UPDATE matches SET status = 'expired', closed_at = ?1 WHERE ${due}?1`
+        `UPDATE matches SET status = 'expired', closed_at = ?1 WHERE ${due}?1
+         RETURNING id`
       )
       .bind(now)
   ])
-  result.assumed = results[2].meta?.changes ?? 0
+  // Not `changes`, which in D1 also counts the rows the log's triggers add.
+  result.assumed = results[2].results?.length ?? 0
   result.asked = results[3].meta?.changes ?? 0
-  result.expired = results.at(-1)?.meta?.changes ?? 0
+  result.expired = results.at(-1)?.results?.length ?? 0
 }
 
 export interface Candidate {
@@ -445,14 +448,13 @@ export async function claimMatches(
     logContacts(db, now, `m.id IN ${ids(2)}`, json),
     db
       .prepare(
-        `SELECT COUNT(*) AS n FROM matches WHERE id IN ${ids(1)} AND status = 'accepted'`
+        `SELECT COUNT(*) AS matched, coalesce(SUM(status = 'accepted'), 0) AS accepted
+         FROM matches WHERE id IN ${ids(1)}`
       )
       .bind(json)
   ])
-  return {
-    matched: results[0].meta?.changes ?? 0,
-    autoReleased: (results[6].results as { n: number }[])[0]?.n ?? 0
-  }
+  const [made] = results[6].results as { matched: number; accepted: number }[]
+  return { matched: made.matched, autoReleased: made.accepted }
 }
 
 async function match(
@@ -643,6 +645,8 @@ interface Pending {
   my_accept: number | null
   contact_email: string | null
   contact_name: string | null
+  contact_telegram: string | null
+  my_telegram: string | null
   still_wanted: number
   match_id: string | null
   is_a: number
@@ -658,6 +662,7 @@ const PENDING_SQL = `
     m.status AS match_status,
     CASE WHEN mine.id = m.a_request THEN m.a_accept_at ELSE m.b_accept_at END AS my_accept,
     them.email AS contact_email, them.name AS contact_name,
+    them.telegram AS contact_telegram, s.telegram AS my_telegram,
     m.id AS match_id, mine.id = m.a_request AS is_a,
     CASE WHEN mine.id = m.a_request THEN m.b_accept_at ELSE m.a_accept_at END AS their_accept,
     m.expires_at AS match_expires_at, m.asked_at AS match_asked_at,
@@ -706,7 +711,12 @@ async function digestItem(
             kind: row.kind,
             give: payload.give,
             get: payload.get,
-            contact: { email: row.contact_email, name: row.contact_name },
+            contact: contactOf({
+              name: row.contact_name,
+              telegram: row.contact_telegram,
+              email: row.contact_email
+            }),
+            emailHidden: row.my_telegram !== null,
             askAt: row.match_asked_at === null ? row.match_expires_at : null,
             // As in expire(): silence counts once both have passed.
             answerBy: Math.max(

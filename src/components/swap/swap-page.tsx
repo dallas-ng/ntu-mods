@@ -45,7 +45,7 @@ const STEPS = [
   },
   {
     title: "Swap in STARS",
-    body: "You both accept, get each other's email and swap in STARS."
+    body: "You both accept, get each other's contact and swap in STARS."
   }
 ]
 

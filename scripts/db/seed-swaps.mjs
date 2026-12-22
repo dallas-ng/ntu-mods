@@ -194,8 +194,8 @@ if (mine) {
       ...fields
     }
     sql.push(
-      `INSERT INTO students (id, email, name, auto_accept, consent_version, consent_at, created_at, expires_at, active_at)
-       VALUES (${q(other)}, ${q(`${other}@e.ntu.edu.sg`)}, 'Sam', 1, 'fake', ${now}, ${now}, ${now + 90 * 1440 * MIN}, ${now});`,
+      `INSERT INTO students (id, email, name, telegram, telegram_key, auto_accept, consent_version, consent_at, created_at, expires_at, active_at)
+       VALUES (${q(other)}, ${q(`${other}@e.ntu.edu.sg`)}, 'Sam', 'sam_demo', ${q(other)}, 1, 'fake', ${now}, ${now}, ${now + 90 * 1440 * MIN}, ${now});`,
       `INSERT INTO requests (id, student_id, sem, have_code, have_index, status, created_at, updated_at)
        VALUES (${q(other)}, ${q(other)}, ${q(sem)}, ${q(code)}, ${q(want)}, ${q(partnerStatus)}, ${now}, ${now});`,
       `INSERT INTO request_wants (request_id, rank, code, index_key)
