@@ -24,16 +24,32 @@ interface Challenge {
   sentAt: number
 }
 
+// Kept when the dialog closes, which a tap beside it does on the way back from
+// the mail app. Codes work for 10 minutes.
+let pending: Challenge | null = null
+const lastChallenge = () =>
+  pending && Date.now() - pending.sentAt < 10 * 60_000 ? pending : null
+
 /** The email and code steps of signing in. */
 const SignIn = ({
   siteKey,
-  purpose
+  purpose,
+  bare = false
 }: {
   siteKey: string | null
   /** What signing in leads to, when they came to do one thing. */
   purpose?: string
+  /** Without its card, for inside a dialog. */
+  bare?: boolean
 }) => {
-  const [challenge, setChallenge] = useState<Challenge | null>(null)
+  const [challenge, keepChallenge] = useState(lastChallenge)
+  const setChallenge = (next: Challenge | null) => {
+    pending = next
+    keepChallenge(next)
+  }
+  const box = bare
+    ? "space-y-3"
+    : cn(cardVariants(), "mx-auto w-full max-w-xl space-y-3 p-5")
   const [email, setEmail] = useState("")
   const [code, setCode] = useState("")
   const [token, setToken] = useState<string | null>(null)
@@ -99,7 +115,8 @@ const SignIn = ({
     const failure = await verifyCode(challenge.id, digits)
     setBusy(false)
     setError(failure)
-    if (failure !== null) codeRef.current?.select()
+    if (failure === null) pending = null
+    else codeRef.current?.select()
   }
 
   const bot = siteKey ? (
@@ -117,7 +134,7 @@ const SignIn = ({
     return (
       <form
         noValidate
-        className={cn(cardVariants(), "mx-auto w-full max-w-xl space-y-3 p-5")}
+        className={box}
         onSubmit={(event) => {
           event.preventDefault()
           const address = parseStudentEmail(email)
@@ -157,7 +174,7 @@ const SignIn = ({
 
   return (
     <form
-      className={cn(cardVariants(), "mx-auto w-full max-w-xl space-y-3 p-5")}
+      className={box}
       onSubmit={(event) => {
         event.preventDefault()
         if (code.length === 6) void verify(code)

@@ -29,7 +29,8 @@ import { textLinkVariants } from "@/components/ui/text-link"
 import AnswerFirst from "./answer-first"
 import { FieldError, useAction } from "./form-parts"
 import { FreeNow, IndexClasses } from "./index-row"
-import { isLive, owesAnswer, sgtDay, swapLabel } from "./utils"
+import RequestPosted from "./request-posted"
+import { isLive, owesAnswer, sgtDay } from "./utils"
 
 /** The swap a student picked on the Browse tab. */
 export interface Picked {
@@ -42,7 +43,7 @@ export interface Picked {
 
 /**
  * Checks and posts a swap picked on the Browse tab without leaving it. Someone
- * not signed in goes on to the form in My swaps, filled in.
+ * not signed in goes on to the full form, filled in.
  */
 const SwapDialog = ({
   picked: { want, have, options },
@@ -137,43 +138,19 @@ const SwapDialog = ({
 
   if (posted)
     return (
-      <ResponsiveModal
-        open
-        onOpenChange={(open) => !open && onClose()}
-        nested={false}
-        title={added ? "Added to your request" : "Request posted"}
-        description={`${swapLabel(give, want)}. ${matched ? "It is your next choice." : "There is nothing more to do for now."}`}
-        showDescription
-        className="sm:max-w-md">
-        <div className="space-y-4">
-          <ModalSection title="What happens next">
-            <ul className="list-disc space-y-1 pl-5 text-sm">
-              <li>
-                {matched
-                  ? `Finish your current match first. If that swap does not happen, we look for ${want.index} too.`
-                  : matching || !opens
-                    ? "We are looking for your match now."
-                    : `We start looking for your match on ${opens}.`}
-              </li>
-              {!matched && (
-                <li className="break-words">
-                  We email {ready?.email ?? "you"} when we find one.{" "}
-                  {ready?.autoAccept && !ready.autoAcceptPaused
-                    ? "It is accepted for you."
-                    : "You then have 24 hours to accept."}
-                </li>
-              )}
-              <li>You can follow or cancel it in My swaps.</li>
-            </ul>
-          </ModalSection>
-          <ModalFooter>
-            <Button variant="outline" onClick={onMine}>
-              Go to My swaps
-            </Button>
-            <Button onClick={onClose}>Done</Button>
-          </ModalFooter>
-        </div>
-      </ResponsiveModal>
+      <RequestPosted
+        posted={{
+          code: want.code,
+          have: index,
+          wants: [want.index],
+          added,
+          matched
+        }}
+        board={board}
+        me={ready}
+        onMine={onMine}
+        onClose={onClose}
+      />
     )
 
   return (

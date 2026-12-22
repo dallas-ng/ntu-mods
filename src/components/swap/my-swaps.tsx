@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import Dashboard from "./dashboard"
 import Onboarding from "./onboarding"
 import SignIn from "./sign-in"
-import { phaseText, type Prefill } from "./utils"
+import { phaseText } from "./utils"
 
 export const MySwapsSkeleton = () => (
   <div
@@ -30,19 +30,12 @@ export const MySwapsSkeleton = () => (
 const MySwaps = ({
   board,
   boardFailed,
-  active,
-  prefill,
-  prefillNonce,
-  asked
+  requesting
 }: {
   board: SwapBoard | null
   boardFailed: boolean
-  /** Its tab is showing. */
-  active: boolean
-  prefill: Prefill
-  prefillNonce: number
-  /** Goes up each time a new request is asked for. */
-  asked: number
+  /** The new request dialog is open, and signs them in itself. */
+  requesting: boolean
 }) => {
   const { me, failed, refresh } = useSwapMe()
   const step = !me
@@ -75,17 +68,11 @@ const MySwaps = ({
       <MySwapsSkeleton />
     )
 
-  // Why they are asked to sign in, when they came from a swap they picked.
-  const [want] = prefill.wants
-  const purpose = want
-    ? `Then check and post your request for ${want.code} ${want.index}. Nothing is posted yet.`
-    : asked > 0
-      ? "Then you can post your swap request."
-      : undefined
+  if (requesting && !(me.signedIn && me.onboarded)) return null
 
   if (!me.signedIn)
     return me.signInReady ? (
-      <SignIn siteKey={me.turnstileSiteKey} purpose={purpose} />
+      <SignIn siteKey={me.turnstileSiteKey} />
     ) : (
       <p className={cn(cardVariants(), "mx-auto w-full max-w-xl p-5 text-sm")}>
         Sign-in is not open yet. You can still browse swaps.
@@ -96,7 +83,7 @@ const MySwaps = ({
     return (
       <Onboarding
         email={me.email}
-        purpose={purpose}
+
         initialName={me.name}
         initialAutoAccept={me.autoAccept}
         focus={movedRef.current}
@@ -113,11 +100,7 @@ const MySwaps = ({
       phase={board?.phase ?? null}
       // With no board, let the server decide.
       open={board ? isSwapOpen(board.phase) : true}
-      active={active}
       closedNote={board ? phaseText(board).detail : ""}
-      prefill={prefill}
-      prefillNonce={prefillNonce}
-      asked={asked}
       focus={movedRef.current}
     />
   )

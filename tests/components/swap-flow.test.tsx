@@ -109,22 +109,49 @@ const load = async () => {
     })
     await settle()
   }
-  return { React, render, find, click, type }
+  return { React, render, settle, find, click, type }
 }
 
-const mySwaps = async (prefill: Prefill = { have: null, wants: [] }) => {
+const mySwaps = async () => {
   const tools = await load()
   const { default: MySwaps } = await import("@/components/swap/my-swaps")
   await tools.render(
-    <MySwaps
+    <MySwaps board={BOARD} boardFailed={false} requesting={false} />
+  )
+  return tools
+}
+
+/** The new request dialog, open. */
+const onClose = vi.fn()
+const newRequest = async (prefill: Prefill = { have: null, wants: [] }) => {
+  const tools = await load()
+  const { default: RequestDialog } =
+    await import("@/components/swap/request-dialog")
+  await tools.render(
+    <RequestDialog
+      open
+      prefill={prefill}
       board={BOARD}
       boardFailed={false}
-      active
-      prefill={prefill}
-      prefillNonce={0}
-      asked={0}
+      onMine={() => {}}
+      onClose={onClose}
     />
   )
+  return tools
+}
+
+const swapPage = async (query: string) => {
+  window.history.replaceState(null, "", `/index-swap${query}`)
+  routes["GET /api/swaps/board"] = () => reply(BOARD)
+  routes["GET /data/api/modules.json"] = () => reply({ modules: [] })
+  const tools = await load()
+  const { default: SwapPage } = await import("@/components/swap/swap-page")
+  await tools.render(<SwapPage />)
+  // Its parts load on demand.
+  await vi.waitFor(async () => {
+    await tools.settle()
+    expect(text()).toContain("New swap request")
+  })
   return tools
 }
 
@@ -163,6 +190,7 @@ afterEach(async () => {
   await unmount()
   vi.unstubAllGlobals()
   track.mockReset()
+  onClose.mockReset()
   localStorage.clear()
   sessionStorage.clear()
   // Files share one module cache and URL (isolate: false).
@@ -217,7 +245,7 @@ describe("My swaps", () => {
       autoAccept: false,
       consent: true
     })
-    expect(text()).toContain("New swap request")
+    expect(text()).toContain("You have no requests yet.")
     expect(track.mock.calls).toEqual([
       ["index_swap_code_requested"],
       ["index_swap_signed_in", { onboarded: false }],
@@ -240,10 +268,14 @@ describe("My swaps", () => {
     routes["POST /api/swaps/requests"] = () => reply(signedIn())
     const have = { code: "SC2002", index: "10234" }
     const wants = [{ code: "SC2002", index: "10235" }]
-    const { click } = await mySwaps({ have, wants })
+    const { click } = await newRequest({ have, wants })
 
     await click("Post request")
     expect(sent("POST /api/swaps/requests")[0].body).toEqual({ have, wants })
+    expect(text()).toContain("Request posted")
+    expect(text()).toContain("SC2002 10234 for 10235")
+    await click("Done")
+    expect(onClose).toHaveBeenCalledWith(true)
     expect(events()).toEqual(["index_swap_request_posted"])
   })
 
@@ -272,14 +304,59 @@ describe("My swaps", () => {
     expect(text()).toContain("We accept matches for you.")
   })
 
-  it("opens the form from the button when a request exists", async () => {
-    routes["GET /api/swaps/me"] = () => reply(signedIn({ requests: [request] }))
-    const { click } = await mySwaps()
-    expect(text()).toContain("My requests")
-    expect(text()).not.toContain("Post request")
-
-    await click("New swap request")
+  it("signs a new student in on the way to the form", async () => {
+    routes["GET /api/swaps/me"] = () => reply(SIGNED_OUT)
+    routes["POST /api/swaps/auth/code"] = () => reply({ challengeId: "c1" })
+    routes["POST /api/swaps/auth/verify"] = () =>
+      reply(signedIn({ onboarded: false }))
+    routes["POST /api/swaps/me"] = () => reply(signedIn())
+    const { click, type } = await newRequest({
+      have: null,
+      wants: [{ code: "SC2002", index: "10235" }]
+    })
+    expect(text()).toContain("post your request for SC2002 10235")
+    await type("#swap-email", "me@e.ntu.edu.sg")
+    await click("Email me a code")
+    await type("#swap-code", "111111")
+    await click("#swap-consent")
+    await click("Continue")
     expect(text()).toContain("Post request")
+    expect(text()).toContain("10235")
+  })
+
+  it("opens a new request over the tab they are on", async () => {
+    routes["GET /api/swaps/me"] = () => reply(signedIn({ requests: [request] }))
+    const { click, find, settle } = await swapPage("?tab=mine")
+    const opened = () =>
+      vi.waitFor(async () => {
+        await settle()
+        expect(find("[role=dialog] form")).not.toBeNull()
+      })
+    expect(find("form")).toBeNull()
+    await click("New swap request")
+    await opened()
+    expect(window.location.search).toBe("?tab=mine")
+    // The request behind it has a Cancel too.
+    await click(
+      [...find("[role=dialog]").querySelectorAll("button")].find(
+        (b) => b.textContent === "Cancel"
+      )!
+    )
+    expect(find("[role=dialog]")).toBeNull()
+  })
+
+  it("opens a linked swap on Browse and clears the link after", async () => {
+    routes["GET /api/swaps/me"] = () => reply(signedIn())
+    const { click, find, settle } = await swapPage("?want=SC2002:10235")
+    await vi.waitFor(async () => {
+      await settle()
+      expect(find("[role=dialog] form").textContent).toContain("10235")
+    })
+    await click("Cancel")
+    expect(window.location.search).toBe("")
+    // What was filled in is still there.
+    await click("New swap request")
+    expect(find("[role=dialog] form").textContent).toContain("10235")
   })
 
   it("shows someone back from a vacancy email what is going on", async () => {
@@ -300,11 +377,11 @@ describe("My swaps", () => {
     expect(text()).toContain("stop emailing you about vacancies")
   })
 
-  it("shows the form directly with no requests", async () => {
+  it("says what to do with no requests", async () => {
     routes["GET /api/swaps/me"] = () => reply(signedIn())
     await mySwaps()
-    expect(text()).toContain("New swap request")
-    expect(text()).not.toContain("My requests")
+    expect(text()).toContain("You have no requests yet.")
+    expect(document.querySelector("form")).toBeNull()
   })
 
   it("shows each index's own classes, not the shared lecture", async () => {
@@ -324,7 +401,7 @@ describe("My swaps", () => {
           "10235": [lecture, { ...lab, day: 3, group: "A2" }]
         }
       })
-    await mySwaps({
+    await newRequest({
       have: request.have,
       wants: request.wants
     })
@@ -372,19 +449,18 @@ describe("Outcomes", () => {
     routes["GET /api/swaps/me"] = () =>
       reply(signedIn({ requests: [request], matches: [asked] }))
     routes["POST /api/swaps/matches/m1"] = () => reply(signedIn())
-    const { click } = await mySwaps({ have: request.have, wants: [] })
+    const { click } = await mySwaps()
     expect(text()).toContain("Answer this to get back to your swaps.")
     expect(text()).toContain("Settings")
     expect(text()).toContain("them@e.ntu.edu.sg")
     expect(text()).not.toContain("My requests")
-    expect(text()).not.toContain("New swap request")
 
     await click("Still arranging")
     expect(sent("POST /api/swaps/matches/m1")[0].body).toEqual({
       action: "waiting"
     })
     expect(text()).not.toContain("Did you swap?")
-    expect(text()).toContain("New swap request")
+    expect(text()).toContain("My requests")
     expect(track.mock.calls).toEqual([
       ["index_swap_match_answered", { action: "waiting", source: "page" }]
     ])
@@ -395,8 +471,7 @@ describe("Outcomes", () => {
       reply(signedIn({ requests: [request], matches: [match(null)] }))
     routes["POST /api/swaps/matches/m1"] = () =>
       reply(signedIn({ requests: [request] }))
-    const { click, find } = await mySwaps()
-    await click("New swap request")
+    const { click, find } = await newRequest()
     const dialog = find("[role=dialog]")
     expect(dialog.textContent).toContain(
       "then you can fill in your new request"

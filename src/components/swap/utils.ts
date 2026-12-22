@@ -44,9 +44,9 @@ export function parsePrefill(params: URLSearchParams): Prefill {
   return { have, wants: wants.filter((want) => want.code === code) }
 }
 
-/** The swap page with the form filled in. */
+/** The swap page with a new request open, filled in. */
 export function swapHref({ have, want }: { have?: IndexRef; want?: IndexRef }) {
-  const query = ["tab=mine"]
+  const query: string[] = []
   if (have) query.push(`have=${have.code}:${have.index}`)
   if (want) query.push(`want=${want.code}:${want.index}`)
   return `${SWAP_PATH}?${query.join("&")}`

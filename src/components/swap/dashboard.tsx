@@ -9,8 +9,7 @@ import {
   saveProfile,
   signOut
 } from "@/hooks/use-swap-me"
-import { replaceSearchParams } from "@/hooks/use-search-params"
-import { parseName, SWAP_PATH } from "@/lib/swap/config"
+import { parseName } from "@/lib/swap/config"
 import type { SwapPhase } from "@/lib/swap/phase"
 import type { MyMatch, MyRequest, SwapMe } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
@@ -29,14 +28,7 @@ import MatchCard, { ClosedMatchRow } from "./match-card"
 import NextSwap from "./next-swap"
 import OutcomeQuestion from "./outcome-question"
 import { ProfileFields, SETTING_ROW } from "./onboarding"
-import RequestForm from "./request-form"
-import {
-  betterChoices,
-  isLive,
-  owesAnswer,
-  sgtDay,
-  type Prefill
-} from "./utils"
+import { betterChoices, owesAnswer, sgtDay } from "./utils"
 
 type SignedIn = Extract<SwapMe, { signedIn: true }>
 
@@ -306,11 +298,7 @@ const Dashboard = ({
   semester,
   phase,
   open,
-  active,
   closedNote,
-  prefill,
-  prefillNonce,
-  asked: newAsked,
   focus
 }: {
   me: SignedIn
@@ -318,55 +306,19 @@ const Dashboard = ({
   phase: SwapPhase | null
   /** Posting and reopening are allowed. */
   open: boolean
-  /** The tab is showing, so a dialog may open. */
-  active: boolean
   /** When requests are open, for when they are not. */
   closedNote: string
-  prefill: Prefill
-  prefillNonce: number
-  /** Goes up each time a new request is asked for. */
-  asked: number
   focus: boolean
 }) => {
   const rootRef = useRef<HTMLDivElement>(null)
-  const requestsRef = useRef<HTMLHeadingElement>(null)
-  const prefilled = prefill.have !== null || prefill.wants.length > 0
-  // With no requests the form always shows; otherwise it is asked for.
-  const [formOpen, setFormOpen] = useState(prefilled || newAsked > 0)
-  const [seenAsked, setSeenAsked] = useState(newAsked)
-  if (newAsked !== seenAsked) {
-    setSeenAsked(newAsked)
-    setFormOpen(true)
-  }
-  const [seenNonce, setSeenNonce] = useState(prefillNonce)
-  if (prefillNonce !== seenNonce) {
-    setSeenNonce(prefillNonce)
-    if (prefilled) setFormOpen(true)
-  }
   const waiting = me.requests.filter(isWaiting)
 
   useEffect(() => {
-    if (!focus || (prefilled && open)) return
+    if (!focus) return
     const root = rootRef.current
     const first = root?.querySelector<HTMLElement>("h2, h3")
     ;(first ?? root)?.focus()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Focus goes back to the list once the form has closed.
-  const [closes, setCloses] = useState(0)
-  useEffect(() => {
-    if (closes) requestsRef.current?.focus()
-  }, [closes])
-  const closeForm = () => {
-    setFormOpen(false)
-    setCloses((n) => n + 1)
-  }
-
-  const dropForm = () => {
-    // So picking the same swap on Browse opens the form again.
-    replaceSearchParams(SWAP_PATH, "tab=mine")
-    closeForm()
-  }
 
   // Matches waiting on this student come first, then the rest.
   const matches = me.matches
@@ -382,8 +334,6 @@ const Dashboard = ({
     (m) => m.closedAt !== null && m.closedAt > now - 7 * 86_400_000
   )
   const hasRequests = waiting.length > 0 || matches.length > 0
-  const showForm = open && (formOpen || !hasRequests)
-  const live = me.requests.filter(isLive)
   const next = open
     ? closed
         .map((match) => ({ match, better: betterChoices(match, me.requests) }))
@@ -492,68 +442,35 @@ const Dashboard = ({
       ))}
 
       <section className="space-y-3">
-        {hasRequests && (
-          <>
-            <div className="flex items-center justify-between gap-3">
-              <SectionHeading
-                ref={requestsRef}
-                tabIndex={-1}
-                className="outline-none">
-                My requests
-              </SectionHeading>
-              {open && !formOpen && (
-                <Button onClick={() => setFormOpen(true)}>
-                  New swap request
-                </Button>
-              )}
-            </div>
-            {open && waiting.some(({ status }) => status === "open") && (
-              <p className="text-muted-foreground text-sm">
-                We email you when you have a match, or when an index you want
-                gets a vacancy.
-              </p>
-            )}
-            {waiting.length > 0 && (
-              <ul className="space-y-3">
-                {waiting.map((request) => (
-                  <RequestCard
-                    key={request.id}
-                    request={request}
-                    phase={phase}
-                    semester={semester}
-                    open={open}
-                    owed={owed}
-                  />
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-        {hasRequests && !waiting.length && !showForm && (
+        <SectionHeading tabIndex={-1} className="outline-none">
+          My requests
+        </SectionHeading>
+        {open && waiting.some(({ status }) => status === "open") && (
           <p className="text-muted-foreground text-sm">
-            No other requests are waiting for a match.
+            We email you when you have a match, or when an index you want gets a
+            vacancy.
           </p>
         )}
-        {open && formOpen && owed && active && (
-          <AnswerFirst
-            key={owed.id}
-            match={owed}
-            then="you can fill in your new request"
-            semester={semester}
-            onClose={dropForm}
-          />
+        {waiting.length > 0 && (
+          <ul className="space-y-3">
+            {waiting.map((request) => (
+              <RequestCard
+                key={request.id}
+                request={request}
+                phase={phase}
+                semester={semester}
+                open={open}
+                owed={owed}
+              />
+            ))}
+          </ul>
         )}
-        {showForm && !owed && (
-          <RequestForm
-            key={prefillNonce}
-            semester={semester}
-            prefill={prefill}
-            matchingOpen={phase === "matching"}
-            live={live}
-            focus={formOpen}
-            onPosted={closeForm}
-            onCancel={hasRequests ? dropForm : undefined}
-          />
+        {open && !waiting.length && (
+          <p className="text-muted-foreground text-sm">
+            {hasRequests
+              ? "No other requests are waiting for a match."
+              : "You have no requests yet. Browse to find an index you want, or start a new swap request."}
+          </p>
         )}
         {!open && (
           <p className="text-muted-foreground text-sm">

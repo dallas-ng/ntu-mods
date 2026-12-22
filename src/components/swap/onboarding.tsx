@@ -77,7 +77,8 @@ const Onboarding = ({
   purpose,
   initialName,
   initialAutoAccept,
-  focus
+  focus,
+  bare = false
 }: {
   email: string
   /** What this leads to, when they came to do one thing. */
@@ -85,6 +86,8 @@ const Onboarding = ({
   initialName: string | null
   initialAutoAccept: boolean
   focus: boolean
+  /** Without its card, for inside a dialog. */
+  bare?: boolean
 }) => {
   const [name, setName] = useState(initialName ?? "")
   const [autoAccept, setAutoAccept] = useState(initialAutoAccept)
@@ -101,7 +104,11 @@ const Onboarding = ({
   return (
     <form
       noValidate
-      className={cn(cardVariants(), "mx-auto w-full max-w-xl space-y-6 p-5")}
+      className={
+        bare
+          ? "space-y-6"
+          : cn(cardVariants(), "mx-auto w-full max-w-xl space-y-6 p-5")
+      }
       onSubmit={(event) => {
         event.preventDefault()
         const parsed = parseName(name)

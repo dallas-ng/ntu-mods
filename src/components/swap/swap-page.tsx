@@ -1,13 +1,16 @@
 "use client"
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
 
-import { pushSearchParams, useSearchParams } from "@/hooks/use-search-params"
+import {
+  pushSearchParams,
+  replaceSearchParams,
+  useSearchParams
+} from "@/hooks/use-search-params"
 import { useSwapBoard } from "@/hooks/use-swap-board"
 import { setPageViewProperties } from "@/lib/analytics"
 import { SWAP_PATH } from "@/lib/swap/config"
 import { isSwapOpen } from "@/lib/swap/phase"
-import type { IndexRef } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -19,6 +22,9 @@ import { parsePrefill, type Prefill } from "./utils"
 
 // Most visitors only browse.
 const MySwaps = lazy(() => import("./my-swaps"))
+const RequestDialog = lazy(() => import("./request-dialog"))
+
+const EMPTY: Prefill = { have: null, wants: [] }
 
 const STEPS = [
   {
@@ -38,9 +44,7 @@ const STEPS = [
 type Tab = "browse" | "mine"
 
 const tabOf = (params: URLSearchParams): Tab => {
-  const tab = params.get("tab")
-  if (tab === "mine" || tab === "browse") return tab
-  return params.has("have") || params.has("want") ? "mine" : "browse"
+  return params.get("tab") === "mine" ? "mine" : "browse"
 }
 
 /** The index swap page's interactive part. */
@@ -48,38 +52,48 @@ const SwapPage = () => {
   const params = useSearchParams()
   const { board, failed, refresh } = useSwapBoard()
   const tab = tabOf(params)
-  // Mounted on first visit and then kept, so a half-filled form survives.
+  // Mounted on first visit and then kept.
   const [visitedMine, setVisitedMine] = useState(false)
   if (tab === "mine" && !visitedMine) setVisitedMine(true)
 
-  const have = params.get("have")
-  const wants = params.getAll("want").join(",")
-  const prefill: Prefill = useMemo(
-    () => parsePrefill(params),
-    [have, wants] // eslint-disable-line react-hooks/exhaustive-deps
+  // Kept while closed, so what was filled in is there on the next open.
+  const [form, setForm] = useState<{ prefill: Prefill; key: number } | null>(
+    null
   )
-  // A new nonce refills the form; clearing the URL after posting does not.
-  const [nonce, setNonce] = useState(0)
-  useEffect(() => {
-    if (have || wants) setNonce((n) => n + 1)
-  }, [have, wants])
-
-  // Asked for with the button, so the form opens even beside other requests.
-  const [asked, setAsked] = useState(0)
+  const [formOpen, setFormOpen] = useState(false)
+  const openForm = (prefill?: Prefill) => {
+    setForm((last) =>
+      last && !prefill
+        ? last
+        : { prefill: prefill ?? EMPTY, key: (last?.key ?? 0) + 1 }
+    )
+    setFormOpen(true)
+  }
+  // A link from a module page opens it filled in.
+  const link = [params.get("have"), ...params.getAll("want")].join(",")
+  const [seenLink, setSeenLink] = useState("")
+  if (link !== seenLink) {
+    setSeenLink(link)
+    if (link) openForm(parsePrefill(params))
+  }
+  const closeForm = (done: boolean) => {
+    setFormOpen(false)
+    if (done) setForm(null)
+    if (!link) return
+    const query = new URLSearchParams(window.location.search)
+    query.delete("have")
+    query.delete("want")
+    replaceSearchParams(SWAP_PATH, query.toString())
+  }
 
   useEffect(() => {
     if (board) setPageViewProperties({ swap_tab: tab, swap_phase: board.phase })
   }, [tab, board])
 
   // A history entry each, so the browser's back button returns to the last tab.
-  const go = (next: Tab, refs?: { have: IndexRef | null; want: IndexRef }) => {
+  const go = (next: Tab) => {
     const query = new URLSearchParams(window.location.search)
     query.set("tab", next)
-    if (refs) {
-      if (refs.have) query.set("have", `${refs.have.code}:${refs.have.index}`)
-      else query.delete("have")
-      query.set("want", `${refs.want.code}:${refs.want.index}`)
-    }
     pushSearchParams(
       SWAP_PATH,
       query.toString().replace(/%3A/g, ":").replace(/%2C/g, ",")
@@ -88,7 +102,10 @@ const SwapPage = () => {
 
   // From far down the board, My swaps would open scrolled past its start.
   const rootRef = useRef<HTMLDivElement>(null)
-  const toTop = () => rootRef.current?.scrollIntoView({ block: "start" })
+  const goToMine = () => {
+    go("mine")
+    rootRef.current?.scrollIntoView({ block: "start" })
+  }
 
   return (
     <Tabs
@@ -101,13 +118,8 @@ const SwapPage = () => {
           <TabsTrigger value="browse">Browse</TabsTrigger>
           <TabsTrigger value="mine">My swaps</TabsTrigger>
         </TabsList>
-        {tab === "browse" && board && isSwapOpen(board.phase) && (
-          <Button
-            className="max-sm:w-full"
-            onClick={() => {
-              setAsked((n) => n + 1)
-              go("mine")
-            }}>
+        {board && isSwapOpen(board.phase) && (
+          <Button className="max-sm:w-full" onClick={() => openForm()}>
             New swap request
           </Button>
         )}
@@ -124,14 +136,8 @@ const SwapPage = () => {
           failed={failed}
           active={tab === "browse"}
           onRetry={() => void refresh()}
-          onForm={(haveRef, want) => {
-            go("mine", { have: haveRef, want })
-            toTop()
-          }}
-          onMine={() => {
-            go("mine")
-            toTop()
-          }}
+          onForm={(have, want) => openForm({ have, wants: [want] })}
+          onMine={goToMine}
         />
       </TabsContent>
       <TabsContent
@@ -140,17 +146,30 @@ const SwapPage = () => {
         className="data-[state=inactive]:hidden">
         {visitedMine && (
           <Suspense fallback={<Skeleton className="h-40 w-full rounded-2xl" />}>
-            <MySwaps
-              board={board}
-              boardFailed={failed}
-              active={tab === "mine"}
-              prefill={prefill}
-              prefillNonce={nonce}
-              asked={asked}
-            />
+            <MySwaps board={board} boardFailed={failed} requesting={formOpen} />
           </Suspense>
         )}
       </TabsContent>
+      {form && (
+        <Suspense fallback={null}>
+          <RequestDialog
+            key={form.key}
+            open={formOpen}
+            prefill={form.prefill}
+            board={board}
+            boardFailed={failed}
+            onMine={
+              tab === "mine"
+                ? undefined
+                : () => {
+                    closeForm(true)
+                    goToMine()
+                  }
+            }
+            onClose={closeForm}
+          />
+        </Suspense>
+      )}
     </Tabs>
   )
 }

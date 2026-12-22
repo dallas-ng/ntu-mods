@@ -1,0 +1,79 @@
+"use client"
+
+import type { SwapBoard, SwapMe } from "@/lib/swap/types"
+import { Button } from "@/components/ui/button"
+import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
+import { ResponsiveModal } from "@/components/ui/responsive-modal"
+
+import { orList, sgtDay } from "./utils"
+
+export interface Posted {
+  code: string
+  have: string
+  wants: string[]
+  /** Joined the request they already had for the module. */
+  added: boolean
+  /** That request has a match, which comes first. */
+  matched: boolean
+}
+
+/** Says a request is in and what happens next. */
+const RequestPosted = ({
+  posted: { code, have, wants, added, matched },
+  board,
+  me,
+  onMine,
+  onClose
+}: {
+  posted: Posted
+  board: SwapBoard | null
+  me: Extract<SwapMe, { signedIn: true }> | null
+  /** Left out when My swaps is already behind this. */
+  onMine?: () => void
+  onClose: () => void
+}) => {
+  const opens = board?.phase === "posting" ? board.matchingOpensAt : null
+  return (
+    <ResponsiveModal
+      open
+      onOpenChange={(open) => !open && onClose()}
+      nested={false}
+      title={added ? "Added to your request" : "Request posted"}
+      description={`${code} ${have} for ${orList(wants)}. ${matched ? "We try this next." : "There is nothing more to do for now."}`}
+      showDescription
+      className="sm:max-w-md">
+      <div className="space-y-4">
+        <ModalSection title="What happens next">
+          <ul className="list-disc space-y-1 pl-5 text-sm">
+            <li>
+              {matched
+                ? `Finish your current match first. If that swap does not happen, we look for ${orList(wants)} too.`
+                : opens
+                  ? `We start looking for your match on ${sgtDay(opens)}.`
+                  : "We are looking for your match now."}
+            </li>
+            {!matched && (
+              <li className="break-words">
+                We email {me?.email ?? "you"} when we find one.{" "}
+                {me?.autoAccept && !me.autoAcceptPaused
+                  ? "It is accepted for you."
+                  : "You then have 24 hours to accept."}
+              </li>
+            )}
+            <li>You can follow or cancel it in My swaps.</li>
+          </ul>
+        </ModalSection>
+        <ModalFooter>
+          {onMine && (
+            <Button variant="outline" onClick={onMine}>
+              Go to My swaps
+            </Button>
+          )}
+          <Button onClick={onClose}>Done</Button>
+        </ModalFooter>
+      </div>
+    </ResponsiveModal>
+  )
+}
+
+export default RequestPosted

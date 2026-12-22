@@ -1,27 +1,25 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { ArrowUp, X } from "lucide-react"
 
-import { replaceSearchParams } from "@/hooks/use-search-params"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import { addWants, postRequest } from "@/hooks/use-swap-me"
-import { MAX_LIVE_REQUESTS, MAX_WANTS, SWAP_PATH } from "@/lib/swap/config"
+import { MAX_LIVE_REQUESTS, MAX_WANTS } from "@/lib/swap/config"
 import type { MyRequest } from "@/lib/swap/types"
-import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { cardVariants, controlOnCard } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
 import { Skeleton } from "@/components/ui/skeleton"
-import { SectionHeading } from "@/components/header"
 
 import { FieldError, useAction } from "./form-parts"
 import IndexPicker from "./index-picker"
-import { CARD_ROWS, FreeNow, IndexClasses } from "./index-row"
+import { FreeNow, IndexClasses } from "./index-row"
 import ModulePicker from "./module-picker"
+import type { Posted } from "./request-posted"
 import { ORDINALS, type Prefill } from "./utils"
 
-/** One question: what is asked on the left, its answer on the right. */
+/** One question and its answer. */
 const Field = ({
   label,
   hint,
@@ -31,15 +29,10 @@ const Field = ({
   hint?: string
   children: React.ReactNode
 }) => (
-  <div
-    role="group"
-    aria-label={label}
-    className="grid gap-x-6 gap-y-3 px-5 py-4 md:grid-cols-[13rem_minmax(0,1fr)]">
-    <div className="space-y-0.5 text-sm md:pt-2">
-      <p className="font-medium">{label}</p>
-      {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
-    </div>
-    <div className="min-w-0">{children}</div>
+  <div role="group" aria-label={label}>
+    <ModalSection title={label} hint={hint}>
+      {children}
+    </ModalSection>
   </div>
 )
 
@@ -59,75 +52,79 @@ const Pick = ({
   note?: React.ReactNode
   children?: React.ReactNode
 }) => (
-  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 text-sm lg:grid-cols-[13rem_minmax(0,1fr)_auto]">
-    <div className={cn("min-w-0", !children && "max-lg:col-span-2")}>
-      {picker}
+  <div className="space-y-2 text-sm">
+    <div className="flex items-center gap-1">
+      <div className="min-w-0 flex-1">{picker}</div>
+      {children}
     </div>
     {index && (
-      <div className="min-w-0 space-y-1 max-lg:order-last max-lg:col-span-2">
+      <div className="space-y-1">
         <IndexClasses code={code} index={index} semester={semester} />
         {note}
       </div>
     )}
-    {children && <div className="flex items-center gap-1">{children}</div>}
   </div>
 )
 
+/** What is filled in so far. The dialog keeps it, so closing loses nothing. */
+export interface Draft {
+  code: string
+  held: string
+  /** Best first. The pickers leave out what is already used. */
+  wants: string[]
+}
+
+export const draftOf = ({ have, wants }: Prefill): Draft => ({
+  code: have?.code ?? wants[0]?.code ?? "",
+  held: have?.index ?? "",
+  wants: wants
+    .map((want) => want.index)
+    .filter((index) => index !== have?.index)
+    .slice(0, MAX_WANTS)
+})
+
 const RequestForm = ({
   semester,
-  prefill,
+  draft: { code, held, wants },
+  onDraft,
   matchingOpen,
   live,
-  focus,
   onPosted,
   onCancel
 }: {
   semester: string
-  prefill: Prefill
+  draft: Draft
+  onDraft: (change: (draft: Draft) => Draft) => void
   matchingOpen: boolean
   /** Their requests that are not finished or cancelled. */
   live: MyRequest[]
-  focus: boolean
-  onPosted: () => void
-  onCancel?: () => void
+  onPosted: (posted: Posted) => void
+  onCancel: () => void
 }) => {
   const [year, term] = semester.split("_")
   const { indexes: seasonIndexes, isLoading } = useSeasonIndexes(year, term)
-  // One module for the whole request: STARS only swaps within a module.
-  const [code, setCode] = useState(
-    prefill.have?.code ?? prefill.wants[0]?.code ?? ""
-  )
-  const [held, setHeld] = useState(prefill.have?.index ?? "")
-  /** Best first. The pickers leave out what is already used. */
-  const [wants, setWants] = useState(() =>
-    prefill.wants
-      .map((want) => want.index)
-      .filter((index) => index !== prefill.have?.index)
-      .slice(0, MAX_WANTS)
-  )
   const { busy, error, setError, run } = useAction()
-  const headingRef = useRef<HTMLHeadingElement>(null)
-
-  useEffect(() => {
-    if (!focus) return
-    headingRef.current?.focus({ preventScroll: true })
-    // Matches above it can push the form they asked for off the screen.
-    headingRef.current?.closest("form")?.scrollIntoView?.({ block: "nearest" })
-  }, [focus])
 
   const pickHeld = (index: string) => {
     setError(null)
-    setHeld(index)
-    setWants((all) => all.filter((want) => want !== index))
+    onDraft((d) => ({
+      ...d,
+      held: index,
+      wants: d.wants.filter((want) => want !== index)
+    }))
   }
+  // One module for the whole request: STARS only swaps within a module.
   const pickModule = (next: string, index = "") => {
-    if (next !== code) setWants([])
-    setCode(next)
-    pickHeld(index)
+    setError(null)
+    onDraft((d) => ({
+      code: next,
+      held: index,
+      wants: next === d.code ? d.wants.filter((want) => want !== index) : []
+    }))
   }
   const editWants = (change: (all: string[]) => string[]) => {
     setError(null)
-    setWants(change)
+    onDraft((d) => ({ ...d, wants: change(d.wants) }))
   }
 
   // A module has one request at a time. More choices for the same index join
@@ -154,33 +151,31 @@ const RequestForm = ({
   }
 
   const post = async () => {
-    const ok = await run(
-      () =>
-        existing && joins
-          ? addWants(
-              existing.id,
-              extra.map((index) => ({ code, index }))
-            )
-          : postRequest(
-              { code, index: held },
-              wants.map((index) => ({ code, index })),
-              matchingOpen,
-              existing?.id
-            ),
-      joins ? "Added to your request" : "Request posted"
+    const ok = await run(() =>
+      existing && joins
+        ? addWants(
+            existing.id,
+            extra.map((index) => ({ code, index }))
+          )
+        : postRequest(
+            { code, index: held },
+            wants.map((index) => ({ code, index })),
+            matchingOpen,
+            existing?.id
+          )
     )
-    if (!ok) return
-    // A reload must not fill the form with what was just posted.
-    replaceSearchParams(SWAP_PATH, "tab=mine")
-    onPosted()
+    if (ok)
+      onPosted({
+        code,
+        have: held,
+        wants: existing && joins ? extra : wants,
+        added: !!existing && joins,
+        matched: existing?.status === "matched"
+      })
   }
 
-  const cancel = onCancel && (
-    <Button
-      type="button"
-      variant="outline"
-      className={controlOnCard}
-      onClick={onCancel}>
+  const cancel = (
+    <Button type="button" variant="outline" onClick={onCancel}>
       Cancel
     </Button>
   )
@@ -189,52 +184,38 @@ const RequestForm = ({
   return (
     <form
       noValidate
-      className={cn(cardVariants(), CARD_ROWS, "scroll-mt-28 scroll-mb-6")}
+      className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
       }}>
-      <SectionHeading
-        as="h3"
-        ref={headingRef}
-        tabIndex={-1}
-        className="px-5 py-4 outline-none">
-        New swap request
-      </SectionHeading>
-
       {live.length >= MAX_LIVE_REQUESTS ? (
-        <div className="space-y-3 px-5 py-4">
-          <p className="text-muted-foreground text-sm">
+        <div className="space-y-4">
+          <p className="text-sm">
             You already have {MAX_LIVE_REQUESTS} requests, the most allowed.
             Cancel one to post another.
           </p>
-          {cancel}
+          <ModalFooter>{cancel}</ModalFooter>
         </div>
       ) : isLoading ? (
-        <div className={CARD_ROWS} aria-label="Loading indexes">
-          {["max-w-md", "max-w-52", "max-w-52"].map((width, i) => (
-            <div
-              key={i}
-              className="grid gap-x-6 gap-y-3 px-5 py-4 md:grid-cols-[13rem_minmax(0,1fr)]">
-              <div className="flex h-5 items-center md:mt-2">
-                <Skeleton className="h-4 w-28" />
-              </div>
-              <Skeleton className={cn("h-9", width)} />
+        <div className="space-y-5" aria-label="Loading indexes">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="space-y-2.5">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-9 w-full" />
             </div>
           ))}
         </div>
       ) : (
         <>
           <Field label="Module">
-            <div className="max-w-md">
-              <ModulePicker
-                label="Module"
-                value={code}
-                seasonIndexes={seasonIndexes}
-                onChange={(next) => pickModule(next)}
-                onPickIndex={(ref) => pickModule(ref.code, ref.index)}
-              />
-            </div>
+            <ModulePicker
+              label="Module"
+              value={code}
+              seasonIndexes={seasonIndexes}
+              onChange={(next) => pickModule(next)}
+              onPickIndex={(ref) => pickModule(ref.code, ref.index)}
+            />
           </Field>
           <Field label="Index you have">
             <Pick
@@ -347,19 +328,17 @@ const RequestForm = ({
               )}
             </div>
           </Field>
-          <div className="space-y-3 px-5 py-4">
-            <p className="text-muted-foreground text-sm">
-              We email you when you have a match, or when an index you want gets
-              a vacancy and you can take it without a swap.
-            </p>
-            <FieldError error={error} />
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="submit" disabled={busy}>
-                Post request
-              </Button>
-              {cancel}
-            </div>
-          </div>
+          <p className="text-muted-foreground text-xs">
+            We email you when you have a match, or when an index you want gets a
+            vacancy and you can take it without a swap.
+          </p>
+          <FieldError error={error} />
+          <ModalFooter>
+            {cancel}
+            <Button type="submit" disabled={busy}>
+              Post request
+            </Button>
+          </ModalFooter>
         </>
       )}
       {asking && existing && (

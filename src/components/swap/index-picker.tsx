@@ -122,7 +122,8 @@ const IndexPicker = ({
 }) => {
   const [open, setOpen] = useState(false)
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    // Modal, so its list scrolls inside the dialog.
+    <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           type="button"
