@@ -805,10 +805,17 @@ describe("Browse", () => {
     await type("input", "")
     expect(state()).toEqual(before)
 
-    // Starring a row leaves it where it is.
-    await click(
-      document.querySelectorAll('[aria-label="Add to favourites"]')[2]
-    )
+    // Watching moves a row to my modules, as open or closed as it was.
+    await click('[aria-label="Watch SC4004"]')
+    expect(state().slice(0, 2)).toEqual([
+      ["SC2002", "false"],
+      ["SC4004", before.find(([code]) => code === "SC4004")![1]]
+    ])
+    expect(track).toHaveBeenCalledWith("index_swap_watch_toggled", {
+      module_code: "SC4004",
+      watching: true
+    })
+    await click('[aria-label="Watch SC4004"]')
     expect(state()).toEqual(before)
   })
 })

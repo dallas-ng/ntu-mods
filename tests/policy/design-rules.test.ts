@@ -150,7 +150,7 @@ const ALLOWANCES: {
   },
   {
     rule: "palette-color",
-    file: /^src\/components\/mods\/mods-favourite-button\.tsx$/,
+    file: /^src\/components\/(?:mods\/mods-favourite-button|swap\/module-sources)\.tsx$/,
     token: /rose-500/,
     reason: "favourite heart state colour (docs/design.md Colour exception)"
   },

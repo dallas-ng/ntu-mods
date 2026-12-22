@@ -52,6 +52,7 @@ export const ANALYTICS_EVENTS = [
   "index_swap_request_posted",
   "index_swap_settings_changed",
   "index_swap_signed_in",
+  "index_swap_watch_toggled",
   "landing_link_clicked",
   "landing_page_filter_changed",
   "landing_page_module_clicked",

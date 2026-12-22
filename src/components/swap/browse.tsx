@@ -34,14 +34,14 @@ import { Button } from "@/components/ui/button"
 import { cardVariants, chipBase } from "@/components/ui/card"
 import { SearchField } from "@/components/ui/search-field"
 import { Skeleton } from "@/components/ui/skeleton"
-import { textLinkVariants } from "@/components/ui/text-link"
+import { TextLink, textLinkVariants } from "@/components/ui/text-link"
 import { SectionHeading } from "@/components/header"
-import ModsFavouriteButton from "@/components/mods/mods-favourite-button"
 import type { FacetKey } from "@/components/mods/mods-filter-shared"
 import ShowMore from "@/components/mods/show-more"
 
 import BrowseFilters from "./browse-filters"
 import BrowseModule, { type ModuleContext } from "./browse-module"
+import ModuleSources from "./module-sources"
 import SwapDialog, { type Picked } from "./swap-dialog"
 import { useNow } from "./use-now"
 import { agoLabel, isLive, students } from "./utils"
@@ -122,6 +122,7 @@ const Browse = ({
   const semester = board?.semester ?? `${latestYear}_${latestSemester}`
   const { modules, isLoading: modulesLoading } = useAllModules()
   const { favouriteModules } = useFavourites()
+  const watched = useBoundState((s) => s.watchedModules)
   const timetable = useBoundState((s) => s.timetables[s.timetableIndex])
   const planSemester = useBoundState((s) => s.planSemesters[s.timetableIndex])
   const now = useNow()
@@ -135,16 +136,12 @@ const Browse = ({
     () => new Map(modules.map((m) => [m.code, m.title])),
     [modules]
   )
-  // Starring a row must not move it to the other list under the cursor, so the
-  // lists keep the favourites they started with until the page is next opened.
-  const [startFavourites, setStartFavourites] = useState<string[] | null>(null)
-  if (board && !startFavourites) setStartFavourites(favouriteModules)
-
   const context: BoardContext = {
     titles,
     schools: new Map(modules.map((m) => [m.code, m.faculty ?? ""])),
     plan,
-    favourites: startFavourites ?? favouriteModules
+    favourites: favouriteModules,
+    watched
   }
   const groups = board ? groupBoard(board, filters, context) : []
 
@@ -286,7 +283,7 @@ const Browse = ({
                   <span className="shrink-0 font-semibold sm:w-16">
                     {group.code}
                   </span>
-                  <span className="truncate font-normal">
+                  <span className="font-normal sm:truncate">
                     {titles.get(group.code)}
                   </span>
                 </span>
@@ -308,11 +305,7 @@ const Browse = ({
                 </span>
               </span>
             </AccordionTrigger>
-            <ModsFavouriteButton
-              moduleKey={group.code}
-              // The icon, not its tap target, lines up with the buttons below.
-              className="-mr-2.5 size-9"
-            />
+            <ModuleSources code={group.code} planned={group.code in plan} />
           </div>
           <AccordionContent className="pb-0">
             <BrowseModule group={group} {...moduleContext} />
@@ -363,7 +356,11 @@ const Browse = ({
               <div>
                 <SectionHeading>Your modules</SectionHeading>
                 <p className="text-muted-foreground text-sm">
-                  From your timetable and favourites.
+                  From your <TextLink href="/timetable">timetable</TextLink>,{" "}
+                  <TextLink href="/mods?favouritesOnly=true">
+                    favourites
+                  </TextLink>{" "}
+                  and the modules you watch.
                 </p>
               </div>
               {list(mine)}

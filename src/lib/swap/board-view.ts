@@ -16,6 +16,7 @@ export interface BoardContext {
   /** The current timetable plan: module code -> index held. */
   plan: Record<string, string>
   favourites: string[]
+  watched: string[]
 }
 
 export interface Group {
@@ -26,7 +27,7 @@ export interface Group {
   requests: number
   /** When an offer last changed. */
   latest: number
-  /** In the student's timetable or favourites: listed on its own, first. */
+  /** In their timetable or favourites, or watched: listed on its own, first. */
   mine: boolean
   /** The index they hold, when someone here wants it. */
   wanted: string | null
@@ -72,7 +73,7 @@ function matcher(query: string, titles: Map<string, string>) {
 export function groupBoard(
   board: Pick<SwapBoard, "offers" | "recentlyTaken">,
   { query, levels, schools }: BoardFilters,
-  { titles, plan, favourites, schools: schoolOf }: BoardContext
+  { titles, plan, favourites, watched, schools: schoolOf }: BoardContext
 ): Group[] {
   const hit = matcher(query, titles)
   const groups = new Map<string, Group>()
@@ -96,7 +97,8 @@ export function groupBoard(
           taken: board.recentlyTaken.filter((taken) => taken.a.code === code),
           requests: 0,
           latest: 0,
-          mine: code in plan || favourites.includes(code),
+          mine:
+            code in plan || favourites.includes(code) || watched.includes(code),
           wanted: null
         })
       )
