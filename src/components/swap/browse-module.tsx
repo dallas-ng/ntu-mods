@@ -1,7 +1,6 @@
 "use client"
 
 import { lazy, Suspense, useState } from "react"
-import { Table2 } from "lucide-react"
 
 import { heldWant, holds, type Group } from "@/lib/swap/board-view"
 import type { BoardOffer, IndexRef } from "@/lib/swap/types"
@@ -106,9 +105,10 @@ const SwapButton = ({
   const asked = requested.has(`${offer.code} ${offer.index}`)
   return (
     <Button
-      variant="outline"
+      // One width, so they line up. Asked for already is a status, not a choice.
+      variant={asked ? "ghost" : "outline"}
       size="sm"
-      className={controlOnCard}
+      className={cn("w-24", asked ? "text-muted-foreground" : controlOnCard)}
       aria-label={
         asked
           ? `Requested ${offer.code} ${offer.index}: see My swaps`
@@ -179,14 +179,12 @@ const BrowseModule = ({
   const [listing, setListing] = useState(false)
   const seeAll = (
     <>
-      <Button
-        variant="outline"
-        size="sm"
-        className={cn(controlOnCard, "text-foreground")}
+      <button
+        type="button"
+        className={cn(textLinkVariants({ variant: "action" }), "shrink-0")}
         onClick={() => setListing(true)}>
-        <Table2 aria-hidden />
         See all indexes
-      </Button>
+      </button>
       {listing && (
         <Suspense fallback={null}>
           <IndexesDialog
@@ -216,7 +214,7 @@ const BrowseModule = ({
           Nobody has posted a swap for {group.code} yet.
           {context.onSwap && " Post yours and we match you when someone does."}
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-4">
           {seeAll}
           {context.onSwap && (
             <Button
