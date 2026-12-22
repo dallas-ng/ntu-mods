@@ -23,21 +23,36 @@ import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { SectionHeading } from "@/components/header"
 
 import { FieldError, useAction } from "./form-parts"
-import { CARD_ROWS, FreeNow, IndexRow, ModuleTitle } from "./index-row"
+import { CARD_ROWS, FreeNow, ModuleTitle } from "./index-row"
 import MatchCard, { ClosedMatchRow } from "./match-card"
 import OutcomeQuestion from "./outcome-question"
 import { ProfileFields, SETTING_ROW } from "./onboarding"
 import RequestForm from "./request-form"
-import { ORDINALS, sgtDay, type Prefill } from "./utils"
+import { sgtDay, type Prefill } from "./utils"
 
 type SignedIn = Extract<SwapMe, { signedIn: true }>
 
 const statusText = (status: MyRequest["status"], phase: SwapPhase | null) => {
   if (phase === "ended") return "Not matched. Add/drop is over."
   if (status === "stale")
-    return "Paused, as you did not answer a match in time. No matches or vacancy emails until you reopen it."
-  return `${phase === "posting" ? "Waiting for matching to start" : "Looking for a match"}. Vacancy emails are on: if an index you want opens up, we tell you.`
+    return "Paused, as you did not answer a match in time."
+  return phase === "posting"
+    ? "Waiting for matching to start."
+    : "Looking for a match."
 }
+
+const IndexLine = ({
+  label,
+  children
+}: {
+  label: string
+  children: React.ReactNode
+}) => (
+  <p className="flex gap-2">
+    <span className="text-muted-foreground w-20 shrink-0">{label}</span>
+    <span className="font-medium tabular-nums">{children}</span>
+  </p>
+)
 
 /** Has a card. A matched or finished one is told by its match. */
 const isWaiting = ({ status }: MyRequest) =>
@@ -92,30 +107,23 @@ const RequestCard = ({
           </Button>
         </div>
       </div>
-      <IndexRow label="You have" {...have} semester={semester} />
-      <ol className={CARD_ROWS}>
-        {wants.map((want, i) => (
-          <IndexRow
-            as="li"
-            key={want.index}
-            label={wants.length > 1 ? `${ORDINALS[i]} choice` : "You want"}
-            code={want.code}
-            index={want.index}
-            semester={semester}
-            note={
-              open &&
-              status === "open" && (
-                <FreeNow
-                  code={want.code}
-                  index={want.index}
-                  semester={semester}
-                  emailedAt={want.vacancyEmailedAt}
-                />
-              )
-            }
-          />
-        ))}
-      </ol>
+      <div className="space-y-1 px-5 py-4 text-sm">
+        <IndexLine label="You have">{have.index}</IndexLine>
+        <IndexLine label="You want">
+          {wants.map((want) => want.index).join(", ")}
+        </IndexLine>
+        {open &&
+          status === "open" &&
+          wants.map((want) => (
+            <FreeNow
+              key={want.index}
+              code={want.code}
+              index={want.index}
+              semester={semester}
+              emailedAt={want.vacancyEmailedAt}
+            />
+          ))}
+      </div>
       {confirming && (
         <ConfirmDialog
           open
@@ -451,6 +459,12 @@ const Dashboard = ({
                 </Button>
               )}
             </div>
+            {open && waiting.some(({ status }) => status === "open") && (
+              <p className="text-muted-foreground text-sm">
+                We email you when you have a match, or when an index you want
+                gets a vacancy.
+              </p>
+            )}
             {waiting.length > 0 && (
               <ul className="space-y-3">
                 {waiting.map((request) => (

@@ -290,8 +290,10 @@ describe("My swaps", () => {
     routes["GET /api/swaps/me"] = () =>
       reply(signedIn({ requests: [{ ...request, wants }] }))
     const { click } = await mySwaps()
-    expect(text()).toContain("Vacancy emails are on")
-    expect(text()).toContain("We emailed you about a vacancy on 12 Jan")
+    expect(text()).toContain("when an index you want gets a vacancy")
+    expect(text()).toContain(
+      "We emailed you about a vacancy in 10235 on 12 Jan"
+    )
     await click('[aria-label="Cancel request"]')
     expect(text()).toContain("stop emailing you about vacancies")
   })

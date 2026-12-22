@@ -1,12 +1,14 @@
 // Fake index swaps for the local board: `pnpm db:seed-swaps`. Always local.
 // Rerunning replaces the fake rows; `pnpm db:seed-local` removes them.
 // The fake students accept every match, so one person can test a whole swap.
-// `--mine` also fills My swaps for the last real account that signed in here.
+// `--mine` also clears and refills My swaps for the last real account that
+// signed in here, and `--all` with it adds one of every other state.
 import { execFileSync } from "node:child_process"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 
 const [newest] = JSON.parse(readFileSync("src/data/api/semesters.json", "utf8"))
 const mine = process.argv.includes("--mine")
+const all = process.argv.includes("--all")
 const sem =
   process.argv.slice(2).find((arg) => !arg.startsWith("--")) ??
   newest.code.replace(";", "_")
@@ -148,6 +150,12 @@ if (mine) {
   if (!results.length)
     throw new Error("Sign in on /index-swap first, then run this again.")
   const me = results[0].id
+  // Matches go with their requests. The account and its session stay.
+  sql.push(
+    `DELETE FROM requests WHERE student_id = ${q(me)};`,
+    `DELETE FROM outbox WHERE student_id = ${q(me)};`,
+    `UPDATE students SET auto_hold = 0, active_at = ${now} WHERE id = ${q(me)};`
+  )
   const HOUR = 60 * MIN
   let d = 0
   /** One request of mine for a module, wanting its next indexes. */
@@ -155,7 +163,6 @@ if (mine) {
     const list = Object.keys(indexes[code]).sort()
     const id = `demo-${++d}`
     const at = now - d * HOUR
-    // The last index, so it does not clash with a request made by hand.
     const have = list.at(-1)
     const wants = list.slice(0, wanted)
     sql.push(
@@ -198,19 +205,21 @@ if (mine) {
     )
   }
   pair(ask("SC2001", "matched", 2), "proposed", "matched", {})
-  pair(ask("SC2005", "matched", 1), "accepted", "matched", {
-    a_accept_at: now - HOUR
-  })
   ask("SC1006", "open", 3, now - 2 * HOUR)
-  ask("MH1810", "stale", 1)
   pair(ask("SC1008", "done", 1), "completed", "done", {
     a_accept_at: now - HOUR,
     assumed: 1,
     closed_at: now - HOUR
   })
-  pair(ask("SC1007", "cancelled", 1), "declined", "open", {
-    closed_at: now - 3 * HOUR
-  })
+  if (all) {
+    pair(ask("SC2005", "matched", 1), "accepted", "matched", {
+      a_accept_at: now - HOUR
+    })
+    ask("MH1810", "stale", 1)
+    pair(ask("SC1007", "cancelled", 1), "declined", "open", {
+      closed_at: now - 3 * HOUR
+    })
+  }
 }
 
 mkdirSync("db/out", { recursive: true })

@@ -76,12 +76,12 @@ export const FreeNow = ({
     <>
       {free && (
         <p className="text-success">
-          Has a vacancy: change to it in STARS now, no swap needed.
+          {index} has a vacancy: change to it in STARS now, no swap needed.
         </p>
       )}
       {emailedAt !== null && (
         <p className="text-muted-foreground text-xs">
-          We emailed you about a vacancy on {sgtDayTime(emailedAt)}.{" "}
+          We emailed you about a vacancy in {index} on {sgtDayTime(emailedAt)}.{" "}
           {free
             ? "If you get it, cancel this request."
             : counts
@@ -93,38 +93,24 @@ export const FreeNow = ({
   )
 }
 
-/**
- * One index in a card: what it is to the student, its number, its classes and
- * an action. Classes drop under the number on phones.
- */
+/** One index in a card. Classes drop under the number on phones. */
 export const IndexRow = ({
-  as: Tag = "div",
   label,
   code,
   index,
-  semester,
-  note,
-  children
+  semester
 }: {
-  as?: "div" | "li"
   label: string
   code: string
   index: string
   semester: string
-  /** A line under the classes. */
-  note?: React.ReactNode
-  children?: React.ReactNode
 }) => (
-  <Tag className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-3 text-sm md:grid-cols-[13rem_minmax(0,1fr)_auto]">
+  <div className="grid items-center gap-x-4 gap-y-2 px-5 py-3 text-sm md:grid-cols-[13rem_minmax(0,1fr)]">
     <div className="flex min-w-0 items-center gap-2">
       <span className="text-muted-foreground w-20 shrink-0">{label}</span>
       <span className="font-semibold tabular-nums">{index}</span>
       <IndexVacancy code={code} index={index} semester={semester} />
     </div>
-    <div className="min-w-0 space-y-1 max-md:order-last max-md:col-span-2">
-      <IndexClasses code={code} index={index} semester={semester} />
-      {note}
-    </div>
-    <div className="flex items-center gap-1">{children}</div>
-  </Tag>
+    <IndexClasses code={code} index={index} semester={semester} />
+  </div>
 )

@@ -47,12 +47,12 @@ A student is emailed only when they have to act, get their partner's contact or 
 
 - Wording is in [swap/email.ts](../src/lib/server/swap/email.ts): one entry in `TEMPLATES` per kind. Keep every email clear on what each choice, and no choice, leads to. Senders, providers and the layout are shared with the feedback form in [server/email](../src/lib/server/email/send.ts).
 - The outcome links go to `/index-swap/answer#<answer>.<token>` and answer without signing in. The token is an HMAC (`SWAP_SECRET`) over the match and side, so rotating the secret breaks sent links. The page takes the fragment off the address bar before analytics loads and sends nothing until a button is pressed (`POST /api/swaps/answer`; no GET, mail scanners open links).
-- Vacancy emails have no setting, so the page says what they do: on the form, on each request (on or paused), beside an index we emailed about, and when cancelling. An `open` request covers the indexes it wants, and cancelling it stops them. One goes out when an index goes from full to having a vacancy, at most once a day per index, and is dropped if the request is no longer open.
+- Vacancy emails have no setting, so the page says what they do: on the form, above the requests, beside an index we emailed about, and when cancelling. An `open` request covers the indexes it wants, and cancelling it stops them. One goes out when an index goes from full to having a vacancy, at most once a day per index, and is dropped if the request is no longer open.
 - Match emails go on the next run and take a pending vacancy with them. Vacancy-only email waits until 15 minutes after the last one, and is dropped if unsent after 2 hours.
 - 1000 emails a Singapore day, sign-in codes included. Vacancy-only emails stop at 60%.
 - A failed send is retried after 5 minutes, 3 attempts in all.
 
-In dev, codes and emails are printed in the server log and no Turnstile is needed. `pnpm db:seed-swaps` fills the local board with fake requests that accept any match. Sign in once, then add `--mine` to also give your own account one of each: a match to answer, an accepted match, a request we emailed about, a paused one and two past matches. To run the job at a chosen time (epoch milliseconds):
+In dev, codes and emails are printed in the server log and no Turnstile is needed. `pnpm db:seed-swaps` fills the local board with fake requests that accept any match. Sign in once, then add `--mine` to clear your own account and give it a match to answer, a request we emailed about and a past match; `--mine --all` adds an accepted match, a paused request and a declined match. To run the job at a chosen time (epoch milliseconds):
 
 ```bash
 curl "http://localhost:4321/cdn-cgi/handler/scheduled?cron=*+0,14-23+*+*+*&time=1799632800000"
