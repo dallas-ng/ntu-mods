@@ -68,7 +68,7 @@ const IndexPeek = ({
       <PopoverTrigger
         aria-label={`Classes of ${code} ${index}`}
         className={cn(
-          "decoration-input hover:decoration-muted-foreground focus-visible:ring-ring/50 rounded-sm underline decoration-dotted underline-offset-4 outline-none focus-visible:ring-[3px]",
+          "bg-background hover:bg-background dark:bg-accent dark:hover:bg-input data-[state=open]:ring-ring/50 focus-visible:ring-ring/50 rounded-md px-2 py-0.5 tabular-nums transition-[background-color,box-shadow] outline-none hover:shadow-sm focus-visible:ring-[3px] data-[state=open]:ring-2",
           className
         )}
         onPointerEnter={enter}

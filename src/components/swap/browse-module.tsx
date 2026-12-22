@@ -25,7 +25,7 @@ const LINES = "divide-border border-border mx-5 divide-y border-t"
 
 /** Shared by the column headings and the rows, so they line up. */
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 md:grid-cols-[13rem_minmax(0,1fr)_11rem_6rem]"
+  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 md:grid-cols-[12rem_minmax(0,1fr)_11rem_6rem]"
 
 export interface ModuleContext {
   semester: string
@@ -66,7 +66,7 @@ const Wants = ({
   const hidden = all ? 0 : Math.max(0, wants.length - WANTS_SHOWN)
 
   return (
-    <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-sm tabular-nums">
+    <p className="flex min-w-0 flex-wrap items-baseline gap-1.5 text-sm tabular-nums">
       <PhoneLabel>They want</PhoneLabel>
       {wants.slice(0, wants.length - hidden).map((want) => (
         <IndexPeek
@@ -75,7 +75,11 @@ const Wants = ({
           index={want[1]}
           semester={semester}
           mine={plan[offer.code]}
-          className={held(want) ? "text-primary font-medium" : undefined}>
+          className={
+            held(want)
+              ? "bg-primary-subtle text-primary hover:bg-primary-subtle dark:bg-primary-subtle dark:hover:bg-primary-subtle font-medium"
+              : undefined
+          }>
           {held(want) ? `Your ${want[1]}` : want[1]}
         </IndexPeek>
       ))}
@@ -231,7 +235,7 @@ const BrowseModule = ({
       <div
         className={cn(
           COLUMNS,
-          "text-muted-foreground items-center py-2 text-xs md:grid-cols-[13rem_minmax(0,1fr)_auto]"
+          "text-muted-foreground items-center py-2 text-xs md:grid-cols-[12rem_minmax(0,1fr)_auto]"
         )}>
         <span aria-hidden className="max-md:hidden">
           They have
