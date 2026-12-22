@@ -67,9 +67,14 @@ const SORT_LABELS: Record<SwapSort, string> = {
 type Filter = "preset" | "level" | "school" | "day" | "sort"
 
 const ListSkeleton = () => (
-  <div className={cn(cardVariants(), "divide-y px-4")}>
+  <div className="space-y-2">
     {Array.from({ length: 8 }, (_, i) => (
-      <div key={i} className="flex items-center gap-4 py-3 pr-9">
+      <div
+        key={i}
+        className={cn(
+          cardVariants(),
+          "flex items-center gap-4 py-3 pr-13 pl-4"
+        )}>
         <div className="min-w-0 flex-1">
           <div className="flex h-6 items-center">
             <Skeleton className="h-4 w-48 max-w-full" />
@@ -376,11 +381,14 @@ const Browse = ({
               }
             }))
           }
-          className={cn(cardVariants(), "px-4")}>
+          className="space-y-2">
           {shown.map((group) => (
-            <AccordionItem key={group.code} value={group.code}>
+            <AccordionItem
+              key={group.code}
+              value={group.code}
+              className={cn(cardVariants(), "border-b-0 px-4")}>
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1">
-                <AccordionTrigger className="min-w-0 items-center py-3">
+                <AccordionTrigger className="min-w-0 items-center py-3 hover:no-underline">
                   <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                     <span className="flex min-w-0 items-baseline gap-2">
                       <span className="text-base font-semibold">
@@ -399,7 +407,8 @@ const Browse = ({
                 </AccordionTrigger>
                 <ModsFavouriteButton
                   moduleKey={group.code}
-                  className="size-9"
+                  // The icon, not its tap target, lines up with the buttons below.
+                  className="-mr-2.5 size-9"
                 />
               </div>
               <AccordionContent className="pb-3">

@@ -8,6 +8,7 @@ import type { IndexRef, MyWatch } from "@/lib/swap/types"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { controlOnCard } from "@/components/ui/card"
 
 import { sameIndex } from "./utils"
 
@@ -69,8 +70,9 @@ export const WatchButton = ({
     <>
       <Button
         type="button"
-        variant="ghost"
+        variant={label ? "outline" : "ghost"}
         size={label ? "sm" : "icon-xs"}
+        className={label ? controlOnCard : undefined}
         disabled={busy}
         aria-pressed={on}
         aria-label={`${text} for ${target.code} ${target.index}`}
@@ -80,7 +82,11 @@ export const WatchButton = ({
             on ? "Vacancy email turned off" : "Vacancy email turned on"
           )
         }>
-        <Icon className={on ? "text-primary" : "text-muted-foreground"} />
+        <Icon
+          className={
+            on ? "text-primary" : label ? undefined : "text-muted-foreground"
+          }
+        />
         {label && text}
       </Button>
       <FieldError error={error} className={label ? undefined : "text-xs"} />

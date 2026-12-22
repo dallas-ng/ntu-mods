@@ -399,7 +399,7 @@ describe("Browse", () => {
     await click("+2 more")
     expect(text()).toContain("19 (1)")
 
-    await click("Swap mine")
+    await click("Swap")
     expect(onHave).toHaveBeenCalledWith(
       { code: "SC2002", index: "10235" },
       { code: "SC2002", index: "10234" }

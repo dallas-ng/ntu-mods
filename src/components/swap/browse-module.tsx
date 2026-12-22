@@ -33,7 +33,7 @@ import { agoLabel, swapHref } from "./utils"
 const OFFERS_SHOWN = 5
 const OFFERS_MORE = 10
 const WANTS_SHOWN = 4
-const TAKEN_SHOWN = 3
+const TAKEN_SHOWN = 1
 
 export interface ModuleContext {
   semester: string
@@ -142,7 +142,7 @@ const HaveButton = ({
   if (mine)
     return (
       <Button size="sm" onClick={() => onHave(mine, want)}>
-        Swap mine
+        Swap
       </Button>
     )
   if (!first) return null
@@ -153,14 +153,14 @@ const HaveButton = ({
         size="sm"
         className={controlOnCard}
         onClick={() => onHave({ code: first[0], index: first[1] }, want)}>
-        I have one of these
+        Swap
       </Button>
     )
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" className={controlOnCard}>
-          I have one of these
+          Swap
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -189,8 +189,8 @@ const OfferRow = ({
   const takenAt = stats[offer.code]?.[offer.index]?.[4] ?? null
 
   return (
-    <li className="grid grid-cols-[1fr_auto] gap-2 py-3 md:grid-cols-[7rem_1fr_auto] md:gap-3">
-      <div>
+    <li className="grid gap-x-3 gap-y-2 py-3 md:grid-cols-[1fr_auto] md:items-center">
+      <div className="min-w-0 space-y-1.5">
         <p className="flex flex-wrap items-baseline gap-x-2">
           <Popover>
             <PopoverTrigger
@@ -206,30 +206,38 @@ const OfferRow = ({
             </PopoverContent>
           </Popover>
           <IndexVacancy {...want} semester={semester} />
-        </p>
-        <p className="text-muted-foreground text-xs">{offer.count} offering</p>
-      </div>
-      <div className="col-span-2 row-start-2 min-w-0 space-y-1 md:col-span-1 md:col-start-2 md:row-start-1">
-        <Wants offer={offer} semester={semester} plan={plan} />
-        <p className="text-muted-foreground min-h-4 text-xs">
-          {now !== null &&
-            [
-              agoLabel("Updated", offer.updatedAt, now),
-              takenAt !== null && agoLabel("Last taken", takenAt, now)
+          <span className="text-muted-foreground text-xs">
+            {[
+              `${offer.count} offering`,
+              now !== null && agoLabel("Updated", offer.updatedAt, now),
+              now !== null &&
+                takenAt !== null &&
+                agoLabel("Last taken", takenAt, now)
             ]
               .filter(Boolean)
               .join(" · ")}
+          </span>
         </p>
+        <Wants offer={offer} semester={semester} plan={plan} />
       </div>
-      <div className="flex items-start justify-end gap-2 md:col-start-3">
+      <div className="flex items-center gap-2">
         {watches ? (
-          <WatchButton target={want} watches={watches} source="swap_page" />
+          <WatchButton
+            target={want}
+            watches={watches}
+            source="swap_page"
+            label
+          />
         ) : (
           <a
             href={swapHref({ want })}
-            aria-label={`Vacancy email for ${offer.code} ${offer.index}`}
-            className={buttonVariants({ variant: "ghost", size: "icon-xs" })}>
-            <Bell className="text-muted-foreground" />
+            aria-label={`Vacancy alert for ${offer.code} ${offer.index}`}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              controlOnCard
+            )}>
+            <Bell />
+            Vacancy alert
           </a>
         )}
         {onHave && <HaveButton offer={offer} plan={plan} onHave={onHave} />}
