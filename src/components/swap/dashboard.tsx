@@ -402,8 +402,8 @@ const Dashboard = ({
         <Alert role="note">
           <AlertDescription>
             <p>
-              Matches are not accepted for you right now, because you were away
-              for 3 days or a match said you never replied.
+              Matches are not accepted for you right now, because you did
+              nothing here for a day or a match said you never replied.
             </p>
             <Button
               size="sm"

@@ -22,7 +22,7 @@ export const NAME_MAX = 40
 /** How long to accept a match, until we ask how it went, and then to answer. */
 export const MATCH_TTL_MS = 24 * 60 * 60_000
 /** Auto accept pauses for a student who has done nothing for this long. */
-export const AUTO_ACCEPT_IDLE_MS = 3 * 24 * 60 * 60_000
+export const AUTO_ACCEPT_IDLE_MS = 24 * 60 * 60_000
 /** Accounts and requests are deleted this long after add/drop ends. */
 export const RETENTION_DAYS = 30
 

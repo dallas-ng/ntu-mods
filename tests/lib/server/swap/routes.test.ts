@@ -679,7 +679,7 @@ describe("activity", () => {
     const save = () =>
       call(saveMe, { name: null, autoAccept: true }, { cookie })
     expect((await save()).body.autoAcceptPaused).toBe(false)
-    vi.setSystemTime(MATCHING + 3 * 86_400_000)
+    vi.setSystemTime(MATCHING + 86_400_000)
     dbs.swaps.exec(`UPDATE sessions SET expires_at = ${MATCHING * 2}`)
     expect((await me(cookie)).autoAcceptPaused).toBe(true)
     expect((await save()).body.autoAcceptPaused).toBe(false)

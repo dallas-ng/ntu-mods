@@ -29,7 +29,7 @@ Students tend to swap and not come back, so silence means "probably swapped". 24
 | `no_reply` (they never replied) | accepted                                | the same, and their auto accept is held (`auto_hold`) until they next do something |
 | `undo` (it did not happen)      | completed or failed, 7 days, swaps open | only my request reopens; a confirmed swap is uncounted once, whoever says it first |
 
-A student who was asked is not matched, and cannot post or reopen until they answer; the page shows only the question. An unanswered proposed match also blocks posting and reopening. Auto accept counts only if the student did something (sign-in, a change, an email answer) in the last 3 days, matching opening included.
+A student who was asked is not matched, and cannot post or reopen until they answer; the page shows only the question. An unanswered proposed match also blocks posting and reopening. Auto accept counts only if the student did something (sign-in, a change, an email answer) in the last day, matching opening included. Opening the page is not enough.
 
 Matching takes the lowest sum of the two sides' ranks, then the oldest request. It pairs from the requests in memory, not from a SQL self-join: two popular indexes make millions of pairs.
 
@@ -52,7 +52,7 @@ A student is emailed only when they have to act, get their partner's contact or 
 - 1000 emails a Singapore day, sign-in codes included. Vacancy-only emails stop at 60%.
 - A failed send is retried after 5 minutes, 3 attempts in all.
 
-In dev, codes and emails are printed in the server log and no Turnstile is needed. `pnpm db:seed-swaps` fills the local board with fake requests that accept any match. To run the job at a chosen time (epoch milliseconds):
+In dev, codes and emails are printed in the server log and no Turnstile is needed. `pnpm db:seed-swaps` fills the local board with fake requests that accept any match. Sign in once, then add `--mine` to also give your own account one of each: a match to answer, an accepted match, a request we emailed about, a paused one and two past matches. To run the job at a chosen time (epoch milliseconds):
 
 ```bash
 curl "http://localhost:4321/cdn-cgi/handler/scheduled?cron=*+0,14-23+*+*+*&time=1799632800000"

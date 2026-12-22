@@ -428,7 +428,7 @@ describe("Outcomes", () => {
       reply(signedIn({ autoAccept: true, autoAcceptPaused: true }))
     routes["POST /api/swaps/me"] = () => reply(signedIn({ autoAccept: true }))
     const { click } = await mySwaps()
-    expect(text()).toContain("away for 3 days")
+    expect(text()).toContain("did nothing here for a day")
     await click("Turn back on")
     expect(sent("POST /api/swaps/me")[0].body).toEqual({
       name: null,

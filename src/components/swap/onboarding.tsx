@@ -45,7 +45,7 @@ export const ProfileFields = ({
       // Only what the switch is set to now, so there is one thing to read.
       hint={
         autoAccept
-          ? "Your side is accepted straight away. Once the other student accepts, you get each other's email. Pauses if you are away for 3 days or a match says you never replied."
+          ? "Your side is accepted straight away. Once the other student accepts, you get each other's email. Pauses if you do nothing here for a day or a match says you never replied."
           : "We email you each match. If you do not accept within 24 hours, your request is paused."
       }>
       <Switch

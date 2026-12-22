@@ -380,15 +380,15 @@ describe("asking whether they swapped", () => {
 })
 
 describe("auto accept when idle", () => {
-  const IDLE = 3 * 86_400_000
+  const IDLE = 86_400_000
 
-  it("counts posting weeks early until three days into matching", async () => {
+  it("counts posting weeks early until a day into matching", async () => {
     addPair(dbs.swaps, { aAuto: true, bAuto: true })
     dbs.swaps.exec(`UPDATE students SET active_at = ${POSTING}`)
     expect((await run()).auto_released).toBe(1)
   })
 
-  it("pauses for a student who has done nothing for three days", async () => {
+  it("pauses for a student who has done nothing for a day", async () => {
     addPair(dbs.swaps, { aAuto: true, bAuto: true })
     const later = MATCHING + IDLE
     dbs.swaps.exec(
