@@ -5,11 +5,13 @@ import { ArrowUp, X } from "lucide-react"
 
 import { replaceSearchParams } from "@/hooks/use-search-params"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
-import { postRequest } from "@/hooks/use-swap-me"
+import { changeRequest, postRequest } from "@/hooks/use-swap-me"
 import { MAX_LIVE_REQUESTS, MAX_WANTS, SWAP_PATH } from "@/lib/swap/config"
+import type { MyRequest } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { cardVariants, controlOnCard } from "@/components/ui/card"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { SectionHeading } from "@/components/header"
 
@@ -75,7 +77,7 @@ const RequestForm = ({
   semester,
   prefill,
   matchingOpen,
-  liveRequests,
+  live,
   focus,
   onPosted,
   onCancel
@@ -83,7 +85,8 @@ const RequestForm = ({
   semester: string
   prefill: Prefill
   matchingOpen: boolean
-  liveRequests: number
+  /** Their requests that are not finished or cancelled. */
+  live: MyRequest[]
   focus: boolean
   onPosted: () => void
   onCancel?: () => void
@@ -124,12 +127,28 @@ const RequestForm = ({
     setWants(change)
   }
 
+  // An index has one request at a time.
+  const existing = live.find(
+    ({ have }) => have.code === code && have.index === held
+  )
+  const [replacing, setReplacing] = useState(false)
+
   const submit = async () => {
     if (!code) return setError("Choose a module.")
     if (!held) return setError("Choose the index you have.")
     if (!wants.length) return setError("Choose at least one index you want.")
+    if (existing?.status === "matched")
+      return setError(
+        `Your ${held} already has a match. Finish that swap before you ask for another.`
+      )
+    if (existing) return setReplacing(true)
+    await post()
+  }
+
+  const post = async () => {
     const ok = await run(
-      () =>
+      async () =>
+        (existing && (await changeRequest(existing.id, "cancel"))) ||
         postRequest(
           { code, index: held },
           wants.map((index) => ({ code, index })),
@@ -170,7 +189,7 @@ const RequestForm = ({
         New swap request
       </SectionHeading>
 
-      {liveRequests >= MAX_LIVE_REQUESTS ? (
+      {live.length >= MAX_LIVE_REQUESTS ? (
         <div className="space-y-3 px-5 py-4">
           <p className="text-muted-foreground text-sm">
             You have {MAX_LIVE_REQUESTS} live requests, the most allowed. Cancel
@@ -329,6 +348,16 @@ const RequestForm = ({
             </div>
           </div>
         </>
+      )}
+      {replacing && existing && (
+        <ConfirmDialog
+          open
+          onOpenChange={setReplacing}
+          title={`Replace your request for ${held}?`}
+          description={`You can have one request per index. Yours wants ${existing.wants.map((want) => want.index).join(", ")} now. This one takes its place and wants ${wants.join(", ")}.`}
+          confirmLabel="Replace it"
+          onConfirm={() => void post()}
+        />
       )}
     </form>
   )

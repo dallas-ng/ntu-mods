@@ -22,6 +22,7 @@ import { ModalFooter, ModalOption } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { SectionHeading } from "@/components/header"
 
+import AnswerFirst from "./answer-first"
 import { FieldError, useAction } from "./form-parts"
 import { CARD_ROWS, FreeNow, ModuleTitle } from "./index-row"
 import MatchCard, { ClosedMatchRow } from "./match-card"
@@ -62,14 +63,20 @@ const RequestCard = ({
   request,
   phase,
   semester,
-  open
+  open,
+  owed
 }: {
   request: MyRequest
   phase: SwapPhase | null
   semester: string
   open: boolean
+  /** The match to answer before this can reopen. */
+  owed: MyMatch | undefined
 }) => {
   const { busy, error, run } = useAction()
+  const [answering, setAnswering] = useState(false)
+  const reopen = () =>
+    void run(() => changeRequest(id, "reopen"), "Request reopened")
   const [confirming, setConfirming] = useState(false)
   const { have, wants, status, id } = request
 
@@ -90,9 +97,7 @@ const RequestCard = ({
             <Button
               size="sm"
               disabled={busy}
-              onClick={() =>
-                run(() => changeRequest(id, "reopen"), "Request reopened")
-              }>
+              onClick={() => (owed ? setAnswering(true) : reopen())}>
               Reopen
             </Button>
           )}
@@ -124,6 +129,18 @@ const RequestCard = ({
             />
           ))}
       </div>
+      {answering && owed && (
+        <AnswerFirst
+          match={owed}
+          then={`reopen your request for ${have.code}`}
+          semester={semester}
+          onAnswered={() => {
+            setAnswering(false)
+            reopen()
+          }}
+          onClose={() => setAnswering(false)}
+        />
+      )}
       {confirming && (
         <ConfirmDialog
           open
@@ -282,6 +299,8 @@ const Dashboard = ({
   semester,
   phase,
   open,
+  active,
+  closedNote,
   prefill,
   prefillNonce,
   asked: newAsked,
@@ -292,6 +311,10 @@ const Dashboard = ({
   phase: SwapPhase | null
   /** Posting and reopening are allowed. */
   open: boolean
+  /** The tab is showing, so a dialog may open. */
+  active: boolean
+  /** When requests are open, for when they are not. */
+  closedNote: string
   prefill: Prefill
   prefillNonce: number
   /** Goes up each time a new request is asked for. */
@@ -332,6 +355,12 @@ const Dashboard = ({
     setCloses((n) => n + 1)
   }
 
+  const dropForm = () => {
+    // So picking the same swap on Browse opens the form again.
+    replaceSearchParams(SWAP_PATH, "tab=mine")
+    closeForm()
+  }
+
   // Matches waiting on this student come first, then the rest.
   const matches = me.matches
     .filter((m) => m.status === "proposed" || m.status === "accepted")
@@ -349,11 +378,11 @@ const Dashboard = ({
   const showForm = open && (formOpen || !hasRequests)
   const live = me.requests.filter(
     (r) => r.status !== "done" && r.status !== "cancelled"
-  ).length
+  )
 
   const asked = me.matches.filter((m) => m.asking)
   // A match waiting for my answer holds back a new request, as the server does.
-  const owes = matches.some((m) => owesAnswer(m, now))
+  const owed = me.matches.find((m) => owesAnswer(m, now))
   const pause = useAction()
 
   // The answered question took focus with it.
@@ -451,7 +480,7 @@ const Dashboard = ({
                 className="outline-none">
                 My requests
               </SectionHeading>
-              {open && !formOpen && !owes && (
+              {open && !formOpen && (
                 <Button onClick={() => setFormOpen(true)}>
                   New swap request
                 </Button>
@@ -472,45 +501,42 @@ const Dashboard = ({
                     phase={phase}
                     semester={semester}
                     open={open}
+                    owed={owed}
                   />
                 ))}
               </ul>
             )}
           </>
         )}
-        {hasRequests && !waiting.length && !owes && !showForm && (
+        {hasRequests && !waiting.length && !showForm && (
           <p className="text-muted-foreground text-sm">
             Nothing else is waiting for a match.
           </p>
         )}
-        {open && owes && (
-          <p className="text-muted-foreground text-sm">
-            Answer your match first, then you can post another request.
-          </p>
+        {open && formOpen && owed && active && (
+          <AnswerFirst
+            key={owed.id}
+            match={owed}
+            then="post a new request"
+            semester={semester}
+            onClose={dropForm}
+          />
         )}
-        {showForm && !owes && (
+        {showForm && !owed && (
           <RequestForm
             key={prefillNonce}
             semester={semester}
             prefill={prefill}
             matchingOpen={phase === "matching"}
-            liveRequests={live}
+            live={live}
             focus={formOpen}
             onPosted={closeForm}
-            onCancel={
-              hasRequests
-                ? () => {
-                    // So picking the same swap on Browse opens the form again.
-                    replaceSearchParams(SWAP_PATH, "tab=mine")
-                    closeForm()
-                  }
-                : undefined
-            }
+            onCancel={hasRequests ? dropForm : undefined}
           />
         )}
         {!open && (
           <p className="text-muted-foreground text-sm">
-            New requests are not open right now.
+            New requests are not open right now. {closedNote}
           </p>
         )}
       </section>

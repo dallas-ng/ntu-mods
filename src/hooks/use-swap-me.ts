@@ -156,6 +156,15 @@ export const changeRequest = (id: string, action: "cancel" | "reopen") =>
     track("index_swap_request_changed", { action })
   )
 
+/** Adds a last choice to a request they already have. */
+export const addWant = (id: string, want: IndexRef) =>
+  change(
+    `requests/${encodeURIComponent(id)}`,
+    "POST",
+    { action: "add", want },
+    () => track("index_swap_request_changed", { action: "add" })
+  )
+
 export const answerMatch = (id: string, action: MatchAction) =>
   change(`matches/${encodeURIComponent(id)}`, "POST", { action }, () =>
     track("index_swap_match_answered", { action, source: "page" })

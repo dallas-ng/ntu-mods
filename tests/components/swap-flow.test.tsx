@@ -48,6 +48,7 @@ const match = (contact: { email: string; name: string | null } | null) => ({
 const BOARD: SwapBoard = {
   semester: "2026_2",
   phase: "matching",
+  postingOpensAt: 0,
   matchingOpensAt: 0,
   closesAt: 0,
   offers: [],
@@ -118,6 +119,7 @@ const mySwaps = async (prefill: Prefill = { have: null, wants: [] }) => {
     <MySwaps
       board={BOARD}
       boardFailed={false}
+      active
       prefill={prefill}
       prefillNonce={0}
       asked={0}
@@ -201,7 +203,7 @@ describe("My swaps", () => {
     expect(events()).toEqual(["index_swap_code_requested"])
 
     await type("#swap-code", "222222")
-    expect(text()).toContain("Set up index swap")
+    expect(text()).toContain("Set up Index Marketplace")
     expect(find("#swap-consent").getAttribute("aria-checked")).toBe("false")
 
     await click("Continue")
@@ -388,13 +390,36 @@ describe("Outcomes", () => {
     ])
   })
 
-  it("holds the new request button while a match waits for me", async () => {
+  it("asks about a waiting match when I start a new request", async () => {
     routes["GET /api/swaps/me"] = () =>
       reply(signedIn({ requests: [request], matches: [match(null)] }))
-    await mySwaps()
-    expect(text()).toContain("Answer your match first")
-    expect(text()).toContain("My requests")
-    expect(text()).not.toContain("New request")
+    routes["POST /api/swaps/matches/m1"] = () =>
+      reply(signedIn({ requests: [request] }))
+    const { click, find } = await mySwaps()
+    await click("New swap request")
+    const dialog = find("[role=dialog]")
+    expect(dialog.textContent).toContain("then you can post a new request")
+    expect(find("form")).toBeNull()
+    await click(dialog.querySelectorAll("button")[1])
+    expect(calls.at(-1)!.body).toEqual({ action: "accept" })
+    expect(find("form").textContent).toContain("Post request")
+  })
+
+  it("answers a waiting match, then reopens the paused request", async () => {
+    const stale = { ...request, status: "stale" }
+    routes["GET /api/swaps/me"] = () =>
+      reply(signedIn({ requests: [stale], matches: [match(null)] }))
+    routes["POST /api/swaps/matches/m1"] = () =>
+      reply(signedIn({ requests: [stale] }))
+    routes["POST /api/swaps/requests/r1"] = () =>
+      reply(signedIn({ requests: [request] }))
+    const { click, find } = await mySwaps()
+    await click("Reopen")
+    await click(find("[role=dialog]").querySelectorAll("button")[1])
+    expect(calls.slice(-2).map(({ body }) => body)).toEqual([
+      { action: "accept" },
+      { action: "reopen" }
+    ])
   })
 
   it("reopens a request from a closed row", async () => {
@@ -506,6 +531,7 @@ describe("Browse", () => {
       <Browse
         board={board}
         failed={false}
+        active
         onRetry={() => {}}
         onForm={onForm}
         onMine={onMine}
@@ -606,6 +632,31 @@ describe("Browse", () => {
     expect(text()).not.toContain("Request posted")
     await click("Requested")
     expect(onMine).toHaveBeenCalledOnce()
+  })
+
+  it("adds the index to a request I already have", async () => {
+    localStorage.setItem("swap-signed-in", "1")
+    const mine = {
+      id: "r1",
+      have: { code: "SC2002", index: "10235" },
+      wants: [{ code: "SC2002", index: "11", vacancyEmailedAt: null }],
+      status: "open",
+      createdAt: 0,
+      updatedAt: 0
+    }
+    routes["GET /api/swaps/me"] = () => reply(signedIn({ requests: [mine] }))
+    routes["POST /api/swaps/requests/r1"] = () =>
+      reply(signedIn({ requests: [mine] }))
+    const { click } = await browse(many)
+    await click(rows()[0])
+    await click("Swap")
+    expect(text()).toContain("You already have a request for 10235")
+    await click("Add to my request")
+    expect(calls.at(-1)!.body).toEqual({
+      action: "add",
+      want: { code: "SC2002", index: "10234" }
+    })
+    expect(text()).toContain("Added to your request")
   })
 
   it("asks for an answer to a waiting match, then goes on to the swap", async () => {

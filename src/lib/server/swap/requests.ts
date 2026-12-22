@@ -56,9 +56,28 @@ async function assertAnswered(db: D1Database, studentId: string, now: number) {
     throw new SwapHttpError(
       409,
       owed.status === "accepted"
-        ? "Tell us if you swapped first."
-        : "Answer your match first."
+        ? "Tell us how your last match went first."
+        : "You have a match waiting. Accept or decline it first."
     )
+}
+
+/**
+ * A module's vacancies now. Stored with a want, so a change the job's cursor
+ * has already passed is not lost.
+ */
+async function readCounts(data: D1Database, sem: string, code: string) {
+  const latest = await data
+    .prepare("SELECT data FROM vacancy_latest WHERE sem = ?1 AND code = ?2")
+    .bind(sem, code)
+    .first<{ data: string }>()
+    .catch(() => null)
+  try {
+    if (latest)
+      return JSON.parse(latest.data) as Record<string, [number, number]>
+  } catch {
+    // An unreadable reading is the same as none.
+  }
+  return {}
 }
 
 export async function postRequest(
@@ -91,19 +110,7 @@ export async function postRequest(
   await assertAnswered(db, studentId, now)
   await assertExist(data, sem, [have, ...wants])
 
-  // Stored now, so a change the job's cursor has already passed is not lost.
-  const latest = await data
-    .prepare("SELECT data FROM vacancy_latest WHERE sem = ?1 AND code = ?2")
-    .bind(sem, have.code)
-    .first<{ data: string }>()
-    .catch(() => null)
-  let counts: Record<string, [number, number]> = {}
-  try {
-    if (latest) counts = JSON.parse(latest.data)
-  } catch {
-    // An unreadable reading is the same as none.
-  }
-
+  const counts = await readCounts(data, sem, have.code)
   const id = crypto.randomUUID()
   const made = "EXISTS (SELECT 1 FROM requests WHERE id = ?1)"
   const stats = `ON CONFLICT (sem, code, index_key) DO UPDATE SET
@@ -206,4 +213,76 @@ export async function changeRequest(
         ? "This request has a match. Answer the match first."
         : "This request is already closed."
   )
+}
+
+/**
+ * Adds a last choice to a waiting request, since an index can have only one. A
+ * paused request reopens: they are asking for a swap again.
+ */
+export async function addWant(
+  { db, data }: { db: D1Database; data: D1Database },
+  studentId: string,
+  sem: string,
+  id: string,
+  value: unknown,
+  now: number
+) {
+  const want = parseRef(value)
+  await assertAnswered(db, studentId, now)
+  const request = await db
+    .prepare(
+      `SELECT status, have_code, have_index FROM requests
+       WHERE id = ?1 AND student_id = ?2 AND sem = ?3`
+    )
+    .bind(id, studentId, sem)
+    .first<{ status: string; have_code: string; have_index: string }>()
+  if (!request) throw new SwapHttpError(404, "That request was not found.")
+  if (request.status !== "open" && request.status !== "stale")
+    throw new SwapHttpError(409, "This request can no longer be changed.")
+  if (want.code !== request.have_code || want.index === request.have_index)
+    throw new SwapHttpError(400, "Choose another index of the same module.")
+  await assertExist(data, sem, [want])
+
+  const counts = await readCounts(data, sem, want.code)
+  let results
+  try {
+    results = await db.batch([
+      // The cap is part of the insert, so it holds under concurrency.
+      db
+        .prepare(
+          `INSERT INTO request_wants (request_id, rank, code, index_key, last_vacancies)
+           SELECT r.id, (SELECT MAX(rank) + 1 FROM request_wants WHERE request_id = r.id),
+             ?2, ?3, ?4
+           FROM requests r WHERE r.id = ?1 AND r.status IN ('open','stale')
+             AND (SELECT COUNT(*) FROM request_wants WHERE request_id = r.id) < ${MAX_WANTS}`
+        )
+        .bind(id, want.code, want.index, counts[want.index]?.[0] ?? null),
+      db
+        .prepare(
+          `UPDATE requests SET status = 'open', updated_at = ?2
+           WHERE id = ?1 AND status IN ('open','stale') AND EXISTS
+             (SELECT 1 FROM request_wants WHERE request_id = ?1 AND index_key = ?3)`
+        )
+        .bind(id, now, want.index),
+      db
+        .prepare(
+          `INSERT INTO index_stats (sem, code, index_key, offered, wanted, updated_at)
+           SELECT ?2, ?3, ?4, 0, 1, ?5 WHERE EXISTS
+             (SELECT 1 FROM request_wants WHERE request_id = ?1 AND index_key = ?4)
+           ON CONFLICT (sem, code, index_key) DO UPDATE SET
+             wanted = wanted + 1, updated_at = excluded.updated_at`
+        )
+        .bind(id, sem, want.code, want.index, now),
+      touchStats(db, "SELECT ?2", now, id)
+    ])
+  } catch (error) {
+    if (String(error).includes("UNIQUE constraint failed"))
+      throw new SwapHttpError(409, "Your request already has that index.")
+    throw error
+  }
+  if (!results[0].meta?.changes)
+    throw new SwapHttpError(
+      409,
+      `A request can want at most ${MAX_WANTS} indexes.`
+    )
 }

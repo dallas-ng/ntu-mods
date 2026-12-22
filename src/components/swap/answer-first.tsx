@@ -12,25 +12,29 @@ import { IndexClasses } from "./index-row"
 import OutcomeQuestion from "./outcome-question"
 
 /**
- * The match that holds back a new request, answered on the spot. The swap the
- * student picked follows once it is.
+ * The match that holds back what the student asked for, answered on the spot.
+ * What they asked for follows once it is.
  */
 const AnswerFirst = ({
   match,
-  next,
+  then,
   semester,
+  onAnswered,
   onClose
 }: {
   match: MyMatch
-  /** The swap they were about to post, such as "SC1007 10089". */
-  next: string
+  /** What they were doing, such as "post a new request". */
+  then: string
   semester: string
+  onAnswered?: () => void
   onClose: () => void
 }) => {
   const { busy, error, run } = useAction()
   const { give, get, asking, theyAccepted } = match
   const answer = (action: MatchAction, done: string) =>
-    void run(() => answerMatch(match.id, action), done)
+    void run(() => answerMatch(match.id, action), done).then(
+      (ok) => ok && onAnswered?.()
+    )
 
   return (
     <ResponsiveModal
@@ -41,8 +45,8 @@ const AnswerFirst = ({
       title={asking ? "First, did you swap?" : "You already have a match"}
       description={
         asking
-          ? `Tell us how your last match went. Then you can post your swap for ${next}.`
-          : `Someone can swap ${give.code} with you. Accept or decline, then you can post your swap for ${next}.`
+          ? `Tell us how your last match went. Then you can ${then}.`
+          : `Someone can swap ${give.code} with you. Accept or decline, then you can ${then}.`
       }
       showDescription
       className="sm:max-w-md">

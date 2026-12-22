@@ -159,7 +159,10 @@ export async function signIn(
 
 export class BlockedError extends SwapHttpError {
   constructor() {
-    super(403, "This account is blocked from index swap after several reports.")
+    super(
+      403,
+      "This account is blocked from Index Marketplace after several reports."
+    )
   }
 }
 

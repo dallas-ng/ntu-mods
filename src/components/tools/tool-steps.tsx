@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 import { cardVariants } from "@/components/ui/card"
 
 // The numbered "how it works" cards under a tool's upload prompt. `compact` puts
-// them in one card, for a page that starts with them.
+// them in one row without cards, for a page that starts with them in its own.
 export function ToolSteps({
   steps,
   compact = false
@@ -14,11 +14,7 @@ export function ToolSteps({
 }) {
   if (compact)
     return (
-      <ol
-        className={cn(
-          cardVariants(),
-          "grid gap-x-8 gap-y-4 p-5 sm:grid-cols-3"
-        )}>
+      <ol className="grid gap-x-8 gap-y-4 p-5 sm:grid-cols-3">
         {steps.map((step, i) => (
           <li key={step.title} className="flex gap-3 text-sm">
             <span className="bg-background text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">

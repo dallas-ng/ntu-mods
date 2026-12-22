@@ -1,7 +1,7 @@
-import { isSwapOpen, swapPhase, swapWindow } from "@/lib/swap/phase"
+import { isSwapOpen, swapWindow } from "@/lib/swap/phase"
 import type { BoardOffer, IndexSwapStats, SwapBoard } from "@/lib/swap/types"
 
-import { currentSwap, isMissingTable } from "./semester"
+import { currentPhase, currentSwap, isMissingTable } from "./semester"
 
 /** The public board: counts only, no id, name or address. */
 
@@ -74,7 +74,8 @@ export async function readBoard(
     const window = sem ? swapWindow(sem) : null
     return {
       semester: sem,
-      phase: swapPhase(window, now),
+      phase: currentPhase(window, now),
+      postingOpensAt: window?.postingOpensAt ?? null,
       matchingOpensAt: window?.matchingOpensAt ?? null,
       closesAt: window?.closesAt ?? null,
       offers: [],

@@ -97,12 +97,15 @@ export const BrowseSkeleton = () => (
 const Browse = ({
   board,
   failed,
+  active,
   onRetry,
   onForm,
   onMine
 }: {
   board: SwapBoard | null
   failed: boolean
+  /** Its tab is showing. It stays mounted, so coming back finds it as it was. */
+  active: boolean
   onRetry: () => void
   /** Opens the full request form, filled in. */
   onForm: (have: IndexRef | null, want: IndexRef) => void
@@ -133,7 +136,7 @@ const Browse = ({
     [modules]
   )
   // Starring a row must not move it to the other list under the cursor, so the
-  // lists keep the favourites they started with until the tab is next opened.
+  // lists keep the favourites they started with until the page is next opened.
   const [startFavourites, setStartFavourites] = useState<string[] | null>(null)
   if (board && !startFavourites) setStartFavourites(favouriteModules)
 
@@ -385,14 +388,20 @@ const Browse = ({
           )}
         </>
       )}
-      {picked && (
+      {picked && active && (
         <SwapDialog
           picked={picked}
           board={board}
           semester={semester}
           onClose={() => setPicked(null)}
-          onForm={onForm}
-          onMine={onMine}
+          onForm={(...refs) => {
+            setPicked(null)
+            onForm(...refs)
+          }}
+          onMine={() => {
+            setPicked(null)
+            onMine()
+          }}
         />
       )}
     </div>

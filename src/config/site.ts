@@ -107,7 +107,7 @@ export const siteConfig = {
       desc: "Quick links to the most-used NTU student portals: STARS, NTULearn, Degree Audit, CareerAxis, GEM, library booking, and more."
     },
     indexSwap: {
-      title: "NTU Index Swap",
+      title: "NTU Index Marketplace: Swap Class Indexes",
       desc: "Find another NTU student to swap class indexes with during add/drop. Browse open swaps, post what you have and want, and get matched."
     },
     tools: {
@@ -150,7 +150,7 @@ export const siteConfig = {
     ...(INDEX_SWAP_LIVE
       ? [
           {
-            name: "Index Swap",
+            name: "Index Marketplace",
             href: SWAP_PATH,
             isNew: true,
             desc: "Find another student to swap class indexes with during add/drop",

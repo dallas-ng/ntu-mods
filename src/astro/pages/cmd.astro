@@ -238,7 +238,7 @@ const onOff = (off: boolean) => ({
 const switchRows = [
   { label: "MCP server", ...onOff(switches.mcpDisabled) },
   { label: "Vacancy sweep", ...onOff(switches.vacancySweepDisabled) },
-  { label: "Index swap", ...onOff(switches.indexSwapDisabled) }
+  { label: "Index Marketplace", ...onOff(switches.indexSwapDisabled) }
 ]
 const swaps = stats?.swaps ?? null
 const swapData = swaps && !("error" in swaps) ? swaps : null
@@ -456,7 +456,7 @@ const recentEmpty = `No runs yet. The first scheduled run is at ${formatSg(nextR
             </div>
             <section class="min-w-0 space-y-6 lg:col-span-2">
               <Section
-                title="Index swap"
+                title="Index Marketplace"
                 tip="Counts from the swap database (docs/index-swap.md). No names or addresses."
                 error={swapError}
                 rows={swapRows}

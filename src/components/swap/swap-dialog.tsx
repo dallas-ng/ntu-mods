@@ -2,10 +2,20 @@
 
 import { useState } from "react"
 
-import { hasSignedInBefore, postRequest, useSwapMe } from "@/hooks/use-swap-me"
+import {
+  addWant,
+  hasSignedInBefore,
+  postRequest,
+  useSwapMe
+} from "@/hooks/use-swap-me"
+import { MAX_WANTS } from "@/lib/swap/config"
 import type { IndexRef, SwapBoard } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
-import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
+import {
+  ModalFooter,
+  ModalNote,
+  ModalSection
+} from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import {
   Select,
@@ -63,10 +73,32 @@ const SwapDialog = ({
     board.matchingOpensAt === null ? null : sgtDay(board.matchingOpensAt)
   const give = { code: want.code, index }
 
+  // An index has one request at a time, so another want joins the one it has.
+  const existing = ready?.requests.find(
+    ({ have, status }) =>
+      have.code === want.code &&
+      have.index === index &&
+      status !== "done" &&
+      status !== "cancelled"
+  )
+  const full = !!existing && existing.wants.length >= MAX_WANTS
+  // Nothing to do here: their request has to change first.
+  const stuck = !!existing && (existing.status === "matched" || full)
+  // What the posted request was, as `existing` finds it once it is there.
+  const [added, setAdded] = useState(false)
+
   const submit = async () => {
     if (!index) return setError("Choose the index you have.")
     if (!ready) return onForm(give, want)
-    if (await run(() => postRequest(give, [want], matching))) setPosted(true)
+    if (stuck) return onMine()
+    const ok = await run(() =>
+      existing
+        ? addWant(existing.id, want)
+        : postRequest(give, [want], matching)
+    )
+    if (!ok) return
+    setAdded(!!existing)
+    setPosted(true)
   }
 
   // Their own match comes first: it may be the swap they are after.
@@ -79,7 +111,7 @@ const SwapDialog = ({
       <AnswerFirst
         key={owed.id}
         match={owed}
-        next={`${want.code} ${want.index}`}
+        then={`post your swap for ${want.code} ${want.index}`}
         semester={semester}
         onClose={onClose}
       />
@@ -91,7 +123,7 @@ const SwapDialog = ({
         open
         onOpenChange={(open) => !open && onClose()}
         nested={false}
-        title="Request posted"
+        title={added ? "Added to your request" : "Request posted"}
         description={`${swapLabel(give, want)}. There is nothing more to do for now.`}
         showDescription
         className="sm:max-w-md">
@@ -175,19 +207,35 @@ const SwapDialog = ({
             <li>You swap in STARS together.</li>
           </ol>
         </ModalSection>
-        <button
-          type="button"
-          className={textLinkVariants({ variant: "action" })}
-          onClick={() => onForm(index ? give : null, want)}>
-          Have another index, or want more than one?
-        </button>
+        {existing ? (
+          <ModalNote>
+            {existing.status === "matched"
+              ? `Your ${index} already has a match. Finish that swap in My swaps before you ask for another.`
+              : full
+                ? `Your request for ${index} already has ${MAX_WANTS} indexes, the most allowed. Cancel it in My swaps to start again.`
+                : `You already have a request for ${index}, wanting ${existing.wants.map((w) => w.index).join(", ")}. We add ${want.index} to it as your last choice.`}
+          </ModalNote>
+        ) : (
+          <button
+            type="button"
+            className={textLinkVariants({ variant: "action" })}
+            onClick={() => onForm(index ? give : null, want)}>
+            Have another index, or want more than one?
+          </button>
+        )}
         <FieldError error={error} />
         <ModalFooter>
           <Button variant="outline" onClick={error && index ? onMine : onClose}>
             {error && index ? "Go to My swaps" : "Cancel"}
           </Button>
           <Button disabled={busy || checking} onClick={() => void submit()}>
-            {ready || checking ? "Post request" : "Sign in to post"}
+            {stuck
+              ? "Go to My swaps"
+              : existing
+                ? "Add to my request"
+                : ready || checking
+                  ? "Post request"
+                  : "Sign in to post"}
           </Button>
         </ModalFooter>
       </div>

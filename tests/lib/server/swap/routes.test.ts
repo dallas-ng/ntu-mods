@@ -288,6 +288,37 @@ describe("requests", () => {
     ).toEqual({ offered: 1, wanted: 1 })
   })
 
+  it("adds a last choice to a request, up to five, and reopens it", async () => {
+    const cookie = await signUp("abc")
+    const other = await signUp("def")
+    await call(post, { have: ref("10001"), wants: [ref("10002")] }, { cookie })
+    const { id } = one<{ id: string }>(dbs.swaps, "SELECT id FROM requests")
+    dbs.swaps.exec("UPDATE requests SET status = 'stale'")
+    const add = (want: unknown, as = cookie) =>
+      call(change, { action: "add", want }, { cookie: as, id })
+
+    const added = await add(ref("10003"))
+    expect(added.body.requests[0]).toMatchObject({
+      status: "open",
+      wants: [ref("10002"), ref("10003")]
+    })
+    expect((await add(ref("10003"))).status).toBe(409)
+    expect(
+      one(dbs.swaps, "SELECT wanted FROM index_stats WHERE index_key = '10003'")
+    ).toEqual({ wanted: 1 })
+    expect((await add(ref("10001"))).status).toBe(400)
+    expect((await add(ref("99999"))).status).toBe(400)
+    expect((await add(ref("10004"), other)).status).toBe(404)
+
+    dbs.swaps.exec(
+      `INSERT INTO request_wants (request_id, rank, code, index_key)
+       VALUES ('${id}', 3, 'SC2001', 'x'), ('${id}', 4, 'SC2001', 'y'), ('${id}', 5, 'SC2001', 'z')`
+    )
+    expect((await add(ref("10004"))).status).toBe(409)
+    dbs.swaps.exec("UPDATE requests SET status = 'matched'")
+    expect((await add(ref("10004"))).status).toBe(409)
+  })
+
   it("stores the vacancies of wanted indexes, to notice when one opens", async () => {
     dbs.course.exec(
       `INSERT INTO vacancy_latest VALUES ('${SEM}', 'SC2001', 1, '{"10002":[0,3]}')`
@@ -537,7 +568,7 @@ describe("outcomes", () => {
       call(post, { have: ref("10003"), wants: [ref("10004")] }, { cookie: a })
     expect(await ask()).toMatchObject({
       status: 409,
-      body: { error: "Tell us if you swapped first." }
+      body: { error: "Tell us how your last match went first." }
     })
     dbs.swaps.exec(
       `INSERT INTO requests SELECT 'old', id, '${SEM}', 'SC2001', '10005', 'stale', 0, 0
@@ -568,7 +599,9 @@ describe("outcomes", () => {
     await job(MATCHING)
     const ask = (cookie: string) =>
       call(post, { have: ref("10003"), wants: [ref("10004")] }, { cookie })
-    expect((await ask(a)).body.error).toBe("Answer your match first.")
+    expect((await ask(a)).body.error).toBe(
+      "You have a match waiting. Accept or decline it first."
+    )
     const id = one<{ id: string }>(dbs.swaps, "SELECT id FROM matches").id
     await call(matchRoute, { action: "accept" }, { cookie: a, id })
     expect((await ask(a)).status).toBe(200)

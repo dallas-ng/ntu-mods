@@ -16,7 +16,7 @@ export const MatchContact = ({
   give: IndexRef
   get: IndexRef
 }) => {
-  const subject = `Index swap: ${swapLabel(give, get)}`
+  const subject = `Index Marketplace: ${swapLabel(give, get)}`
   return (
     <div className="bg-background flex flex-wrap items-center justify-between gap-3 rounded-lg p-3">
       <p className="text-sm break-all">

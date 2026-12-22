@@ -136,7 +136,7 @@ const FAQ_CONFIG: FaqConfig[] = [
     id: "timetable-disappeared",
     group: "your-data",
     question: "Why did my timetable disappear?",
-    answer: `Your timetable is saved in your browser's localStorage. It stays between visits on the same device and browser, but clears if you wipe your browser data, close an incognito window, or switch to a different device or browser. ${INDEX_SWAP_LIVE ? "Timetables have no account system (only Index swap has one)" : "There is no account system"}, so nothing is synced to the cloud.`
+    answer: `Your timetable is saved in your browser's localStorage. It stays between visits on the same device and browser, but clears if you wipe your browser data, close an incognito window, or switch to a different device or browser. ${INDEX_SWAP_LIVE ? "Timetables have no account system (only Index Marketplace has one)" : "There is no account system"}, so nothing is synced to the cloud.`
   },
   {
     id: "data-tracking",
@@ -148,7 +148,7 @@ const FAQ_CONFIG: FaqConfig[] = [
         page views, usage patterns and error reports. We don&apos;t record your
         screen or sessions.{" "}
         {INDEX_SWAP_LIVE
-          ? "Only Index swap, if you sign in, stores your NTU email and an optional name."
+          ? "Only Index Marketplace, if you sign in, stores your NTU email and an optional name."
           : "We don't collect your name or contact details."}
         Everything you add to your timetable is stored only in your browser and
         never sent to our servers. See the{" "}
@@ -159,7 +159,7 @@ const FAQ_CONFIG: FaqConfig[] = [
         share box before uploading to opt out.
       </>
     ),
-    answerText: `We use two analytics tools, Google Analytics and PostHog, to collect page views, usage patterns and error reports. We don't record your screen or sessions. ${INDEX_SWAP_LIVE ? "Only Index swap, if you sign in, stores your NTU email and an optional name." : "We don't collect your name or contact details."} Everything you add to your timetable is stored only in your browser and never sent to our servers. The CGPA and FGO tools read your transcript PDF in your browser and never upload the file. By default, module codes, terms and grades (never your name or matric number) are also sent for analytics. Untick the share box before uploading to opt out.`
+    answerText: `We use two analytics tools, Google Analytics and PostHog, to collect page views, usage patterns and error reports. We don't record your screen or sessions. ${INDEX_SWAP_LIVE ? "Only Index Marketplace, if you sign in, stores your NTU email and an optional name." : "We don't collect your name or contact details."} Everything you add to your timetable is stored only in your browser and never sent to our servers. The CGPA and FGO tools read your transcript PDF in your browser and never upload the file. By default, module codes, terms and grades (never your name or matric number) are also sent for analytics. Untick the share box before uploading to opt out.`
   },
   {
     id: "open-source",

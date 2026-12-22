@@ -38,12 +38,12 @@ const TermsContent = () => {
       <section
         id="index-swap"
         className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
-        <SectionHeading>Index swap</SectionHeading>
+        <SectionHeading>Index Marketplace</SectionHeading>
 
         <p>
-          Index swap is for students with an @e.ntu.edu.sg address. Posting and
-          matching are only open around registration and add/drop. When you use
-          it:
+          Index Marketplace is for students with an @e.ntu.edu.sg address.
+          Posting and matching are only open around registration and add/drop.
+          When you use it:
         </p>
 
         <ul className="list-outside list-disc pl-10">

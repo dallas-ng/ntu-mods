@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import Dashboard from "./dashboard"
 import Onboarding from "./onboarding"
 import SignIn from "./sign-in"
-import type { Prefill } from "./utils"
+import { phaseText, type Prefill } from "./utils"
 
 export const MySwapsSkeleton = () => (
   <div
@@ -30,12 +30,15 @@ export const MySwapsSkeleton = () => (
 const MySwaps = ({
   board,
   boardFailed,
+  active,
   prefill,
   prefillNonce,
   asked
 }: {
   board: SwapBoard | null
   boardFailed: boolean
+  /** Its tab is showing. */
+  active: boolean
   prefill: Prefill
   prefillNonce: number
   /** Goes up each time a new request is asked for. */
@@ -74,9 +77,11 @@ const MySwaps = ({
 
   // Why they are asked to sign in, when they came from a swap they picked.
   const [want] = prefill.wants
-  const purpose =
-    want &&
-    `Then check and post your request for ${want.code} ${want.index}. Nothing is posted yet.`
+  const purpose = want
+    ? `Then check and post your request for ${want.code} ${want.index}. Nothing is posted yet.`
+    : asked > 0
+      ? "Then you can post your swap request."
+      : undefined
 
   if (!me.signedIn)
     return me.signInReady ? (
@@ -108,6 +113,8 @@ const MySwaps = ({
       phase={board?.phase ?? null}
       // With no board, let the server decide.
       open={board ? isSwapOpen(board.phase) : true}
+      active={active}
+      closedNote={board ? phaseText(board).detail : ""}
       prefill={prefill}
       prefillNonce={prefillNonce}
       asked={asked}

@@ -54,7 +54,7 @@ const migration = (file: string) =>
 
 export const SEM = "2026_2"
 /** Registration is open; nothing is matched yet. */
-export const POSTING = Date.parse("2026-12-22T10:00:00+08:00")
+export const POSTING = Date.parse("2027-01-05T10:00:00+08:00")
 /** Add/drop, week 1. */
 export const MATCHING = Date.parse("2027-01-11T10:00:00+08:00")
 export const ENDED = Date.parse("2027-02-10T10:00:00+08:00")

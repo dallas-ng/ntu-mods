@@ -9,8 +9,8 @@ describe("swap phases", () => {
   const window = swapWindow("2026_2")!
 
   it.each([
-    ["2026-11-29T23:59:59", "closed"],
-    ["2026-11-30T00:00:00", "posting"],
+    ["2027-01-03T23:59:59", "closed"],
+    ["2027-01-04T00:00:00", "posting"],
     ["2027-01-10T23:59:59", "posting"],
     ["2027-01-11T00:00:00", "matching"],
     ["2027-01-24T23:59:59", "matching"],

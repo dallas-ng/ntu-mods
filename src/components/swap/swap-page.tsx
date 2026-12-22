@@ -2,7 +2,7 @@
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 
-import { useSearchParams, replaceSearchParams } from "@/hooks/use-search-params"
+import { pushSearchParams, useSearchParams } from "@/hooks/use-search-params"
 import { useSwapBoard } from "@/hooks/use-swap-board"
 import { setPageViewProperties } from "@/lib/analytics"
 import { SWAP_PATH } from "@/lib/swap/config"
@@ -14,7 +14,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToolSteps } from "@/components/tools/tool-steps"
 
 import Browse from "./browse"
-import { parsePrefill, phaseText, type Prefill } from "./utils"
+import SwapStatus from "./swap-status"
+import { parsePrefill, type Prefill } from "./utils"
 
 // Most visitors only browse.
 const MySwaps = lazy(() => import("./my-swaps"))
@@ -70,6 +71,7 @@ const SwapPage = () => {
     if (board) setPageViewProperties({ swap_tab: tab, swap_phase: board.phase })
   }, [tab, board])
 
+  // A history entry each, so the browser's back button returns to the last tab.
   const go = (next: Tab, refs?: { have: IndexRef | null; want: IndexRef }) => {
     const query = new URLSearchParams(window.location.search)
     query.set("tab", next)
@@ -78,7 +80,10 @@ const SwapPage = () => {
       else query.delete("have")
       query.set("want", `${refs.want.code}:${refs.want.index}`)
     }
-    replaceSearchParams(SWAP_PATH, query.toString().replace(/%3A/g, ":"))
+    pushSearchParams(
+      SWAP_PATH,
+      query.toString().replace(/%3A/g, ":").replace(/%2C/g, ",")
+    )
   }
 
   // From far down the board, My swaps would open scrolled past its start.
@@ -91,42 +96,41 @@ const SwapPage = () => {
       value={tab}
       onValueChange={(value) => go(value as Tab)}
       className="scroll-mt-28 gap-6">
-      <div className="space-y-3">
-        {!failed && (
-          <div className="flex min-h-5 items-center text-sm">
-            {board ? phaseText(board) : <Skeleton className="h-4 w-80" />}
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <TabsList className="grid w-full grid-cols-2 sm:w-64">
+          <TabsTrigger value="browse">Browse</TabsTrigger>
+          <TabsTrigger value="mine">My swaps</TabsTrigger>
+        </TabsList>
+        {tab === "browse" && board && isSwapOpen(board.phase) && (
+          <Button
+            className="max-sm:w-full"
+            onClick={() => {
+              setAsked((n) => n + 1)
+              go("mine")
+            }}>
+            New swap request
+          </Button>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <TabsList className="grid w-full grid-cols-2 sm:w-64">
-            <TabsTrigger value="browse">Browse</TabsTrigger>
-            <TabsTrigger value="mine">My swaps</TabsTrigger>
-          </TabsList>
-          {tab === "browse" && board && isSwapOpen(board.phase) && (
-            <Button
-              className="max-sm:w-full"
-              onClick={() => {
-                setAsked((n) => n + 1)
-                go("mine")
-              }}>
-              New swap request
-            </Button>
-          )}
-        </div>
       </div>
-      <TabsContent value="browse" className="space-y-6">
-        <ToolSteps steps={STEPS} compact />
+      <TabsContent
+        value="browse"
+        forceMount
+        className="space-y-6 data-[state=inactive]:hidden">
+        <SwapStatus board={board} failed={failed}>
+          <ToolSteps steps={STEPS} compact />
+        </SwapStatus>
         <Browse
           board={board}
           failed={failed}
+          active={tab === "browse"}
           onRetry={() => void refresh()}
           onForm={(haveRef, want) => {
-            toTop()
             go("mine", { have: haveRef, want })
+            toTop()
           }}
           onMine={() => {
-            toTop()
             go("mine")
+            toTop()
           }}
         />
       </TabsContent>
@@ -139,6 +143,7 @@ const SwapPage = () => {
             <MySwaps
               board={board}
               boardFailed={failed}
+              active={tab === "mine"}
               prefill={prefill}
               prefillNonce={nonce}
               asked={asked}

@@ -1,19 +1,19 @@
-# Index swap
+# Index Marketplace
 
 Part of [NTUMods](../README.md). A student posts "I hold index A, I would take B, C or D"; a cron job matches two students who each hold what the other wants; both accept, then each sees the other's email. The swap itself happens in STARS. A request stays within one module, since STARS only swaps indexes of the same module; the server refuses anything else.
 
-The page is `/index-swap`, hidden until `INDEX_SWAP_LIVE` in [config.ts](../src/lib/swap/config.ts). API routes are in `src/astro/pages/api/swaps/`, logic in `src/lib/server/swap/`, shapes in [types.ts](../src/lib/swap/types.ts). The Browse tab groups the board by module ([board-view.ts](../src/lib/swap/board-view.ts)) and lists the student's own modules first (their timetable and favourites, the only way to save something here). Its `level` and `school` filters are in the URL; the search text is not. Its Swap button posts from a dialog ([swap-dialog.tsx](../src/components/swap/swap-dialog.tsx)) without leaving the tab; a signed-out student goes on to the filled-in form in My swaps. Data is in its own D1 database (`SWAPS_DB`, [db/swaps-migrations](../db/swaps-migrations/0001_init.sql)) so that `db:pull`, the data publish and previews never see it.
+The page is `/index-swap`, hidden until `INDEX_SWAP_LIVE` in [config.ts](../src/lib/swap/config.ts). API routes are in `src/astro/pages/api/swaps/`, logic in `src/lib/server/swap/`, shapes in [types.ts](../src/lib/swap/types.ts). The Browse tab groups the board by module ([board-view.ts](../src/lib/swap/board-view.ts)) and lists the student's own modules first (their timetable and favourites, the only way to save something here). Its `level` and `school` filters are in the URL; the search text is not. Its Swap button posts from a dialog ([swap-dialog.tsx](../src/components/swap/swap-dialog.tsx)) without leaving the tab; an index has one request at a time, so another want is added to it (`add`). A match waiting for an answer is asked about first ([answer-first.tsx](../src/components/swap/answer-first.tsx)); a signed-out student goes on to the filled-in form in My swaps. Data is in its own D1 database (`SWAPS_DB`, [db/swaps-migrations](../db/swaps-migrations/0001_init.sql)) so that `db:pull`, the data publish and previews never see it.
 
 ## Phases
 
 From the newest semester's teaching week 1 ([phase.ts](../src/lib/swap/phase.ts)).
 
-| Phase      | When                            | What works                                        |
-| ---------- | ------------------------------- | ------------------------------------------------- |
-| `closed`   | more than 6 weeks before week 1 | browsing                                          |
-| `posting`  | from then to week 1             | sign-in, requests, vacancy emails                 |
-| `matching` | weeks 1 and 2 (add/drop)        | the same, plus matching                           |
-| `ended`    | after add/drop                  | sign-in, cancel, answer or report a match, delete |
+| Phase      | When                           | What works                                        |
+| ---------- | ------------------------------ | ------------------------------------------------- |
+| `closed`   | more than a week before week 1 | browsing                                          |
+| `posting`  | the week before week 1         | sign-in, requests, vacancy emails                 |
+| `matching` | weeks 1 and 2 (add/drop)       | the same, plus matching                           |
+| `ended`    | after add/drop                 | sign-in, cancel, answer or report a match, delete |
 
 ## Match lifecycle
 
@@ -52,7 +52,7 @@ A student is emailed only when they have to act, get their partner's contact or 
 - 1000 emails a Singapore day, sign-in codes included. Vacancy-only emails stop at 60%.
 - A failed send is retried after 5 minutes, 3 attempts in all.
 
-In dev, codes and emails are printed in the server log and no Turnstile is needed. `pnpm db:seed-swaps` fills the local board with fake requests that accept any match. Sign in once, then add `--mine` to clear your own account and give it a match to answer, a request we emailed about and a past match; `--mine --all` adds an accepted match, a paused request and a declined match. To run the job at a chosen time (epoch milliseconds):
+In dev, codes and emails are printed in the server log and no Turnstile is needed. Requests are open in dev before the real opening date. `pnpm db:seed-swaps` fills the local board with fake requests that accept any match. Sign in once, then add `--mine` to clear your own account and give it a match to answer, a request we emailed about and a past match; `--mine --all` adds an accepted match, a paused request and a declined match. To run the job at a chosen time (epoch milliseconds):
 
 ```bash
 curl "http://localhost:4321/cdn-cgi/handler/scheduled?cron=*+0,14-23+*+*+*&time=1799632800000"

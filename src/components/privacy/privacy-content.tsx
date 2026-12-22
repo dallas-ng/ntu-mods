@@ -26,7 +26,7 @@ const PrivacyContent = () => {
         (the &quot;Service&quot;). NTUMods is a free, open-source timetable
         planning tool for NTU students. We do not sell your data. You do not
         need an account to use the Service, except to post a swap in{" "}
-        <TextLink href="#index-swap">Index swap</TextLink>.
+        <TextLink href="#index-swap">Index Marketplace</TextLink>.
       </p>
 
       <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
@@ -41,9 +41,10 @@ const PrivacyContent = () => {
           display settings are saved in your browser&apos;s{" "}
           <strong>localStorage</strong>. This data is not transmitted to our
           servers unless you choose to attach it when submitting feedback or
-          post an index in Index swap. If you sign in to Index swap, we also
-          keep a marker there so module pages know you have signed in. You can
-          clear it at any time by clearing your browser&apos;s site data.
+          post an index in Index Marketplace. If you sign in to Index
+          Marketplace, we also keep a marker there so module pages know you have
+          signed in. You can clear it at any time by clearing your
+          browser&apos;s site data.
         </p>
 
         <SectionHeading as="h3" id="analytics" className="mt-4">
@@ -232,13 +233,13 @@ const PrivacyContent = () => {
         </p>
 
         <SectionHeading as="h3" id="index-swap" className="mt-4">
-          Index swap
+          Index Marketplace
         </SectionHeading>
 
         <p>
-          Index swap matches NTU students who want to exchange class indexes.
-          Browsing needs no account. If you sign in with your NTU email, we
-          store:
+          Index Marketplace matches NTU students who want to exchange class
+          indexes. Browsing needs no account. If you sign in with your NTU
+          email, we store:
         </p>
 
         <ul className="list-outside list-disc pl-10">
@@ -254,8 +255,8 @@ const PrivacyContent = () => {
           <li>
             What we need to run sign-in and email: hashed sign-in codes and
             session tokens, emails waiting to be sent, when we last emailed you,
-            when you last did something in Index swap, and whether the account
-            is blocked
+            when you last did something in Index Marketplace, and whether the
+            account is blocked
           </li>
         </ul>
 
@@ -278,18 +279,18 @@ const PrivacyContent = () => {
           are deleted 30 days after add/drop ends, and sign-in codes within
           about a day. Anonymous counts per index, and which two indexes were
           swapped and when, are kept with nothing that identifies you. You can
-          delete everything about your account at any time from the Index swap
-          page, which also withdraws your consent. If your account was blocked
-          after reports, we keep only your email address and the block until
-          that 30-day date.
+          delete everything about your account at any time from the Index
+          Marketplace page, which also withdraws your consent. If your account
+          was blocked after reports, we keep only your email address and the
+          block until that 30-day date.
         </p>
 
         <p>
-          If you accept analytics, PostHog receives usage events for Index swap,
-          such as posting a request or answering a match, with details like the
-          module code and settings but never your email address or name. Our
-          server also sends PostHog counts of what the matching job did, with
-          nothing that identifies a student.
+          If you accept analytics, PostHog receives usage events for Index
+          Marketplace, such as posting a request or answering a match, with
+          details like the module code and settings but never your email address
+          or name. Our server also sends PostHog counts of what the matching job
+          did, with nothing that identifies a student.
         </p>
 
         <SectionHeading as="h3" className="mt-4">
@@ -380,8 +381,8 @@ const PrivacyContent = () => {
             prioritise improvements.
           </li>
           <li>
-            <strong>To run Index swap</strong>: your account data is used to
-            match requests and to email you, on the basis of your consent.
+            <strong>To run Index Marketplace</strong>: your account data is used
+            to match requests and to email you, on the basis of your consent.
           </li>
           <li>
             <strong>To respond to feedback</strong>: if you provide an email
@@ -397,7 +398,7 @@ const PrivacyContent = () => {
           We do not use your data for advertising, and we do not sell or share
           your personal information with third parties for their own marketing
           purposes. The one time we share your contact details with another
-          person is an Index swap match, as described above.
+          person is an Index Marketplace match, as described above.
         </p>
       </section>
 
@@ -441,8 +442,8 @@ const PrivacyContent = () => {
           Outside Singapore we rely on your consent for optional browser
           analytics. In Singapore we rely on your deemed consent through this
           notice, and on our legitimate interest in understanding and improving
-          a free service. Index swap is separate: we store and share that data
-          only if you tick its consent box, and you can withdraw consent by
+          a free service. Index Marketplace is separate: we store and share that
+          data only if you tick its consent box, and you can withdraw consent by
           deleting your account. We use browser storage to provide features you
           request, such as saving your timetable, applying your display settings
           and remembering your analytics choice.
@@ -453,15 +454,15 @@ const PrivacyContent = () => {
         <SectionHeading>Cookies</SectionHeading>
 
         <p>
-          We set one cookie of our own, only if you sign in to Index swap: a
-          strictly necessary sign-in cookie that lasts 30 days. It is not used
-          for analytics or advertising. Google Analytics sets cookies, and
-          PostHog stores a random identifier in a cookie and in your
-          browser&apos;s localStorage, to distinguish visitors and sessions.
-          Both are only set after you accept analytics, except in Singapore,
-          where they are set by default until you opt out. You can also block or
-          clear them through your browser settings or with an extension that
-          blocks analytics trackers.
+          We set one cookie of our own, only if you sign in to Index
+          Marketplace: a strictly necessary sign-in cookie that lasts 30 days.
+          It is not used for analytics or advertising. Google Analytics sets
+          cookies, and PostHog stores a random identifier in a cookie and in
+          your browser&apos;s localStorage, to distinguish visitors and
+          sessions. Both are only set after you accept analytics, except in
+          Singapore, where they are set by default until you opt out. You can
+          also block or clear them through your browser settings or with an
+          extension that blocks analytics trackers.
         </p>
       </section>
 
@@ -471,9 +472,9 @@ const PrivacyContent = () => {
         <p>
           Google, PostHog (United States), Cloudflare and Resend process data in
           countries that may differ from yours, including outside the EEA, the
-          UK and Switzerland. This includes Index swap data held by Cloudflare.
-          You can ask the maintainer about international transfers through the{" "}
-          <TextLink href="/feedback">feedback page</TextLink>.
+          UK and Switzerland. This includes Index Marketplace data held by
+          Cloudflare. You can ask the maintainer about international transfers
+          through the <TextLink href="/feedback">feedback page</TextLink>.
         </p>
       </section>
 
@@ -486,9 +487,9 @@ const PrivacyContent = () => {
             you clear site data or uninstall the browser.
           </li>
           <li>
-            <strong>Index swap accounts</strong>: deleted 30 days after add/drop
-            ends, or as soon as you delete them. Sign-in codes are removed
-            within about a day. Anonymous counts per index stay.
+            <strong>Index Marketplace accounts</strong>: deleted 30 days after
+            add/drop ends, or as soon as you delete them. Sign-in codes are
+            removed within about a day. Anonymous counts per index stay.
           </li>
           <li>
             <strong>Feedback submissions</strong>: retained until we have
@@ -518,8 +519,8 @@ const PrivacyContent = () => {
           the <TextLink href="/feedback">feedback page</TextLink>. Since
           timetable and settings data is stored only in your browser, you can
           delete it yourself at any time through your browser&apos;s site data
-          settings. You can delete your Index swap account and everything in it
-          from the Index swap page.
+          settings. You can delete your Index Marketplace account and everything
+          in it from the Index Marketplace page.
         </p>
 
         <p>

@@ -48,7 +48,7 @@ export interface RouteOptions {
   anyBlocked?: boolean
 }
 
-const NOT_SET_UP = "Index swap is not set up yet."
+const NOT_SET_UP = "Index Marketplace is not set up yet."
 
 function fail(error: unknown): Response {
   if (error instanceof SwapHttpError)
@@ -94,7 +94,10 @@ export async function mutation(
     const limited = await limit(options.limiter ?? "SWAP_LIMITER", request)
     if (limited) return limited
     if (env.INDEX_SWAP_DISABLED)
-      throw new SwapHttpError(503, "Index swap is paused. Try again later.")
+      throw new SwapHttpError(
+        503,
+        "Index Marketplace is paused. Try again later."
+      )
     const { SWAPS_DB: db, DB: data } = env
     if (!db || !data) throw new SwapHttpError(503, NOT_SET_UP)
     const now = Date.now()
@@ -102,7 +105,7 @@ export async function mutation(
     const needsOpen =
       typeof options.open === "function" ? options.open(body) : options.open
     if (needsOpen && !isSwapOpen(swap.phase))
-      throw new SwapHttpError(409, "Index swap is closed right now.")
+      throw new SwapHttpError(409, "Index Marketplace is closed right now.")
     return await run({ request, db, data, body, swap, now })
   } catch (error) {
     return fail(error)

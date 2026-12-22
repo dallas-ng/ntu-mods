@@ -153,7 +153,7 @@ function indexSwap(context) {
   }
   discardIslands(context, ["swap-page"])
   context.append.push(
-    `## Browse and post swaps\n\n[Open index swap](${context.url.href}) in your browser.`
+    `## Browse and post swaps\n\n[Open Index Marketplace](${context.url.href}) in your browser.`
   )
 }
 

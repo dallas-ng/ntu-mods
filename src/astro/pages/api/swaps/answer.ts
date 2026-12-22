@@ -22,7 +22,8 @@ const ACTIONS: unknown[] = [
 export const POST: APIRoute = ({ request }) =>
   mutation(request, {}, async ({ db, body, swap, now }) => {
     const secret = swapSecret(env)
-    if (!secret) throw new SwapHttpError(503, "Index swap is not set up yet.")
+    if (!secret)
+      throw new SwapHttpError(503, "Index Marketplace is not set up yet.")
     const invalid = new SwapHttpError(400, "This link is not valid.")
     const token = await parseAnswerToken(secret, body.token)
     if (!token) throw invalid
@@ -36,7 +37,7 @@ export const POST: APIRoute = ({ request }) =>
     if (!ACTIONS.includes(action))
       throw new SwapHttpError(400, "Unknown action.")
     if (action === "undo" && !open)
-      throw new SwapHttpError(409, "Index swap is closed right now.")
+      throw new SwapHttpError(409, "Index Marketplace is closed right now.")
     await actOnMatch(db, found.studentId, token.matchId, { action }, now)
     await markActive(db, found.studentId, now)
     const after = await readAnswer(db, token, open, now)

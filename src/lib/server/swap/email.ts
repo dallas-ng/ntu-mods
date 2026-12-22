@@ -26,11 +26,11 @@ export type DigestItem =
 const PAGE_URL = `https://ntumods.com${SWAP_PATH}`
 const FOOTER = [
   "NTUMods is not affiliated with NTU. Never share your STARS password with anyone.",
-  "To stop these emails, cancel your request or delete your account on the index swap page."
+  "To stop these emails, cancel your request or delete your account on the Index Marketplace page."
 ]
 
 export const renderCode = (code: string) =>
-  renderEmail(`${code} is your NTUMods index swap code`, [
+  renderEmail(`${code} is your NTUMods Index Marketplace code`, [
     [`Your sign-in code is ${code}. It works for 10 minutes.`],
     ["If you did not ask for it, you can ignore this email."],
     FOOTER

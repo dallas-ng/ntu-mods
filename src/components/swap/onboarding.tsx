@@ -116,7 +116,7 @@ const Onboarding = ({
           ref={headingRef}
           tabIndex={-1}
           className="outline-none">
-          Set up index swap
+          Set up Index Marketplace
         </SectionHeading>
         <p className="text-muted-foreground text-sm break-words">
           Signed in as {email}. {purpose}

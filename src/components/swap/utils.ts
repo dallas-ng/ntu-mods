@@ -87,21 +87,38 @@ export const owesAnswer = (match: MyMatch, now: number) =>
 export const students = (count: number) =>
   `${count} ${count === 1 ? "student" : "students"}`
 
-/** Where the semester is, in one sentence. closesAt is an exclusive midnight. */
+/** Where the semester is, and its dates. closesAt is an exclusive midnight. */
 export function phaseText({
   phase,
+  postingOpensAt,
   matchingOpensAt,
   closesAt
-}: Pick<SwapBoard, "phase" | "matchingOpensAt" | "closesAt">) {
-  if (matchingOpensAt === null || closesAt === null)
-    return "Not open yet. You can browse until then."
-  const opens = sgtDay(matchingOpensAt)
+}: Pick<
+  SwapBoard,
+  "phase" | "postingOpensAt" | "matchingOpensAt" | "closesAt"
+>) {
+  if (postingOpensAt === null || matchingOpensAt === null || closesAt === null)
+    return { title: "Not open yet", detail: "You can browse until then." }
+  const posting = sgtDay(postingOpensAt)
+  const matching = sgtDay(matchingOpensAt)
   const closes = sgtDay(closesAt - 1)
   return {
-    closed: `Not open yet. Matching runs from ${opens} to ${closes}.`,
-    posting: `Open for requests now. Matching runs from ${opens} to ${closes}.`,
-    matching: `Matching now, until ${closes}.`,
-    ended: `Matching ended on ${closes}.`
+    closed: {
+      title: `Opens ${posting}`,
+      detail: `Post requests from ${posting}. We match students from ${matching} to ${closes}.`
+    },
+    posting: {
+      title: `Open from ${posting} to ${closes}`,
+      detail: `Post your request now. We start matching students on ${matching}.`
+    },
+    matching: {
+      title: `Open until ${closes}`,
+      detail: "We are matching students now."
+    },
+    ended: {
+      title: `Closed on ${closes}`,
+      detail: "Add/drop is over. You can still browse."
+    }
   }[phase]
 }
 

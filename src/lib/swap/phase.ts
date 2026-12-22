@@ -10,15 +10,15 @@ import { RETENTION_DAYS } from "./config"
 /**
  * Where a semester's swaps are:
  *
- * - `closed`: before registration. Browse only.
- * - `posting`: registration has opened. Post requests; nothing is matched.
+ * - `closed`: until a week before add/drop. Browse only.
+ * - `posting`: the week before add/drop. Post requests; nothing is matched.
  * - `matching`: add/drop, teaching weeks 1 and 2. Requests are matched.
  * - `ended`: after add/drop. Browse only.
  */
 export type SwapPhase = "closed" | "posting" | "matching" | "ended"
 
-/** Same registration window as the vacancy sweep (lib/vacancy/schedule.ts). */
-const POSTING_OPENS_DAYS = 42
+/** The Monday before add/drop, so there are requests to match on its first day. */
+const POSTING_OPENS_DAYS = 7
 const ADD_DROP_DAYS = 14
 
 export interface SwapWindow {
