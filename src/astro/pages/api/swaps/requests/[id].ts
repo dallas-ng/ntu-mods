@@ -2,7 +2,7 @@ import type { APIRoute } from "astro"
 
 import { reply, studentMutation } from "@/lib/server/swap/http"
 import { readMe } from "@/lib/server/swap/me"
-import { addWant, changeRequest } from "@/lib/server/swap/requests"
+import { addWants, changeRequest } from "@/lib/server/swap/requests"
 
 export const prerender = false
 
@@ -13,7 +13,7 @@ export const POST: APIRoute = ({ request, params }) =>
     async ({ db, data, body, student, now, swap }) => {
       const id = params.id!
       if (body.action === "add")
-        await addWant({ db, data }, student.id, swap.sem!, id, body.want, now)
+        await addWants({ db, data }, student.id, swap.sem!, id, body.wants, now)
       else await changeRequest(db, student.id, id, body.action, now)
       return reply(await readMe(db, student, swap, now))
     }

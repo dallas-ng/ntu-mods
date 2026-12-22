@@ -26,10 +26,17 @@ import AnswerFirst from "./answer-first"
 import { FieldError, useAction } from "./form-parts"
 import { CARD_ROWS, FreeNow, ModuleTitle } from "./index-row"
 import MatchCard, { ClosedMatchRow } from "./match-card"
+import NextSwap from "./next-swap"
 import OutcomeQuestion from "./outcome-question"
 import { ProfileFields, SETTING_ROW } from "./onboarding"
 import RequestForm from "./request-form"
-import { owesAnswer, sgtDay, type Prefill } from "./utils"
+import {
+  betterChoices,
+  isLive,
+  owesAnswer,
+  sgtDay,
+  type Prefill
+} from "./utils"
 
 type SignedIn = Extract<SwapMe, { signedIn: true }>
 
@@ -376,9 +383,12 @@ const Dashboard = ({
   )
   const hasRequests = waiting.length > 0 || matches.length > 0
   const showForm = open && (formOpen || !hasRequests)
-  const live = me.requests.filter(
-    (r) => r.status !== "done" && r.status !== "cancelled"
-  )
+  const live = me.requests.filter(isLive)
+  const next = open
+    ? closed
+        .map((match) => ({ match, better: betterChoices(match, me.requests) }))
+        .filter(({ better }) => better.length > 0)
+    : []
 
   const asked = me.matches.filter((m) => m.asking)
   // A match waiting for my answer holds back a new request, as the server does.
@@ -469,6 +479,17 @@ const Dashboard = ({
           </ul>
         </section>
       )}
+
+      {next.map(({ match, better }) => (
+        <NextSwap
+          key={match.id}
+          match={match}
+          better={better}
+          owed={owed}
+          matchingOpen={phase === "matching"}
+          semester={semester}
+        />
+      ))}
 
       <section className="space-y-3">
         {hasRequests && (

@@ -261,7 +261,7 @@ describe("route guards", () => {
 })
 
 describe("requests", () => {
-  it("validates, caps and refuses a second request for one index", async () => {
+  it("validates, caps and refuses a second request for a module", async () => {
     const cookie = await signUp("abc")
     const ask = (have: unknown, wants: unknown) =>
       call(post, { have, wants }, { cookie })
@@ -277,15 +277,52 @@ describe("requests", () => {
       200
     )
     expect((await ask(ref("10001"), [ref("10002")])).status).toBe(409)
+    expect((await ask(ref("10004"), [ref("10002")])).body.error).toBe(
+      "You already have a request for SC2001. A module can have one at a time."
+    )
     for (let i = 2; i <= 8; i++)
-      expect((await ask(ref(`1000${i}`), [ref("10010")])).status).toBe(200)
-    expect((await ask(ref("10009"), [ref("10010")])).status).toBe(409)
+      expect(
+        (await ask(ref("10001", `SC200${i}`), [ref("10010", `SC200${i}`)]))
+          .status
+      ).toBe(200)
+    expect(
+      (await ask(ref("10001", "SC2009"), [ref("10010", "SC2009")])).status
+    ).toBe(409)
     expect(
       one(
         dbs.swaps,
         "SELECT offered, wanted FROM index_stats WHERE index_key = '10002' AND code = 'SC2001'"
       )
-    ).toEqual({ offered: 1, wanted: 1 })
+    ).toEqual({ offered: 0, wanted: 1 })
+  })
+
+  it("replaces a waiting request in one step, or leaves it alone", async () => {
+    const cookie = await signUp("abc")
+    const ask = (have: string, wants: string[], replace?: string) =>
+      call(
+        post,
+        { have: ref(have), wants: wants.map((w) => ref(w)), replace },
+        { cookie }
+      )
+    await ask("10001", ["10002"])
+    const { id } = one<{ id: string }>(dbs.swaps, "SELECT id FROM requests")
+    const statuses = () =>
+      all(
+        dbs.swaps,
+        "SELECT have_index, status FROM requests ORDER BY have_index"
+      )
+    // A refused post keeps the old one.
+    expect((await ask("10003", ["99999"], id)).status).toBe(400)
+    dbs.swaps.exec("UPDATE requests SET status = 'matched'")
+    expect((await ask("10003", ["10002"], id)).status).toBe(409)
+    expect(statuses()).toEqual([{ have_index: "10001", status: "matched" }])
+
+    dbs.swaps.exec("UPDATE requests SET status = 'stale'")
+    expect((await ask("10003", ["10002"], id)).status).toBe(200)
+    expect(statuses()).toEqual([
+      { have_index: "10001", status: "cancelled" },
+      { have_index: "10003", status: "open" }
+    ])
   })
 
   it("adds a last choice to a request, up to five, and reopens it", async () => {
@@ -295,7 +332,7 @@ describe("requests", () => {
     const { id } = one<{ id: string }>(dbs.swaps, "SELECT id FROM requests")
     dbs.swaps.exec("UPDATE requests SET status = 'stale'")
     const add = (want: unknown, as = cookie) =>
-      call(change, { action: "add", want }, { cookie: as, id })
+      call(change, { action: "add", wants: [want] }, { cookie: as, id })
 
     const added = await add(ref("10003"))
     expect(added.body.requests[0]).toMatchObject({
@@ -312,8 +349,13 @@ describe("requests", () => {
 
     dbs.swaps.exec(
       `INSERT INTO request_wants (request_id, rank, code, index_key)
-       VALUES ('${id}', 3, 'SC2001', 'x'), ('${id}', 4, 'SC2001', 'y'), ('${id}', 5, 'SC2001', 'z')`
+       VALUES ('${id}', 3, 'SC2001', 'x'), ('${id}', 4, 'SC2001', 'y')`
     )
+    const two = [ref("10004"), ref("10005")]
+    expect(
+      (await call(change, { action: "add", wants: two }, { cookie, id })).status
+    ).toBe(409)
+    expect((await add(ref("10005"))).status).toBe(200)
     expect((await add(ref("10004"))).status).toBe(409)
     dbs.swaps.exec("UPDATE requests SET status = 'matched'")
     expect((await add(ref("10004"))).status).toBe(409)
@@ -523,18 +565,21 @@ describe("outcomes", () => {
     expect(taken()).toMatchObject([{ taken: 0 }, { taken: 0 }])
   })
 
-  it("refuses an undo with a live request for the index, or too late", async () => {
+  it("refuses an undo with a newer request for the module, or too late", async () => {
     const { a, act } = await accepted()
     await silence()
     await call(
       post,
-      { have: ref("10001"), wants: [ref("10003")] },
+      { have: ref("10002"), wants: [ref("10003")] },
       { cookie: a }
     )
     const clash = await act(a, "undo")
     expect(clash).toMatchObject({
       status: 409,
-      body: { error: "You already have a request for that index." }
+      body: {
+        error:
+          "You already have a newer request for this module. Cancel it first, then try again."
+      }
     })
     expect(
       one(dbs.swaps, "SELECT status FROM matches WHERE closed_at IS NOT NULL")
@@ -565,13 +610,17 @@ describe("outcomes", () => {
     const { a, act } = await accepted()
     await job(MATCHING + MATCH_TTL_MS)
     const ask = () =>
-      call(post, { have: ref("10003"), wants: [ref("10004")] }, { cookie: a })
+      call(
+        post,
+        { have: ref("10003", "SC2002"), wants: [ref("10004", "SC2002")] },
+        { cookie: a }
+      )
     expect(await ask()).toMatchObject({
       status: 409,
       body: { error: "Tell us how your last match went first." }
     })
     dbs.swaps.exec(
-      `INSERT INTO requests SELECT 'old', id, '${SEM}', 'SC2001', '10005', 'stale', 0, 0
+      `INSERT INTO requests SELECT 'old', id, '${SEM}', 'SC2003', '10005', 'stale', 0, 0
        FROM students WHERE email = 'aaa@e.ntu.edu.sg'`
     )
     const reopen = () =>
@@ -598,7 +647,11 @@ describe("outcomes", () => {
     vi.setSystemTime(MATCHING)
     await job(MATCHING)
     const ask = (cookie: string) =>
-      call(post, { have: ref("10003"), wants: [ref("10004")] }, { cookie })
+      call(
+        post,
+        { have: ref("10003", "SC2002"), wants: [ref("10004", "SC2002")] },
+        { cookie }
+      )
     expect((await ask(a)).body.error).toBe(
       "You have a match waiting. Accept or decline it first."
     )

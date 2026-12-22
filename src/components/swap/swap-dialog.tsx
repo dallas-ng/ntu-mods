@@ -3,7 +3,7 @@
 import { useState } from "react"
 
 import {
-  addWant,
+  addWants,
   hasSignedInBefore,
   postRequest,
   useSwapMe
@@ -29,12 +29,12 @@ import { textLinkVariants } from "@/components/ui/text-link"
 import AnswerFirst from "./answer-first"
 import { FieldError, useAction } from "./form-parts"
 import { FreeNow, IndexClasses } from "./index-row"
-import { owesAnswer, sgtDay, swapLabel } from "./utils"
+import { isLive, owesAnswer, sgtDay, swapLabel } from "./utils"
 
 /** The swap a student picked on the Browse tab. */
 export interface Picked {
   want: IndexRef
-  /** The index they hold, when known. */
+  /** The index they hold, when their timetable says. */
   have: IndexRef | null
   /** The indexes the others would take for it. */
   options: string[]
@@ -62,7 +62,7 @@ const SwapDialog = ({
 }) => {
   const [known] = useState(hasSignedInBefore)
   const { me, failed } = useSwapMe(known)
-  const [index, setIndex] = useState(have?.index ?? "")
+  const [picked, setPicked] = useState(have?.index ?? "")
   const [posted, setPosted] = useState(false)
   const { busy, error, setError, run } = useAction()
 
@@ -71,17 +71,26 @@ const SwapDialog = ({
   const matching = board.phase === "matching"
   const opens =
     board.matchingOpensAt === null ? null : sgtDay(board.matchingOpensAt)
-  const give = { code: want.code, index }
 
-  // An index has one request at a time, so another want joins the one it has.
+  // A module has one request at a time, so another want joins the one it has.
   const existing = ready?.requests.find(
-    ({ have, status }) =>
-      have.code === want.code &&
-      have.index === index &&
-      status !== "done" &&
-      status !== "cancelled"
+    (request) => request.have.code === want.code && isLive(request)
   )
-  const full = !!existing && existing.wants.length >= MAX_WANTS
+  const theirs = existing?.have.index
+  const index =
+    picked ||
+    (theirs !== want.index && theirs) ||
+    (options.length === 1 ? options[0] : "")
+  const give = { code: want.code, index }
+  // They say they hold another index than their request does: one is wrong.
+  const [sure, setSure] = useState("")
+  const differs = !!existing && !!index && index !== theirs
+  const unsure = differs && sure !== index && existing.status !== "matched"
+  const kept =
+    existing?.wants
+      .map((w) => w.index)
+      .filter((i) => i !== want.index && i !== index) ?? []
+  const full = !!existing && kept.length >= MAX_WANTS
   // Nothing to do here: their request has to change first.
   const stuck = !!existing && (existing.status === "matched" || full)
   // What the posted request was, as `existing` finds it once it is there.
@@ -92,12 +101,18 @@ const SwapDialog = ({
     if (!ready) return onForm(give, want)
     if (stuck) return onMine()
     const ok = await run(() =>
-      existing
-        ? addWant(existing.id, want)
-        : postRequest(give, [want], matching)
+      existing && !differs
+        ? addWants(existing.id, [want])
+        : postRequest(
+            give,
+            [...kept.map((i) => ({ code: want.code, index: i })), want],
+            matching,
+            existing?.id
+          )
     )
     if (!ok) return
-    setAdded(!!existing)
+    setPicked(index)
+    setAdded(!!existing && !differs)
     setPosted(true)
   }
 
@@ -171,7 +186,7 @@ const SwapDialog = ({
               value={index}
               onValueChange={(next) => {
                 setError(null)
-                setIndex(next)
+                setPicked(next)
               }}>
               <SelectTrigger
                 className="w-full"
@@ -179,7 +194,12 @@ const SwapDialog = ({
                 <SelectValue placeholder="Which index do you have?" />
               </SelectTrigger>
               <SelectContent>
-                {options.map((option) => (
+                {[
+                  ...new Set([
+                    ...(theirs && theirs !== want.index ? [theirs] : []),
+                    ...options
+                  ])
+                ].map((option) => (
                   <SelectItem key={option} value={option}>
                     {option}
                   </SelectItem>
@@ -210,10 +230,14 @@ const SwapDialog = ({
         {existing ? (
           <ModalNote>
             {existing.status === "matched"
-              ? `Your ${index} already has a match. Finish that swap in My swaps before you ask for another.`
-              : full
-                ? `Your request for ${index} already has ${MAX_WANTS} indexes, the most allowed. Cancel it in My swaps to start again.`
-                : `You already have a request for ${index}, wanting ${existing.wants.map((w) => w.index).join(", ")}. We add ${want.index} to it as your last choice.`}
+              ? `Your ${want.code} request already has a match, and a module can have one request at a time. See that match first.`
+              : unsure
+                ? `Your ${want.code} request says you have ${theirs}, and a module can have one request at a time. Which index do you have now?`
+                : full
+                  ? `Your ${want.code} request already wants ${MAX_WANTS} indexes, the most allowed. Cancel it in My swaps to start again.`
+                  : differs
+                    ? `This replaces your request that says you have ${theirs}. The new one says you have ${index} and wants ${[...kept, want.index].join(", ")}.`
+                    : `You already have a request for ${want.code}, wanting ${kept.join(", ")}. We add ${want.index} to it as your last choice.`}
           </ModalNote>
         ) : (
           <button
@@ -224,20 +248,37 @@ const SwapDialog = ({
           </button>
         )}
         <FieldError error={error} />
-        <ModalFooter>
-          <Button variant="outline" onClick={error && index ? onMine : onClose}>
-            {error && index ? "Go to My swaps" : "Cancel"}
-          </Button>
-          <Button disabled={busy || checking} onClick={() => void submit()}>
-            {stuck
-              ? "Go to My swaps"
-              : existing
-                ? "Add to my request"
-                : ready || checking
-                  ? "Post request"
-                  : "Sign in to post"}
-          </Button>
-        </ModalFooter>
+        {unsure ? (
+          <ModalFooter>
+            {theirs !== want.index && (
+              <Button variant="outline" onClick={() => setPicked(theirs!)}>
+                I have {theirs}
+              </Button>
+            )}
+            <Button onClick={() => setSure(index)}>I have {index}</Button>
+          </ModalFooter>
+        ) : (
+          <ModalFooter>
+            <Button
+              variant="outline"
+              onClick={error && index ? onMine : onClose}>
+              {error && index ? "Go to My swaps" : "Cancel"}
+            </Button>
+            <Button disabled={busy || checking} onClick={() => void submit()}>
+              {existing?.status === "matched"
+                ? "See my match"
+                : stuck
+                  ? "Go to My swaps"
+                  : differs
+                    ? "Replace my request"
+                    : existing
+                      ? "Add to my request"
+                      : ready || checking
+                        ? "Post request"
+                        : "Sign in to post"}
+            </Button>
+          </ModalFooter>
+        )}
       </div>
     </ResponsiveModal>
   )

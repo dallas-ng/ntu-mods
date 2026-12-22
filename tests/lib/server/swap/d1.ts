@@ -76,7 +76,7 @@ export function makeDbs() {
     INSERT INTO semesters VALUES ('${SEM}', 20262);
     INSERT INTO offerings VALUES ('SC2001', '${SEM}');
   `)
-  for (const code of ["SC2001", "SC2002"])
+  for (const code of Array.from({ length: 9 }, (_, i) => `SC200${i + 1}`))
     for (let i = 1; i <= 12; i++)
       course.exec(
         `INSERT INTO class_indexes VALUES ('${code}', '${SEM}', '${10000 + i}')`
@@ -117,24 +117,31 @@ export function addStudent(
   )
 }
 
-/** An open request: holds `have` of SC2001, wants `wants` of SC2001. */
+/** An open request: holds `have` and wants `wants`, of SC2001 by default. */
 export function addRequest(
   db: DatabaseSync,
   id: string,
   student: string,
   have: string,
   wants: string[],
-  createdAt = POSTING
+  createdAt = POSTING,
+  code = "SC2001"
 ) {
-  db.prepare(
-    `INSERT INTO requests VALUES (?, ?, ?, 'SC2001', ?, 'open', ?, ?)`
-  ).run(id, student, SEM, have, createdAt, createdAt)
+  db.prepare(`INSERT INTO requests VALUES (?, ?, ?, ?, ?, 'open', ?, ?)`).run(
+    id,
+    student,
+    SEM,
+    code,
+    have,
+    createdAt,
+    createdAt
+  )
   wants.forEach((want, i) =>
     db
       .prepare(
-        `INSERT INTO request_wants (request_id, rank, code, index_key) VALUES (?, ?, 'SC2001', ?)`
+        `INSERT INTO request_wants (request_id, rank, code, index_key) VALUES (?, ?, ?, ?)`
       )
-      .run(id, i + 1, want)
+      .run(id, i + 1, code, want)
   )
 }
 

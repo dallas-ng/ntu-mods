@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
+import type { MyMatch, MyRequest } from "@/lib/swap/types"
 import {
+  betterChoices,
   agoLabel,
   parsePrefill,
   phaseText,
@@ -41,6 +43,43 @@ describe("parsePrefill", () => {
     const [path, query] = swapHref({ want }).split("?")
     expect(path).toBe("/index-swap")
     expect(parse(query)).toEqual({ have: null, wants: [want] })
+  })
+})
+
+describe("betterChoices", () => {
+  const code = "SC2005"
+  const swap = {
+    requestId: "r1",
+    status: "completed",
+    assumed: false,
+    closedAt: 100,
+    get: { code, index: "3" }
+  } as MyMatch
+  const request = (patch: object = {}) =>
+    ({
+      id: "r1",
+      have: { code, index: "9" },
+      wants: ["1", "2", "3", "4"].map((index) => ({ code, index })),
+      status: "done",
+      createdAt: 0,
+      ...patch
+    }) as MyRequest
+
+  it("offers only what was ranked above the index they got", () => {
+    expect(betterChoices(swap, [request()])).toEqual(["1", "2"])
+    const first = { ...swap, get: { code, index: "1" } }
+    expect(betterChoices(first, [request()])).toEqual([])
+  })
+
+  it("offers nothing for an assumed swap, or once they have moved on", () => {
+    expect(betterChoices({ ...swap, assumed: true }, [request()])).toEqual([])
+    for (const patch of [
+      { id: "r2", status: "open" },
+      { id: "r2", status: "cancelled", createdAt: 200 }
+    ])
+      expect(betterChoices(swap, [request(), request(patch)])).toEqual([])
+    const earlier = request({ id: "r0", status: "cancelled", createdAt: 50 })
+    expect(betterChoices(swap, [request(), earlier])).toEqual(["1", "2"])
   })
 })
 

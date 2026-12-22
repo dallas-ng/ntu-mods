@@ -84,7 +84,7 @@ export async function postRequest(
   { db, data }: { db: D1Database; data: D1Database },
   studentId: string,
   sem: string,
-  body: { have?: unknown; wants?: unknown },
+  body: { have?: unknown; wants?: unknown; replace?: unknown },
   now: number
 ) {
   const have = parseRef(body.have)
@@ -119,6 +119,21 @@ export async function postRequest(
   let results
   try {
     results = await db.batch([
+      // The request this one takes the place of. If it has just been matched it
+      // stays, and the insert below then fails on the live index.
+      db
+        .prepare(
+          `UPDATE requests SET status = 'cancelled', updated_at = ?1
+           WHERE id = ?2 AND student_id = ?3 AND sem = ?4 AND have_code = ?5
+             AND status IN ('open','stale')`
+        )
+        .bind(
+          now,
+          typeof body.replace === "string" ? body.replace : "",
+          studentId,
+          sem,
+          have.code
+        ),
       // The cap is part of the insert, so it holds under concurrency.
       db
         .prepare(
@@ -160,10 +175,13 @@ export async function postRequest(
     ])
   } catch (error) {
     if (String(error).includes("UNIQUE constraint failed"))
-      throw new SwapHttpError(409, "You already have a request for that index.")
+      throw new SwapHttpError(
+        409,
+        `You already have a request for ${have.code}. A module can have one at a time.`
+      )
     throw error
   }
-  if (!results[0].meta?.changes)
+  if (!results[1].meta?.changes)
     throw new SwapHttpError(
       409,
       `You can have at most ${MAX_LIVE_REQUESTS} requests at once.`
@@ -216,10 +234,10 @@ export async function changeRequest(
 }
 
 /**
- * Adds a last choice to a waiting request, since an index can have only one. A
+ * Adds last choices to a waiting request, since a module can have only one. A
  * paused request reopens: they are asking for a swap again.
  */
-export async function addWant(
+export async function addWants(
   { db, data }: { db: D1Database; data: D1Database },
   studentId: string,
   sem: string,
@@ -227,7 +245,9 @@ export async function addWant(
   value: unknown,
   now: number
 ) {
-  const want = parseRef(value)
+  if (!Array.isArray(value) || !value.length || value.length > MAX_WANTS)
+    throw new SwapHttpError(400, "Choose at least one index you want.")
+  const wants = value.map(parseRef)
   await assertAnswered(db, studentId, now)
   const request = await db
     .prepare(
@@ -239,11 +259,18 @@ export async function addWant(
   if (!request) throw new SwapHttpError(404, "That request was not found.")
   if (request.status !== "open" && request.status !== "stale")
     throw new SwapHttpError(409, "This request can no longer be changed.")
-  if (want.code !== request.have_code || want.index === request.have_index)
+  const code = request.have_code
+  if (wants.some((w) => w.code !== code || w.index === request.have_index))
     throw new SwapHttpError(400, "Choose another index of the same module.")
-  await assertExist(data, sem, [want])
+  await assertExist(data, sem, wants)
 
-  const counts = await readCounts(data, sem, want.code)
+  const counts = await readCounts(data, sem, code)
+  const list = JSON.stringify(
+    wants.map(({ index }) => ({ index, vacancies: counts[index]?.[0] ?? null }))
+  )
+  // True only once every one of them is in.
+  const added = `(SELECT COUNT(*) FROM request_wants WHERE request_id = ?1
+    AND index_key IN (SELECT json_extract(value, '$.index') FROM json_each(?2))) = ${wants.length}`
   let results
   try {
     results = await db.batch([
@@ -251,29 +278,29 @@ export async function addWant(
       db
         .prepare(
           `INSERT INTO request_wants (request_id, rank, code, index_key, last_vacancies)
-           SELECT r.id, (SELECT MAX(rank) + 1 FROM request_wants WHERE request_id = r.id),
-             ?2, ?3, ?4
-           FROM requests r WHERE r.id = ?1 AND r.status IN ('open','stale')
-             AND (SELECT COUNT(*) FROM request_wants WHERE request_id = r.id) < ${MAX_WANTS}`
+           SELECT r.id, (SELECT MAX(rank) FROM request_wants WHERE request_id = r.id) + j.key + 1,
+             r.have_code, json_extract(j.value, '$.index'), json_extract(j.value, '$.vacancies')
+           FROM requests r, json_each(?2) j
+           WHERE r.id = ?1 AND r.status IN ('open','stale')
+             AND (SELECT COUNT(*) FROM request_wants WHERE request_id = r.id) <= ${MAX_WANTS - wants.length}`
         )
-        .bind(id, want.code, want.index, counts[want.index]?.[0] ?? null),
+        .bind(id, list),
       db
         .prepare(
-          `UPDATE requests SET status = 'open', updated_at = ?2
-           WHERE id = ?1 AND status IN ('open','stale') AND EXISTS
-             (SELECT 1 FROM request_wants WHERE request_id = ?1 AND index_key = ?3)`
+          `UPDATE requests SET status = 'open', updated_at = ?3
+           WHERE id = ?1 AND status IN ('open','stale') AND ${added}`
         )
-        .bind(id, now, want.index),
+        .bind(id, list, now),
       db
         .prepare(
           `INSERT INTO index_stats (sem, code, index_key, offered, wanted, updated_at)
-           SELECT ?2, ?3, ?4, 0, 1, ?5 WHERE EXISTS
-             (SELECT 1 FROM request_wants WHERE request_id = ?1 AND index_key = ?4)
+           SELECT ?3, ?4, json_extract(value, '$.index'), 0, 1, ?5 FROM json_each(?2)
+           WHERE ${added}
            ON CONFLICT (sem, code, index_key) DO UPDATE SET
              wanted = wanted + 1, updated_at = excluded.updated_at`
         )
-        .bind(id, sem, want.code, want.index, now),
-      touchStats(db, "SELECT ?2", now, id)
+        .bind(id, list, sem, code, now),
+      touchStats(db, "?2", now, id)
     ])
   } catch (error) {
     if (String(error).includes("UNIQUE constraint failed"))

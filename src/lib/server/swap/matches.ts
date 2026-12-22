@@ -282,7 +282,7 @@ export async function actOnMatch(
       if (String(error).includes("UNIQUE constraint failed"))
         throw new SwapHttpError(
           409,
-          "You already have a request for that index."
+          "You already have a newer request for this module. Cancel it first, then try again."
         )
       throw error
     }

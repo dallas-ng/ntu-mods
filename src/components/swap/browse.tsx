@@ -44,7 +44,7 @@ import BrowseFilters from "./browse-filters"
 import BrowseModule, { type ModuleContext } from "./browse-module"
 import SwapDialog, { type Picked } from "./swap-dialog"
 import { useNow } from "./use-now"
-import { agoLabel, students } from "./utils"
+import { agoLabel, isLive, students } from "./utils"
 
 const MODULES_SHOWN = 20
 const SEARCH_SETTLE_MS = 1000
@@ -257,7 +257,7 @@ const Browse = ({
     requested: new Set(
       me?.signedIn
         ? me.requests
-            .filter(({ status }) => status !== "done" && status !== "cancelled")
+            .filter(isLive)
             .flatMap(({ wants }) => wants.map((w) => `${w.code} ${w.index}`))
         : []
     ),

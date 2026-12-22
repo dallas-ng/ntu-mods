@@ -422,6 +422,41 @@ describe("Outcomes", () => {
     ])
   })
 
+  it("offers the better choices once a swap is done, in one tap", async () => {
+    const done = {
+      ...match(null),
+      status: "completed",
+      closedAt: Date.now() - 1000
+    }
+    const from = {
+      ...request,
+      status: "done",
+      wants: ["10240", "10241", "10235", "10242"].map((index) => ({
+        code: "SC2002",
+        index,
+        vacancyEmailedAt: null
+      }))
+    }
+    routes["GET /api/swaps/me"] = () =>
+      reply(signedIn({ requests: [from], matches: [done] }))
+    routes["POST /api/swaps/requests"] = () =>
+      reply(signedIn({ requests: [request, from], matches: [done] }))
+    const { click } = await mySwaps()
+    expect(text()).toContain(
+      "You now have SC2002 10235. Still want 10240 or 10241?"
+    )
+    await click("Keep looking")
+    expect(calls.at(-1)!.body).toEqual({
+      have: { code: "SC2002", index: "10235" },
+      wants: [
+        { code: "SC2002", index: "10240" },
+        { code: "SC2002", index: "10241" }
+      ]
+    })
+    expect(text()).not.toContain("Still want")
+    expect(events()).toEqual(["index_swap_request_posted"])
+  })
+
   it("reopens a request from a closed row", async () => {
     const closed = {
       ...match(null),
@@ -650,13 +685,67 @@ describe("Browse", () => {
     const { click } = await browse(many)
     await click(rows()[0])
     await click("Swap")
-    expect(text()).toContain("You already have a request for 10235")
+    expect(text()).toContain(
+      "You already have a request for SC2002, wanting 11."
+    )
     await click("Add to my request")
     expect(calls.at(-1)!.body).toEqual({
       action: "add",
-      want: { code: "SC2002", index: "10234" }
+      wants: [{ code: "SC2002", index: "10234" }]
     })
     expect(text()).toContain("Added to your request")
+  })
+
+  it("asks which index I have when my request says another", async () => {
+    localStorage.setItem("swap-signed-in", "1")
+    const mine = {
+      id: "r1",
+      have: { code: "SC2002", index: "12" },
+      wants: [{ code: "SC2002", index: "11", vacancyEmailedAt: null }],
+      status: "open",
+      createdAt: 0,
+      updatedAt: 0
+    }
+    routes["GET /api/swaps/me"] = () => reply(signedIn({ requests: [mine] }))
+    routes["POST /api/swaps/requests"] = () => reply(signedIn())
+    const { click } = await browse(many)
+    await click(rows()[0])
+    await click("Swap")
+    expect(text()).toContain("says you have 12")
+    expect(text()).not.toContain("Add to my request")
+    await click("I have 12")
+    expect(text()).toContain("Add to my request")
+  })
+
+  it("replaces the request when I hold a new index", async () => {
+    localStorage.setItem("swap-signed-in", "1")
+    const mine = {
+      id: "r1",
+      have: { code: "SC2002", index: "12" },
+      wants: [{ code: "SC2002", index: "11", vacancyEmailedAt: null }],
+      status: "open",
+      createdAt: 0,
+      updatedAt: 0
+    }
+    routes["GET /api/swaps/me"] = () => reply(signedIn({ requests: [mine] }))
+    routes["POST /api/swaps/requests"] = () => reply(signedIn())
+    const { click } = await browse(many)
+    await click(rows()[0])
+    await click("Swap")
+    await click("I have 10235")
+    expect(text()).toContain("This replaces your request")
+    await click("Replace my request")
+    expect(calls.at(-1)!.body).toEqual({
+      have: { code: "SC2002", index: "10235" },
+      wants: [
+        { code: "SC2002", index: "11" },
+        { code: "SC2002", index: "10234" }
+      ],
+      replace: "r1"
+    })
+    expect(events().filter((e) => e.startsWith("index_swap_request"))).toEqual([
+      "index_swap_request_posted"
+    ])
   })
 
   it("asks for an answer to a waiting match, then goes on to the swap", async () => {

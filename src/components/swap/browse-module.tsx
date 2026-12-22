@@ -90,8 +90,7 @@ const SwapButton = ({
   onSwap: NonNullable<ModuleContext["onSwap"]>
 } & Pick<ModuleContext, "plan" | "requested" | "onMine">) => {
   const want = { code: offer.code, index: offer.index }
-  const [first] = offer.wants
-  if (!first) return null
+  if (!offer.wants.length) return null
   const asked = requested.has(`${offer.code} ${offer.index}`)
   return (
     <Button
@@ -108,12 +107,7 @@ const SwapButton = ({
           ? onMine()
           : onSwap({
               want,
-              // The index they hold, or the only one wanted, needs no picking.
-              have:
-                heldWant(offer, plan) ??
-                (offer.wants.length === 1
-                  ? { code: first[0], index: first[1] }
-                  : null),
+              have: heldWant(offer, plan),
               options: offer.wants.map(([, index]) => index)
             })
       }>

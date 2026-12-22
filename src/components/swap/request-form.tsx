@@ -5,7 +5,7 @@ import { ArrowUp, X } from "lucide-react"
 
 import { replaceSearchParams } from "@/hooks/use-search-params"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
-import { changeRequest, postRequest } from "@/hooks/use-swap-me"
+import { addWants, postRequest } from "@/hooks/use-swap-me"
 import { MAX_LIVE_REQUESTS, MAX_WANTS, SWAP_PATH } from "@/lib/swap/config"
 import type { MyRequest } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
@@ -127,11 +127,14 @@ const RequestForm = ({
     setWants(change)
   }
 
-  // An index has one request at a time.
-  const existing = live.find(
-    ({ have }) => have.code === code && have.index === held
-  )
-  const [replacing, setReplacing] = useState(false)
+  // A module has one request at a time. More choices for the same index join
+  // it while they fit; anything else takes its place.
+  const existing = live.find(({ have }) => have.code === code)
+  const theirs = existing?.wants.map((want) => want.index) ?? []
+  const extra = wants.filter((index) => !theirs.includes(index))
+  const joins =
+    existing?.have.index === held && theirs.length + extra.length <= MAX_WANTS
+  const [asking, setAsking] = useState(false)
 
   const submit = async () => {
     if (!code) return setError("Choose a module.")
@@ -139,22 +142,29 @@ const RequestForm = ({
     if (!wants.length) return setError("Choose at least one index you want.")
     if (existing?.status === "matched")
       return setError(
-        `Your ${held} already has a match. Finish that swap before you ask for another.`
+        `Your ${code} request already has a match. Answer or finish it under Matches first.`
       )
-    if (existing) return setReplacing(true)
+    if (joins && !extra.length)
+      return setError(`Your ${code} request already wants ${wants.join(", ")}.`)
+    if (existing) return setAsking(true)
     await post()
   }
 
   const post = async () => {
     const ok = await run(
-      async () =>
-        (existing && (await changeRequest(existing.id, "cancel"))) ||
-        postRequest(
-          { code, index: held },
-          wants.map((index) => ({ code, index })),
-          matchingOpen
-        ),
-      "Request posted"
+      () =>
+        existing && joins
+          ? addWants(
+              existing.id,
+              extra.map((index) => ({ code, index }))
+            )
+          : postRequest(
+              { code, index: held },
+              wants.map((index) => ({ code, index })),
+              matchingOpen,
+              existing?.id
+            ),
+      joins ? "Added to your request" : "Request posted"
     )
     if (!ok) return
     // A reload must not fill the form with what was just posted.
@@ -349,13 +359,21 @@ const RequestForm = ({
           </div>
         </>
       )}
-      {replacing && existing && (
+      {asking && existing && (
         <ConfirmDialog
           open
-          onOpenChange={setReplacing}
-          title={`Replace your request for ${held}?`}
-          description={`You can have one request per index. Yours wants ${existing.wants.map((want) => want.index).join(", ")} now. This one takes its place and wants ${wants.join(", ")}.`}
-          confirmLabel="Replace it"
+          onOpenChange={setAsking}
+          title={
+            joins
+              ? `Add to your ${code} request?`
+              : `Replace your ${code} request?`
+          }
+          description={
+            joins
+              ? `A module can have one request at a time. Yours wants ${theirs.join(", ")}. We add ${extra.join(", ")} after them.`
+              : `A module can have one request at a time. Yours says you have ${existing.have.index} and want ${theirs.join(", ")}. This one takes its place: you have ${held} and want ${wants.join(", ")}.`
+          }
+          confirmLabel={joins ? "Add to it" : "Replace it"}
           onConfirm={() => void post()}
         />
       )}

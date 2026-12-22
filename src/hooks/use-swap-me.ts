@@ -140,9 +140,11 @@ export const deleteAccount = () =>
 export function postRequest(
   have: IndexRef,
   wants: IndexRef[],
-  matchingOpen: boolean
+  matchingOpen: boolean,
+  /** The waiting request for the module that this one takes the place of. */
+  replace?: string
 ) {
-  return change("requests", "POST", { have, wants }, () =>
+  return change("requests", "POST", { have, wants, replace }, () =>
     track("index_swap_request_posted", {
       have_code: have.code,
       want_count: wants.length,
@@ -156,12 +158,12 @@ export const changeRequest = (id: string, action: "cancel" | "reopen") =>
     track("index_swap_request_changed", { action })
   )
 
-/** Adds a last choice to a request they already have. */
-export const addWant = (id: string, want: IndexRef) =>
+/** Adds last choices to a request they already have. */
+export const addWants = (id: string, wants: IndexRef[]) =>
   change(
     `requests/${encodeURIComponent(id)}`,
     "POST",
-    { action: "add", want },
+    { action: "add", wants },
     () => track("index_swap_request_changed", { action: "add" })
   )
 

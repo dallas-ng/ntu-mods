@@ -371,8 +371,8 @@ describe("asking whether they swapped", () => {
   it("does not match a student who owes an answer", async () => {
     await run(ASK)
     addStudent(dbs.swaps, "c")
-    addRequest(dbs.swaps, "ra2", "a", "10003", ["10004"])
-    addRequest(dbs.swaps, "rc", "c", "10004", ["10003"])
+    addRequest(dbs.swaps, "ra2", "a", "10003", ["10004"], POSTING, "SC2002")
+    addRequest(dbs.swaps, "rc", "c", "10004", ["10003"], POSTING, "SC2002")
     expect((await run(ASK + MIN)).matched).toBe(0)
     await act("a", "waiting", ASK + 2 * MIN)
     expect((await run(ASK + 3 * MIN)).matched).toBe(1)
@@ -478,8 +478,8 @@ describe("outbox", () => {
   })
 
   it("puts everything due for a student in one email", async () => {
-    addRequest(dbs.swaps, "ra2", "a", "10003", ["10004"])
-    addRequest(dbs.swaps, "rb2", "b", "10004", ["10003"])
+    addRequest(dbs.swaps, "ra2", "a", "10003", ["10004"], POSTING, "SC2002")
+    addRequest(dbs.swaps, "rb2", "b", "10004", ["10003"], POSTING, "SC2002")
     expect((await run()).emails_sent).toBe(2)
     const toA = sent.filter((m) => m.to === "a@e.ntu.edu.sg")
     expect(toA).toHaveLength(1)

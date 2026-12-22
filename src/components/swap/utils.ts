@@ -1,5 +1,5 @@
 import { SWAP_PATH } from "@/lib/swap/config"
-import type { IndexRef, MyMatch, SwapBoard } from "@/lib/swap/types"
+import type { IndexRef, MyMatch, MyRequest, SwapBoard } from "@/lib/swap/types"
 import { updatedLabel } from "@/lib/vacancy/format"
 
 const CODE = /^[A-Z0-9]{2,10}$/
@@ -83,6 +83,32 @@ export function timeLeft(at: number, now: number) {
 export const owesAnswer = (match: MyMatch, now: number) =>
   match.asking ||
   (match.status === "proposed" && !match.iAccepted && match.expiresAt > now)
+
+/** Still going: a module can have one of these at a time. */
+export const isLive = ({ status }: MyRequest) =>
+  status !== "done" && status !== "cancelled"
+
+/** "10061", "10061 or 10062", "10061, 10062 or 10063". */
+export const orList = (items: string[]) =>
+  items.length < 2
+    ? items.join("")
+    : `${items.slice(0, -1).join(", ")} or ${items.at(-1)}`
+
+/**
+ * What to offer after a swap: the choices ranked above the index they got. None
+ * for a swap we only assumed, or once they have asked for the module again.
+ */
+export function betterChoices(match: MyMatch, requests: MyRequest[]): string[] {
+  const { status, assumed, closedAt, get } = match
+  if (status !== "completed" || assumed || closedAt === null) return []
+  const request = requests.find(({ id }) => id === match.requestId)
+  const moved = requests.some(
+    (r) => r.have.code === get.code && (isLive(r) || r.createdAt > closedAt)
+  )
+  if (!request || moved) return []
+  const wants = request.wants.map(({ index }) => index)
+  return wants.slice(0, Math.max(0, wants.indexOf(get.index)))
+}
 
 export const students = (count: number) =>
   `${count} ${count === 1 ? "student" : "students"}`

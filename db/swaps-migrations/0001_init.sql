@@ -53,8 +53,8 @@ CREATE TABLE requests (
 );
 CREATE INDEX idx_requests_have ON requests(sem, status, have_code, have_index);
 CREATE INDEX idx_requests_student ON requests(student_id);
--- One live request per index held.
-CREATE UNIQUE INDEX idx_requests_live ON requests(student_id, sem, have_code, have_index)
+-- One live request per module: a student holds only one of its indexes.
+CREATE UNIQUE INDEX idx_requests_live ON requests(student_id, sem, have_code)
   WHERE status IN ('open','matched','stale');
 
 CREATE TABLE request_wants (
