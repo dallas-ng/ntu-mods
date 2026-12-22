@@ -83,7 +83,7 @@ const ModuleSources = ({
             className="w-7"
             iconClassName="text-primary"
             label={`${code} is in your timetable`}
-            tip="Here because it is in your timetable."
+            tip="This module is in your timetable, so its swaps are shown first."
           />
         )}
         {favourite && (
@@ -92,7 +92,7 @@ const ModuleSources = ({
             className="w-7"
             iconClassName="fill-rose-500 text-rose-500"
             label={`${code} is in your favourites`}
-            tip="Here because it is in your favourites."
+            tip="You favourited this module, so its swaps are shown first."
           />
         )}
         <IconTip
@@ -103,8 +103,8 @@ const ModuleSources = ({
           label={`Watch ${code}`}
           tip={
             watching
-              ? "You are watching this module. Press to stop."
-              : "Watch this module to keep it under Your modules."
+              ? "You're watching this module, so its swaps are shown first. Select to stop."
+              : "Watch this module to see its swaps first."
           }
           onPress={(event) => {
             const byKeyboard = event.detail === 0
@@ -116,7 +116,7 @@ const ModuleSources = ({
             toast.success(
               watching
                 ? `Stopped watching ${code}`
-                : `Watching ${code}. It is under Your modules.`
+                : `Watching ${code}. It's now in Your modules.`
             )
             // The row may have moved to the other list, with its button.
             if (byKeyboard)
