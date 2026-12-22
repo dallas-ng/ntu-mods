@@ -3,22 +3,16 @@
 import { useState } from "react"
 
 import { heldWant, holds, type Group } from "@/lib/swap/board-view"
-import type { BoardOffer, IndexRef } from "@/lib/swap/types"
+import type { BoardOffer } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { controlOnCard } from "@/components/ui/card"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger
-} from "@/components/ui/dropdown-menu"
 import { TextLink, textLinkVariants } from "@/components/ui/text-link"
 import ShowMore from "@/components/mods/show-more"
 
 import { CARD_ROWS, IndexClasses } from "./index-row"
 import { IndexVacancy } from "./index-vacancy"
+import type { Picked } from "./swap-dialog"
 import { agoLabel, students } from "./utils"
 
 const OFFERS_SHOWN = 5
@@ -27,14 +21,17 @@ const WANTS_SHOWN = 4
 
 /** Shared by the column headings and the rows, so they line up. */
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 px-5 md:grid-cols-[10rem_minmax(0,1fr)_minmax(0,15rem)_4rem]"
+  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 px-5 md:grid-cols-[10rem_minmax(0,1fr)_minmax(0,14rem)_6rem]"
 
 export interface ModuleContext {
   semester: string
   now: number | null
   plan: Record<string, string>
+  /** "SC2002 10234" of each index their live requests want. */
+  requested: Set<string>
   /** Null when posting is not open. */
-  onHave: ((have: IndexRef, want: IndexRef) => void) | null
+  onSwap: ((picked: Picked) => void) | null
+  onMine: () => void
 }
 
 /** Stands in for the column heading on phones. */
@@ -85,55 +82,43 @@ const Wants = ({
 const SwapButton = ({
   offer,
   plan,
-  onHave
+  requested,
+  onSwap,
+  onMine
 }: {
   offer: BoardOffer
-  plan: Record<string, string>
-  onHave: NonNullable<ModuleContext["onHave"]>
-}) => {
+  onSwap: NonNullable<ModuleContext["onSwap"]>
+} & Pick<ModuleContext, "plan" | "requested" | "onMine">) => {
   const want = { code: offer.code, index: offer.index }
-  const mine = heldWant(offer, plan)
   const [first] = offer.wants
-
   if (!first) return null
-  const label = `Swap for ${offer.code} ${offer.index}`
-  // The index they hold, or the only one wanted, needs no picking.
-  const have =
-    mine ??
-    (offer.wants.length === 1 ? { code: first[0], index: first[1] } : null)
-  if (have)
-    return (
-      <Button
-        variant="outline"
-        size="sm"
-        className={controlOnCard}
-        aria-label={label}
-        onClick={() => onHave(have, want)}>
-        Swap
-      </Button>
-    )
+  const asked = requested.has(`${offer.code} ${offer.index}`)
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className={controlOnCard}
-          aria-label={label}>
-          Swap
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuLabel>Which index do you have?</DropdownMenuLabel>
-        {offer.wants.map(([code, index]) => (
-          <DropdownMenuItem
-            key={index}
-            onSelect={() => onHave({ code, index }, want)}>
-            {index}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Button
+      variant="outline"
+      size="sm"
+      className={controlOnCard}
+      aria-label={
+        asked
+          ? `Requested ${offer.code} ${offer.index}: see My swaps`
+          : `Swap for ${offer.code} ${offer.index}`
+      }
+      onClick={() =>
+        asked
+          ? onMine()
+          : onSwap({
+              want,
+              // The index they hold, or the only one wanted, needs no picking.
+              have:
+                heldWant(offer, plan) ??
+                (offer.wants.length === 1
+                  ? { code: first[0], index: first[1] }
+                  : null),
+              options: offer.wants.map(([, index]) => index)
+            })
+      }>
+      {asked ? "Requested" : "Swap"}
+    </Button>
   )
 }
 
@@ -142,7 +127,9 @@ const OfferRow = ({
   semester,
   now,
   plan,
-  onHave
+  requested,
+  onSwap,
+  onMine
 }: ModuleContext & { offer: BoardOffer }) => {
   const has = { code: offer.code, index: offer.index }
 
@@ -168,7 +155,9 @@ const OfferRow = ({
         <Wants offer={offer} plan={plan} />
       </div>
       <div className="flex justify-end">
-        {onHave && <SwapButton offer={offer} plan={plan} onHave={onHave} />}
+        {onSwap && (
+          <SwapButton {...{ offer, plan, requested, onSwap, onMine }} />
+        )}
       </div>
     </li>
   )

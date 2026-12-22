@@ -25,7 +25,14 @@ interface Challenge {
 }
 
 /** The email and code steps of signing in. */
-const SignIn = ({ siteKey }: { siteKey: string | null }) => {
+const SignIn = ({
+  siteKey,
+  purpose
+}: {
+  siteKey: string | null
+  /** What signing in leads to, when they came to do one thing. */
+  purpose?: string
+}) => {
   const [challenge, setChallenge] = useState<Challenge | null>(null)
   const [email, setEmail] = useState("")
   const [code, setCode] = useState("")
@@ -123,7 +130,7 @@ const SignIn = ({ siteKey }: { siteKey: string | null }) => {
         }}>
         <SectionHeading as="h3">Sign in with your NTU email</SectionHeading>
         <p className="text-muted-foreground text-sm">
-          We email you a 6-digit code. There is no password.
+          We email you a 6-digit code. There is no password. {purpose}
         </p>
         <div className="space-y-2">
           <Label htmlFor="swap-email">NTU email</Label>

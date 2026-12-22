@@ -72,9 +72,15 @@ const MySwaps = ({
       <MySwapsSkeleton />
     )
 
+  // Why they are asked to sign in, when they came from a swap they picked.
+  const [want] = prefill.wants
+  const purpose =
+    want &&
+    `Then check and post your request for ${want.code} ${want.index}. Nothing is posted yet.`
+
   if (!me.signedIn)
     return me.signInReady ? (
-      <SignIn siteKey={me.turnstileSiteKey} />
+      <SignIn siteKey={me.turnstileSiteKey} purpose={purpose} />
     ) : (
       <p className={cn(cardVariants(), "mx-auto w-full max-w-xl p-5 text-sm")}>
         Sign-in is not open yet. You can still browse swaps.
@@ -85,6 +91,7 @@ const MySwaps = ({
     return (
       <Onboarding
         email={me.email}
+        purpose={purpose}
         initialName={me.name}
         initialAutoAccept={me.autoAccept}
         focus={movedRef.current}

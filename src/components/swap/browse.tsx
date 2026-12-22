@@ -6,6 +6,7 @@ import { useAllModules } from "@/hooks/use-all-modules"
 import { useFavourites } from "@/hooks/use-favourites"
 import { usePathname } from "@/hooks/use-pathname"
 import { replaceSearchParams, useSearchParams } from "@/hooks/use-search-params"
+import { hasSignedInBefore, useSwapMe } from "@/hooks/use-swap-me"
 import { track } from "@/lib/analytics"
 import { formatCount } from "@/lib/format"
 import { latestSemester, latestYear } from "@/lib/semesters"
@@ -41,6 +42,7 @@ import ShowMore from "@/components/mods/show-more"
 
 import BrowseFilters from "./browse-filters"
 import BrowseModule, { type ModuleContext } from "./browse-module"
+import SwapDialog, { type Picked } from "./swap-dialog"
 import { useNow } from "./use-now"
 import { agoLabel, students } from "./utils"
 
@@ -96,13 +98,18 @@ const Browse = ({
   board,
   failed,
   onRetry,
-  onHave
+  onForm,
+  onMine
 }: {
   board: SwapBoard | null
   failed: boolean
   onRetry: () => void
-  onHave: (have: IndexRef, want: IndexRef) => void
+  /** Opens the full request form, filled in. */
+  onForm: (have: IndexRef | null, want: IndexRef) => void
+  onMine: () => void
 }) => {
+  const [picked, setPicked] = useState<Picked | null>(null)
+  const { me } = useSwapMe(hasSignedInBefore())
   const [query, setQuery] = useState("")
   const pathname = usePathname()
   const params = useSearchParams()
@@ -244,7 +251,15 @@ const Browse = ({
     semester,
     now,
     plan,
-    onHave: isSwapOpen(board.phase) ? onHave : null
+    requested: new Set(
+      me?.signedIn
+        ? me.requests
+            .filter(({ status }) => status !== "done" && status !== "cancelled")
+            .flatMap(({ wants }) => wants.map((w) => `${w.code} ${w.index}`))
+        : []
+    ),
+    onSwap: isSwapOpen(board.phase) ? setPicked : null,
+    onMine
   }
   const mine = groups.filter((group) => group.mine)
   const others = groups.filter((group) => !group.mine)
@@ -369,6 +384,16 @@ const Browse = ({
             </section>
           )}
         </>
+      )}
+      {picked && (
+        <SwapDialog
+          picked={picked}
+          board={board}
+          semester={semester}
+          onClose={() => setPicked(null)}
+          onForm={onForm}
+          onMine={onMine}
+        />
       )}
     </div>
   )

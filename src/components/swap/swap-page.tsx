@@ -1,6 +1,6 @@
 "use client"
 
-import { lazy, Suspense, useEffect, useMemo, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 
 import { useSearchParams, replaceSearchParams } from "@/hooks/use-search-params"
 import { useSwapBoard } from "@/hooks/use-swap-board"
@@ -70,21 +70,27 @@ const SwapPage = () => {
     if (board) setPageViewProperties({ swap_tab: tab, swap_phase: board.phase })
   }, [tab, board])
 
-  const go = (next: Tab, refs?: { have: IndexRef; want: IndexRef }) => {
+  const go = (next: Tab, refs?: { have: IndexRef | null; want: IndexRef }) => {
     const query = new URLSearchParams(window.location.search)
     query.set("tab", next)
     if (refs) {
-      query.set("have", `${refs.have.code}:${refs.have.index}`)
+      if (refs.have) query.set("have", `${refs.have.code}:${refs.have.index}`)
+      else query.delete("have")
       query.set("want", `${refs.want.code}:${refs.want.index}`)
     }
     replaceSearchParams(SWAP_PATH, query.toString().replace(/%3A/g, ":"))
   }
 
+  // From far down the board, My swaps would open scrolled past its start.
+  const rootRef = useRef<HTMLDivElement>(null)
+  const toTop = () => rootRef.current?.scrollIntoView({ block: "start" })
+
   return (
     <Tabs
+      ref={rootRef}
       value={tab}
       onValueChange={(value) => go(value as Tab)}
-      className="gap-6">
+      className="scroll-mt-28 gap-6">
       <div className="space-y-3">
         {!failed && (
           <div className="flex min-h-5 items-center text-sm">
@@ -114,7 +120,14 @@ const SwapPage = () => {
           board={board}
           failed={failed}
           onRetry={() => void refresh()}
-          onHave={(haveRef, want) => go("mine", { have: haveRef, want })}
+          onForm={(haveRef, want) => {
+            toTop()
+            go("mine", { have: haveRef, want })
+          }}
+          onMine={() => {
+            toTop()
+            go("mine")
+          }}
         />
       </TabsContent>
       <TabsContent

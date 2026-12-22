@@ -487,7 +487,8 @@ describe("Answer page", () => {
 })
 
 describe("Browse", () => {
-  const onHave = vi.fn()
+  const onForm = vi.fn()
+  const onMine = vi.fn()
 
   const browse = async (board: SwapBoard = BOARD) => {
     routes["GET /data/api/modules.json"] = () => reply({ modules: [] })
@@ -500,7 +501,13 @@ describe("Browse", () => {
       planSemesters: []
     })
     await tools.render(
-      <Browse board={board} failed={false} onRetry={() => {}} onHave={onHave} />
+      <Browse
+        board={board}
+        failed={false}
+        onRetry={() => {}}
+        onForm={onForm}
+        onMine={onMine}
+      />
     )
     return tools
   }
@@ -509,7 +516,7 @@ describe("Browse", () => {
     code,
     index: "10234",
     count: 1,
-    updatedAt: Date.now(),
+    updatedAt: 0,
     wants: ["10235", "11", "12", "13", "14", "19"].map(
       (index): [string, string, number] => [code, index, 1]
     )
@@ -522,7 +529,9 @@ describe("Browse", () => {
   const rows = () => document.querySelectorAll("h3 button")
 
   afterEach(async () => {
-    onHave.mockReset()
+    onForm.mockReset()
+    onMine.mockReset()
+    localStorage.removeItem("swap-signed-in")
     const { useBoundState } = await import("@/state/bound.state")
     useBoundState.setState({ timetables: [{}] })
   })
@@ -547,10 +556,54 @@ describe("Browse", () => {
     expect(text()).toContain("1419")
 
     await click("Swap")
-    expect(onHave).toHaveBeenCalledWith(
+    expect(text()).toContain("You give 10235")
+    expect(onForm).not.toHaveBeenCalled()
+    await click("Sign in to post")
+    expect(onForm).toHaveBeenCalledWith(
       { code: "SC2002", index: "10235" },
       { code: "SC2002", index: "10234" }
     )
+  })
+
+  it("posts a swap and says what happens next, without leaving", async () => {
+    localStorage.setItem("swap-signed-in", "1")
+    routes["GET /api/swaps/me"] = () => reply(signedIn())
+    routes["POST /api/swaps/requests"] = () =>
+      reply(
+        signedIn({
+          requests: [
+            {
+              id: "r1",
+              have: { code: "SC2002", index: "10235" },
+              wants: [
+                { code: "SC2002", index: "10234", vacancyEmailedAt: null }
+              ],
+              status: "open",
+              createdAt: 0,
+              updatedAt: 0
+            }
+          ]
+        })
+      )
+    const { click } = await browse(many)
+    await click(rows()[0])
+    await click("Swap")
+    await click("Post request")
+    expect(calls.at(-1)).toEqual({
+      key: "POST /api/swaps/requests",
+      body: {
+        have: { code: "SC2002", index: "10235" },
+        wants: [{ code: "SC2002", index: "10234" }]
+      }
+    })
+    expect(text()).toContain("Request posted")
+    expect(text()).toContain("We email me@e.ntu.edu.sg when we find one")
+    expect(onForm).not.toHaveBeenCalled()
+
+    await click("Done")
+    expect(text()).not.toContain("Request posted")
+    await click("Requested")
+    expect(onMine).toHaveBeenCalledOnce()
   })
 
   it("filters from the URL and clears it all", async () => {

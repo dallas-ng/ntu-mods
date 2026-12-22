@@ -74,11 +74,14 @@ export const ProfileFields = ({
 
 const Onboarding = ({
   email,
+  purpose,
   initialName,
   initialAutoAccept,
   focus
 }: {
   email: string
+  /** What this leads to, when they came to do one thing. */
+  purpose?: string
   initialName: string | null
   initialAutoAccept: boolean
   focus: boolean
@@ -116,7 +119,7 @@ const Onboarding = ({
           Set up index swap
         </SectionHeading>
         <p className="text-muted-foreground text-sm break-words">
-          Signed in as {email}
+          Signed in as {email}. {purpose}
         </p>
       </div>
       <ProfileFields

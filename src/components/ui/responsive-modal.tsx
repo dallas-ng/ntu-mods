@@ -21,6 +21,11 @@ interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCloseAutoFocus?: (event: Event) => void
+  /**
+   * Start with focus on the dialog, as the drawer does, not on its first
+   * control: for one that opens with something to read, or with a tooltip.
+   */
+  focusPanel?: boolean
   title: React.ReactNode
   description?: React.ReactNode
   /** Show the description under the title; otherwise screen readers only. */
@@ -46,6 +51,7 @@ export const ResponsiveModal = ({
   open,
   onOpenChange,
   onCloseAutoFocus,
+  focusPanel = false,
   title,
   description,
   showDescription = false,
@@ -89,6 +95,14 @@ export const ResponsiveModal = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        onOpenAutoFocus={
+          focusPanel
+            ? (event) => {
+                event.preventDefault()
+                ;(event.currentTarget as HTMLElement).focus()
+              }
+            : undefined
+        }
         onCloseAutoFocus={onCloseAutoFocus}
         className={cn(
           footer ? "flex flex-col overflow-hidden" : undefined,
