@@ -10,9 +10,14 @@ export const POST: APIRoute = ({ request, params }) =>
   studentMutation(
     request,
     // A swap done near the end can still be confirmed or reported afterwards.
-    { open: (body) => body.action === "accept" || body.action === "decline" },
-    async ({ db, body, student, now }) => {
+    {
+      open: (body) =>
+        body.action === "accept" ||
+        body.action === "decline" ||
+        body.action === "undo"
+    },
+    async ({ db, body, student, now, swap }) => {
       await actOnMatch(db, student.id, params.id!, body, now)
-      return reply(await readMe(db, student))
+      return reply(await readMe(db, student, swap, now))
     }
   )

@@ -45,7 +45,8 @@ export const ProfileFields = ({
         <>
           <span className="block">
             On: the swap goes ahead as soon as the other student agrees, and
-            they get your email and name.
+            they get your email and name. Pauses if you do nothing here for 3
+            days.
           </span>
           <span className="block">
             Off: we email you first and you have up to 24 hours to accept.
@@ -136,7 +137,7 @@ const Onboarding = ({
         <ul id="swap-consent-list" className="list-disc space-y-1 pl-5 text-sm">
           <li>
             NTUMods stores your NTU email and swap requests, and emails you
-            about matches and alerts.
+            about matches, alerts and whether you swapped.
           </li>
           <li>
             Your email and name go to a student you match with once you both

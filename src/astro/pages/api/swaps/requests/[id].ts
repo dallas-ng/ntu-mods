@@ -10,8 +10,8 @@ export const POST: APIRoute = ({ request, params }) =>
   studentMutation(
     request,
     { open: (body) => body.action !== "cancel" },
-    async ({ db, body, student, now }) => {
+    async ({ db, body, student, now, swap }) => {
       await changeRequest(db, student.id, params.id!, body.action, now)
-      return reply(await readMe(db, student))
+      return reply(await readMe(db, student, swap, now))
     }
   )

@@ -3,13 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { POST as code } from "@/astro/pages/api/swaps/auth/code"
 import { POST as verify } from "@/astro/pages/api/swaps/auth/verify"
+import * as answerApi from "@/astro/pages/api/swaps/answer"
 import { POST as matchRoute } from "@/astro/pages/api/swaps/matches/[id]"
 import { DELETE, GET, POST as saveMe } from "@/astro/pages/api/swaps/me"
 import { POST as change } from "@/astro/pages/api/swaps/requests/[id]"
 import { POST as post } from "@/astro/pages/api/swaps/requests/index"
 import { POST as watch } from "@/astro/pages/api/swaps/watches"
+import { makeAnswerToken } from "@/lib/server/swap/answer"
 import { readBoard } from "@/lib/server/swap/board"
 import { runSwapJob } from "@/lib/server/swap/job"
+import { MATCH_TTL_MS } from "@/lib/swap/config"
 
 import {
   all,
@@ -188,7 +191,7 @@ describe("a blocked student", () => {
     })
     // The unconsented-account purge leaves it until the usual date.
     await runSwapJob(
-      { db: dbs.db, data: dbs.data, send: null },
+      { db: dbs.db, data: dbs.data, send: null, secret: null },
       POSTING + 2 * 86_400_000
     )
     vi.setSystemTime(POSTING + 61_000)
@@ -332,7 +335,10 @@ describe("a swap from start to finish", () => {
 
     vi.setSystemTime(MATCHING)
     dbs.swaps.exec(`UPDATE sessions SET expires_at = ${MATCHING * 2}`)
-    await runSwapJob({ db: dbs.db, data: dbs.data, send: null }, MATCHING)
+    await runSwapJob(
+      { db: dbs.db, data: dbs.data, send: null, secret: null },
+      MATCHING
+    )
     const me = async (cookie: string) =>
       (await call(GET, undefined, { cookie, method: "GET" })).body
     const id = (await me(a)).matches[0].id
@@ -383,5 +389,303 @@ describe("a swap from start to finish", () => {
       phase: "posting",
       offers: []
     })
+  })
+})
+
+/** Two students with an accepted match, during add/drop. */
+async function accepted() {
+  const a = await signUp("aaa")
+  const b = await signUp("bbb")
+  for (const [cookie, have, want] of [
+    [a, "10001", "10002"],
+    [b, "10002", "10001"]
+  ])
+    await call(post, { have: ref(have), wants: [ref(want)] }, { cookie })
+  vi.setSystemTime(MATCHING)
+  dbs.swaps.exec(`UPDATE sessions SET expires_at = ${MATCHING * 2}`)
+  await job(MATCHING)
+  const id = one<{ id: string }>(dbs.swaps, "SELECT id FROM matches").id
+  for (const cookie of [a, b])
+    await call(matchRoute, { action: "accept" }, { cookie, id })
+  const act = (cookie: string, action: string) =>
+    call(matchRoute, { action }, { cookie, id })
+  return { a, b, id, act }
+}
+
+const job = (now: number) =>
+  runSwapJob({ db: dbs.db, data: dbs.data, send: null, secret: null }, now)
+const me = async (cookie: string) =>
+  (await call(GET, undefined, { cookie, method: "GET" })).body
+
+/** Asked, then assumed, leaving the clock at the closing time. */
+async function silence() {
+  await job(MATCHING + MATCH_TTL_MS)
+  dbs.swaps.exec(
+    `UPDATE outbox SET sent_at = ${MATCHING + MATCH_TTL_MS} WHERE kind = 'swap_check'`
+  )
+  await job(MATCHING + 2 * MATCH_TTL_MS)
+  vi.setSystemTime(MATCHING + 2 * MATCH_TTL_MS)
+}
+
+const taken = () =>
+  all(
+    dbs.swaps,
+    "SELECT taken, taken_at FROM index_stats WHERE code = 'SC2001' ORDER BY index_key"
+  )
+const swaps = () => all(dbs.swaps, "SELECT * FROM taken_swaps")
+const requestStatuses = () =>
+  all<{ status: string }>(
+    dbs.swaps,
+    "SELECT status FROM requests ORDER BY have_index, created_at"
+  ).map((r) => r.status)
+
+describe("outcomes", () => {
+  it("counts an assumed swap once when confirmed, telling the other", async () => {
+    const { a, b, act } = await accepted()
+    await silence()
+    expect((await me(a)).matches[0]).toMatchObject({
+      status: "completed",
+      assumed: true,
+      asking: false,
+      canUndo: true
+    })
+    const both = await Promise.all([act(a, "completed"), act(b, "completed")])
+    expect(both.map((r) => r.status)).toEqual([200, 200])
+    expect(both[0].body.matches[0].assumed).toBe(false)
+    expect(swaps()).toHaveLength(1)
+    expect(taken()).toMatchObject([{ taken: 1 }, { taken: 1 }])
+    expect(
+      all(dbs.swaps, "SELECT * FROM outbox WHERE kind = 'match_done'")
+    ).toHaveLength(1)
+    expect((await act(b, "completed")).status).toBe(200)
+  })
+
+  it("reverses a confirmed swap once, whoever says it did not happen", async () => {
+    const { a, b, act } = await accepted()
+    dbs.swaps.exec(
+      `INSERT INTO taken_swaps (sem, a_code, a_index, b_code, b_index, at)
+       VALUES ('${SEM}', 'SC2001', '10001', 'SC2001', '10009', 5);
+       UPDATE index_stats SET taken = 1, taken_at = 5 WHERE index_key = '10001'`
+    )
+    await act(a, "completed")
+    const [first, second] = await Promise.all([act(a, "undo"), act(b, "undo")])
+    expect([first.status, second.status]).toEqual([200, 200])
+    expect(taken()).toEqual([
+      { taken: 1, taken_at: 5 },
+      { taken: 0, taken_at: null }
+    ])
+    expect(swaps()).toHaveLength(1)
+    expect(requestStatuses()).toEqual(["open", "open"])
+    expect((await act(a, "undo")).status).toBe(200)
+  })
+
+  it("reopens only my request after silence", async () => {
+    const { a, act } = await accepted()
+    await silence()
+    const undone = await act(a, "undo")
+    expect(undone.body.requests[0].status).toBe("open")
+    expect(undone.body.matches[0]).toMatchObject({
+      status: "failed",
+      assumed: false,
+      canUndo: false
+    })
+    expect(requestStatuses()).toEqual(["open", "done"])
+    expect(taken()).toMatchObject([{ taken: 0 }, { taken: 0 }])
+  })
+
+  it("refuses an undo with a live request for the index, or too late", async () => {
+    const { a, act } = await accepted()
+    await silence()
+    await call(
+      post,
+      { have: ref("10001"), wants: [ref("10003")] },
+      { cookie: a }
+    )
+    const clash = await act(a, "undo")
+    expect(clash).toMatchObject({
+      status: 409,
+      body: { error: "You already have a request for that index." }
+    })
+    expect(
+      one(dbs.swaps, "SELECT status FROM matches WHERE closed_at IS NOT NULL")
+    ).toEqual({ status: "completed" })
+    vi.setSystemTime(Date.now() + 7 * 86_400_000)
+    expect((await act(a, "undo")).status).toBe(409)
+    vi.setSystemTime(ENDED)
+    dbs.swaps.exec(`UPDATE sessions SET expires_at = ${ENDED * 2}`)
+    expect((await act(a, "undo")).status).toBe(409)
+  })
+
+  it("takes still arranging and it fell through, late clicks included", async () => {
+    const { a, b, act } = await accepted()
+    await job(MATCHING + MATCH_TTL_MS)
+    expect((await me(a)).matches[0].asking).toBe(true)
+    for (const _ of [1, 2])
+      expect((await act(a, "waiting")).body.matches[0]).toMatchObject({
+        status: "accepted",
+        asking: false
+      })
+    expect((await act(a, "failed")).status).toBe(200)
+    expect((await act(b, "failed")).status).toBe(200)
+    expect((await act(b, "waiting")).status).toBe(409)
+    expect(requestStatuses()).toEqual(["open", "open"])
+  })
+
+  it("holds back new and reopened requests until answered", async () => {
+    const { a, act } = await accepted()
+    await job(MATCHING + MATCH_TTL_MS)
+    const ask = () =>
+      call(post, { have: ref("10003"), wants: [ref("10004")] }, { cookie: a })
+    expect(await ask()).toMatchObject({
+      status: 409,
+      body: { error: "Tell us if you swapped first." }
+    })
+    dbs.swaps.exec(
+      `INSERT INTO requests SELECT 'old', id, '${SEM}', 'SC2001', '10005', 'stale', 0, 0
+       FROM students WHERE email = 'aaa@e.ntu.edu.sg'`
+    )
+    const reopen = () =>
+      call(change, { action: "reopen" }, { cookie: a, id: "old" })
+    expect((await reopen()).status).toBe(409)
+    expect(
+      (await call(watch, { ...ref("10003"), on: true }, { cookie: a })).status
+    ).toBe(200)
+    await act(a, "waiting")
+    expect((await ask()).status).toBe(200)
+    expect((await reopen()).status).toBe(200)
+  })
+
+  it("holds back a new request while a match waits for my answer", async () => {
+    const a = await signUp("aaa")
+    const b = await signUp("bbb")
+    await call(
+      post,
+      { have: ref("10001"), wants: [ref("10002")] },
+      { cookie: a }
+    )
+    await call(
+      post,
+      { have: ref("10002"), wants: [ref("10001")] },
+      { cookie: b }
+    )
+    vi.setSystemTime(MATCHING)
+    await job(MATCHING)
+    const ask = (cookie: string) =>
+      call(post, { have: ref("10003"), wants: [ref("10004")] }, { cookie })
+    expect((await ask(a)).body.error).toBe("Answer your match first.")
+    const id = one<{ id: string }>(dbs.swaps, "SELECT id FROM matches").id
+    await call(matchRoute, { action: "accept" }, { cookie: a, id })
+    expect((await ask(a)).status).toBe(200)
+  })
+})
+
+describe("answering from an email", () => {
+  const SECRET = "dev-only-swap-secret"
+  const answer = (token: unknown, action?: string) =>
+    call(answerApi.POST, { token, action })
+
+  async function asked() {
+    const match = await accepted()
+    await job(MATCHING + MATCH_TTL_MS)
+    const owner = one<{ email: string }>(
+      dbs.swaps,
+      `SELECT s.email FROM matches m JOIN requests r ON r.id = m.a_request
+       JOIN students s ON s.id = r.student_id`
+    ).email
+    const side: "a" | "b" = owner.startsWith("aaa") ? "a" : "b"
+    return {
+      ...match,
+      side,
+      token: await makeAnswerToken(SECRET, match.id, side)
+    }
+  }
+
+  it("has no GET, which a mail scanner would follow", () => {
+    expect("GET" in answerApi).toBe(false)
+  })
+
+  it("shows the match without names, emails or ids", async () => {
+    const { token } = await asked()
+    const seen = await answer(token)
+    expect(seen.body).toEqual({
+      give: ref("10001"),
+      get: ref("10002"),
+      status: "accepted",
+      assumed: false,
+      asking: true,
+      canUndo: false
+    })
+    expect(seen.headers.get("cache-control")).toBe("private, no-store")
+  })
+
+  it("refuses a forged or altered token", async () => {
+    const { id, side, token } = await asked()
+    const other = side === "a" ? "b" : "a"
+    const forged = token.replace(`.${side}.`, `.${other}.`)
+    for (const bad of [
+      forged,
+      `${token}x`,
+      `${token}.x`,
+      id,
+      null,
+      await makeAnswerToken("another secret", id, side),
+      await makeAnswerToken(SECRET, "no-such-match", side)
+    ])
+      expect(await answer(bad, "completed")).toMatchObject({
+        status: 400,
+        body: { error: "This link is not valid." }
+      })
+  })
+
+  it("answers as that side and counts as activity", async () => {
+    const { token } = await asked()
+    dbs.swaps.exec("UPDATE students SET active_at = 0")
+    expect((await answer(token, "accept")).status).toBe(400)
+    expect((await answer(token, "completed")).body).toMatchObject({
+      status: "completed",
+      canUndo: true
+    })
+    expect(swaps()).toHaveLength(1)
+    expect(
+      all(dbs.swaps, "SELECT email FROM students WHERE active_at > 0")
+    ).toEqual([{ email: "aaa@e.ntu.edu.sg" }])
+    expect((await answer(token, "undo")).body.status).toBe("failed")
+    expect(swaps()).toEqual([])
+  })
+
+  it("refuses a blocked student", async () => {
+    const { token } = await asked()
+    dbs.swaps.exec("UPDATE students SET blocked_at = 1")
+    expect((await answer(token)).status).toBe(403)
+  })
+})
+
+describe("activity", () => {
+  const activeAt = () =>
+    one<{ active_at: number | null }>(
+      dbs.swaps,
+      "SELECT active_at FROM students"
+    ).active_at
+
+  it("is set by sign-in and changes, not by reads or failures", async () => {
+    const cookie = await signUp("abc")
+    expect(activeAt()).toBe(POSTING)
+    vi.setSystemTime(POSTING + 1000)
+    await me(cookie)
+    await call(post, { have: ref("10001"), wants: [] }, { cookie })
+    expect(activeAt()).toBe(POSTING)
+    await call(post, { have: ref("10001"), wants: [ref("10002")] }, { cookie })
+    expect(activeAt()).toBe(POSTING + 1000)
+  })
+
+  it("says auto accept is paused until they change something", async () => {
+    const cookie = await signUp("abc")
+    const save = () =>
+      call(saveMe, { name: null, autoAccept: true }, { cookie })
+    expect((await save()).body.autoAcceptPaused).toBe(false)
+    vi.setSystemTime(MATCHING + 3 * 86_400_000)
+    dbs.swaps.exec(`UPDATE sessions SET expires_at = ${MATCHING * 2}`)
+    expect((await me(cookie)).autoAcceptPaused).toBe(true)
+    expect((await save()).body.autoAcceptPaused).toBe(false)
   })
 })

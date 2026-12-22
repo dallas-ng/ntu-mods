@@ -1,0 +1,37 @@
+---
+import { SWAP_PATH } from "@/lib/swap/config"
+import Header from "@/components/header"
+import Answer from "@/components/swap/answer"
+import BaseLayout from "@/astro/layouts/BaseLayout.astro"
+
+export const prerender = true
+---
+
+<BaseLayout
+  title="Did you swap?"
+  description="Answer an index swap email."
+  canonical={`${SWAP_PATH}/answer`}
+  noindex
+  size="sm"
+  containerClassName="space-y-8">
+  {
+    /* The fragment signs for one side of a match. It leaves the address bar
+      here, while the head is parsing: analytics loads after the window load
+      event, so never sees it. */
+  }
+  <script is:inline slot="head">
+    ;(function () {
+      var value = location.hash.slice(1)
+      if (!value) return
+      window.__swapAnswer = value
+      try {
+        sessionStorage.setItem("swap-answer", value)
+      } catch (e) {}
+      history.replaceState(null, "", location.pathname + location.search)
+    })()
+  </script>
+  <Header title="Did you swap?" />
+  <div>
+    <Answer client:load />
+  </div>
+</BaseLayout>

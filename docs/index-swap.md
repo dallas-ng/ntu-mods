@@ -8,16 +8,27 @@ The page is `/index-swap`, hidden until `INDEX_SWAP_LIVE` in [config.ts](../src/
 
 From the newest semester's teaching week 1 ([phase.ts](../src/lib/swap/phase.ts)).
 
-| Phase      | When                            | What works                                         |
-| ---------- | ------------------------------- | -------------------------------------------------- |
-| `closed`   | more than 6 weeks before week 1 | browsing                                           |
-| `posting`  | from then to week 1             | sign-in, requests, watches, vacancy emails         |
-| `matching` | weeks 1 and 2 (add/drop)        | the same, plus matching                            |
-| `ended`    | after add/drop                  | sign-in, cancel, confirm or report a match, delete |
+| Phase      | When                            | What works                                        |
+| ---------- | ------------------------------- | ------------------------------------------------- |
+| `closed`   | more than 6 weeks before week 1 | browsing                                          |
+| `posting`  | from then to week 1             | sign-in, requests, watches, vacancy emails        |
+| `matching` | weeks 1 and 2 (add/drop)        | the same, plus matching                           |
+| `ended`    | after add/drop                  | sign-in, cancel, answer or report a match, delete |
 
 ## Match lifecycle
 
-`proposed` (24 hours, never past the end of add/drop) becomes `accepted` when both accept; `autoAccept` accepts a side at match time. `accepted` (24 hours to confirm) ends `completed` or `failed`. A proposed match can be `declined`. When time runs out it is `expired`: a side that did not answer becomes `stale` until reopened, every other side reopens. The same two requests are never proposed twice. Three different reporters block an account.
+`proposed` (24 hours, never past the end of add/drop) becomes `accepted` when both accept; `autoAccept` accepts a side at match time. A proposed match can be `declined`. When its time runs out it is `expired`: a side that did not answer becomes `stale` until reopened, the other side reopens. The same two requests are never proposed twice. Three different reporters block an account.
+
+Students tend to swap and not come back, so silence means "probably swapped". 24 hours after `accepted` the job sets `asked_at` and emails both "did you swap?". 24 hours after both emails were sent, no answer closes the match as `completed` with `assumed = 1`: both requests are `done`, nothing is counted as taken and nobody is emailed. If either email never went out (off, capped or failing), the match stays asked until someone answers. One run never does both.
+
+| Answer                        | From                                    | Result                                                                             |
+| ----------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------- |
+| `completed` (yes, we swapped) | accepted, or assumed                    | counted as taken once, the other side is told                                      |
+| `waiting` (still arranging)   | accepted                                | asked again in 24 hours                                                            |
+| `failed` (it fell through)    | accepted                                | both requests reopen                                                               |
+| `undo` (it did not happen)    | completed or failed, 7 days, swaps open | only my request reopens; a confirmed swap is uncounted once, whoever says it first |
+
+A student who was asked is not matched, and cannot post or reopen until they answer; the page shows only the question. An unanswered proposed match also blocks posting and reopening. Auto accept counts only if the student did something (sign-in, a change, an email answer) in the last 3 days, matching opening included.
 
 Matching takes the lowest sum of the two sides' ranks, then the oldest request. It pairs from the requests in memory, not from a SQL self-join: two popular indexes make millions of pairs.
 
@@ -25,6 +36,7 @@ Matching takes the lowest sum of the two sides' ranks, then the oldest request. 
 
 The job runs every minute. Each student gets at most one email per run, holding everything due.
 
+- "Did you swap?" and "marked as done" carry links to `/index-swap/answer#<answer>.<token>` that answer without signing in. The token is an HMAC (`SWAP_SECRET`) over the match and side, so rotating the secret breaks sent links. The page takes the fragment off the address bar before analytics loads and sends nothing until a button is pressed (`POST /api/swaps/answer`; no GET, mail scanners open links).
 - Match proposed and accepted go on the next run and take everything else pending with them.
 - Other match news waits 10 minutes; all non-urgent email waits until 15 minutes after the last one.
 - A vacancy alert is at most one per watch per 2 hours, and is dropped if unsent after 2 hours.
@@ -39,7 +51,7 @@ curl "http://localhost:4321/cdn-cgi/handler/scheduled?cron=*+0,14-23+*+*+*&time=
 
 ## Data and retention
 
-Email, optional name, requests, matches, reports and watches, deleted 30 days after add/drop ends, or at once when the student deletes the account (live partners are reopened and told). A blocked student who deletes keeps only the address and the block until the purge. Accounts that never opted in go after a day. Codes and session tokens are stored hashed. `index_stats` and `taken_swaps` are anonymous and kept. Nothing logs an address, code, name or token.
+Email, optional name, requests, matches, reports, watches and when they were last active, deleted 30 days after add/drop ends, or at once when the student deletes the account (live partners are reopened and told). A blocked student who deletes keeps only the address and the block until the purge. Accounts that never opted in go after a day. Codes and session tokens are stored hashed. `index_stats` and `taken_swaps` are anonymous and kept. Nothing logs an address, code, name or token.
 
 ## Kill switch
 

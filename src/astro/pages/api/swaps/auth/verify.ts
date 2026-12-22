@@ -38,6 +38,8 @@ export const POST: APIRoute = ({ request }) =>
         now
       )
       if (!student) throw new Error("new session not found")
-      return reply(await readMe(db, student), 200, { "Set-Cookie": cookie })
+      return reply(await readMe(db, student, swap, now), 200, {
+        "Set-Cookie": cookie
+      })
     }
   )

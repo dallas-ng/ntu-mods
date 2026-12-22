@@ -136,9 +136,11 @@ export async function signIn(
 ): Promise<string> {
   const student = await db
     .prepare(
-      `INSERT INTO students (id, email, created_at, expires_at) VALUES (?1, ?2, ?3, ?4)
+      `INSERT INTO students (id, email, created_at, expires_at, active_at)
+       VALUES (?1, ?2, ?3, ?4, ?3)
        ON CONFLICT (email) DO UPDATE
-       SET expires_at = max(students.expires_at, excluded.expires_at)
+       SET expires_at = max(students.expires_at, excluded.expires_at),
+         active_at = excluded.active_at
        RETURNING id, blocked_at`
     )
     .bind(crypto.randomUUID(), email, now, purgeAt)
@@ -174,6 +176,7 @@ export interface Student {
   consent_version: string | null
   expires_at: number
   blocked_at: number | null
+  active_at: number | null
 }
 
 export async function readSession(
@@ -186,7 +189,7 @@ export async function readSession(
   return db
     .prepare(
       `SELECT s.id, s.email, s.name, s.auto_accept, s.consent_version,
-         s.expires_at, s.blocked_at
+         s.expires_at, s.blocked_at, s.active_at
        FROM sessions x JOIN students s ON s.id = x.student_id
        WHERE x.token_hash = ?1 AND x.expires_at > ?2`
     )
@@ -202,6 +205,12 @@ export async function endSession(db: D1Database, request: Request) {
       .bind(await sha256(token))
       .run()
 }
+
+export const markActive = (db: D1Database, studentId: string, now: number) =>
+  db
+    .prepare("UPDATE students SET active_at = ?1 WHERE id = ?2")
+    .bind(now, studentId)
+    .run()
 
 /** An empty token clears the cookie. */
 export const sessionCookie = (request: Request, token: string) =>

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 
@@ -63,7 +63,10 @@ export const PURGE_AT = Date.parse("2027-02-24T00:00:00+08:00")
 export function makeDbs() {
   const swaps = new DatabaseSync(":memory:")
   swaps.exec("PRAGMA foreign_keys = ON")
-  swaps.exec(migration("swaps-migrations/0001_init.sql"))
+  for (const file of readdirSync(
+    path.join(process.cwd(), "db/swaps-migrations")
+  ).sort())
+    swaps.exec(migration(`swaps-migrations/${file}`))
 
   const course = new DatabaseSync(":memory:")
   course.exec(`

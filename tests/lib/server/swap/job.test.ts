@@ -39,8 +39,8 @@ afterEach(() => {
 
 const run = (
   now = MATCHING,
-  deps: Partial<{ send: typeof send | null }> = {}
-) => runSwapJob({ db: dbs.db, data: dbs.data, send, ...deps }, now)
+  deps: Partial<{ send: typeof send | null; secret: string | null }> = {}
+) => runSwapJob({ db: dbs.db, data: dbs.data, send, secret: "s", ...deps }, now)
 const match = () =>
   one<{ id: string; status: string; expires_at: number }>(
     dbs.swaps,
@@ -155,7 +155,7 @@ describe("matching", () => {
       dbs.db,
       SEM,
       [["m1", "ra", "rb"]],
-      PURGE_AT,
+      { matchingOpensAt: MATCHING, closesAt: PURGE_AT },
       MATCHING
     )
     expect(done.matched).toBe(0)
@@ -285,12 +285,132 @@ describe("expiry", () => {
       { student_id: "b", kind: "request_paused" }
     ])
   })
+})
 
-  it("reopens both sides of an unconfirmed accepted match", async () => {
+describe("asking whether they swapped", () => {
+  const ASK = MATCHING + MATCH_TTL_MS
+  const rows = () =>
+    one<Record<string, number | string | null>>(
+      dbs.swaps,
+      "SELECT status, assumed, asked_at, expires_at, closed_at FROM matches"
+    )
+  const checks = () =>
+    all(dbs.swaps, "SELECT * FROM outbox WHERE kind = 'swap_check'")
+
+  beforeEach(async () => {
     addPair(dbs.swaps, { aAuto: true, bAuto: true })
+    dbs.swaps.exec(
+      `INSERT INTO index_stats (sem, code, index_key, updated_at) VALUES
+       ('${SEM}', 'SC2001', '10001', 0), ('${SEM}', 'SC2001', '10002', 0)`
+    )
     await run()
-    await run(MATCHING + MATCH_TTL_MS)
-    expect(statuses()).toEqual(["open", "open"])
+    sent = []
+  })
+
+  it("asks first, then takes silence as swapped without counting it", async () => {
+    expect(await run(ASK)).toMatchObject({ asked: 1, assumed: 0, expired: 0 })
+    expect(rows()).toMatchObject({
+      status: "accepted",
+      asked_at: ASK,
+      expires_at: ASK + MATCH_TTL_MS
+    })
+    expect(statuses()).toEqual(["matched", "matched"])
+    expect(checks()).toHaveLength(2)
+
+    await run(ASK + 10 * MIN)
+    expect(sent.map((m) => m.subject)).toEqual([
+      "Did you swap your index?",
+      "Did you swap your index?"
+    ])
+    expect(sent[0].text).toContain(
+      "Yes, we swapped: https://ntumods.com/index-swap/answer#yes."
+    )
+    sent = []
+
+    // A day from when the email went out, not from when it was queued.
+    const DONE = ASK + 10 * MIN + MATCH_TTL_MS
+    expect((await run(DONE - MIN)).assumed).toBe(0)
+    expect(await run(DONE)).toMatchObject({ asked: 0, assumed: 1 })
+    expect(rows()).toMatchObject({
+      status: "completed",
+      assumed: 1,
+      closed_at: DONE
+    })
+    expect(statuses()).toEqual(["done", "done"])
+    expect(count("taken_swaps")).toBe(0)
+    expect(all(dbs.swaps, "SELECT taken FROM index_stats")).toEqual([
+      { taken: 0 },
+      { taken: 0 }
+    ])
+    await run(DONE + 20 * MIN)
+    expect(sent).toEqual([])
+  })
+
+  it("assumes nothing while either email has not gone out", async () => {
+    await run(ASK, { send: null })
+    const later = ASK + 5 * MATCH_TTL_MS
+    expect((await run(later, { send: null })).assumed).toBe(0)
+    dbs.swaps.exec(
+      `UPDATE outbox SET sent_at = ${ASK} WHERE kind = 'swap_check' AND student_id = 'a'`
+    )
+    expect((await run(later, { send: null })).assumed).toBe(0)
+    expect(rows()).toMatchObject({ status: "accepted", assumed: 0 })
+  })
+
+  it("never asks and assumes in one run, however late", async () => {
+    const late = MATCHING + 10 * MATCH_TTL_MS
+    expect(await run(late)).toMatchObject({ asked: 1, assumed: 0 })
+    expect(rows()).toMatchObject({ status: "accepted", asked_at: late })
+  })
+
+  it("asks again, with another email, after still arranging", async () => {
+    await run(ASK)
+    await act("a", "waiting", ASK + MIN)
+    expect(rows()).toMatchObject({
+      asked_at: null,
+      expires_at: ASK + MIN + MATCH_TTL_MS
+    })
+    await run(ASK + MIN + MATCH_TTL_MS)
+    expect(checks()).toHaveLength(4)
+  })
+
+  it("drops the question once answered", async () => {
+    await run(ASK)
+    await act("a", "waiting", ASK + MIN)
+    await run(ASK + 10 * MIN)
+    expect(sent.some((m) => m.subject.startsWith("Did you"))).toBe(false)
+  })
+
+  it("does not match a student who owes an answer", async () => {
+    await run(ASK)
+    addStudent(dbs.swaps, "c")
+    addRequest(dbs.swaps, "ra2", "a", "10003", ["10004"])
+    addRequest(dbs.swaps, "rc", "c", "10004", ["10003"])
+    expect((await run(ASK + MIN)).matched).toBe(0)
+    await act("a", "waiting", ASK + 2 * MIN)
+    expect((await run(ASK + 3 * MIN)).matched).toBe(1)
+  })
+})
+
+describe("auto accept when idle", () => {
+  const IDLE = 3 * 86_400_000
+
+  it("counts posting weeks early until three days into matching", async () => {
+    addPair(dbs.swaps, { aAuto: true, bAuto: true })
+    dbs.swaps.exec(`UPDATE students SET active_at = ${POSTING}`)
+    expect((await run()).auto_released).toBe(1)
+  })
+
+  it("pauses for a student who has done nothing for three days", async () => {
+    addPair(dbs.swaps, { aAuto: true, bAuto: true })
+    const later = MATCHING + IDLE
+    dbs.swaps.exec(
+      `UPDATE students SET active_at = ${later - 60_000} WHERE id = 'b'`
+    )
+    expect(await run(later)).toMatchObject({ matched: 1, auto_released: 0 })
+    expect(
+      one(dbs.swaps, "SELECT status, a_accept_at, b_accept_at FROM matches")
+    ).toEqual({ status: "proposed", a_accept_at: null, b_accept_at: later })
   })
 })
 

@@ -5,6 +5,8 @@ export interface SwapStats {
   requests: { status: string; n: number }[]
   matches: { status: string; n: number }[]
   completed: number
+  /** Closed as swapped on silence, not yet purged. */
+  assumed: number
   reports: number
   reported: number
   blocked: number
@@ -25,6 +27,7 @@ export async function readSwapStats(
     db
       .prepare(
         `SELECT (SELECT COUNT(*) FROM taken_swaps) AS completed,
+           (SELECT COUNT(*) FROM matches WHERE assumed = 1) AS assumed,
            (SELECT COUNT(*) FROM reports) AS reports,
            (SELECT COUNT(DISTINCT reported_id) FROM reports) AS reported,
            (SELECT COUNT(*) FROM students WHERE blocked_at IS NOT NULL) AS blocked,
@@ -38,6 +41,7 @@ export async function readSwapStats(
     requests: (results[0].results ?? []) as SwapStats["requests"],
     matches: (results[1].results ?? []) as SwapStats["matches"],
     completed: Number(counts.completed ?? 0),
+    assumed: Number(counts.assumed ?? 0),
     reports: Number(counts.reports ?? 0),
     reported: Number(counts.reported ?? 0),
     blocked: Number(counts.blocked ?? 0),

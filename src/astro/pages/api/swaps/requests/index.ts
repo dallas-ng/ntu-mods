@@ -12,6 +12,6 @@ export const POST: APIRoute = ({ request }) =>
     { open: true },
     async ({ db, data, body, student, swap, now }) => {
       await postRequest({ db, data }, student.id, swap.sem!, body, now)
-      return reply(await readMe(db, student))
+      return reply(await readMe(db, student, swap, now))
     }
   )

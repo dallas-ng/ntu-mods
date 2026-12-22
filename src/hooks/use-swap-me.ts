@@ -6,7 +6,9 @@ import { track } from "@/lib/analytics"
 import type {
   IndexRef,
   MatchAction,
+  OutcomeAction,
   ReportReason,
+  SwapAnswer,
   SwapMe
 } from "@/lib/swap/types"
 
@@ -157,15 +159,28 @@ export const changeRequest = (id: string, action: "cancel" | "reopen") =>
 
 export const answerMatch = (id: string, action: MatchAction) =>
   change(`matches/${encodeURIComponent(id)}`, "POST", { action }, () =>
-    track("index_swap_match_answered", { action })
+    track("index_swap_match_answered", { action, source: "page" })
   )
+
+/** What an emailed link shows, and with `action`, answers. No sign-in. */
+export async function answerByLink(token: string, action?: OutcomeAction) {
+  const reply = await send<SwapAnswer>("answer", "POST", { token, action })
+  if (action && reply.error === null)
+    track("index_swap_match_answered", { action, source: "email" })
+  return reply
+}
 
 export const reportMatch = (id: string, reason: ReportReason) =>
   change(
     `matches/${encodeURIComponent(id)}`,
     "POST",
     { action: "report", reason },
-    () => track("index_swap_match_answered", { action: "report", reason })
+    () =>
+      track("index_swap_match_answered", {
+        action: "report",
+        reason,
+        source: "page"
+      })
   )
 
 export const setWatch = (

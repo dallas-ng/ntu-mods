@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 
 import {
+  answerMatch,
   changeRequest,
   deleteAccount,
   saveProfile,
@@ -11,8 +12,9 @@ import {
 import { replaceSearchParams } from "@/hooks/use-search-params"
 import { parseName, SWAP_PATH } from "@/lib/swap/config"
 import type { SwapPhase } from "@/lib/swap/phase"
-import type { MyRequest, MyWatch, SwapMe } from "@/lib/swap/types"
+import type { MyMatch, MyRequest, MyWatch, SwapMe } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { cardVariants, controlOnCard } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -23,16 +25,21 @@ import { SectionHeading } from "@/components/header"
 import { FieldError, useAction, WatchButton } from "./form-parts"
 import { IndexVacancy } from "./index-vacancy"
 import MatchCard, { ClosedMatchRow } from "./match-card"
+import OutcomeQuestion from "./outcome-question"
 import { ProfileFields } from "./onboarding"
 import RequestForm from "./request-form"
 import { sameIndex, sgtDay, type Prefill } from "./utils"
 
 type SignedIn = Extract<SwapMe, { signedIn: true }>
 
-const statusText = (status: MyRequest["status"], phase: SwapPhase | null) => {
+const statusText = (
+  status: MyRequest["status"],
+  phase: SwapPhase | null,
+  assumed: boolean
+) => {
   if (status === "matched") return "Matched"
   if (status === "stale") return "Paused: you did not answer a match in time"
-  if (status === "done") return "Swapped"
+  if (status === "done") return assumed ? "Probably swapped" : "Swapped"
   if (status === "cancelled") return "Cancelled"
   if (phase === "posting") return "Waiting for matching to start"
   if (phase === "ended") return "Not matched"
@@ -44,8 +51,11 @@ const RequestRow = ({
   phase,
   semester,
   watches,
-  open
+  open,
+  assumed
 }: {
+  /** Closed as swapped because nobody answered. */
+  assumed: boolean
   request: MyRequest
   phase: SwapPhase | null
   semester: string
@@ -63,7 +73,9 @@ const RequestRow = ({
         <SectionHeading as="h3">
           {have.code} {have.index}
         </SectionHeading>
-        <p className="text-muted-foreground">{statusText(status, phase)}</p>
+        <p className="text-muted-foreground">
+          {statusText(status, phase, assumed)}
+        </p>
       </div>
       <p className="font-medium">You want</p>
       <ol className="-mt-2 divide-y">
@@ -236,6 +248,23 @@ const Settings = ({ me }: { me: SignedIn }) => {
   )
 }
 
+/** One asked match, with its own busy and error. */
+const AskedMatch = ({ match }: { match: MyMatch }) => {
+  const { busy, error, run } = useAction()
+  return (
+    <li className={cn(cardVariants(), "space-y-3 p-5")}>
+      <OutcomeQuestion
+        give={match.give}
+        get={match.get}
+        contact={match.contact}
+        busy={busy}
+        onAnswer={(action) => void run(() => answerMatch(match.id, action))}
+      />
+      <FieldError error={error} />
+    </li>
+  )
+}
+
 const Dashboard = ({
   me,
   semester,
@@ -301,6 +330,20 @@ const Dashboard = ({
     (r) => r.status !== "done" && r.status !== "cancelled"
   ).length
 
+  const asked = me.matches.filter((m) => m.asking)
+  // A match waiting for my answer holds back a new request, as the server does.
+  const owesAnswer = matches.some(
+    (m) => m.status === "proposed" && !m.iAccepted && m.expiresAt > now
+  )
+  const pause = useAction()
+
+  // The answered question took focus with it.
+  const wasAsked = useRef(false)
+  useEffect(() => {
+    if (wasAsked.current && !asked.length) rootRef.current?.focus()
+    wasAsked.current = asked.length > 0
+  }, [asked.length])
+
   // An index with its own alert button on a request card is not listed twice.
   const onCards = open
     ? me.requests
@@ -311,6 +354,37 @@ const Dashboard = ({
     (watch) => !onCards.some((want) => sameIndex(want, watch))
   )
 
+  const account = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0 text-sm">
+        <p className="break-words">Signed in as {me.email}</p>
+        <p className="text-muted-foreground">
+          {me.autoAcceptPaused
+            ? "You accept each match yourself for now."
+            : me.autoAccept
+              ? "Matches are accepted for you."
+              : "You accept each match yourself."}
+        </p>
+      </div>
+      <Settings me={me} />
+    </div>
+  )
+
+  if (asked.length)
+    return (
+      <div ref={rootRef} tabIndex={-1} className="space-y-8 outline-none">
+        {account}
+        <section className="space-y-3">
+          <p className="text-sm">Answer this to get back to your swaps.</p>
+          <ul className="space-y-3">
+            {asked.map((match) => (
+              <AskedMatch key={match.id} match={match} />
+            ))}
+          </ul>
+        </section>
+      </div>
+    )
+
   return (
     <div ref={rootRef} tabIndex={-1} className="space-y-8 outline-none">
       <p className="sr-only" aria-live="polite">
@@ -318,17 +392,30 @@ const Dashboard = ({
           ? `You have ${matches.length} ${matches.length === 1 ? "match" : "matches"}`
           : ""}
       </p>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 text-sm">
-          <p className="break-words">Signed in as {me.email}</p>
-          <p className="text-muted-foreground">
-            {me.autoAccept
-              ? "Matches are accepted for you."
-              : "You accept each match yourself."}
-          </p>
-        </div>
-        <Settings me={me} />
-      </div>
+      {account}
+
+      {me.autoAcceptPaused && (
+        <Alert role="note">
+          <AlertDescription>
+            <p>
+              Matches are not accepted for you right now, because you have not
+              been active for 3 days.
+            </p>
+            <Button
+              size="sm"
+              disabled={pause.busy}
+              onClick={() =>
+                pause.run(
+                  () => saveProfile({ name: me.name, autoAccept: true }, false),
+                  "Settings saved"
+                )
+              }>
+              Turn back on
+            </Button>
+            <FieldError error={pause.error} />
+          </AlertDescription>
+        </Alert>
+      )}
 
       {(matches.length > 0 || closed.length > 0) && (
         <section className="space-y-3">
@@ -362,7 +449,7 @@ const Dashboard = ({
                 className="outline-none">
                 My requests
               </SectionHeading>
-              {open && !formOpen && (
+              {open && !formOpen && !owesAnswer && (
                 <Button onClick={() => setFormOpen(true)}>New request</Button>
               )}
             </div>
@@ -375,12 +462,20 @@ const Dashboard = ({
                   semester={semester}
                   watches={me.watches}
                   open={open}
+                  assumed={me.matches.some(
+                    (m) => m.requestId === request.id && m.assumed
+                  )}
                 />
               ))}
             </ul>
           </>
         )}
-        {showForm && (
+        {open && owesAnswer && (
+          <p className="text-muted-foreground text-sm">
+            Answer your match first, then you can post another request.
+          </p>
+        )}
+        {showForm && !owesAnswer && (
           <RequestForm
             key={prefillNonce}
             semester={semester}

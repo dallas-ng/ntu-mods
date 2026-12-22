@@ -54,8 +54,8 @@ const post = (code, index, wants, minutesAgo) => {
   const id = `fake-${++n}`
   const at = now - minutesAgo * MIN
   sql.push(
-    `INSERT INTO students (id, email, name, auto_accept, consent_version, consent_at, created_at, expires_at)
-     VALUES (${q(id)}, ${q(`${id}@e.ntu.edu.sg`)}, ${q(`Fake ${n}`)}, 1, 'fake', ${at}, ${at}, ${now + 90 * 1440 * MIN});`,
+    `INSERT INTO students (id, email, name, auto_accept, consent_version, consent_at, created_at, expires_at, active_at)
+     VALUES (${q(id)}, ${q(`${id}@e.ntu.edu.sg`)}, ${q(`Fake ${n}`)}, 1, 'fake', ${at}, ${at}, ${now + 90 * 1440 * MIN}, ${now});`,
     `INSERT INTO requests (id, student_id, sem, have_code, have_index, status, created_at, updated_at)
      VALUES (${q(id)}, ${q(id)}, ${q(sem)}, ${q(code)}, ${q(index)}, 'open', ${at}, ${at});`,
     ...wants.map(

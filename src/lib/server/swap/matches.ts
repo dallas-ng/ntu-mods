@@ -1,5 +1,5 @@
 import { MATCH_TTL_MS } from "@/lib/swap/config"
-import type { MatchStatus } from "@/lib/swap/types"
+import type { MatchStatus, RequestStatus } from "@/lib/swap/types"
 
 import { SwapHttpError } from "./errors"
 import { DIGEST_DELAY_MS, queueMatch, touchStats } from "./outbox"
@@ -12,6 +12,7 @@ import { releasePartners } from "./release"
  */
 
 const REPORT_WINDOW_MS = 7 * 86_400_000
+const UNDO_WINDOW_MS = 7 * 86_400_000
 /** Distinct reporters that block an account. */
 const REPORTS_TO_BLOCK = 3
 const REASONS = ["no_reply", "not_holding", "abuse"]
@@ -24,6 +25,8 @@ interface Mine {
   my_accept: number | null
   expires_at: number
   closed_at: number | null
+  assumed: number
+  request_status: RequestStatus
 }
 
 const BOTH = `SELECT a_request FROM matches WHERE id = ?2
@@ -65,37 +68,125 @@ function closeMatch(
   ]
 }
 
-function complete(db: D1Database, matchId: string, now: number) {
-  const accepted =
-    "EXISTS (SELECT 1 FROM matches WHERE id = ?2 AND status = 'accepted')"
+/** Not yet counted: still accepted, or closed only because nobody answered. */
+const unconfirmed = (m: string) =>
+  `(${m}status = 'accepted' OR (${m}status = 'completed' AND ${m}assumed = 1))`
+
+/** The swap happened: counted as taken once, and the other side is told. */
+function complete(
+  db: D1Database,
+  matchId: string,
+  myRequest: string,
+  now: number
+) {
+  const due = `EXISTS (SELECT 1 FROM matches WHERE id = ?2 AND ${unconfirmed("")})`
   return [
+    queueMatch(
+      db,
+      "match_done",
+      now + DIGEST_DELAY_MS,
+      `m.id = ?3 AND ${unconfirmed("m.")} AND mine.id <> ?4`,
+      matchId,
+      myRequest
+    ),
     db
       .prepare(
         `INSERT INTO taken_swaps (sem, a_code, a_index, b_code, b_index, at)
          SELECT m.sem, a.have_code, a.have_index, b.have_code, b.have_index, ?1
          FROM matches m JOIN requests a ON a.id = m.a_request
          JOIN requests b ON b.id = m.b_request
-         WHERE m.id = ?2 AND m.status = 'accepted'`
+         WHERE m.id = ?2 AND ${unconfirmed("m.")}`
       )
       .bind(now, matchId),
     db
       .prepare(
         `UPDATE index_stats SET taken = taken + 1, taken_at = ?1, updated_at = ?1
-         WHERE ${accepted} AND (sem, code, index_key) IN
+         WHERE ${due} AND (sem, code, index_key) IN
            (SELECT sem, have_code, have_index FROM requests WHERE id IN (${BOTH}))`
       )
       .bind(now, matchId),
     db
       .prepare(
         `UPDATE requests SET status = 'done', updated_at = ?1
-         WHERE ${accepted} AND id IN (${BOTH})`
+         WHERE ${due} AND id IN (${BOTH})`
       )
       .bind(now, matchId),
     db
       .prepare(
-        "UPDATE matches SET status = 'completed', closed_at = ?1 WHERE id = ?2 AND status = 'accepted'"
+        `UPDATE matches SET status = 'completed', assumed = 0, closed_at = ?1
+         WHERE id = ?2 AND ${unconfirmed("")}`
       )
       .bind(now, matchId)
+  ]
+}
+
+export const canUndo = (
+  match: {
+    status: MatchStatus
+    closed_at: number | null
+    request_status: RequestStatus
+  },
+  now: number
+) =>
+  (match.status === "completed" || match.status === "failed") &&
+  match.closed_at !== null &&
+  match.closed_at > now - UNDO_WINDOW_MS &&
+  match.request_status === "done"
+
+/**
+ * "It did not happen": only my request reopens. A confirmed swap is uncounted,
+ * which the first such answer does by moving the match to failed.
+ */
+function undo(
+  db: D1Database,
+  matchId: string,
+  myRequest: string,
+  now: number
+): D1PreparedStatement[] {
+  const since = now - UNDO_WINDOW_MS
+  const guard = (and: string) =>
+    `EXISTS (SELECT 1 FROM matches m JOIN requests r ON r.id = ?2
+       WHERE m.id = ?1 AND r.status = 'done' AND m.closed_at > ?3 AND ${and})`
+  const confirmed = guard("m.status = 'completed' AND m.assumed = 0")
+  return [
+    db
+      .prepare(
+        `DELETE FROM taken_swaps WHERE id = (
+           SELECT t.id FROM matches x
+           JOIN requests a ON a.id = x.a_request
+           JOIN requests b ON b.id = x.b_request
+           JOIN taken_swaps t ON t.sem = x.sem AND t.at = x.closed_at
+             AND t.a_code = a.have_code AND t.a_index = a.have_index
+             AND t.b_code = b.have_code AND t.b_index = b.have_index
+           WHERE x.id = ?1 AND ${confirmed} LIMIT 1)`
+      )
+      .bind(matchId, myRequest, since),
+    db
+      .prepare(
+        `UPDATE index_stats SET taken = max(taken - 1, 0), updated_at = ?4,
+           taken_at = (SELECT max(at) FROM taken_swaps t
+             WHERE t.sem = index_stats.sem
+               AND ((t.a_code = index_stats.code AND t.a_index = index_stats.index_key)
+                 OR (t.b_code = index_stats.code AND t.b_index = index_stats.index_key)))
+         WHERE ${confirmed} AND (sem, code, index_key) IN
+           (SELECT sem, have_code, have_index FROM requests WHERE id IN
+             (SELECT a_request FROM matches WHERE id = ?1
+              UNION SELECT b_request FROM matches WHERE id = ?1))`
+      )
+      .bind(matchId, myRequest, since, now),
+    db
+      .prepare(
+        `UPDATE matches SET status = 'failed', assumed = 0 WHERE id = ?1
+         AND ${guard("m.status IN ('completed','failed')")}`
+      )
+      .bind(matchId, myRequest, since),
+    db
+      .prepare(
+        `UPDATE requests SET status = 'open', updated_at = ?4
+         WHERE id = ?2 AND ${guard("m.status = 'failed'")}`
+      )
+      .bind(matchId, myRequest, since, now),
+    touchStats(db, "?2", now, myRequest)
   ]
 }
 
@@ -136,7 +227,7 @@ async function readMine(db: D1Database, studentId: string, matchId: string) {
       `SELECT m.status, mine.id AS request_id, mine.id = m.a_request AS is_a,
          theirs.student_id AS their_id,
          CASE WHEN mine.id = m.a_request THEN m.a_accept_at ELSE m.b_accept_at END AS my_accept,
-         m.expires_at, m.closed_at
+         m.expires_at, m.closed_at, m.assumed, mine.status AS request_status
        FROM matches m
        JOIN requests mine ON mine.id IN (m.a_request, m.b_request) AND mine.student_id = ?2
        JOIN requests theirs ON theirs.id =
@@ -183,27 +274,66 @@ export async function actOnMatch(
     return
   }
 
-  const from = action === "decline" ? "proposed" : "accepted"
-  if (action !== "decline" && action !== "completed" && action !== "failed")
+  if (action === "undo") {
+    // Already back, perhaps matched again.
+    if (
+      mine.status === "failed" &&
+      ["open", "matched", "stale"].includes(mine.request_status)
+    )
+      return
+    if (!canUndo(mine, now)) throw wrong
+    let results
+    try {
+      results = await db.batch(undo(db, matchId, mine.request_id, now))
+    } catch (error) {
+      if (String(error).includes("UNIQUE constraint failed"))
+        throw new SwapHttpError(
+          409,
+          "You already have a request for that index."
+        )
+      throw error
+    }
+    if (results[3].meta?.changes) return
+    const after = await readMine(db, studentId, matchId)
+    if (after.request_status === "done") throw wrong
+    return
+  }
+
+  if (action === "waiting") {
+    const { meta } = await db
+      .prepare(
+        `UPDATE matches SET asked_at = NULL, expires_at = ?1
+         WHERE id = ?2 AND status = 'accepted'`
+      )
+      .bind(now + MATCH_TTL_MS, matchId)
+      .run()
+    if (!meta.changes) throw wrong
+    return
+  }
+
+  if (action === "completed") {
+    if (mine.status === "completed" && !mine.assumed) return
+    if (mine.status !== "accepted" && mine.status !== "completed") throw wrong
+    const results = await db.batch(complete(db, matchId, mine.request_id, now))
+    if (results.at(-1)?.meta?.changes) return
+    // Both marking it done at once is fine.
+    const after = await readMine(db, studentId, matchId)
+    if (after.status !== "completed") throw wrong
+    return
+  }
+
+  if (action !== "decline" && action !== "failed")
     throw new SwapHttpError(400, "Unknown action.")
+  const from = action === "decline" ? "proposed" : "accepted"
+  const to = action === "decline" ? "declined" : "failed"
+  if (mine.status === to) return
   if (mine.status !== from || (from === "proposed" && mine.expires_at <= now))
     throw wrong
   const results = await db.batch(
-    action === "completed"
-      ? complete(db, matchId, now)
-      : closeMatch(
-          db,
-          matchId,
-          from,
-          action === "decline" ? "declined" : "failed",
-          mine.request_id,
-          now
-        )
+    closeMatch(db, matchId, from, to, mine.request_id, now)
   )
   if (results.at(-1)?.meta?.changes) return
-  // Both marking it done at once is fine.
-  const after = await readMine(db, studentId, matchId)
-  if (action !== "completed" || after.status !== "completed") throw wrong
+  if ((await readMine(db, studentId, matchId)).status !== to) throw wrong
 }
 
 async function report(

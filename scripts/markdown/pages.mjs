@@ -149,6 +149,10 @@ function indexSwap(context) {
   )
 }
 
+function indexSwapAnswer({ url }) {
+  return `# Did you swap?\n\nOpen the link from your index swap email, or go to [index swap](${new URL("/index-swap.md", url).href}).`
+}
+
 function sharedTimetable({ url }) {
   return `# Shared NTU timetable
 
@@ -286,6 +290,7 @@ const pages = new Map([
   ["/faq", prose],
   ["/feedback", feedback],
   ["/index-swap", indexSwap],
+  ["/index-swap/answer", indexSwapAnswer],
   ["/links", studentLinks],
   ["/maps", campusMap],
   ["/mods", modules],

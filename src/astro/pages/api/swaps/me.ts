@@ -18,7 +18,7 @@ export const GET: APIRoute = ({ request }) =>
     const db = env.SWAPS_DB
     try {
       const student = db ? await readSession(db, request, now) : null
-      if (db && student) return reply(await readMe(db, student))
+      if (db && student) return reply(await readMe(db, student, swap, now))
     } catch (error) {
       if (!isMissingTable(error)) throw error
       return reply({ ...signedOut(env, swap), signInReady: false })
@@ -30,7 +30,7 @@ export const POST: APIRoute = ({ request }) =>
   studentMutation(
     request,
     { anyConsent: true },
-    async ({ db, body, student, now }) => {
+    async ({ db, body, student, swap, now }) => {
       const name = parseName(body.name)
       if (name === undefined)
         throw new SwapHttpError(
@@ -51,12 +51,17 @@ export const POST: APIRoute = ({ request }) =>
         .bind(name, body.autoAccept ? 1 : 0, CONSENT_VERSION, now, student.id)
         .run()
       return reply(
-        await readMe(db, {
-          ...student,
-          name,
-          auto_accept: body.autoAccept ? 1 : 0,
-          consent_version: CONSENT_VERSION
-        })
+        await readMe(
+          db,
+          {
+            ...student,
+            name,
+            auto_accept: body.autoAccept ? 1 : 0,
+            consent_version: CONSENT_VERSION
+          },
+          swap,
+          now
+        )
       )
     }
   )

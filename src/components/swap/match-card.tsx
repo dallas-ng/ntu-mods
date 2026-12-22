@@ -5,16 +5,16 @@ import { useState } from "react"
 import { answerMatch, reportMatch } from "@/hooks/use-swap-me"
 import type { MyMatch, ReportReason } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { cardVariants, controlOnCard } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { CopyButton } from "@/components/ui/copy-button"
 import { ModalFooter } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { textLinkVariants } from "@/components/ui/text-link"
 import { SectionHeading } from "@/components/header"
 
 import { FieldError, useAction } from "./form-parts"
+import { MatchContact } from "./match-contact"
 import { sgtDayTime } from "./utils"
 
 const REASONS: [ReportReason, string][] = [
@@ -92,6 +92,7 @@ const ReportModal = ({
 export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
   const { busy, error, run } = useAction()
   const [reporting, setReporting] = useState(false)
+  const [undoing, setUndoing] = useState(false)
   return (
     <li className="space-y-1 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -99,18 +100,43 @@ export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
           {match.give.code} {match.give.index} for {match.get.code}{" "}
           {match.get.index}:{" "}
           <span className="text-muted-foreground">
-            {CLOSED_STATUS[match.status as keyof typeof CLOSED_STATUS]}
+            {match.assumed
+              ? "probably swapped"
+              : CLOSED_STATUS[match.status as keyof typeof CLOSED_STATUS]}
           </span>
         </span>
-        <button
-          type="button"
-          className={textLinkVariants({ variant: "action" })}
-          disabled={busy}
-          onClick={() => setReporting(true)}>
-          Report
-        </button>
+        <span className="flex gap-4">
+          {match.canUndo && (
+            <button
+              type="button"
+              className={textLinkVariants({ variant: "action" })}
+              disabled={busy}
+              onClick={() => setUndoing(true)}>
+              It did not happen
+            </button>
+          )}
+          <button
+            type="button"
+            className={textLinkVariants({ variant: "action" })}
+            disabled={busy}
+            onClick={() => setReporting(true)}>
+            Report
+          </button>
+        </span>
       </div>
       <FieldError error={error} />
+      {undoing && (
+        <ConfirmDialog
+          open
+          onOpenChange={setUndoing}
+          title="Reopen your request?"
+          description="It goes back on the board and can be matched again."
+          confirmLabel="Reopen request"
+          onConfirm={() =>
+            run(() => answerMatch(match.id, "undo"), "Request reopened")
+          }
+        />
+      )}
       {reporting && (
         <ReportModal
           onClose={() => setReporting(false)}
@@ -129,7 +155,6 @@ const MatchCard = ({ match }: { match: MyMatch }) => {
   const [reporting, setReporting] = useState(false)
   const { give, get, contact } = match
   const accepted = match.status === "accepted"
-  const subject = `Index swap: ${give.code} ${give.index} for ${get.code} ${get.index}`
 
   return (
     <li className={cn(cardVariants(), "space-y-3 p-5")}>
@@ -149,29 +174,14 @@ const MatchCard = ({ match }: { match: MyMatch }) => {
       </p>
       <p className="text-muted-foreground text-sm">
         {accepted
-          ? `Confirm by ${sgtDayTime(match.expiresAt)}`
+          ? `We will ask how it went on ${sgtDayTime(match.expiresAt)}`
           : match.iAccepted
             ? `You accepted. Waiting for the other student until ${sgtDayTime(match.expiresAt)}.`
             : `${match.theyAccepted ? "The other student has accepted. " : ""}Answer by ${sgtDayTime(match.expiresAt)}`}
       </p>
 
       {accepted && contact && (
-        <div className="bg-background space-y-2 rounded-lg p-3">
-          <p className="text-sm break-all">
-            {contact.name && (
-              <span className="block font-medium">{contact.name}</span>
-            )}
-            {contact.email}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <CopyButton label value={contact.email} variant="outline" />
-            <a
-              className={buttonVariants({ variant: "outline", size: "xs" })}
-              href={`mailto:${contact.email}?subject=${encodeURIComponent(subject)}`}>
-              Email them
-            </a>
-          </div>
-        </div>
+        <MatchContact contact={contact} give={give} get={get} />
       )}
 
       <div className="flex flex-wrap items-center gap-2">

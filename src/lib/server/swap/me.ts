@@ -10,7 +10,8 @@ import type {
 } from "@/lib/swap/types"
 
 import { swapSecret, type Student } from "./auth"
-import type { CurrentSwap } from "./semester"
+import { canUndo } from "./matches"
+import { idleCutoff, type CurrentSwap } from "./semester"
 
 /**
  * Whether a code can be sent and used. Once add/drop ends sign-in stays, so
@@ -51,6 +52,9 @@ interface MatchRow {
   created_at: number
   expires_at: number
   closed_at: number | null
+  asked_at: number | null
+  assumed: number
+  request_status: RequestStatus
   give_code: string
   give_index: string
   get_code: string
@@ -64,7 +68,12 @@ interface WatchRow {
   created_at: number
 }
 
-export async function readMe(db: D1Database, student: Student) {
+export async function readMe(
+  db: D1Database,
+  student: Student,
+  { phase, window }: CurrentSwap,
+  now: number
+) {
   const results = await db.batch([
     db
       .prepare(
@@ -84,6 +93,7 @@ export async function readMe(db: D1Database, student: Student) {
       .prepare(
         `SELECT m.id, m.status, mine.id AS request_id, mine.id = m.a_request AS is_a,
            m.a_accept_at, m.b_accept_at, m.created_at, m.expires_at, m.closed_at,
+           m.asked_at, m.assumed, mine.status AS request_status,
            mine.have_code AS give_code, mine.have_index AS give_index,
            theirs.have_code AS get_code, theirs.have_index AS get_index,
            CASE WHEN m.status = 'accepted' THEN them.email END AS email,
@@ -122,6 +132,11 @@ export async function readMe(db: D1Database, student: Student) {
     email: student.email,
     name: student.name,
     autoAccept: !!student.auto_accept,
+    autoAcceptPaused:
+      !!student.auto_accept &&
+      phase === "matching" &&
+      !!window &&
+      (student.active_at ?? 0) <= idleCutoff(window.matchingOpensAt, now),
     expiresAt: student.expires_at,
     requests: rows<RequestRow>(0).map((r): MyRequest => ({
       id: r.id,
@@ -142,6 +157,9 @@ export async function readMe(db: D1Database, student: Student) {
       createdAt: m.created_at,
       expiresAt: m.expires_at,
       closedAt: m.closed_at,
+      asking: m.status === "accepted" && m.asked_at !== null,
+      assumed: !!m.assumed,
+      canUndo: isSwapOpen(phase) && canUndo(m, now),
       contact: m.email ? { email: m.email, name: m.name } : null
     })),
     watches: rows<WatchRow>(3).map((w) => ({

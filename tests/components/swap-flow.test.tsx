@@ -21,6 +21,7 @@ const signedIn = (patch: object = {}): SwapMe => ({
   email: "me@e.ntu.edu.sg",
   name: null,
   autoAccept: false,
+  autoAcceptPaused: false,
   expiresAt: Date.parse("2027-02-24T00:00:00+08:00"),
   requests: [],
   matches: [],
@@ -39,6 +40,9 @@ const match = (contact: { email: string; name: string | null } | null) => ({
   createdAt: 0,
   expiresAt: Date.now() + 3_600_000,
   closedAt: null,
+  asking: false,
+  assumed: false,
+  canUndo: false,
   contact
 })
 
@@ -158,6 +162,7 @@ afterEach(async () => {
   vi.unstubAllGlobals()
   track.mockReset()
   localStorage.clear()
+  sessionStorage.clear()
   // Files share one module cache and URL (isolate: false).
   window.history.replaceState(null, "", "/")
   vi.doUnmock("@/lib/analytics")
@@ -331,6 +336,139 @@ describe("My swaps", () => {
     expect(find('a[href^="mailto:"]').getAttribute("href")).toContain(
       "them@e.ntu.edu.sg"
     )
+  })
+})
+
+describe("Outcomes", () => {
+  const request = {
+    id: "r1",
+    status: "matched",
+    have: { code: "SC2002", index: "10234" },
+    wants: [{ code: "SC2002", index: "10235" }],
+    createdAt: 0
+  }
+  const contact = { email: "them@e.ntu.edu.sg", name: "Sam" }
+  const asked = { ...match(contact), asking: true }
+
+  it("shows only the question until it is answered", async () => {
+    routes["GET /api/swaps/me"] = () =>
+      reply(signedIn({ requests: [request], matches: [asked] }))
+    routes["POST /api/swaps/matches/m1"] = () => reply(signedIn())
+    const { click } = await mySwaps({ have: request.have, wants: [] })
+    expect(text()).toContain("Answer this to get back to your swaps.")
+    expect(text()).toContain("Swap settings")
+    expect(text()).toContain("them@e.ntu.edu.sg")
+    expect(text()).not.toContain("My requests")
+    expect(text()).not.toContain("New swap request")
+
+    await click("Still arranging")
+    expect(sent("POST /api/swaps/matches/m1")[0].body).toEqual({
+      action: "waiting"
+    })
+    expect(text()).not.toContain("Did you swap?")
+    expect(text()).toContain("New swap request")
+    expect(track.mock.calls).toEqual([
+      ["index_swap_match_answered", { action: "waiting", source: "page" }]
+    ])
+  })
+
+  it("holds the new request button while a match waits for me", async () => {
+    routes["GET /api/swaps/me"] = () =>
+      reply(signedIn({ requests: [request], matches: [match(null)] }))
+    await mySwaps()
+    expect(text()).toContain("Answer your match first")
+    expect(text()).toContain("My requests")
+    expect(text()).not.toContain("New request")
+  })
+
+  it("reopens a request from a closed row", async () => {
+    const closed = {
+      ...match(null),
+      status: "completed",
+      closedAt: Date.now(),
+      assumed: true,
+      canUndo: true
+    }
+    routes["GET /api/swaps/me"] = () =>
+      reply(
+        signedIn({
+          requests: [{ ...request, status: "done" }],
+          matches: [closed]
+        })
+      )
+    routes["POST /api/swaps/matches/m1"] = () => reply(signedIn())
+    const { click } = await mySwaps()
+    expect(text()).toContain("probably swapped")
+    expect(text()).toContain("Probably swapped")
+
+    await click("It did not happen")
+    expect(sent("POST /api/swaps/matches/m1")).toHaveLength(0)
+    await click("Reopen request")
+    expect(sent("POST /api/swaps/matches/m1")[0].body).toEqual({
+      action: "undo"
+    })
+  })
+
+  it("turns paused auto accept back on", async () => {
+    routes["GET /api/swaps/me"] = () =>
+      reply(signedIn({ autoAccept: true, autoAcceptPaused: true }))
+    routes["POST /api/swaps/me"] = () => reply(signedIn({ autoAccept: true }))
+    const { click } = await mySwaps()
+    expect(text()).toContain("not been active for 3 days")
+    await click("Turn back on")
+    expect(sent("POST /api/swaps/me")[0].body).toEqual({
+      name: null,
+      autoAccept: true,
+      consent: true
+    })
+    expect(text()).not.toContain("done nothing here")
+  })
+})
+
+describe("Answer page", () => {
+  const info = {
+    give: { code: "SC2001", index: "10243" },
+    get: { code: "SC2001", index: "10244" },
+    status: "accepted",
+    assumed: false,
+    asking: true,
+    canUndo: false
+  }
+  const answerPage = async (link: string | null) => {
+    if (link) sessionStorage.setItem("swap-answer", link)
+    const tools = await load()
+    const { default: Answer } = await import("@/components/swap/answer")
+    await tools.render(<Answer />)
+    return tools
+  }
+
+  it("sends no answer until a button is pressed", async () => {
+    routes["POST /api/swaps/answer"] = () => reply(info)
+    const { click } = await answerPage("no.m1.a.sig")
+    expect(text()).toContain("SC2001 10243 for SC2001 10244")
+    expect(calls.map((c) => c.body)).toEqual([{ token: "m1.a.sig" }])
+    expect(events()).toEqual([])
+
+    await click("It fell through")
+    expect(calls.at(-1)!.body).toEqual({ token: "m1.a.sig", action: "failed" })
+    expect(text()).toContain("Your request is open again.")
+    expect(track.mock.calls).toEqual([
+      ["index_swap_match_answered", { action: "failed", source: "email" }]
+    ])
+  })
+
+  it("says plainly when the match is closed", async () => {
+    routes["POST /api/swaps/answer"] = () =>
+      reply({ ...info, status: "expired", asking: false })
+    await answerPage("yes.m1.a.sig")
+    expect(text()).toContain("This match is closed.")
+    expect(document.querySelector("button")).toBeNull()
+  })
+
+  it("says when there is no link", async () => {
+    await answerPage(null)
+    expect(text()).toContain("This link is not valid.")
+    expect(calls).toEqual([])
   })
 })
 

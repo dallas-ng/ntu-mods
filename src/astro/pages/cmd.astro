@@ -250,7 +250,10 @@ const swapRows = swapData
       { label: "Phase", value: swapData.phase },
       { label: "Live requests", value: byStatus(swapData.requests) },
       { label: "Matches", value: byStatus(swapData.matches) },
-      { label: "Swaps completed", value: num(swapData.completed) },
+      {
+        label: "Swaps completed",
+        value: `${num(swapData.completed)} confirmed, ${num(swapData.assumed)} assumed`
+      },
       {
         label: "Reports",
         value: `${num(swapData.reports)} on ${num(swapData.reported)} students, ${num(swapData.blocked)} blocked`

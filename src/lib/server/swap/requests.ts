@@ -37,6 +37,30 @@ async function assertExist(data: D1Database, sem: string, refs: IndexRef[]) {
     throw new SwapHttpError(400, "That index is not offered this semester.")
 }
 
+/** Nothing new while the student owes us an answer about a match. */
+async function assertAnswered(db: D1Database, studentId: string, now: number) {
+  const owed = await db
+    .prepare(
+      `SELECT m.status FROM requests r
+       JOIN matches m ON r.id IN (m.a_request, m.b_request)
+       WHERE r.student_id = ?1 AND (
+         (m.status = 'accepted' AND m.asked_at IS NOT NULL) OR
+         (m.status = 'proposed' AND m.expires_at > ?2 AND
+           CASE WHEN r.id = m.a_request THEN m.a_accept_at ELSE m.b_accept_at END
+           IS NULL))
+       ORDER BY m.status LIMIT 1`
+    )
+    .bind(studentId, now)
+    .first<{ status: string }>()
+  if (owed)
+    throw new SwapHttpError(
+      409,
+      owed.status === "accepted"
+        ? "Tell us if you swapped first."
+        : "Answer your match first."
+    )
+}
+
 export async function postRequest(
   { db, data }: { db: D1Database; data: D1Database },
   studentId: string,
@@ -58,6 +82,7 @@ export async function postRequest(
       400,
       "Each index you want must be different, and not the one you hold."
     )
+  await assertAnswered(db, studentId, now)
   await assertExist(data, sem, [have, ...wants])
 
   const id = crypto.randomUUID()
@@ -119,6 +144,7 @@ export async function changeRequest(
 ) {
   if (action !== "cancel" && action !== "reopen")
     throw new SwapHttpError(400, "Unknown action.")
+  if (action === "reopen") await assertAnswered(db, studentId, now)
   const [status, from] =
     action === "cancel"
       ? ["cancelled", "('open','stale')"]

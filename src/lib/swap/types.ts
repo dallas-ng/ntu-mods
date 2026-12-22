@@ -71,9 +71,15 @@ export interface MyMatch {
   iAccepted: boolean
   theyAccepted: boolean
   createdAt: number
-  /** Proposed: answer by then. Accepted: confirm by then. */
+  /** Proposed: answer by then. Accepted: we ask, or stop asking, then. */
   expiresAt: number
   closedAt: number | null
+  /** Accepted, and we are waiting to hear whether the swap happened. */
+  asking: boolean
+  /** Completed because nobody answered. */
+  assumed: boolean
+  /** "It did not happen" can still be said. */
+  canUndo: boolean
   /** Only once both have accepted, and until the match closes. */
   contact: { email: string; name: string | null } | null
 }
@@ -97,6 +103,8 @@ export type SwapMe =
       email: string
       name: string | null
       autoAccept: boolean
+      /** Auto accept is on but not counting until they do something. */
+      autoAcceptPaused: boolean
       /** When we delete this account. */
       expiresAt: number
       requests: MyRequest[]
@@ -104,7 +112,20 @@ export type SwapMe =
       watches: MyWatch[]
     }
 
-export type MatchAction = "accept" | "decline" | "completed" | "failed"
+export type MatchAction =
+  "accept" | "decline" | "completed" | "failed" | "waiting" | "undo"
+/** What can be said about an accepted or closed match. */
+export type OutcomeAction = Exclude<MatchAction, "accept" | "decline">
+
+/** POST /api/swaps/answer: one match, for the holder of an emailed link. */
+export interface SwapAnswer {
+  give: IndexRef
+  get: IndexRef
+  status: MatchStatus
+  assumed: boolean
+  asking: boolean
+  canUndo: boolean
+}
 export type ReportReason = "no_reply" | "not_holding" | "abuse"
 
 /** Every failed call: a sentence that can be shown as is. */

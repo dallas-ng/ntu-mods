@@ -11,7 +11,7 @@ import { json } from "@/lib/server/json"
 import { CONSENT_VERSION } from "@/lib/swap/config"
 import { isSwapOpen } from "@/lib/swap/phase"
 
-import { BlockedError, readSession, type Student } from "./auth"
+import { BlockedError, markActive, readSession, type Student } from "./auth"
 import { SwapHttpError } from "./errors"
 import { currentSwap, isMissingTable, type CurrentSwap } from "./semester"
 
@@ -122,7 +122,13 @@ export const studentMutation = (
       throw new BlockedError()
     if (!options.anyConsent && student.consent_version !== CONSENT_VERSION)
       throw new SwapHttpError(403, "Agree to the terms first.")
-    return run({ ...context, student })
+    // The reply `run` builds must already count this change as activity.
+    const response = await run({
+      ...context,
+      student: { ...student, active_at: context.now }
+    })
+    await markActive(context.db, student.id, context.now)
+    return response
   })
 
 /** A read of the caller's own state. */
