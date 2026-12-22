@@ -16,9 +16,10 @@ import {
 } from "@/components/ui/select"
 import { textLinkVariants } from "@/components/ui/text-link"
 
+import AnswerFirst from "./answer-first"
 import { FieldError, useAction } from "./form-parts"
 import { FreeNow, IndexClasses } from "./index-row"
-import { sgtDay, swapLabel } from "./utils"
+import { owesAnswer, sgtDay, swapLabel } from "./utils"
 
 /** The swap a student picked on the Browse tab. */
 export interface Picked {
@@ -67,6 +68,22 @@ const SwapDialog = ({
     if (!ready) return onForm(give, want)
     if (await run(() => postRequest(give, [want], matching))) setPosted(true)
   }
+
+  // Their own match comes first: it may be the swap they are after.
+  const [openedAt] = useState(Date.now)
+  const owed = ready?.matches.find((m) => owesAnswer(m, openedAt))
+  // The server may have found it first; its error is answered with it.
+  if (owed && error) setError(null)
+  if (owed && !posted)
+    return (
+      <AnswerFirst
+        key={owed.id}
+        match={owed}
+        next={`${want.code} ${want.index}`}
+        semester={semester}
+        onClose={onClose}
+      />
+    )
 
   if (posted)
     return (

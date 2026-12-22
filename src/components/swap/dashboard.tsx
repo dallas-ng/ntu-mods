@@ -28,7 +28,7 @@ import MatchCard, { ClosedMatchRow } from "./match-card"
 import OutcomeQuestion from "./outcome-question"
 import { ProfileFields, SETTING_ROW } from "./onboarding"
 import RequestForm from "./request-form"
-import { sgtDay, type Prefill } from "./utils"
+import { owesAnswer, sgtDay, type Prefill } from "./utils"
 
 type SignedIn = Extract<SwapMe, { signedIn: true }>
 
@@ -353,9 +353,7 @@ const Dashboard = ({
 
   const asked = me.matches.filter((m) => m.asking)
   // A match waiting for my answer holds back a new request, as the server does.
-  const owesAnswer = matches.some(
-    (m) => m.status === "proposed" && !m.iAccepted && m.expiresAt > now
-  )
+  const owes = matches.some((m) => owesAnswer(m, now))
   const pause = useAction()
 
   // The answered question took focus with it.
@@ -453,7 +451,7 @@ const Dashboard = ({
                 className="outline-none">
                 My requests
               </SectionHeading>
-              {open && !formOpen && !owesAnswer && (
+              {open && !formOpen && !owes && (
                 <Button onClick={() => setFormOpen(true)}>
                   New swap request
                 </Button>
@@ -480,17 +478,17 @@ const Dashboard = ({
             )}
           </>
         )}
-        {hasRequests && !waiting.length && !owesAnswer && !showForm && (
+        {hasRequests && !waiting.length && !owes && !showForm && (
           <p className="text-muted-foreground text-sm">
             Nothing else is waiting for a match.
           </p>
         )}
-        {open && owesAnswer && (
+        {open && owes && (
           <p className="text-muted-foreground text-sm">
             Answer your match first, then you can post another request.
           </p>
         )}
-        {showForm && !owesAnswer && (
+        {showForm && !owes && (
           <RequestForm
             key={prefillNonce}
             semester={semester}

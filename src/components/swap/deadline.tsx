@@ -18,17 +18,24 @@ const LAST_HOURS_MS = 3 * 3_600_000
 export const Deadline = ({
   at,
   label,
-  mine = true
+  mine = true,
+  inline = false
 }: {
   at: number
   /** What the time is for, such as "Answer by". */
   label: string
   mine?: boolean
+  /** On one line at every width, where there is no heading beside it. */
+  inline?: boolean
 }) => {
   const [mountedAt] = useState(Date.now)
   const now = useNow() ?? mountedAt
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm sm:flex-col sm:items-end">
+    <div
+      className={cn(
+        "flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm",
+        !inline && "sm:flex-col sm:items-end"
+      )}>
       <span
         className={cn(
           chipBase,

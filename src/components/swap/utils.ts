@@ -1,5 +1,5 @@
 import { SWAP_PATH } from "@/lib/swap/config"
-import type { IndexRef, SwapBoard } from "@/lib/swap/types"
+import type { IndexRef, MyMatch, SwapBoard } from "@/lib/swap/types"
 import { updatedLabel } from "@/lib/vacancy/format"
 
 const CODE = /^[A-Z0-9]{2,10}$/
@@ -78,6 +78,11 @@ export function timeLeft(at: number, now: number) {
   const hours = Math.floor(minutes / 60)
   return hours < 48 ? `${hours} hr left` : `${Math.floor(hours / 24)} days left`
 }
+
+/** Waiting on this student, which holds back a new request on the server too. */
+export const owesAnswer = (match: MyMatch, now: number) =>
+  match.asking ||
+  (match.status === "proposed" && !match.iAccepted && match.expiresAt > now)
 
 export const students = (count: number) =>
   `${count} ${count === 1 ? "student" : "students"}`

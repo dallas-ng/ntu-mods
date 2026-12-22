@@ -608,6 +608,30 @@ describe("Browse", () => {
     expect(onMine).toHaveBeenCalledOnce()
   })
 
+  it("asks for an answer to a waiting match, then goes on to the swap", async () => {
+    localStorage.setItem("swap-signed-in", "1")
+    const waiting = { ...match(null), theyAccepted: true }
+    routes["GET /api/swaps/me"] = () => reply(signedIn({ matches: [waiting] }))
+    routes["POST /api/swaps/matches/m1"] = () =>
+      reply(
+        signedIn({
+          matches: [{ ...waiting, status: "declined", closedAt: Date.now() }]
+        })
+      )
+    const { click } = await browse(many)
+    await click(rows()[0])
+    await click("Swap")
+    expect(text()).toContain("You already have a match")
+    expect(text()).not.toContain("Post request")
+    await click("Decline")
+    expect(calls.at(-1)).toEqual({
+      key: "POST /api/swaps/matches/m1",
+      body: { action: "decline" }
+    })
+    expect(text()).toContain("Swap for SC2002 10234")
+    expect(text()).toContain("Post request")
+  })
+
   it("filters from the URL and clears it all", async () => {
     window.history.replaceState(null, "", "/?tab=browse&level=3")
     const { click, type } = await browse(many)
