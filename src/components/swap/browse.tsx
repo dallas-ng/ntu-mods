@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 
 import { useAllModules } from "@/hooks/use-all-modules"
-import { useFavourites } from "@/hooks/use-favourites"
 import { usePathname } from "@/hooks/use-pathname"
 import { replaceSearchParams, useSearchParams } from "@/hooks/use-search-params"
 import { hasSignedInBefore, useSwapMe } from "@/hooks/use-swap-me"
@@ -41,7 +40,7 @@ import ShowMore from "@/components/mods/show-more"
 
 import BrowseFilters from "./browse-filters"
 import BrowseModule, { type ModuleContext } from "./browse-module"
-import ModuleSources, { sourcesWidth } from "./module-sources"
+import ModuleSources from "./module-sources"
 import SwapDialog, { type Picked } from "./swap-dialog"
 import { useNow } from "./use-now"
 import { agoLabel, isLive, students } from "./utils"
@@ -125,7 +124,6 @@ const Browse = ({
 
   const semester = board?.semester ?? `${latestYear}_${latestSemester}`
   const { modules, isLoading: modulesLoading } = useAllModules()
-  const { favouriteModules } = useFavourites()
   const watched = useBoundState((s) => s.watchedModules)
   const timetable = useBoundState((s) => s.timetables[s.timetableIndex])
   const planSemester = useBoundState((s) => s.planSemesters[s.timetableIndex])
@@ -144,7 +142,6 @@ const Browse = ({
     titles,
     schools: new Map(modules.map((m) => [m.code, m.faculty ?? ""])),
     plan,
-    favourites: favouriteModules,
     watched
   }
   const groups = board ? groupBoard(board, filters, context) : []
@@ -278,10 +275,7 @@ const Browse = ({
   const shown = others.slice(0, view.limit)
 
   const list = (listed: Group[]) => {
-    const columns = {
-      planned: listed.some(({ code }) => code in plan),
-      favourite: listed.some(({ code }) => favouriteModules.includes(code))
-    }
+    const anyPlanned = listed.some(({ code }) => code in plan)
     return (
       <Accordion
         type="multiple"
@@ -298,7 +292,9 @@ const Browse = ({
             <div
               className="relative px-5"
               style={
-                { "--sources": `${sourcesWidth(columns)}rem` } as CSSProperties
+                {
+                  "--sources": anyPlanned ? "4rem" : "2.25rem"
+                } as CSSProperties
               }>
               <AccordionTrigger className="min-w-0 items-center gap-2 py-3 hover:no-underline [&>svg]:ml-(--sources)">
                 <span className="flex min-w-0 flex-1 flex-col gap-y-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
@@ -335,7 +331,7 @@ const Browse = ({
                 <ModuleSources
                   code={group.code}
                   planned={group.code in plan}
-                  columns={columns}
+                  anyPlanned={anyPlanned}
                 />
               </div>
             </div>
@@ -389,12 +385,9 @@ const Browse = ({
               <div>
                 <SectionHeading>Swaps for you</SectionHeading>
                 <p className="text-muted-foreground text-sm">
-                  Modules from your{" "}
-                  <TextLink href="/timetable">timetable</TextLink>,{" "}
-                  <TextLink href="/mods?favouritesOnly=true">
-                    favourites
-                  </TextLink>{" "}
-                  and the ones you watch.
+                  Modules in your{" "}
+                  <TextLink href="/timetable">timetable</TextLink> and the ones
+                  you watch.
                 </p>
               </div>
               {list(mine.slice(0, mineLimit))}

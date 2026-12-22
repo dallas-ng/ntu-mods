@@ -43,9 +43,8 @@ const Results = ({
   )
 
   // The rest of what Browse lists under "Swaps for you".
-  const favourites = useBoundState((s) => s.favouriteModules)
   const watched = useBoundState((s) => s.watchedModules)
-  const saved = [...new Set([...favourites, ...watched])].filter(
+  const saved = watched.filter(
     (code) => seasonIndexes[code] && !planned.some(([other]) => other === code)
   )
 
@@ -86,7 +85,7 @@ const Results = ({
           </CommandGroup>
         )}
         {!query && saved.length > 0 && (
-          <CommandGroup heading="Favourites and watched">
+          <CommandGroup heading="Watched">
             {saved.map((code) => (
               <CommandItem
                 key={code}

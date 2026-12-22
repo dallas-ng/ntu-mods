@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { CalendarDays, Eye, Heart, type LucideIcon } from "lucide-react"
+import { CalendarDays, Eye, type LucideIcon } from "lucide-react"
 
 import { track } from "@/lib/analytics"
 import { toast } from "@/lib/toast"
@@ -60,28 +60,18 @@ const IconTip = ({
   )
 }
 
-export interface SourceColumns {
-  planned: boolean
-  favourite: boolean
-}
-
-/** How wide a row's icons are, in rem. */
-export const sourcesWidth = ({ planned, favourite }: SourceColumns) =>
-  2.25 + 1.75 * (Number(planned) + Number(favourite))
-
 /** Why a module is under "Swaps for you", and the button that puts it there. */
 const ModuleSources = ({
   code,
   planned,
-  columns
+  anyPlanned
 }: {
   code: string
   /** In the timetable. */
   planned: boolean
-  /** Icons some row of the list has: the others leave a gap for them. */
-  columns: SourceColumns
+  /** Some row of the list is in it: the others leave a gap for the icon. */
+  anyPlanned: boolean
 }) => {
-  const favourite = useBoundState((s) => s.favouriteModules.includes(code))
   const watching = useBoundState((s) => s.watchedModules.includes(code))
   const toggleWatch = useBoundState((s) => s.toggleWatch)
   const id = `watch-${code}`
@@ -89,7 +79,7 @@ const ModuleSources = ({
   return (
     <TooltipProvider delayDuration={200}>
       <div id={id} className="flex items-center">
-        {columns.planned && !planned && <span className="w-7" />}
+        {anyPlanned && !planned && <span className="w-7" />}
         {planned && (
           <IconTip
             icon={CalendarDays}
@@ -97,16 +87,6 @@ const ModuleSources = ({
             iconClassName="text-primary"
             label={`${code} is in your timetable`}
             tip="This module is in your timetable, so its swaps are shown first."
-          />
-        )}
-        {columns.favourite && !favourite && <span className="w-7" />}
-        {favourite && (
-          <IconTip
-            icon={Heart}
-            className="w-7"
-            iconClassName="fill-rose-500 text-rose-500"
-            label={`${code} is in your favourites`}
-            tip="You favourited this module, so its swaps are shown first."
           />
         )}
         <IconTip

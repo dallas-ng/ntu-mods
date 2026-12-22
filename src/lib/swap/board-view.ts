@@ -15,7 +15,6 @@ export interface BoardContext {
   schools: Map<string, string>
   /** The current timetable plan: module code -> index held. */
   plan: Record<string, string>
-  favourites: string[]
   watched: string[]
 }
 
@@ -28,7 +27,7 @@ export interface Group {
   requests: number
   /** When an offer last changed. */
   latest: number
-  /** In their timetable or favourites, or watched: listed on its own, first. */
+  /** In their timetable, or watched: listed on its own, first. */
   mine: boolean
   /** The index they hold, when someone here wants it. */
   wanted: string | null
@@ -74,13 +73,13 @@ function matcher(query: string, titles: Map<string, string>) {
 export function groupBoard(
   board: Pick<SwapBoard, "offers" | "recentlyTaken">,
   { query, levels, schools }: BoardFilters,
-  { titles, plan, favourites, watched, schools: schoolOf }: BoardContext
+  { titles, plan, watched, schools: schoolOf }: BoardContext
 ): Group[] {
   const hit = matcher(query, titles)
   const allowed = (code: string) =>
     (levels.length === 0 || levels.includes(levelOf(code))) &&
     (schools.length === 0 || schools.includes(schoolOf.get(code) ?? ""))
-  const mine = new Set([...Object.keys(plan), ...favourites, ...watched])
+  const mine = new Set([...Object.keys(plan), ...watched])
   const groups = new Map<string, Group>()
   const groupOf = (code: string) => {
     let group = groups.get(code)
@@ -113,7 +112,7 @@ export function groupBoard(
     group.latest = Math.max(group.latest, offer.updatedAt)
     group.wanted ??= heldWant(offer, plan)?.index ?? null
   }
-  // Theirs show even with no offers, or a favourite would seem to be lost.
+  // Theirs show even with no offers, or a watched one would seem to be lost.
   for (const code of mine)
     if (titles.has(code) && allowed(code) && hit({ code, index: "" }))
       groupOf(code)

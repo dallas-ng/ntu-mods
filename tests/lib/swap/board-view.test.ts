@@ -45,7 +45,6 @@ const context: BoardContext = {
     ["MH1810", "MATH"]
   ]),
   plan: {},
-  favourites: [],
   watched: []
 }
 
@@ -77,7 +76,7 @@ describe("groupBoard", () => {
   it("puts my modules first, led by one where my index is wanted", () => {
     const groups = view(
       {},
-      { plan: { MH1810: "2", CC0001: "9" }, favourites: ["SC2001"] }
+      { plan: { MH1810: "2", CC0001: "9" }, watched: ["SC2001"] }
     )
     expect(groups.map((g) => [g.code, g.mine, g.wanted])).toEqual([
       ["MH1810", true, "2"],
@@ -88,7 +87,7 @@ describe("groupBoard", () => {
   })
 
   it("lists my modules with no offers, under the same filters", () => {
-    const mine = { favourites: ["SC9001"] }
+    const mine = { watched: ["SC9001"] }
     const titles = new Map([...context.titles, ["SC9001", "Quiet Module"]])
     const patch = { ...mine, titles }
     expect(view({}, patch)[0]).toMatchObject({
@@ -100,7 +99,7 @@ describe("groupBoard", () => {
     expect(codes({ query: "quiet" }, patch)).toEqual(["SC9001"])
     expect(codes({ query: "algorithm" }, patch)).toEqual(["SC2001"])
     // A code that is no longer a module.
-    expect(codes({}, { favourites: ["XX0000"] })).not.toContain("XX0000")
+    expect(codes({}, { watched: ["XX0000"] })).not.toContain("XX0000")
   })
 
   it("puts offers wanting an index I hold first", () => {
