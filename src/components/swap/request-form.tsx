@@ -109,7 +109,10 @@ const RequestForm = ({
   const headingRef = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
-    if (focus) headingRef.current?.focus()
+    if (!focus) return
+    headingRef.current?.focus({ preventScroll: true })
+    // Matches above it can push the form they asked for off the screen.
+    headingRef.current?.closest("form")?.scrollIntoView?.({ block: "nearest" })
   }, [focus])
 
   const pickHeld = (index: string) => {
@@ -140,9 +143,9 @@ const RequestForm = ({
     if (!code) return setError("Choose a module.")
     if (!held) return setError("Choose the index you have.")
     if (!wants.length) return setError("Choose at least one index you want.")
-    if (existing?.status === "matched")
+    if (existing?.status === "matched" && !joins)
       return setError(
-        `Your ${code} request already has a match. Answer or finish it under My matches first.`
+        `Your ${code} request already has a match, so you can only add indexes to it. Finish the match under My matches to change the rest.`
       )
     if (joins && !extra.length)
       return setError(`Your ${code} request already wants ${wants.join(", ")}.`)
@@ -186,7 +189,7 @@ const RequestForm = ({
   return (
     <form
       noValidate
-      className={cn(cardVariants(), CARD_ROWS)}
+      className={cn(cardVariants(), CARD_ROWS, "scroll-mt-28 scroll-mb-6")}
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -370,7 +373,7 @@ const RequestForm = ({
           }
           description={
             joins
-              ? `A module can have one request at a time. Yours wants ${theirs.join(", ")}. We add ${extra.join(", ")} after them.`
+              ? `A module can have one request at a time. Yours wants ${theirs.join(", ")}. We add ${extra.join(", ")} after them${existing.status === "matched" ? ", and look for a swap if your match does not work out" : ""}.`
               : `A module can have one request at a time. Yours says you have ${existing.have.index} and want ${theirs.join(", ")}. This one takes its place: you have ${held} and want ${wants.join(", ")}.`
           }
           confirmLabel={joins ? "Add to it" : "Replace it"}

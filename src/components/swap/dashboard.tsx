@@ -139,7 +139,7 @@ const RequestCard = ({
       {answering && owed && (
         <AnswerFirst
           match={owed}
-          then={`reopen your request for ${have.code}`}
+          then={`we reopen your request for ${have.code}`}
           semester={semester}
           onAnswered={() => {
             setAnswering(false)
@@ -538,7 +538,7 @@ const Dashboard = ({
           <AnswerFirst
             key={owed.id}
             match={owed}
-            then="post a new request"
+            then="you can fill in your new request"
             semester={semester}
             onClose={dropForm}
           />

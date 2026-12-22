@@ -101,7 +101,7 @@ const NextSwap = ({
       {answering && owed && (
         <AnswerFirst
           match={owed}
-          then={`keep looking for ${orList(better)}`}
+          then={`we keep looking for ${orList(better)}`}
           semester={semester}
           onAnswered={() => {
             setAnswering(false)

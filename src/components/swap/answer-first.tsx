@@ -13,7 +13,7 @@ import OutcomeQuestion from "./outcome-question"
 
 /**
  * The match that holds back what the student asked for, answered on the spot.
- * What they asked for follows once it is.
+ * What they asked for follows once it is, as they left it.
  */
 const AnswerFirst = ({
   match,
@@ -23,7 +23,7 @@ const AnswerFirst = ({
   onClose
 }: {
   match: MyMatch
-  /** What they were doing, such as "post a new request". */
+  /** What we do next, such as "you can post your new request". */
   then: string
   semester: string
   onAnswered?: () => void
@@ -45,8 +45,8 @@ const AnswerFirst = ({
       title={asking ? "First, did you swap?" : "You already have a match"}
       description={
         asking
-          ? `Tell us how your last match went. Then you can ${then}.`
-          : `Someone can swap ${give.code} with you. Accept or decline, then you can ${then}.`
+          ? `Tell us how your last match went. Then ${then}.`
+          : `Someone can swap ${give.code} with you. Accept or decline, then ${then}.`
       }
       showDescription
       className="sm:max-w-md">
@@ -80,7 +80,9 @@ const AnswerFirst = ({
                 ? "Accept: you get each other's email and swap in STARS."
                 : "Accept: once they accept too, you get each other's email and swap in STARS."}
             </li>
-            <li>Decline: you both go back to looking for someone else.</li>
+            <li>
+              Decline: both requests open again and we look for someone else.
+            </li>
           </ul>
           <FieldError error={error} />
           <ModalFooter>

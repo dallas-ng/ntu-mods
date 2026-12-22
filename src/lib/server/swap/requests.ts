@@ -234,8 +234,9 @@ export async function changeRequest(
 }
 
 /**
- * Adds last choices to a waiting request, since a module can have only one. A
- * paused request reopens: they are asking for a swap again.
+ * Adds last choices to a live request, since a module can have only one. A
+ * paused request reopens: they are asking for a swap again. A matched one stays
+ * matched, and looks for them if that swap does not happen.
  */
 export async function addWants(
   { db, data }: { db: D1Database; data: D1Database },
@@ -257,7 +258,7 @@ export async function addWants(
     .bind(id, studentId, sem)
     .first<{ status: string; have_code: string; have_index: string }>()
   if (!request) throw new SwapHttpError(404, "That request was not found.")
-  if (request.status !== "open" && request.status !== "stale")
+  if (!["open", "stale", "matched"].includes(request.status))
     throw new SwapHttpError(409, "This request can no longer be changed.")
   const code = request.have_code
   if (wants.some((w) => w.code !== code || w.index === request.have_index))
@@ -281,14 +282,15 @@ export async function addWants(
            SELECT r.id, (SELECT MAX(rank) FROM request_wants WHERE request_id = r.id) + j.key + 1,
              r.have_code, json_extract(j.value, '$.index'), json_extract(j.value, '$.vacancies')
            FROM requests r, json_each(?2) j
-           WHERE r.id = ?1 AND r.status IN ('open','stale')
+           WHERE r.id = ?1 AND r.status IN ${LIVE}
              AND (SELECT COUNT(*) FROM request_wants WHERE request_id = r.id) <= ${MAX_WANTS - wants.length}`
         )
         .bind(id, list),
       db
         .prepare(
-          `UPDATE requests SET status = 'open', updated_at = ?3
-           WHERE id = ?1 AND status IN ('open','stale') AND ${added}`
+          `UPDATE requests SET updated_at = ?3,
+             status = CASE status WHEN 'matched' THEN 'matched' ELSE 'open' END
+           WHERE id = ?1 AND status IN ${LIVE} AND ${added}`
         )
         .bind(id, list, now),
       db

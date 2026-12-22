@@ -357,8 +357,16 @@ describe("requests", () => {
     ).toBe(409)
     expect((await add(ref("10005"))).status).toBe(200)
     expect((await add(ref("10004"))).status).toBe(409)
-    dbs.swaps.exec("UPDATE requests SET status = 'matched'")
-    expect((await add(ref("10004"))).status).toBe(409)
+
+    // A matched request keeps its match and takes the index as a next choice.
+    dbs.swaps.exec(
+      "UPDATE requests SET status = 'matched'; DELETE FROM request_wants WHERE rank > 3"
+    )
+    expect((await add(ref("10004"))).body.requests[0]).toMatchObject({
+      status: "matched"
+    })
+    dbs.swaps.exec("UPDATE requests SET status = 'cancelled'")
+    expect((await add(ref("10005"))).status).toBe(409)
   })
 
   it("stores the vacancies of wanted indexes, to notice when one opens", async () => {

@@ -398,7 +398,9 @@ describe("Outcomes", () => {
     const { click, find } = await mySwaps()
     await click("New swap request")
     const dialog = find("[role=dialog]")
-    expect(dialog.textContent).toContain("then you can post a new request")
+    expect(dialog.textContent).toContain(
+      "then you can fill in your new request"
+    )
     expect(find("form")).toBeNull()
     await click(dialog.querySelectorAll("button")[1])
     expect(calls.at(-1)!.body).toEqual({ action: "accept" })
@@ -770,6 +772,41 @@ describe("Browse", () => {
     })
     expect(text()).toContain("Swap for SC2002 10234")
     expect(text()).toContain("Post request")
+  })
+
+  it("keeps the swap I picked when I accept a match for the same module", async () => {
+    localStorage.setItem("swap-signed-in", "1")
+    const ref = (index: string) => ({ code: "SC2002", index })
+    const waiting = { ...match(null), give: ref("10235"), get: ref("11") }
+    const mine = {
+      id: "r1",
+      have: ref("10235"),
+      wants: [{ ...ref("11"), vacancyEmailedAt: null }],
+      status: "matched",
+      createdAt: 0,
+      updatedAt: 0
+    }
+    const accepted = signedIn({
+      requests: [mine],
+      matches: [{ ...waiting, iAccepted: true }]
+    })
+    routes["GET /api/swaps/me"] = () =>
+      reply(signedIn({ requests: [mine], matches: [waiting] }))
+    routes["POST /api/swaps/matches/m1"] = () => reply(accepted)
+    routes["POST /api/swaps/requests/r1"] = () => reply(accepted)
+    const { click } = await browse(many)
+    await click(rows()[0])
+    await click("Swap")
+    expect(text()).toContain("we bring you back to your swap for SC2002 10234")
+    await click("Accept")
+    expect(text()).toContain("Swap for SC2002 10234")
+    expect(text()).toContain("as your next choice")
+    await click("Add to my request")
+    expect(calls.at(-1)).toEqual({
+      key: "POST /api/swaps/requests/r1",
+      body: { action: "add", wants: [ref("10234")] }
+    })
+    expect(text()).toContain("Finish your current match first")
   })
 
   it("filters from the URL and clears it all", async () => {
