@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 
 import { requestCode, verifyCode } from "@/hooks/use-swap-me"
 import { parseStudentEmail } from "@/lib/swap/config"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -129,11 +130,14 @@ const SignIn = ({
     />
   ) : null
 
+  // On the page, what this is sits beside the field, to fill the card.
+  const layout = cn("grid gap-5", !bare && "md:grid-cols-2 md:gap-8")
+
   if (!challenge)
     return (
       <form
         noValidate
-        className="space-y-5"
+        className={layout}
         onSubmit={(event) => {
           event.preventDefault()
           const address = parseStudentEmail(email)
@@ -170,14 +174,14 @@ const SignIn = ({
             </Button>
           </div>
           <FieldError id="swap-email-error" error={error} />
+          {bot}
         </div>
-        {bot}
       </form>
     )
 
   return (
     <form
-      className="space-y-5"
+      className={layout}
       onSubmit={(event) => {
         event.preventDefault()
         if (code.length === 6) void verify(code)
@@ -242,8 +246,8 @@ const SignIn = ({
             </>
           )}
         </p>
+        {wait === 0 && bot}
       </div>
-      {wait === 0 && bot}
     </form>
   )
 }

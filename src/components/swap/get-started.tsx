@@ -21,10 +21,7 @@ const GetStarted = ({
   /** Without its card and heading, for inside a dialog that has both. */
   bare?: boolean
 }) => (
-  <div
-    className={cn(
-      !rest.bare && [cardVariants(), "mx-auto w-full max-w-xl p-5"]
-    )}>
+  <div className={cn(!rest.bare && [cardVariants(), "p-5"])}>
     {me.signedIn ? (
       <Onboarding me={me} focus={focus} {...rest} />
     ) : me.signInReady ? (

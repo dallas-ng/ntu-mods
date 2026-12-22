@@ -5,6 +5,7 @@ import { Fragment, useEffect, useRef, useState } from "react"
 import { saveProfile, signOut } from "@/hooks/use-swap-me"
 import { NAME_MAX, parseName, SWAP_TIMING } from "@/lib/swap/config"
 import type { SignedIn } from "@/lib/swap/types"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -148,64 +149,76 @@ const Onboarding = ({
           {purpose && <span className="block">{purpose}</span>}
         </p>
       </div>
-      <div className="divide-y border-y *:py-4">
-        <TelegramField onCard={!bare} />
-        <AutoAcceptField checked={autoAccept} onChange={setAutoAccept} />
-        <NameField value={name} invalid={nameError} onChange={setName} />
-      </div>
-      <section className="space-y-3">
-        <SectionHeading as="h3" className="text-sm">
-          What happens to your data
-        </SectionHeading>
-        <dl
-          id="swap-consent-list"
-          className="grid gap-x-4 text-sm sm:grid-cols-[6rem_1fr] sm:gap-y-2">
-          {DATA_USE.map(([label, text]) => (
-            <Fragment key={label}>
-              <dt className="font-medium">{label}</dt>
-              <dd className="text-muted-foreground max-sm:mb-2">{text}</dd>
-            </Fragment>
-          ))}
-        </dl>
-      </section>
-      <div className="space-y-2">
-        <div className="flex items-start gap-3">
-          <Checkbox
-            id="swap-consent"
-            className="bg-background border-muted-foreground mt-0.5"
-            checked={consent}
-            aria-invalid={consentError}
-            aria-describedby={
-              consentError
-                ? "swap-consent-list swap-consent-error"
-                : "swap-consent-list"
-            }
-            onCheckedChange={(value) => {
-              setConsent(value === true)
-              setConsentError(false)
-            }}
-          />
-          <p className="text-muted-foreground text-sm">
-            <Label
-              htmlFor="swap-consent"
-              className="text-foreground inline leading-normal">
-              I agree to this.
-            </Label>{" "}
-            Read the <TextLink href="/privacy">Privacy Policy</TextLink> and{" "}
-            <TextLink href="/terms">Terms of Use</TextLink>.
-          </p>
+      <div
+        className={cn(
+          "grid gap-5",
+          !bare && "lg:grid-cols-2 lg:gap-10 lg:border-t lg:pt-5"
+        )}>
+        <div
+          className={cn(
+            "divide-y self-start border-y *:py-4",
+            !bare && "lg:border-y-0 lg:*:first:pt-0"
+          )}>
+          <TelegramField onCard={!bare} />
+          <AutoAcceptField checked={autoAccept} onChange={setAutoAccept} />
+          <NameField value={name} invalid={nameError} onChange={setName} />
         </div>
-        <FieldError
-          id="swap-consent-error"
-          error={consentError ? "Tick the box to continue." : null}
-        />
+        <div className="space-y-5">
+          <section className="space-y-3">
+            <SectionHeading as="h3" className="text-sm">
+              What happens to your data
+            </SectionHeading>
+            <dl
+              id="swap-consent-list"
+              className="grid gap-x-4 text-sm sm:grid-cols-[6rem_1fr] sm:gap-y-2">
+              {DATA_USE.map(([label, text]) => (
+                <Fragment key={label}>
+                  <dt className="font-medium">{label}</dt>
+                  <dd className="text-muted-foreground max-sm:mb-2">{text}</dd>
+                </Fragment>
+              ))}
+            </dl>
+          </section>
+          <div className="space-y-2">
+            <div className="flex items-start gap-3">
+              <Checkbox
+                id="swap-consent"
+                className="bg-background border-muted-foreground mt-0.5"
+                checked={consent}
+                aria-invalid={consentError}
+                aria-describedby={
+                  consentError
+                    ? "swap-consent-list swap-consent-error"
+                    : "swap-consent-list"
+                }
+                onCheckedChange={(value) => {
+                  setConsent(value === true)
+                  setConsentError(false)
+                }}
+              />
+              <p className="text-muted-foreground text-sm">
+                <Label
+                  htmlFor="swap-consent"
+                  className="text-foreground inline leading-normal">
+                  I agree to this.
+                </Label>{" "}
+                Read the <TextLink href="/privacy">Privacy Policy</TextLink> and{" "}
+                <TextLink href="/terms">Terms of Use</TextLink>.
+              </p>
+            </div>
+            <FieldError
+              id="swap-consent-error"
+              error={consentError ? "Tick the box to continue." : null}
+            />
+          </div>
+          <FieldError error={error} />
+          <ModalFooter>
+            <Button type="submit" disabled={busy}>
+              Continue
+            </Button>
+          </ModalFooter>
+        </div>
       </div>
-      <FieldError error={error} />
-      <ModalFooter>
-        <Button type="submit" disabled={busy}>
-          Continue
-        </Button>
-      </ModalFooter>
     </form>
   )
 }
