@@ -292,7 +292,7 @@ const Browse = ({
           className={cn(cardVariants(), "overflow-hidden border-b-0")}>
           {/* The watch button sits in a gap the trigger leaves before its chevron,
               since a button cannot hold another. */}
-          <div className="relative px-5">
+          <div className="hover:bg-accent relative px-5 transition-colors">
             <AccordionTrigger className="min-w-0 items-center gap-2 py-3 hover:no-underline [&>svg]:ml-9">
               <span className="flex min-w-0 flex-1 flex-col gap-y-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <span className="flex min-w-0 items-baseline gap-2 sm:gap-4">

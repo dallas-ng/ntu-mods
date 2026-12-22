@@ -30,7 +30,7 @@ import AnswerFirst from "./answer-first"
 import { FieldError, useAction } from "./form-parts"
 import { FreeNow, IndexClasses } from "./index-row"
 import RequestPosted from "./request-posted"
-import { isLive, owesAnswer, sgtDay } from "./utils"
+import { isLive, owesAnswer } from "./utils"
 
 /** The swap a student picked on the Browse tab. */
 export interface Picked {
@@ -69,7 +69,6 @@ const SwapDialog = ({
 
   const ready = me?.signedIn && me.onboarded ? me : null
   const checking = known && !me && !failed
-  const starsOpensAt = board.phase === "early" ? board.addDropAt : null
 
   // A module has one request at a time, so another want joins the one it has.
   const existing = ready?.requests.find(
@@ -157,7 +156,7 @@ const SwapDialog = ({
       nested={false}
       focusPanel
       title={`Swap for ${want.code} ${want.index}`}
-      description="Check the swap, then post it as a request."
+      description="Post this request and we email you when you have a match."
       showDescription
       className="sm:max-w-md">
       <div className="space-y-4 text-sm">
@@ -195,24 +194,6 @@ const SwapDialog = ({
           <IndexClasses {...want} semester={semester} />
           <FreeNow {...want} semester={semester} />
         </ModalSection>
-        {!matched && (
-          <ModalSection title="What happens next">
-            <ol className="list-decimal space-y-1 pl-5">
-              {!ready && !checking && (
-                <li>You sign in with your NTU email and post the request.</li>
-              )}
-              <li>
-                We match you with a student who wants this swap and email you
-                both.
-              </li>
-              <li>Once you both accept, you get each other&apos;s email.</li>
-              <li>
-                You swap in STARS together
-                {starsOpensAt !== null && ` from ${sgtDay(starsOpensAt)}`}.
-              </li>
-            </ol>
-          </ModalSection>
-        )}
         {existing ? (
           <ModalNote>
             {matched && stuck && !full
@@ -232,7 +213,7 @@ const SwapDialog = ({
             type="button"
             className={textLinkVariants({ variant: "action" })}
             onClick={() => onForm(index ? give : null, want)}>
-            Have another index, or want more than one?
+            Change or add indexes
           </button>
         )}
         <FieldError error={error} />

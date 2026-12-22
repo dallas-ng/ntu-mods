@@ -78,7 +78,7 @@ const ProblemModal = ({
   const option = (label: string, onPick: () => void) => (
     <Button
       key={label}
-      variant="secondary"
+      variant="outline"
       className="w-full justify-start"
       onClick={() => {
         onClose()
@@ -97,7 +97,6 @@ const ProblemModal = ({
       nested={false}
       title={onOutcome ? "What went wrong?" : "Report this student"}
       description="Pick what happened."
-      showDescription
       className="sm:max-w-sm">
       <div className="space-y-4">
         {onOutcome ? (
@@ -140,7 +139,7 @@ export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
               : CLOSED_STATUS[match.status as keyof typeof CLOSED_STATUS]}
           </span>
         </span>
-        <span className="flex gap-4">
+        <span className="text-muted-foreground flex gap-4">
           {match.canUndo && (
             <button
               type="button"

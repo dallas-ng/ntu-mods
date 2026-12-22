@@ -155,6 +155,7 @@ const RequestRow = ({
           title="Cancel this request?"
           description="Other students can no longer match with it, and we stop emailing you about vacancies in the indexes you want."
           confirmLabel="Cancel request"
+          cancelLabel="Keep it"
           destructive
           onConfirm={() =>
             run(() => changeRequest(id, "cancel"), "Request cancelled")

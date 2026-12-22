@@ -62,7 +62,7 @@ const WatchButton = ({ code }: { code: string }) => {
             className={cn(
               "flex size-9 items-center justify-center transition-colors",
               watching
-                ? "text-primary"
+                ? "text-primary hover:text-primary/80"
                 : "text-muted-foreground hover:text-foreground"
             )}
             onClick={(event) => {

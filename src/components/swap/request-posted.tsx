@@ -40,20 +40,20 @@ const RequestPosted = ({
       onOpenChange={(open) => !open && onClose()}
       nested={false}
       title={added ? "Added to your request" : "Request posted"}
-      description={`${code} ${have} for ${orList(wants)}. ${matched ? "We try this next." : "There is nothing more to do for now."}`}
+      description={`${code} ${have} for ${orList(wants)}. ${matched ? "We try this next." : "Nothing more to do for now."}`}
       showDescription
       className="sm:max-w-md">
       <div className="space-y-4">
         <ModalSection title="What happens next">
           <ul className="list-disc space-y-1 pl-5 text-sm">
-            <li>
-              {matched
-                ? `Finish your current match first. If that swap does not happen, we look for ${orList(wants)} too.`
-                : "We are looking for your match now."}
-            </li>
-            {!matched && (
+            {matched ? (
+              <li>
+                Finish your current match first. If that swap does not happen,
+                we look for {orList(wants)} too.
+              </li>
+            ) : (
               <li className="break-words">
-                We email {me?.email ?? "you"} when we find one.{" "}
+                We email {me?.email ?? "you"} when we find a match.{" "}
                 {me?.autoAccept && !me.autoAcceptPaused
                   ? "It is accepted for you."
                   : early?.addDropAt
@@ -62,12 +62,8 @@ const RequestPosted = ({
               </li>
             )}
             {early?.addDropAt && (
-              <li>
-                You can swap in STARS from {sgtDay(early.addDropAt)}, when
-                add/drop starts.
-              </li>
+              <li>You can swap in STARS from {sgtDay(early.addDropAt)}.</li>
             )}
-            <li>You can follow or cancel it in My swaps.</li>
           </ul>
         </ModalSection>
         <ModalFooter>

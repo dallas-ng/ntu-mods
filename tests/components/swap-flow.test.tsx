@@ -864,7 +864,7 @@ describe("Browse", () => {
       }
     })
     expect(text()).toContain("Request posted")
-    expect(text()).toContain("We email me@e.ntu.edu.sg when we find one")
+    expect(text()).toContain("We email me@e.ntu.edu.sg when we find a match")
     expect(onForm).not.toHaveBeenCalled()
 
     await click("Done")

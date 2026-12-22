@@ -75,11 +75,7 @@ const Wants = ({
           index={want[1]}
           semester={semester}
           mine={plan[offer.code]}
-          className={
-            held(want)
-              ? "bg-primary-subtle text-primary hover:bg-primary-subtle dark:bg-primary-subtle dark:hover:bg-primary-subtle font-medium"
-              : undefined
-          }>
+          className={held(want) ? "text-primary font-medium" : undefined}>
           {held(want) ? `Your ${want[1]}` : want[1]}
         </IndexPeek>
       ))}

@@ -287,10 +287,6 @@ const RequestForm = ({
               />
             )}
           </Field>
-          <p className="text-muted-foreground text-xs">
-            We email you when you have a match, or when an index you want gets a
-            vacancy and you can take it without a swap.
-          </p>
           <FieldError error={error} />
           <ModalFooter>
             {cancel}

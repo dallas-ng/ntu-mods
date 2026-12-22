@@ -57,6 +57,7 @@ const AnswerFirst = ({
             get={get}
             contact={match.contact}
             heading={false}
+            inModal
             deadline={match.expiresAt}
             busy={busy}
             onAnswer={(action) => answer(action, "Thanks, answer saved")}

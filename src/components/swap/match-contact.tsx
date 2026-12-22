@@ -1,6 +1,7 @@
 "use client"
 
 import type { IndexRef, MyMatch } from "@/lib/swap/types"
+import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
 
@@ -11,17 +12,23 @@ export const MatchContact = ({
   contact,
   give,
   get,
-  primary = false
+  primary = false,
+  className
 }: {
   contact: NonNullable<MyMatch["contact"]>
   give: IndexRef
   get: IndexRef
   /** Emailing them is the main thing to do here. */
   primary?: boolean
+  className?: string
 }) => {
   const subject = `Index Marketplace: ${swapLabel(give, get)}`
   return (
-    <div className="bg-background flex flex-wrap items-center justify-between gap-3 rounded-lg p-3">
+    <div
+      className={cn(
+        "bg-background flex flex-wrap items-center justify-between gap-3 rounded-lg p-3",
+        className
+      )}>
       <p className="text-sm break-all">
         {contact.name && (
           <span className="block font-medium">{contact.name}</span>

@@ -1,6 +1,7 @@
 "use client"
 
 import type { IndexRef, MyMatch, OutcomeAction } from "@/lib/swap/types"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { SectionHeading } from "@/components/header"
 
@@ -33,6 +34,7 @@ const OutcomeQuestion = ({
   options = OUTCOMES,
   primary = "completed",
   heading = true,
+  inModal = false,
   deadline,
   busy,
   onAnswer
@@ -45,32 +47,52 @@ const OutcomeQuestion = ({
   primary?: OutcomeAction
   /** Off where the page title already asks. */
   heading?: boolean
+  /** On a dialog, which is page-coloured, not on a card. */
+  inModal?: boolean
   /** When the answer is due, shown beside the question. */
   deadline?: number
   busy: boolean
   onAnswer: (action: OutcomeAction) => void
 }) => (
   <div className="space-y-3">
-    <div className="flex flex-col justify-between gap-3 sm:flex-row">
+    <div
+      className={cn(
+        "flex flex-col justify-between gap-3",
+        !inModal && "sm:flex-row"
+      )}>
       <div className="space-y-1">
         {heading && <SectionHeading as="h3">Did you swap?</SectionHeading>}
         <p className="text-sm font-medium">{swapLabel(give, get)}</p>
       </div>
-      {deadline !== undefined && <Deadline at={deadline} label="Answer by" />}
+      {deadline !== undefined && (
+        <Deadline at={deadline} label="Answer by" inline={inModal} />
+      )}
     </div>
-    {contact && <MatchContact contact={contact} give={give} get={get} />}
+    {contact && (
+      <MatchContact
+        contact={contact}
+        give={give}
+        get={get}
+        className={inModal ? "bg-muted" : undefined}
+      />
+    )}
     {options === OUTCOMES && (
       <p className="text-muted-foreground text-sm">
         If you swapped, we close both requests. If not, both open again and we
         look for someone else. If neither of you answers, we assume you swapped.
       </p>
     )}
-    <div className="flex flex-wrap justify-end gap-2">
+    <div
+      className={cn(
+        "grid gap-2",
+        options.length > 1 && "grid-cols-2",
+        !inModal && "sm:flex sm:justify-end"
+      )}>
       {primaryLast(options, primary).map(([action, label]) => (
         <Button
           key={action}
           variant={action === primary ? "default" : "outline"}
-          className={action === primary ? undefined : ON_CARD}
+          className={action === primary || inModal ? undefined : ON_CARD}
           disabled={busy}
           onClick={() => onAnswer(action)}>
           {label}

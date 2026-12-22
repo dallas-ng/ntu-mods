@@ -12,10 +12,10 @@ import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import AnswerFirst from "./answer-first"
-import Onboarding from "./onboarding"
+import Onboarding, { SET_UP_TITLE } from "./onboarding"
 import RequestForm, { draftOf } from "./request-form"
 import RequestPosted, { type Posted } from "./request-posted"
-import SignIn from "./sign-in"
+import SignIn, { SIGN_IN_TITLE } from "./sign-in"
 import { isLive, owesAnswer, phaseText, type Prefill } from "./utils"
 
 /**
@@ -145,8 +145,14 @@ const RequestDialog = ({
       onOpenChange={(next) => !next && close()}
       nested={false}
       focusPanel
-      title="New swap request"
-      description="Say which index you have and which you want."
+      title={
+        closed || !me || (!me.signedIn && !me.signInReady) || ready
+          ? "New swap request"
+          : me.signedIn
+            ? SET_UP_TITLE
+            : SIGN_IN_TITLE
+      }
+      description="We email you when you have a match, or when an index you want gets a vacancy."
       showDescription={!!ready && !closed}
       className={cn(
         "max-h-[calc(100dvh-4rem)] overflow-y-auto",

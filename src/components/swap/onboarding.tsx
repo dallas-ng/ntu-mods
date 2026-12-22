@@ -10,12 +10,15 @@ import { cardVariants } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ModalOption } from "@/components/ui/modal-parts"
+import { ModalFooter, ModalOption } from "@/components/ui/modal-parts"
 import { Switch } from "@/components/ui/switch"
-import { TextLink, textLinkVariants } from "@/components/ui/text-link"
+import { TextLink } from "@/components/ui/text-link"
 import { SectionHeading } from "@/components/header"
 
 import { FieldError, useAction } from "./form-parts"
+import { ON_CARD } from "./index-row"
+
+export const SET_UP_TITLE = "Set up Index Marketplace"
 
 const NAME_ERROR = `Use letters only, up to ${NAME_MAX} characters.`
 
@@ -94,7 +97,7 @@ const Onboarding = ({
   initialName: string | null
   initialAutoAccept: boolean
   focus: boolean
-  /** Without its card, for inside a dialog. */
+  /** Without its card and heading, for inside a dialog that has both. */
   bare?: boolean
 }) => {
   const [name, setName] = useState(initialName ?? "")
@@ -103,10 +106,10 @@ const Onboarding = ({
   const [nameError, setNameError] = useState(false)
   const [consentError, setConsentError] = useState(false)
   const { busy, error, run } = useAction()
-  const headingRef = useRef<HTMLHeadingElement>(null)
+  const introRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (focus) headingRef.current?.focus()
+    if (focus) introRef.current?.focus()
   }, [focus])
 
   return (
@@ -114,8 +117,8 @@ const Onboarding = ({
       noValidate
       className={
         bare
-          ? "space-y-6"
-          : cn(cardVariants(), "mx-auto w-full max-w-xl space-y-6 p-5")
+          ? "space-y-5"
+          : cn(cardVariants(), "mx-auto w-full max-w-xl space-y-5 p-5")
       }
       onSubmit={(event) => {
         event.preventDefault()
@@ -125,14 +128,8 @@ const Onboarding = ({
         if (parsed === undefined || !consent) return
         void run(() => saveProfile({ name: parsed, autoAccept }, true))
       }}>
-      <div className="space-y-1">
-        <SectionHeading
-          as="h3"
-          ref={headingRef}
-          tabIndex={-1}
-          className="outline-none">
-          Set up Index Marketplace
-        </SectionHeading>
+      <div ref={introRef} tabIndex={-1} className="space-y-1 outline-none">
+        {!bare && <SectionHeading as="h3">{SET_UP_TITLE}</SectionHeading>}
         <p className="text-muted-foreground text-sm break-words">
           Signed in as {email}. {purpose}
         </p>
@@ -189,18 +186,19 @@ const Onboarding = ({
         />
       </div>
       <FieldError error={error} />
-      <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={busy}>
-          Continue
-        </Button>
-        <button
+      <ModalFooter>
+        <Button
           type="button"
-          className={cn(textLinkVariants({ variant: "action" }), "text-sm")}
+          variant="outline"
+          className={bare ? undefined : ON_CARD}
           disabled={busy}
           onClick={() => void run(signOut)}>
           Sign out
-        </button>
-      </div>
+        </Button>
+        <Button type="submit" disabled={busy}>
+          Continue
+        </Button>
+      </ModalFooter>
     </form>
   )
 }

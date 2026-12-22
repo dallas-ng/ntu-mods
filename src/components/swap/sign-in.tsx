@@ -9,14 +9,17 @@ import { Button } from "@/components/ui/button"
 import { cardVariants } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { ModalFooter } from "@/components/ui/modal-parts"
 import { textLinkVariants } from "@/components/ui/text-link"
 import { SectionHeading } from "@/components/header"
 
 import { FieldError } from "./form-parts"
+import { ON_CARD } from "./index-row"
 import Turnstile from "./turnstile"
 
+export const SIGN_IN_TITLE = "Sign in with your NTU email"
+
 const RESEND_SECONDS = 60
-const linkButton = cn(textLinkVariants({ variant: "action" }), "text-sm")
 
 interface Challenge {
   email: string
@@ -39,7 +42,7 @@ const SignIn = ({
   siteKey: string | null
   /** What signing in leads to, when they came to do one thing. */
   purpose?: string
-  /** Without its card, for inside a dialog. */
+  /** Without its card and heading, for inside a dialog that has both. */
   bare?: boolean
 }) => {
   const [challenge, keepChallenge] = useState(lastChallenge)
@@ -145,7 +148,7 @@ const SignIn = ({
           }
           void send(address)
         }}>
-        <SectionHeading as="h3">Sign in with your NTU email</SectionHeading>
+        {!bare && <SectionHeading as="h3">{SIGN_IN_TITLE}</SectionHeading>}
         <p className="text-muted-foreground text-sm">
           We email you a 6-digit code. There is no password. {purpose}
         </p>
@@ -166,9 +169,11 @@ const SignIn = ({
         </div>
         {bot}
         <FieldError id="swap-email-error" error={error} />
-        <Button type="submit" disabled={busy}>
-          {busy ? "Sending" : "Email me a code"}
-        </Button>
+        <ModalFooter>
+          <Button type="submit" disabled={busy}>
+            {busy ? "Sending" : "Email me a code"}
+          </Button>
+        </ModalFooter>
       </form>
     )
 
@@ -180,58 +185,61 @@ const SignIn = ({
         if (code.length === 6) void verify(code)
         else setError("Enter all 6 digits.")
       }}>
-      <SectionHeading as="h3">Enter your code</SectionHeading>
+      {!bare && <SectionHeading as="h3">Enter your code</SectionHeading>}
       <p className="text-muted-foreground text-sm" aria-live="polite">
         We sent a 6-digit code to {challenge.email}. It may land in Junk.
       </p>
       <div className="space-y-2">
         <Label htmlFor="swap-code">Code</Label>
-        <Input
-          ref={codeRef}
-          id="swap-code"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          className="bg-background max-w-40 tabular-nums"
-          value={code}
-          readOnly={busy}
-          aria-invalid={error !== null}
-          aria-describedby={error ? "swap-code-error" : undefined}
-          onChange={(e) => {
-            const digits = e.target.value.replace(/\D/g, "").slice(0, 6)
-            setCode(digits)
-            if (digits.length === 6 && digits !== code) void verify(digits)
-          }}
-        />
+        <div className="flex items-center gap-4">
+          <Input
+            ref={codeRef}
+            id="swap-code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            className="bg-background max-w-40 tabular-nums"
+            value={code}
+            readOnly={busy}
+            aria-invalid={error !== null}
+            aria-describedby={error ? "swap-code-error" : undefined}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, "").slice(0, 6)
+              setCode(digits)
+              if (digits.length === 6 && digits !== code) void verify(digits)
+            }}
+          />
+          {wait > 0 ? (
+            <span className="text-muted-foreground text-sm tabular-nums">
+              Resend in {wait}s
+            </span>
+          ) : (
+            <button
+              type="button"
+              className={cn(textLinkVariants({ variant: "action" }), "text-sm")}
+              disabled={busy}
+              onClick={() => void send(challenge.email)}>
+              Resend code
+            </button>
+          )}
+        </div>
       </div>
       {wait === 0 && bot}
       <FieldError id="swap-code-error" error={error} />
-      <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={busy}>
-          {busy ? "Checking" : "Sign in"}
-        </Button>
-        {wait > 0 ? (
-          <span className="text-muted-foreground text-sm tabular-nums">
-            Resend in {wait}s
-          </span>
-        ) : (
-          <button
-            type="button"
-            className={linkButton}
-            disabled={busy}
-            onClick={() => void send(challenge.email)}>
-            Resend code
-          </button>
-        )}
-        <button
+      <ModalFooter>
+        <Button
           type="button"
-          className={linkButton}
+          variant="outline"
+          className={bare ? undefined : ON_CARD}
           onClick={() => {
             setError(null)
             setChallenge(null)
           }}>
           Change email
-        </button>
-      </div>
+        </Button>
+        <Button type="submit" disabled={busy}>
+          {busy ? "Checking" : "Sign in"}
+        </Button>
+      </ModalFooter>
     </form>
   )
 }
