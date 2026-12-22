@@ -19,13 +19,13 @@ describe("swap emails", () => {
         answerBy: Date.UTC(2027, 0, 12, 7)
       }
     ])
-    expect(subject).toBe("A swap match is waiting for your answer")
+    expect(subject).toBe("Accept or decline your match: SC2001 10243 for 10244")
     expect(text).toContain("answer by 12 Jan, 3:00 pm")
     expect(text).toContain("already accepted")
     for (const choice of [
       "If you accept",
       "If you decline",
-      "If you do nothing"
+      "If you do not answer in time"
     ])
       expect(html).toContain(`<strong>${choice}</strong>: `)
     expect(text).toContain("it counts as not accepted")
@@ -43,7 +43,7 @@ describe("swap emails", () => {
     }
     const { text, html } = renderDigest([item])
     for (const [answer, label] of [
-      ["yes", "We swapped"],
+      ["yes", "Yes, we swapped"],
       ["waiting", "Still arranging"],
       ["no", "We did not swap"],
       ["noreply", "They never replied"]
@@ -52,7 +52,7 @@ describe("swap emails", () => {
         `<a href="${URL}/answer#${answer}.m.a.sig">${label}</a>: `
       )
     expect(text).toContain("Sam, a@e.ntu.edu.sg")
-    expect(text).toContain("after 48 hours we assume you swapped")
+    expect(text).toContain("within 48 hours: we assume you swapped")
     expect(renderDigest([{ ...item, token: null }]).html).not.toContain(
       "/answer"
     )
@@ -62,8 +62,10 @@ describe("swap emails", () => {
     const { text } = renderDigest([
       { kind: "vacancy_open", ...get, vacancies: 1 }
     ])
-    expect(text).toContain("has 1 vacancy. You can change to it in STARS now")
-    expect(text).toContain("cancel your swap request")
+    expect(text).toContain(
+      "has 1 vacancy. It is one you want, so you can change to it in STARS now, no swap needed"
+    )
+    expect(text).toContain("cancel your request in My swaps")
     expect(text).toContain("at most once a day")
   })
 

@@ -21,7 +21,7 @@ const textLine = (line: EmailLine) => {
   if (typeof line === "string") return line
   const { label, url, result } = line
   if (!label) return url ?? ""
-  return `${label}: ${result}${url ? `\n${url}` : ""}`
+  return `${label}${result ? `: ${result}` : ""}${url ? `\n${url}` : ""}`
 }
 
 const htmlLine = (line: EmailLine) => {

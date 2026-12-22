@@ -483,7 +483,7 @@ describe("outbox", () => {
     expect((await run()).emails_sent).toBe(2)
     const toA = sent.filter((m) => m.to === "a@e.ntu.edu.sg")
     expect(toA).toHaveLength(1)
-    expect(toA[0].text.match(/We found a swap/g)).toHaveLength(2)
+    expect(toA[0].text.match(/We found a student/g)).toHaveLength(2)
     expect((await run(MATCHING + MIN)).emails_sent).toBe(0)
   })
 

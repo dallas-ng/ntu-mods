@@ -1,7 +1,7 @@
 import { SWAP_PATH } from "@/lib/swap/config"
 import type { IndexRef } from "@/lib/swap/types"
 import { renderEmail, type EmailLine } from "@/lib/server/email/layout"
-import { sgtDayTime } from "@/components/swap/utils"
+import { sgtDayTime, swapLabel } from "@/components/swap/utils"
 
 /** What index swap emails say. Sending is lib/server/email, queueing outbox.ts. */
 
@@ -24,19 +24,20 @@ export type DigestItem =
   | { kind: "vacancy_open"; code: string; index: string; vacancies: number }
 
 const PAGE_URL = `https://ntumods.com${SWAP_PATH}`
+const MINE_URL = `${PAGE_URL}?tab=mine`
 const FOOTER = [
-  "NTUMods is not affiliated with NTU. Never share your STARS password with anyone.",
-  "To stop these emails, cancel your request or delete your account on the Index Marketplace page."
+  "Never share your STARS password. NTUMods is not affiliated with NTU.",
+  "To stop these emails, cancel your requests or delete your account in My swaps."
 ]
 
 export const renderCode = (code: string) =>
   renderEmail(`${code} is your NTUMods Index Marketplace code`, [
     [`Your sign-in code is ${code}. It works for 10 minutes.`],
-    ["If you did not ask for it, you can ignore this email."],
-    FOOTER
+    ["If you did not ask for this, you can ignore this email."],
+    [FOOTER[0]]
   ])
 
-const ref = ({ code, index }: IndexRef) => `${code} index ${index}`
+const ref = ({ code, index }: IndexRef) => `${code} ${index}`
 const swapLines = (item: { give: IndexRef; get: IndexRef }) => [
   `You give: ${ref(item.give)}`,
   `You get: ${ref(item.get)}`
@@ -56,7 +57,7 @@ const answerLink = (
 
 type Templates = {
   [K in DigestItem["kind"]]: {
-    subject: string
+    subject: (item: Extract<DigestItem, { kind: K }>) => string
     blocks: (item: Extract<DigestItem, { kind: K }>) => EmailLine[][]
   }
 }
@@ -67,19 +68,22 @@ type Templates = {
  */
 const TEMPLATES: Templates = {
   match_accepted: {
-    subject: "Your index swap is confirmed by both sides",
+    subject: ({ give, get }) =>
+      `Contact your match to swap ${swapLabel(give, get)}`,
     blocks: (item) => [
+      ["You both accepted this swap.", ...swapLines(item)],
       [
-        "You have both accepted this swap.",
-        ...swapLines(item),
-        `Your match: ${item.contact.name ? `${item.contact.name}, ` : ""}${item.contact.email}`
+        `Your match: ${item.contact.name ? `${item.contact.name}, ` : ""}${item.contact.email}`,
+        "Email them to agree a time, then swap in STARS together. Your index does not change until you do."
       ],
       [
-        "Nothing has changed in STARS yet. Agree a time with them and do the swap there."
-      ],
-      [
-        "Then tell us how it went:",
-        answerLink("We swapped", "yes", item.token, "we close both requests."),
+        "Afterwards, tell us how it went:",
+        answerLink(
+          "Yes, we swapped",
+          "yes",
+          item.token,
+          "we close both requests."
+        ),
         answerLink(
           "Still arranging",
           "waiting",
@@ -100,26 +104,27 @@ const TEMPLATES: Templates = {
         )
       ],
       [
+        "From tomorrow, you need to answer before you can post a request or get another match.",
         {
-          label: "If neither of you answers",
+          label: "If neither of you answers within 48 hours",
           result:
-            "after 48 hours we assume you swapped and close both requests. If that is wrong, you can reopen yours on the page within 7 days, while add/drop is open."
-        },
-        "From tomorrow, you cannot post or be matched again until you answer."
+            "we assume you swapped and close both requests. If you did not, you can reopen yours in My swaps within 7 days, while add/drop is open."
+        }
       ]
     ]
   },
   match_proposed: {
-    subject: "A swap match is waiting for your answer",
+    subject: ({ give, get }) =>
+      `Accept or decline your match: ${swapLabel(give, get)}`,
     blocks: (item) => [
       [
-        `We found a swap for you.${item.theyAccepted ? " The other student has already accepted." : ""}`,
+        `We found a student to swap with you.${item.theyAccepted ? " They have already accepted." : ""}`,
         ...swapLines(item)
       ],
       [
         {
-          label: "Accept or decline on the page",
-          url: `${PAGE_URL}?tab=mine`,
+          label: "Accept or decline in My swaps",
+          url: MINE_URL,
           result: `answer by ${sgtDayTime(item.answerBy)}.`
         }
       ],
@@ -127,8 +132,8 @@ const TEMPLATES: Templates = {
         {
           label: "If you accept",
           result: item.theyAccepted
-            ? "you see each other's name and email straight away, and arrange the swap yourselves."
-            : "once the other student accepts too, you see each other's name and email and arrange the swap yourselves. If they do not, your request opens again by itself."
+            ? "you get each other's email straight away and swap in STARS together."
+            : "once they accept too, you get each other's email and swap in STARS together. If they do not, your request opens again by itself."
         },
         {
           label: "If you decline",
@@ -136,33 +141,33 @@ const TEMPLATES: Templates = {
             "both requests open again, and we will not match you two on these indexes again."
         },
         {
-          label: "If you do nothing",
+          label: "If you do not answer in time",
           result:
-            "it counts as not accepted. The match is cancelled and your request is paused, so you get no matches for it until you reopen it on the page."
+            "it counts as not accepted and your request is paused. You get no matches for it until you reopen it in My swaps."
         }
       ],
       [
-        "Until you answer, this request cannot be matched with anyone else and you cannot post a new one."
+        "Until you answer, we do not look for other matches for this request and you cannot post a new one."
       ]
     ]
   },
   vacancy_open: {
-    subject: "An index you want has a vacancy",
+    subject: ({ code, index }) => `${code} ${index} has a vacancy`,
     blocks: (item) => [
       [
-        `${item.code} index ${item.index} has ${item.vacancies} ${item.vacancies === 1 ? "vacancy" : "vacancies"}. You can change to it in STARS now, without a swap. We do not hold it for you, and places go quickly.`
+        `${item.code} index ${item.index} has ${item.vacancies} ${item.vacancies === 1 ? "vacancy" : "vacancies"}. It is one you want, so you can change to it in STARS now, no swap needed. We cannot hold it for you, so it may go quickly.`
       ],
       [
         {
           label: "If you get it",
-          url: `${PAGE_URL}?tab=mine`,
+          url: MINE_URL,
           result:
-            "cancel your swap request, so nobody is matched with an index you no longer have."
+            "cancel your request in My swaps, so we do not match you using an index you no longer have."
         },
         {
           label: "If you do not",
           result:
-            "you need do nothing. Your request stays open and we keep looking for a swap."
+            "there is nothing to do. Your request stays open and we keep looking for a swap."
         }
       ],
       ["We email you about the same index at most once a day."]
@@ -174,7 +179,7 @@ const ORDER = Object.keys(TEMPLATES)
 // TypeScript cannot tell that a template and its item share a kind.
 const template = (item: DigestItem) =>
   TEMPLATES[item.kind] as {
-    subject: string
+    subject: (item: DigestItem) => string
     blocks: (item: DigestItem) => EmailLine[][]
   }
 
@@ -183,9 +188,9 @@ export function renderDigest(items: DigestItem[]) {
   const sorted = [...items].sort(
     (a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)
   )
-  return renderEmail(template(sorted[0]).subject, [
+  return renderEmail(template(sorted[0]).subject(sorted[0]), [
     ...sorted.flatMap((item) => template(item).blocks(item)),
-    [{ url: PAGE_URL }],
+    [{ label: "Open Index Marketplace", url: PAGE_URL }],
     FOOTER
   ])
 }
