@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import { useAllModules } from "@/hooks/use-all-modules"
 import { usePathname } from "@/hooks/use-pathname"
@@ -40,10 +40,10 @@ import ShowMore from "@/components/mods/show-more"
 
 import BrowseFilters from "./browse-filters"
 import BrowseModule, { type ModuleContext } from "./browse-module"
-import ModuleSources from "./module-sources"
 import SwapDialog, { type Picked } from "./swap-dialog"
 import { useNow } from "./use-now"
 import { agoLabel, isLive, students } from "./utils"
+import WatchButton, { PlannedTitle } from "./watch-button"
 
 const MODULES_SHOWN = 20
 const MINE_SHOWN = 10
@@ -274,75 +274,66 @@ const Browse = ({
   const others = groups.filter((group) => !group.mine)
   const shown = others.slice(0, view.limit)
 
-  const list = (listed: Group[]) => {
-    const anyPlanned = listed.some(({ code }) => code in plan)
-    return (
-      <Accordion
-        type="multiple"
-        value={open}
-        onValueChange={setOpen}
-        className="space-y-2">
-        {listed.map((group) => (
-          <AccordionItem
-            key={group.code}
-            value={group.code}
-            className={cn(cardVariants(), "overflow-hidden border-b-0")}>
-            {/* The icons sit in a gap the trigger leaves before its chevron,
-              since a button cannot hold others. */}
-            <div
-              className="relative px-5"
-              style={
-                {
-                  "--sources": anyPlanned ? "4rem" : "2.25rem"
-                } as CSSProperties
-              }>
-              <AccordionTrigger className="min-w-0 items-center gap-2 py-3 hover:no-underline [&>svg]:ml-(--sources)">
-                <span className="flex min-w-0 flex-1 flex-col gap-y-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                  <span className="flex min-w-0 items-baseline gap-2 sm:gap-4">
-                    <span className="shrink-0 font-semibold sm:w-16">
-                      {group.code}
-                    </span>
-                    <span className="font-normal sm:truncate">
-                      {titles.get(group.code)}
-                    </span>
+  const list = (listed: Group[]) => (
+    <Accordion
+      type="multiple"
+      value={open}
+      onValueChange={setOpen}
+      className="space-y-2">
+      {listed.map((group) => (
+        <AccordionItem
+          key={group.code}
+          value={group.code}
+          className={cn(cardVariants(), "overflow-hidden border-b-0")}>
+          {/* The watch button sits in a gap the trigger leaves before its chevron,
+              since a button cannot hold another. */}
+          <div className="relative px-5">
+            <AccordionTrigger className="min-w-0 items-center gap-2 py-3 hover:no-underline [&>svg]:ml-9">
+              <span className="flex min-w-0 flex-1 flex-col gap-y-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <span className="flex min-w-0 items-baseline gap-2 sm:gap-4">
+                  <span className="shrink-0 font-semibold sm:w-16">
+                    {group.code}
                   </span>
-                  <span className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-xs font-normal tabular-nums">
-                    {group.wanted && (
-                      <span
-                        className={cn(
-                          chipBase,
-                          "bg-primary-subtle text-primary font-medium"
-                        )}>
-                        Someone wants your {group.wanted}
-                      </span>
+                  <span className="font-normal">
+                    {group.code in plan ? (
+                      <PlannedTitle title={titles.get(group.code) ?? ""} />
+                    ) : (
+                      titles.get(group.code)
                     )}
-                    <span>
-                      {group.requests
-                        ? students(group.requests)
-                        : "No requests yet"}
-                      {group.requests > 0 &&
-                        now !== null &&
-                        ` · ${agoLabel("posted", group.latest, now)}`}
-                    </span>
                   </span>
                 </span>
-              </AccordionTrigger>
-              <div className="absolute inset-y-0 right-10 flex items-center">
-                <ModuleSources
-                  code={group.code}
-                  planned={group.code in plan}
-                  anyPlanned={anyPlanned}
-                />
-              </div>
+                <span className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-xs font-normal tabular-nums">
+                  {group.wanted && (
+                    <span
+                      className={cn(
+                        chipBase,
+                        "bg-primary-subtle text-primary font-medium"
+                      )}>
+                      Someone wants your {group.wanted}
+                    </span>
+                  )}
+                  <span>
+                    {group.requests
+                      ? students(group.requests)
+                      : "No requests yet"}
+                    {group.requests > 0 &&
+                      now !== null &&
+                      ` · ${agoLabel("posted", group.latest, now)}`}
+                  </span>
+                </span>
+              </span>
+            </AccordionTrigger>
+            <div className="absolute inset-y-0 right-10 flex items-center">
+              <WatchButton code={group.code} />
             </div>
-            <AccordionContent className="pb-0">
-              <BrowseModule group={group} {...moduleContext} />
-            </AccordionContent>
-          </AccordionItem>
-        ))}
-      </Accordion>
-    )
-  }
+          </div>
+          <AccordionContent className="pb-0">
+            <BrowseModule group={group} {...moduleContext} />
+          </AccordionContent>
+        </AccordionItem>
+      ))}
+    </Accordion>
+  )
 
   return (
     <div className="space-y-6">

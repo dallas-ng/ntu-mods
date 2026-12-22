@@ -1,0 +1,99 @@
+"use client"
+
+import { Calendar, Eye } from "lucide-react"
+
+import { track } from "@/lib/analytics"
+import { toast } from "@/lib/toast"
+import { cn } from "@/lib/utils"
+import { useBoundState } from "@/state/bound.state"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger
+} from "@/components/ui/tooltip"
+
+/**
+ * The title of a module in the timetable, marked with a calendar. The icon is
+ * not a button, as the title sits in one, and stays on the last word's line.
+ */
+export const PlannedTitle = ({ title }: { title: string }) => {
+  const last = title.lastIndexOf(" ") + 1
+  return (
+    <>
+      {title.slice(0, last)}
+      <span className="whitespace-nowrap">
+        {title.slice(last)}
+        <TooltipProvider delayDuration={200}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="text-primary ml-2 inline-block align-[-0.15em]">
+                <Calendar aria-hidden className="size-4" />
+                <span className="sr-only">In your timetable</span>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent
+              collisionPadding={8}
+              className="max-w-56 text-center whitespace-normal">
+              This module is in your timetable, so its swaps are shown first.
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      </span>
+    </>
+  )
+}
+
+/** Keeps a module under "Swaps for you". */
+const WatchButton = ({ code }: { code: string }) => {
+  const watching = useBoundState((s) => s.watchedModules.includes(code))
+  const toggleWatch = useBoundState((s) => s.toggleWatch)
+  const id = `watch-${code}`
+
+  return (
+    <TooltipProvider delayDuration={200}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            id={id}
+            aria-label={`Watch ${code}`}
+            aria-pressed={watching}
+            className={cn(
+              "flex size-9 items-center justify-center transition-colors",
+              watching
+                ? "text-primary"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+            onClick={(event) => {
+              const byKeyboard = event.detail === 0
+              toggleWatch(code)
+              track("index_swap_watch_toggled", {
+                module_code: code,
+                watching: !watching
+              })
+              toast.success(
+                watching
+                  ? `Stopped watching ${code}`
+                  : `Watching ${code}. It's now in Swaps for you.`
+              )
+              // The row may have moved to the other list, with its button.
+              if (byKeyboard)
+                requestAnimationFrame(() =>
+                  document.getElementById(id)?.focus({ preventScroll: true })
+                )
+            }}>
+            <Eye className="size-4" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent collisionPadding={8} className="max-w-56 text-center">
+          {watching
+            ? "You're watching this module, so its swaps are shown first. Select to stop."
+            : "Watch this module to see its swaps first."}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  )
+}
+
+export default WatchButton
