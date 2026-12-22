@@ -45,7 +45,6 @@ import { useNow } from "./use-now"
 import { agoLabel, students } from "./utils"
 
 const MODULES_SHOWN = 20
-const AUTO_OPEN_MAX = 3
 const SEARCH_SETTLE_MS = 1000
 const CLICK_SETTLE_MS = 800
 
@@ -126,23 +125,24 @@ const Browse = ({
     () => new Map(modules.map((m) => [m.code, m.title])),
     [modules]
   )
+  // Starring a row must not move it to the other list under the cursor, so the
+  // lists keep the favourites they started with until the tab is next opened.
+  const [startFavourites, setStartFavourites] = useState<string[] | null>(null)
+  if (board && !startFavourites) setStartFavourites(favouriteModules)
+
   const context: BoardContext = {
     titles,
     schools: new Map(modules.map((m) => [m.code, m.faculty ?? ""])),
     plan,
-    favourites: favouriteModules
+    favourites: startFavourites ?? favouriteModules
   }
   const groups = board ? groupBoard(board, filters, context) : []
 
-  const active = query.trim() !== "" || levels.length + schools.length > 0
+  // Only a click opens or closes a row: searching and filtering leave it alone.
+  const [open, setOpen] = useState<string[]>([])
   const filterKey = [query.trim(), levels, schools].join("|")
-  const [view, setView] = useState({
-    key: filterKey,
-    open: {} as Record<string, boolean>,
-    limit: MODULES_SHOWN
-  })
-  if (view.key !== filterKey)
-    setView({ key: filterKey, open: {}, limit: MODULES_SHOWN })
+  const [view, setView] = useState({ key: filterKey, limit: MODULES_SHOWN })
+  if (view.key !== filterKey) setView({ key: filterKey, limit: MODULES_SHOWN })
 
   const timers = useRef<Partial<Record<Filter, number>>>({})
   useEffect(() => {
@@ -249,26 +249,12 @@ const Browse = ({
   const mine = groups.filter((group) => group.mine)
   const others = groups.filter((group) => !group.mine)
   const shown = others.slice(0, view.limit)
-  const autoOpen =
-    boardCodes.size === 1 || (active && groups.length <= AUTO_OPEN_MAX)
 
   const list = (listed: Group[]) => (
     <Accordion
       type="multiple"
-      value={listed
-        .map((g) => g.code)
-        .filter((code) => view.open[code] ?? autoOpen)}
-      onValueChange={(next) =>
-        setView((v) => ({
-          ...v,
-          open: {
-            ...v.open,
-            ...Object.fromEntries(
-              listed.map((g) => [g.code, next.includes(g.code)])
-            )
-          }
-        }))
-      }
+      value={open}
+      onValueChange={setOpen}
       className="space-y-2">
       {listed.map((group) => (
         <AccordionItem
@@ -311,7 +297,7 @@ const Browse = ({
             />
           </div>
           <AccordionContent className="pb-0">
-            <BrowseModule key={filterKey} group={group} {...moduleContext} />
+            <BrowseModule group={group} {...moduleContext} />
           </AccordionContent>
         </AccordionItem>
       ))}

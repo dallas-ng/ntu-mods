@@ -528,7 +528,8 @@ describe("Browse", () => {
   })
 
   it("names a module's last swap", async () => {
-    await browse({ ...BOARD, offers: [offer("SC2002")] })
+    const { click } = await browse({ ...BOARD, offers: [offer("SC2002")] })
+    await click(rows()[0])
     const row = document.querySelector("[data-taken]")!
     expect(row.textContent).toBe("Last swap: 10234 with 10235, 5 min ago")
   })
@@ -556,11 +557,39 @@ describe("Browse", () => {
     window.history.replaceState(null, "", "/?tab=browse&level=3")
     const { click, type } = await browse(many)
     expect(rows()).toHaveLength(1)
-    expect(document.querySelector("li")).not.toBeNull()
+    expect(document.querySelector("li")).toBeNull()
 
     await type("input", "nothing")
     await click("Clear filters")
     expect(rows()).toHaveLength(4)
     expect(window.location.search).toBe("?tab=browse")
+  })
+
+  it("opens and closes rows only when clicked", async () => {
+    const { click, type } = await browse(many)
+    const state = () =>
+      [...rows()].map((row) => [
+        row.textContent!.slice(0, 6),
+        row.getAttribute("aria-expanded")
+      ])
+    await click(rows()[1])
+    const before = state()
+    expect(before.map(([, open]) => open)).toEqual([
+      "false",
+      "true",
+      "false",
+      "false"
+    ])
+
+    await type("input", "SC3003")
+    expect(state()).toEqual([["SC3003", "false"]])
+    await type("input", "")
+    expect(state()).toEqual(before)
+
+    // Starring a row leaves it where it is.
+    await click(
+      document.querySelectorAll('[aria-label="Add to favourites"]')[2]
+    )
+    expect(state()).toEqual(before)
   })
 })
