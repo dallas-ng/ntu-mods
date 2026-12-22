@@ -5,7 +5,7 @@ import type { MatchStatus, RequestStatus } from "@/lib/swap/types"
 import { sgtDay } from "@/components/swap/utils"
 
 import { SwapHttpError } from "./errors"
-import { queueMatch, touchStats } from "./outbox"
+import { logContacts, queueMatch, touchStats } from "./outbox"
 import { releasePartners } from "./release"
 
 /**
@@ -207,6 +207,7 @@ function accept(
            AND a_accept_at IS NOT NULL AND b_accept_at IS NOT NULL`
       )
       .bind(askAt(window, now), matchId, now),
+    logContacts(db, now, "m.id = ?2", matchId),
     queueMatch(
       db,
       "match_accepted",
@@ -353,7 +354,7 @@ async function report(
   await db.batch([
     db
       .prepare(
-        `INSERT OR IGNORE INTO reports (match_id, reporter_id, reported_id, reason, created_at)
+        `INSERT OR IGNORE INTO contact_log (match_id, other_id, student_id, kind, at)
          VALUES (?1, ?2, ?3, ?4, ?5)`
       )
       .bind(matchId, studentId, mine.their_id, reason, now),
@@ -361,8 +362,8 @@ async function report(
     db
       .prepare(
         `UPDATE students SET blocked_at = ?1 WHERE id = ?2 AND blocked_at IS NULL
-         AND (SELECT COUNT(DISTINCT reporter_id) FROM reports WHERE reported_id = ?2)
-           >= ${REPORTS_TO_BLOCK}`
+         AND (SELECT COUNT(DISTINCT other_id) FROM contact_log
+           WHERE student_id = ?2 AND kind <> 'contact') >= ${REPORTS_TO_BLOCK}`
       )
       .bind(now, mine.their_id)
   ])

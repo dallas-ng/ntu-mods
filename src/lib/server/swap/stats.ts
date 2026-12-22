@@ -28,8 +28,8 @@ export async function readSwapStats(
       .prepare(
         `SELECT (SELECT COUNT(*) FROM taken_swaps) AS completed,
            (SELECT COUNT(*) FROM matches WHERE assumed = 1) AS assumed,
-           (SELECT COUNT(*) FROM reports) AS reports,
-           (SELECT COUNT(DISTINCT reported_id) FROM reports) AS reported,
+           (SELECT COUNT(*) FROM contact_log WHERE kind <> 'contact') AS reports,
+           (SELECT COUNT(DISTINCT student_id) FROM contact_log WHERE kind <> 'contact') AS reported,
            (SELECT COUNT(*) FROM students WHERE blocked_at IS NOT NULL) AS blocked,
            (SELECT value FROM swap_state WHERE key = ?1) AS emailsToday,
            (SELECT COUNT(*) FROM outbox WHERE sent_at IS NULL) AS unsent`

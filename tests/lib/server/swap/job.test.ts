@@ -101,7 +101,8 @@ describe("pickMatches", () => {
 
   it("skips a pair seen before and a student's own requests", () => {
     const pair = [request("1", "A", ["B"]), request("2", "B", ["A"])]
-    expect(pickMatches(pair, new Set(["1|2"]))).toEqual([])
+    expect(pickMatches(pair, { seen: new Set(["1 A|2 B"]) })).toEqual([])
+    expect(pickMatches(pair, { apart: new Set(["1|2"]) })).toEqual([])
     expect(pickMatches(pair.map((r) => ({ ...r, student: "same" })))).toEqual(
       []
     )
@@ -153,6 +154,15 @@ describe("matching", () => {
     await run()
     await act("a", "decline")
     expect(statuses()).toEqual(["open", "open"])
+    expect((await run(ADD_DROP + MIN)).matched).toBe(0)
+  })
+
+  it("does not bring them back after cancelling and posting again", async () => {
+    addPair(dbs.swaps)
+    await run()
+    await act("a", "decline")
+    dbs.swaps.exec("UPDATE requests SET status = 'cancelled' WHERE id = 'ra'")
+    addRequest(dbs.swaps, "ra2", "a", "10001", ["10002"])
     expect((await run(ADD_DROP + MIN)).matched).toBe(0)
   })
 
@@ -277,7 +287,7 @@ describe("match actions", () => {
     for (const id of ["c", "d"]) {
       addStudent(dbs.swaps, id)
       dbs.swaps.exec(
-        `INSERT INTO reports VALUES ('${match().id}', '${id}', 'b', 'abuse', 0)`
+        `INSERT INTO contact_log VALUES ('b', '${id}', '${match().id}', 'abuse', 0)`
       )
     }
     // Reporting again adds no reporter but applies the threshold.
@@ -286,6 +296,84 @@ describe("match actions", () => {
       one(dbs.swaps, "SELECT blocked_at FROM students WHERE id = 'b'")
     ).toEqual({ blocked_at: ADD_DROP })
     expect(statuses()).toEqual(["open", "cancelled"])
+  })
+})
+
+describe("limits on collecting contacts", () => {
+  /** Student a holds an index of `n` modules, each wanted by someone else. */
+  const offer = (n: number, from = 1, auto = true) => {
+    for (let i = from; i < from + n; i++) {
+      const code = `SC200${i}`
+      addStudent(dbs.swaps, `p${i}`, { auto })
+      addRequest(dbs.swaps, `a${i}`, "a", "10001", ["10002"], EARLY, code)
+      addRequest(dbs.swaps, `p${i}`, `p${i}`, "10002", ["10001"], EARLY, code)
+    }
+  }
+  const contacts = () =>
+    one<{ n: number }>(
+      dbs.swaps,
+      "SELECT COUNT(*) AS n FROM contact_log WHERE student_id = 'a'"
+    ).n
+
+  it("gives one student five in a day, then more the next", async () => {
+    addStudent(dbs.swaps, "a", { auto: true })
+    offer(8)
+    expect((await run()).matched).toBe(5)
+    expect(contacts()).toBe(5)
+    // Giving up on them all does not make room for new ones.
+    dbs.swaps.exec("UPDATE matches SET status = 'failed'")
+    expect((await run(ADD_DROP + MIN)).matched).toBe(0)
+    dbs.swaps.exec(`UPDATE students SET active_at = ${ADD_DROP + DAY_MS}`)
+    expect((await run(ADD_DROP + DAY_MS + MIN)).matched).toBe(3)
+  })
+
+  it("counts matches still waiting for an answer", async () => {
+    addStudent(dbs.swaps, "a")
+    offer(4, 1, false)
+    expect((await run()).matched).toBe(4)
+    offer(4, 5, false)
+    expect((await run(ADD_DROP + MIN)).matched).toBe(1)
+    expect(contacts()).toBe(0)
+  })
+
+  it("stops at fifteen a semester", async () => {
+    addStudent(dbs.swaps, "a", { auto: true })
+    for (let i = 0; i < 14; i++)
+      dbs.swaps.exec(
+        `INSERT INTO contact_log VALUES ('a', 'x${i}', 'm${i}', 'contact', ${ADD_DROP - 3 * DAY_MS})`
+      )
+    offer(3)
+    expect((await run()).matched).toBe(1)
+  })
+
+  it("leaves everyone else to match as usual", async () => {
+    addStudent(dbs.swaps, "a", { auto: true })
+    offer(6)
+    addStudent(dbs.swaps, "z")
+    // p6 is the one left over, and z wants the same swap.
+    addRequest(dbs.swaps, "z6", "z", "10001", ["10002"], ADD_DROP, "SC2006")
+    expect((await run()).matched).toBe(6)
+  })
+
+  it("never pairs two students again once one reported the other", async () => {
+    addPair(dbs.swaps, { aAuto: true, bAuto: true })
+    await run()
+    await act("a", "report", ADD_DROP, "abuse")
+    addRequest(dbs.swaps, "ra2", "a", "10001", ["10002"], EARLY, "SC2002")
+    addRequest(dbs.swaps, "rb2", "b", "10002", ["10001"], EARLY, "SC2002")
+    expect((await run(ADD_DROP + MIN)).matched).toBe(0)
+  })
+
+  it("outlasts a deleted account, with no address or name, for 30 days", async () => {
+    addPair(dbs.swaps, { aAuto: true, bAuto: true })
+    await run()
+    await act("a", "report", ADD_DROP, "abuse")
+    await deleteStudents(dbs.db, ["b"], ADD_DROP)
+    const rows = all(dbs.swaps, "SELECT * FROM contact_log")
+    expect(rows).toHaveLength(3)
+    expect(JSON.stringify(rows)).not.toMatch(/@|Name/)
+    await run(ADD_DROP + 31 * DAY_MS)
+    expect(count("contact_log")).toBe(0)
   })
 })
 

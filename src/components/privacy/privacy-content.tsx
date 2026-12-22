@@ -282,7 +282,11 @@ const PrivacyContent = () => {
           delete everything about your account at any time from the Index
           Marketplace page, which also withdraws your consent. If your account
           was blocked after reports, we keep only your email address and the
-          block until that 30-day date.
+          block until that 30-day date. To stop anyone collecting addresses, we
+          also log each time a student is given another&apos;s contact or is
+          reported. The log holds coded account ids, not addresses or names. It
+          stays after an account is deleted, or deleting would reset the limits,
+          and each entry is removed within 30 days.
         </p>
 
         <p>
@@ -489,7 +493,9 @@ const PrivacyContent = () => {
           <li>
             <strong>Index Marketplace accounts</strong>: deleted 30 days after
             add/drop ends, or as soon as you delete them. Sign-in codes are
-            removed within about a day. Anonymous counts per index stay.
+            removed within about a day. The log of contacts given and reports,
+            under coded ids, goes within 30 days. Anonymous counts per index
+            stay.
           </li>
           <li>
             <strong>Feedback submissions</strong>: retained until we have

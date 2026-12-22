@@ -1,4 +1,9 @@
-import { MAX_LIVE_REQUESTS, MAX_WANTS } from "@/lib/swap/config"
+import {
+  DAY_MS,
+  MAX_LIVE_REQUESTS,
+  MAX_WANTS,
+  SWAP_LIMITS
+} from "@/lib/swap/config"
 import type { IndexRef } from "@/lib/swap/types"
 
 import { SwapHttpError } from "./errors"
@@ -109,6 +114,17 @@ export async function postRequest(
     )
   await assertAnswered(db, studentId, now)
   await assertExist(data, sem, [have, ...wants])
+  const today = await db
+    .prepare(
+      "SELECT COUNT(*) AS n FROM requests WHERE student_id = ?1 AND created_at > ?2"
+    )
+    .bind(studentId, now - DAY_MS)
+    .first<{ n: number }>()
+  if ((today?.n ?? 0) >= SWAP_LIMITS.requestsPerDay)
+    throw new SwapHttpError(
+      429,
+      "You have posted too many requests today. Try again tomorrow."
+    )
 
   const counts = await readCounts(data, sem, have.code)
   const id = crypto.randomUUID()

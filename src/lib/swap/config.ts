@@ -19,6 +19,19 @@ export const MAX_WANTS = 5
 export const MAX_LIVE_REQUESTS = 8
 export const NAME_MAX = 40
 
+/**
+ * Stops one account from collecting addresses by swapping with everyone. Room
+ * for a full set of modules and a few that fall through, and no more.
+ */
+export const SWAP_LIMITS = {
+  /** Students whose contact one student can be given in 24 hours. */
+  contactsPerDay: 5,
+  /** And in 30 days, which is all of a semester's swaps. */
+  contactsPerSemester: 15,
+  /** New requests in 24 hours, replaced and cancelled ones included. */
+  requestsPerDay: 20
+}
+
 /** Singapore dates, each including the whole of that day. */
 export interface SwapDates {
   /** Requests open, and are matched from the start. */

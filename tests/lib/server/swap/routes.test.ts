@@ -190,6 +190,52 @@ describe("a blocked student", () => {
   })
 })
 
+describe("limits on one account", () => {
+  const contacts = (n: number, at: number) => {
+    const { id } = one<{ id: string }>(dbs.swaps, "SELECT id FROM students")
+    for (let i = 0; i < n; i++)
+      dbs.swaps.exec(
+        `INSERT INTO contact_log VALUES ('${id}', 'x${i}', 'm${i}-${at}', 'contact', ${at})`
+      )
+  }
+
+  it("still hold after deleting the account and signing up again", async () => {
+    const cookie = await signUp("abc")
+    contacts(5, EARLY)
+    await call(DELETE, undefined, { cookie, method: "DELETE" })
+    vi.setSystemTime(EARLY + 61_000)
+    const again = await signUp("abc")
+    const me = await call(GET, undefined, { cookie: again, method: "GET" })
+    expect(me.body.contactLimit).toEqual({ until: EARLY + DAY_MS })
+  })
+
+  it("say when there is room again, or that there is none", async () => {
+    const cookie = await signUp("abc")
+    const limit = async () =>
+      (await call(GET, undefined, { cookie, method: "GET" })).body.contactLimit
+    contacts(4, EARLY)
+    expect(await limit()).toBeNull()
+    contacts(5, EARLY - 2 * DAY_MS)
+    expect(await limit()).toBeNull()
+    contacts(6, EARLY - 3 * DAY_MS)
+    expect(await limit()).toEqual({ until: null })
+  })
+
+  it("stop endless posting and cancelling", async () => {
+    const cookie = await signUp("abc")
+    let last = 0
+    for (let i = 0; i <= 20; i++) {
+      const body = { have: ref("10001"), wants: [ref("10002")] }
+      last = (await call(post, body, { cookie })).status
+      dbs.swaps.exec("UPDATE requests SET status = 'cancelled'")
+    }
+    expect(last).toBe(429)
+    expect(one(dbs.swaps, "SELECT COUNT(*) AS n FROM requests")).toEqual({
+      n: 20
+    })
+  })
+})
+
 describe("route guards", () => {
   const body = { have: ref("10001"), wants: [ref("10002")] }
 

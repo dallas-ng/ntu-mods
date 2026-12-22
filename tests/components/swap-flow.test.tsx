@@ -22,6 +22,7 @@ const signedIn = (patch: object = {}): SwapMe => ({
   name: null,
   autoAccept: false,
   autoAcceptPaused: false,
+  contactLimit: null,
   expiresAt: Date.parse("2027-02-24T00:00:00+08:00"),
   requests: [],
   matches: [],

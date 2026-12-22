@@ -40,15 +40,16 @@ export function releasePartners(
 
 /**
  * Deletes everything about these students, live partners released first.
- * Anonymous counts (index_stats, taken_swaps) stay. `self` is a student
- * deleting their own account: if they are blocked, the address and the block
- * stay until the usual purge, or signing up again would lift it.
+ * Anonymous counts (index_stats, taken_swaps) stay, and contact_log for 30
+ * days. `self` is a student deleting their own account: if they are blocked,
+ * the address and the block stay until the usual purge, or signing up again
+ * would lift it.
  */
 export async function deleteStudents(
   db: D1Database,
   studentIds: string[],
   now: number,
-  self?: Pick<Student, "email" | "expires_at" | "blocked_at">
+  self?: Pick<Student, "id" | "email" | "expires_at" | "blocked_at">
 ) {
   const ids = JSON.stringify(studentIds)
   await db.batch([
@@ -68,13 +69,7 @@ export async function deleteStudents(
               `INSERT INTO students (id, email, created_at, expires_at, blocked_at)
                VALUES (?1, ?2, ?3, ?4, ?5)`
             )
-            .bind(
-              crypto.randomUUID(),
-              self.email,
-              now,
-              self.expires_at,
-              self.blocked_at
-            )
+            .bind(self.id, self.email, now, self.expires_at, self.blocked_at)
         ]
       : [])
   ])

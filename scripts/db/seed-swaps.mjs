@@ -23,6 +23,8 @@ const q = (value) => `'${String(value).replaceAll("'", "''")}'`
 const sql = [
   "DELETE FROM students WHERE id LIKE 'fake-%';",
   "DELETE FROM requests WHERE id LIKE 'demo-%';",
+  // So testing many swaps in a day does not run into the contact limits.
+  "DELETE FROM contact_log;",
   "DELETE FROM taken_swaps WHERE id >= 900000;"
 ]
 const lists = MODULES.filter(

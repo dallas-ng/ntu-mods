@@ -4,6 +4,7 @@ import {
   CONSENT_VERSION,
   DAY_MS,
   HOUR_MS,
+  SWAP_LIMITS,
   SWAP_TIMING
 } from "@/lib/swap/config"
 import { acceptBy, askAt, isSwapOpen, type SwapWindow } from "@/lib/swap/phase"
@@ -23,6 +24,7 @@ import { makeAnswerToken } from "./answer"
 import { swapSecret } from "./auth"
 import { renderDigest, type DigestItem } from "./email"
 import {
+  logContacts,
   MY_ACCEPT,
   queueMatch,
   touchStats,
@@ -247,16 +249,29 @@ export interface Candidate {
 export const pairKey = (a: string, b: string) =>
   a < b ? `${a}|${b}` : `${b}|${a}`
 
+/** A student with the index they hold, which outlives any one request. */
+const holding = ({ student, have }: Pick<Candidate, "student" | "have">) =>
+  `${student} ${have}`
+
+export interface MatchRules {
+  /** `pairKey`s of "<student> <index held>" that have been matched before. */
+  seen?: ReadonlySet<string>
+  /** `pairKey`s of students where one has reported the other. */
+  apart?: ReadonlySet<string>
+  /** New matches a student may still get. Not listed: no contacts yet. */
+  left?: ReadonlyMap<string, number>
+}
+
 /**
  * Greedy over every mutual pair, best first: lowest rank sum, then the older
- * request, then ids. Each request is used once and a pair in `seen` never
- * again. Walked from the requests rather than built as a list of pairs: two
- * popular indexes make a pair of every holder with every wanter, a million of
- * them for 2,000 requests.
+ * request, then ids. Each request is used once, and `rules` says who is never
+ * paired and who has had enough. Walked from the requests rather than built as
+ * a list of pairs: two popular indexes make a pair of every holder with every
+ * wanter, a million of them for 2,000 requests.
  */
 export function pickMatches(
   requests: Candidate[],
-  seen: ReadonlySet<string> = new Set()
+  { seen, apart, left }: MatchRules = {}
 ): [a: string, b: string][] {
   const order = [...requests].sort(
     (x, y) => x.createdAt - y.createdAt || (x.id < y.id ? -1 : 1)
@@ -275,6 +290,12 @@ export function pickMatches(
   }
 
   const used = new Set<string>()
+  const got = new Map<string, number>()
+  const hasRoom = ({ student }: Candidate) =>
+    (got.get(student) ?? 0) < (left?.get(student) ?? SWAP_LIMITS.contactsPerDay)
+  const allowed = (a: Candidate, b: Candidate) =>
+    !apart?.has(pairKey(a.student, b.student)) &&
+    !seen?.has(pairKey(holding(a), holding(b)))
   const picked: [string, string][] = []
   const partner = (key: string, mine: Candidate) => {
     const bucket = buckets.get(key)
@@ -287,7 +308,8 @@ export function pickMatches(
       if (
         !used.has(other.id) &&
         other.student !== mine.student &&
-        !seen.has(pairKey(mine.id, other.id))
+        hasRoom(other) &&
+        allowed(mine, other)
       )
         return other
     }
@@ -295,7 +317,7 @@ export function pickMatches(
   // Ranks are 0-based here; `sum` is the two sides' ranks added together.
   for (let sum = 0; sum <= 2 * (ranks - 1); sum++) {
     for (const mine of order) {
-      if (used.has(mine.id)) continue
+      if (used.has(mine.id) || !hasRoom(mine)) continue
       let best: Candidate | undefined
       for (let i = 0; i < mine.wants.length && i <= sum; i++) {
         const found = partner(`${mine.wants[i]}|${mine.have}|${sum - i}`, mine)
@@ -309,6 +331,8 @@ export function pickMatches(
       }
       if (!best) continue
       used.add(mine.id).add(best.id)
+      for (const { student } of [mine, best])
+        got.set(student, (got.get(student) ?? 0) + 1)
       picked.push(mine.id < best.id ? [mine.id, best.id] : [best.id, mine.id])
     }
   }
@@ -330,12 +354,28 @@ const CANDIDATES_SQL = `
         AND m.asked_at IS NOT NULL)
   ORDER BY r.id, w.rank`
 
-// Pairs already proposed whose requests are both open again.
+// Students already matched on the indexes they hold. By student, not request:
+// cancelling and posting again must not bring the same person back.
 const SEEN_SQL = `
-  SELECT m.a_request AS a, m.b_request AS b FROM matches m
-  JOIN requests x ON x.id = m.a_request AND x.status = 'open'
-  JOIN requests y ON y.id = m.b_request AND y.status = 'open'
+  SELECT DISTINCT x.student_id || ' ' || x.have_code || ' ' || x.have_index AS a,
+    y.student_id || ' ' || y.have_code || ' ' || y.have_index AS b
+  FROM matches m
+  JOIN requests x ON x.id = m.a_request
+  JOIN requests y ON y.id = m.b_request
   WHERE m.sem = ?1`
+
+// Contacts each student was given since ?1 and in all (the log keeps 30 days),
+// and their matches still waiting for an answer.
+const CONTACTS_SQL = `
+  SELECT student, SUM(day) AS day, SUM(semester) AS semester, SUM(waiting) AS waiting
+  FROM (
+    SELECT student_id AS student, at > ?1 AS day, 1 AS semester, 0 AS waiting
+    FROM contact_log WHERE kind = 'contact'
+    UNION ALL
+    SELECT r.student_id, 0, 0, 1 FROM matches m
+    JOIN requests r ON r.id IN (m.a_request, m.b_request)
+    WHERE m.status = 'proposed'
+  ) GROUP BY student`
 
 /**
  * Claims pairs `[matchId, a, b]`. The insert only takes a pair whose requests
@@ -402,6 +442,7 @@ export async function claimMatches(
       json
     ),
     touchStats(db, requestsOf(2), now, json),
+    logContacts(db, now, `m.id IN ${ids(2)}`, json),
     db
       .prepare(
         `SELECT COUNT(*) AS n FROM matches WHERE id IN ${ids(1)} AND status = 'accepted'`
@@ -410,7 +451,7 @@ export async function claimMatches(
   ])
   return {
     matched: results[0].meta?.changes ?? 0,
-    autoReleased: (results[5].results as { n: number }[])[0]?.n ?? 0
+    autoReleased: (results[6].results as { n: number }[])[0]?.n ?? 0
   }
 }
 
@@ -421,9 +462,13 @@ async function match(
   result: JobResult
 ) {
   if (!sem || !window) return
-  const [candidates, previous] = await db.batch([
+  const [candidates, previous, reported, contacts] = await db.batch([
     db.prepare(CANDIDATES_SQL).bind(sem, CONSENT_VERSION),
-    db.prepare(SEEN_SQL).bind(sem)
+    db.prepare(SEEN_SQL).bind(sem),
+    db.prepare(
+      "SELECT student_id AS a, other_id AS b FROM contact_log WHERE kind <> 'contact'"
+    ),
+    db.prepare(CONTACTS_SQL).bind(now - DAY_MS)
   ])
   const requests = new Map<string, Candidate>()
   for (const row of (candidates.results ?? []) as (Omit<Candidate, "wants"> & {
@@ -434,14 +479,32 @@ async function match(
     request.wants.push(want)
     requests.set(row.id, request)
   }
-  const seen = new Set(
-    ((previous.results ?? []) as { a: string; b: string }[]).map(({ a, b }) =>
-      pairKey(a, b)
+  const pairs = ({ results = [] }: { results?: unknown[] }) =>
+    new Set(
+      (results as { a: string; b: string }[]).map(({ a, b }) => pairKey(a, b))
     )
+  // A match still waiting for an answer may yet give a contact, so it counts.
+  const left = new Map(
+    (
+      (contacts.results ?? []) as {
+        student: string
+        day: number
+        semester: number
+        waiting: number
+      }[]
+    ).map(({ student, day, semester, waiting }) => [
+      student,
+      Math.min(
+        SWAP_LIMITS.contactsPerDay - day,
+        SWAP_LIMITS.contactsPerSemester - semester
+      ) - waiting
+    ])
   )
-  const claims = pickMatches([...requests.values()], seen).map(
-    ([a, b]): [string, string, string] => [crypto.randomUUID(), a, b]
-  )
+  const claims = pickMatches([...requests.values()], {
+    seen: pairs(previous),
+    apart: pairs(reported),
+    left
+  }).map(([a, b]): [string, string, string] => [crypto.randomUUID(), a, b])
   for (let i = 0; i < claims.length; i += CLAIM_CHUNK) {
     const chunk = claims.slice(i, i + CLAIM_CHUNK)
     const done = await claimMatches(db, sem, chunk, window, now)
@@ -829,6 +892,11 @@ async function purge(db: D1Database, now: number) {
 
   const old = now - 7 * DAY_MS
   await db.batch([
+    // Never later than the accounts themselves: these are all from add/drop or
+    // before, and those go this long after it.
+    db
+      .prepare("DELETE FROM contact_log WHERE at < ?1")
+      .bind(now - SWAP_TIMING.retentionDays * DAY_MS),
     db
       .prepare("DELETE FROM login_codes WHERE expires_at < ?1")
       .bind(now - 3_600_000),

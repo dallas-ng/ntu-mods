@@ -30,7 +30,7 @@ export const POST: APIRoute = ({ request }) =>
       )
         throw new SwapHttpError(400, "Enter the 6-digit code from the email.")
       const email = await redeemChallenge(db, secret, challengeId, code, now)
-      const token = await signIn(db, email, swap.window.purgeAt, now)
+      const token = await signIn(db, secret, email, swap.window.purgeAt, now)
       const cookie = sessionCookie(request, token)
       const student = await readSession(
         db,

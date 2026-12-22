@@ -4,7 +4,7 @@
 -- deleting the student deletes all of it.
 
 CREATE TABLE students (
-  id              TEXT PRIMARY KEY,
+  id              TEXT PRIMARY KEY,          -- keyed hash of the email, the same after a delete
   email           TEXT NOT NULL UNIQUE,      -- lowercase @e.ntu.edu.sg
   name            TEXT,                      -- optional, shown to a match
   auto_accept     INTEGER NOT NULL DEFAULT 0,
@@ -94,15 +94,17 @@ CREATE INDEX idx_matches_status ON matches(status, expires_at);
 CREATE UNIQUE INDEX idx_matches_live_a ON matches(a_request) WHERE status IN ('proposed','accepted');
 CREATE UNIQUE INDEX idx_matches_live_b ON matches(b_request) WHERE status IN ('proposed','accepted');
 
-CREATE TABLE reports (
-  match_id    TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
-  reporter_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
-  reported_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
-  reason      TEXT NOT NULL CHECK (reason IN ('not_holding','abuse')),
-  created_at  INTEGER NOT NULL,
-  PRIMARY KEY (match_id, reporter_id)
-);
-CREATE INDEX idx_reports_reported ON reports(reported_id);
+-- Who was given whose contact, and who reported whom. No foreign keys: it has
+-- to outlast the account, or deleting it would reset the limits and reports.
+-- Ids only (a keyed hash of the address), each row deleted after 30 days.
+CREATE TABLE contact_log (
+  student_id TEXT NOT NULL,                  -- who got the contact, or was reported
+  other_id   TEXT NOT NULL,                  -- whose it was, or who reported them
+  match_id   TEXT NOT NULL,
+  kind       TEXT NOT NULL CHECK (kind IN ('contact','not_holding','abuse')),
+  at         INTEGER NOT NULL,
+  PRIMARY KEY (student_id, kind, match_id, other_id)
+) WITHOUT ROWID;
 
 -- Email waiting to go. Everything due for one student goes out as one email.
 CREATE TABLE outbox (

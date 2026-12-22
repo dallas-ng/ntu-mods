@@ -107,6 +107,11 @@ export type SwapMe =
       autoAccept: boolean
       /** Auto accept is on but not counting until they do something. */
       autoAcceptPaused: boolean
+      /**
+       * They have had the most contacts allowed: no new matches until then, or
+       * at all this semester when `until` is null.
+       */
+      contactLimit: { until: number | null } | null
       /** When we delete this account. */
       expiresAt: number
       requests: MyRequest[]

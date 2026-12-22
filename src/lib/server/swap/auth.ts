@@ -130,6 +130,7 @@ export async function redeemChallenge(
 /** The student for a proven address, made if new, and a session token. */
 export async function signIn(
   db: D1Database,
+  secret: string,
   email: string,
   purgeAt: number,
   now: number
@@ -143,7 +144,8 @@ export async function signIn(
          active_at = excluded.active_at
        RETURNING id, blocked_at`
     )
-    .bind(crypto.randomUUID(), email, now, purgeAt)
+    // The same id if they delete the account and come back, so limits hold.
+    .bind(await hmac(secret, `student:${email}`), email, now, purgeAt)
     .first<{ id: string; blocked_at: number | null }>()
   if (!student) throw new Error("student upsert returned nothing")
   if (student.blocked_at !== null) throw new BlockedError()

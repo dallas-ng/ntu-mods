@@ -29,7 +29,7 @@ import MatchCard, { ClosedMatchRow } from "./match-card"
 import NextSwap from "./next-swap"
 import OutcomeQuestion from "./outcome-question"
 import { AutoAcceptField, NameField, SETTING_ROW } from "./onboarding"
-import { betterChoices, owesAnswer, sgtDay } from "./utils"
+import { betterChoices, owesAnswer, sgtDay, sgtDayTime } from "./utils"
 
 type SignedIn = Extract<SwapMe, { signedIn: true }>
 
@@ -485,8 +485,10 @@ const Dashboard = ({
                 ? `New requests are not open right now. ${closedNote}`
                 : !waiting.length
                   ? "You have no requests yet. Browse to find an index you want, or start a new swap request."
-                  : waiting.some(({ status }) => status === "open") &&
-                    "We are looking for a match. We email you when there is one, or when an index you want gets a vacancy."}
+                  : me.contactLimit
+                    ? `You have been matched with as many students as we allow${me.contactLimit.until === null ? " this semester, so we are not looking for more." : ` in a day. We look for more from ${sgtDayTime(me.contactLimit.until)}.`}`
+                    : waiting.some(({ status }) => status === "open") &&
+                      "We are looking for a match. We email you when there is one, or when an index you want gets a vacancy."}
             </p>
           </div>
           {waiting.length > 0 && (

@@ -151,7 +151,9 @@ const Onboarding = ({
           </li>
           <li>
             Everything is deleted {SWAP_TIMING.retentionDays} days after
-            add/drop, or whenever you delete it.
+            add/drop, or whenever you delete it. To stop misuse, a coded record
+            of who you matched with and any reports, without your email or name,
+            stays for up to 30 days.
           </li>
         </ul>
       </div>

@@ -1,4 +1,4 @@
-import { CONSENT_VERSION } from "@/lib/swap/config"
+import { CONSENT_VERSION, DAY_MS, SWAP_LIMITS } from "@/lib/swap/config"
 import { isSwapOpen } from "@/lib/swap/phase"
 import type {
   MatchStatus,
@@ -12,6 +12,8 @@ import type {
 import { swapSecret, type Student } from "./auth"
 import { canUndo } from "./matches"
 import { idleCutoff, type CurrentSwap } from "./semester"
+
+type ContactLimit = Extract<SwapMe, { signedIn: true }>["contactLimit"]
 
 /**
  * Whether a code can be sent and used. Once add/drop ends sign-in stays, so
@@ -29,6 +31,14 @@ export const signedOut = (env: WorkerEnv, swap: CurrentSwap): SwapMe => ({
   signInReady: signInReady(env, swap),
   turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null
 })
+
+/** Newest first. The matcher keeps to the same limits (job.ts). */
+function contactLimit(times: number[], now: number): ContactLimit {
+  const { contactsPerDay, contactsPerSemester } = SWAP_LIMITS
+  if (times.length >= contactsPerSemester) return { until: null }
+  const until = (times[contactsPerDay - 1] ?? 0) + DAY_MS
+  return until > now ? { until } : null
+}
 
 interface RequestRow {
   id: string
@@ -96,6 +106,11 @@ export async function readMe(
          JOIN students them ON them.id = theirs.student_id
          WHERE mine.student_id = ?1 ORDER BY m.created_at DESC, m.id`
       )
+      .bind(student.id),
+    db
+      .prepare(
+        "SELECT at FROM contact_log WHERE student_id = ?1 AND kind = 'contact' ORDER BY at DESC"
+      )
       .bind(student.id)
   ])
   const rows = <T>(i: number) => (results[i].results ?? []) as T[]
@@ -128,6 +143,10 @@ export async function readMe(
       !!window &&
       (!!student.auto_hold ||
         (student.active_at ?? 0) <= idleCutoff(window.addDropAt, now)),
+    contactLimit: contactLimit(
+      rows<{ at: number }>(3).map((row) => row.at),
+      now
+    ),
     expiresAt: student.expires_at,
     requests: rows<RequestRow>(0).map((r): MyRequest => ({
       id: r.id,

@@ -37,6 +37,19 @@ A student who was asked is not matched, and cannot post or reopen until they ans
 
 Matching takes the lowest sum of the two sides' ranks, then the oldest request. It pairs from the requests in memory, not from a SQL self-join: two popular indexes make millions of pairs.
 
+## Limits against collecting contacts
+
+An address is only ever shown to someone who proved an NTU inbox and was accepted. These stop one such account from swapping with everyone to collect them (`SWAP_LIMITS` in [config.ts](../src/lib/swap/config.ts)):
+
+- **5 students' contacts in 24 hours, 15 in 30 days.** The matcher enforces it (`pickMatches`, `left`): a student with no room is skipped, so nobody is matched with them for nothing. Matches still waiting for an answer count too, and giving up on a match makes no room. My swaps says when matching resumes (`contactLimit`).
+- **20 new requests in 24 hours**, cancelled and replaced ones included.
+- **The same two students are never matched twice on the same two indexes**, even with new requests, **and never again at all** once one has reported the other.
+- **Three different reporters block an account.**
+
+Contacts and reports are counted in `contact_log`, which has no foreign keys so that deleting an account does not reset them. A student's id is an HMAC of the address (`signIn`), so it is the same when they come back, and rotating `SWAP_SECRET` gives new accounts new ids. Rows go after 30 days.
+
+We cannot check that anyone holds the index they claim, and one person with several NTU inboxes gets the limits once for each.
+
 ## Email
 
 The job runs every minute. Each student gets at most one email per run, holding everything due.
@@ -64,7 +77,7 @@ curl "http://localhost:4321/cdn-cgi/handler/scheduled?cron=*+0,14-23+*+*+*&time=
 
 ## Data and retention
 
-Email, optional name, requests, matches, reports and when they were last active, deleted 30 days after add/drop ends, or at once when the student deletes the account (live partners are reopened). A blocked student who deletes keeps only the address and the block until the purge. Accounts that never opted in go after a day. Codes and session tokens are stored hashed. `index_stats` and `taken_swaps` are anonymous and kept. Nothing logs an address, code, name or token.
+Email, optional name, requests, matches, contacts given, reports and when they were last active, deleted 30 days after add/drop ends, or at once when the student deletes the account (live partners are reopened). A blocked student who deletes keeps only the address and the block until the purge. Accounts that never opted in go after a day. `contact_log` keeps coded ids for 30 days whatever happens to the account. Codes and session tokens are stored hashed. `index_stats` and `taken_swaps` are anonymous and kept. Nothing logs an address, code, name or token.
 
 ## Kill switch
 
@@ -86,12 +99,18 @@ Until then the deployed site has an empty board and sign-in "not ready".
 Run with `npx wrangler d1 execute SWAPS_DB --remote --command "..."`. Addresses are personal data: keep the output to yourself.
 
 ```sql
+-- Who has been given the most contacts, and how many reports they have.
+SELECT s.email, SUM(l.kind = 'contact') AS contacts, SUM(l.kind <> 'contact') AS reports
+FROM contact_log l LEFT JOIN students s ON s.id = l.student_id
+GROUP BY l.student_id ORDER BY contacts DESC LIMIT 20;
+
 -- Block, and cancel what is waiting (live matches then expire on their own).
 UPDATE students SET blocked_at = unixepoch() * 1000 WHERE email = 'x@e.ntu.edu.sg';
 UPDATE requests SET status = 'cancelled' WHERE status IN ('open', 'stale')
   AND student_id = (SELECT id FROM students WHERE email = 'x@e.ntu.edu.sg');
 
 -- Unblock. Their reports go too, or the next one blocks them again.
-DELETE FROM reports WHERE reported_id = (SELECT id FROM students WHERE email = 'x@e.ntu.edu.sg');
+DELETE FROM contact_log WHERE kind <> 'contact'
+  AND student_id = (SELECT id FROM students WHERE email = 'x@e.ntu.edu.sg');
 UPDATE students SET blocked_at = NULL WHERE email = 'x@e.ntu.edu.sg';
 ```

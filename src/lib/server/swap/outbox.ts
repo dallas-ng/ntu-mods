@@ -57,3 +57,22 @@ export const touchStats = (
          (SELECT sem, have_code, have_index FROM requests WHERE id IN (${requestIds}))`
     )
     .bind(now, ...params)
+
+/** Notes that each side of these accepted matches was given the other's contact. */
+export const logContacts = (
+  db: D1Database,
+  now: number,
+  where: string,
+  ...values: unknown[]
+) =>
+  db
+    .prepare(
+      `INSERT OR IGNORE INTO contact_log (student_id, other_id, match_id, kind, at)
+       SELECT mine.student_id, theirs.student_id, m.id, 'contact', ?1
+       FROM matches m
+       JOIN requests mine ON mine.id IN (m.a_request, m.b_request)
+       JOIN requests theirs ON theirs.id IN (m.a_request, m.b_request)
+         AND theirs.id <> mine.id
+       WHERE m.status = 'accepted' AND ${where}`
+    )
+    .bind(now, ...values)
