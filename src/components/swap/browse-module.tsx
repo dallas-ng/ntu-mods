@@ -10,18 +10,19 @@ import { controlOnCard } from "@/components/ui/card"
 import { TextLink, textLinkVariants } from "@/components/ui/text-link"
 import ShowMore from "@/components/mods/show-more"
 
-import { CARD_ROWS, IndexClasses } from "./index-row"
+import IndexPeek from "./index-peek"
+import { CARD_ROWS } from "./index-row"
 import { IndexVacancy } from "./index-vacancy"
 import type { Picked } from "./swap-dialog"
 import { agoLabel, students } from "./utils"
 
 const OFFERS_SHOWN = 5
 const OFFERS_MORE = 10
-const WANTS_SHOWN = 4
+const WANTS_SHOWN = 8
 
 /** Shared by the column headings and the rows, so they line up. */
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 px-5 md:grid-cols-[12rem_minmax(0,1fr)_minmax(0,14rem)_6rem]"
+  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 px-5 md:grid-cols-[14rem_minmax(0,1fr)_6rem]"
 
 export interface ModuleContext {
   semester: string
@@ -45,11 +46,11 @@ const PhoneLabel = ({ children }: { children: string }) => (
 
 const Wants = ({
   offer,
-  plan
+  plan,
+  semester
 }: {
   offer: BoardOffer
-  plan: Record<string, string>
-}) => {
+} & Pick<ModuleContext, "plan" | "semester">) => {
   const [all, setAll] = useState(false)
   // Held first, so the one that matters is never behind "more".
   const held = ([code, index]: BoardOffer["wants"][number]) =>
@@ -63,11 +64,15 @@ const Wants = ({
     <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-sm tabular-nums">
       <PhoneLabel>They want</PhoneLabel>
       {wants.slice(0, wants.length - hidden).map((want) => (
-        <span
+        <IndexPeek
           key={want[1]}
+          code={want[0]}
+          index={want[1]}
+          semester={semester}
+          mine={plan[offer.code]}
           className={held(want) ? "text-primary font-medium" : undefined}>
           {held(want) ? `Your ${want[1]}` : want[1]}
-        </span>
+        </IndexPeek>
       ))}
       {hidden > 0 && (
         <button
@@ -135,7 +140,7 @@ const OfferRow = ({
         <p className="flex flex-wrap items-baseline gap-x-2">
           <span className="font-semibold tabular-nums">
             <PhoneLabel>They have</PhoneLabel>
-            {offer.index}
+            <IndexPeek {...has} semester={semester} mine={plan[offer.code]} />
           </span>
           <IndexVacancy {...has} semester={semester} />
         </p>
@@ -145,10 +150,7 @@ const OfferRow = ({
         </p>
       </div>
       <div className="min-w-0 max-md:order-1 max-md:col-span-2">
-        <IndexClasses {...has} semester={semester} />
-      </div>
-      <div className="min-w-0 max-md:order-2 max-md:col-span-2">
-        <Wants offer={offer} plan={plan} />
+        <Wants offer={offer} plan={plan} semester={semester} />
       </div>
       <div className="flex justify-end">
         {onSwap && (
@@ -193,13 +195,14 @@ const BrowseModule = ({
     <div className={cn(CARD_ROWS, "border-background border-t-2")}>
       <div
         aria-hidden
-        className={cn(
-          COLUMNS,
-          "text-muted-foreground py-2 text-xs max-md:hidden"
-        )}>
-        <span>They have</span>
-        <span>Classes</span>
-        <span>They want</span>
+        className={cn(COLUMNS, "text-muted-foreground py-2 text-xs")}>
+        <span className="max-md:hidden">They have</span>
+        <span className="max-md:hidden">They want</span>
+        <span className="justify-self-end whitespace-nowrap max-md:col-span-2 max-md:justify-self-start">
+          <span className="pointer-coarse:hidden">Hover over</span>
+          <span className="pointer-fine:hidden">Tap</span> an index to see its
+          classes
+        </span>
       </div>
       <ul className={CARD_ROWS}>
         {offers.map((offer) => (

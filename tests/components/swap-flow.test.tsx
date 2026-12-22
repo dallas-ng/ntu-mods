@@ -676,7 +676,7 @@ describe("Browse", () => {
     index: "10234",
     count: 1,
     updatedAt: 0,
-    wants: ["10235", "11", "12", "13", "14", "19"].map(
+    wants: ["10235", "11", "12", "13", "14", "15", "16", "17", "18", "19"].map(
       (index): [string, string, number] => [code, index, 1]
     )
   })
@@ -710,9 +710,9 @@ describe("Browse", () => {
     expect(document.querySelector("li")).toBeNull()
 
     await click(rows()[0])
-    expect(text()).not.toContain("1419")
+    expect(text()).not.toContain("1819")
     await click("+2 more")
-    expect(text()).toContain("1419")
+    expect(text()).toContain("1819")
 
     await click("Swap")
     expect(text()).toContain("You give 10235")
@@ -721,6 +721,27 @@ describe("Browse", () => {
     expect(onForm).toHaveBeenCalledWith(
       { code: "SC2002", index: "10235" },
       { code: "SC2002", index: "10234" }
+    )
+  })
+
+  it("shows an index's classes beside mine", async () => {
+    const lab = { type: "LAB", time: "1030-1220" }
+    routes["GET /data/api/indexes/2026_2.json"] = () =>
+      reply({
+        SC2002: {
+          "10234": [{ ...lab, day: 2, group: "A1" }],
+          "10235": [{ ...lab, day: 3, group: "A2" }]
+        }
+      })
+    const { click } = await browse(many)
+    await click(rows()[0])
+    expect(text()).not.toContain("LAB")
+    await click(
+      document.querySelector('[aria-label="Classes of SC2002 10234"]')!
+    )
+    const card = document.querySelector("[data-slot=popover-content]")!
+    expect(card.textContent).toBe(
+      "10234LABTue1030-1220Yours, 10235LABWed1030-1220"
     )
   })
 
