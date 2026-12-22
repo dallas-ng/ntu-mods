@@ -8,7 +8,7 @@ import { HOUR_MS, SWAP_TIMING } from "@/lib/swap/config"
 import type { MyMatch, ReportReason } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { cardVariants } from "@/components/ui/card"
+import { cardVariants, chipBase } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
@@ -19,7 +19,7 @@ import { Deadline } from "./deadline"
 import { FieldError, useAction } from "./form-parts"
 import { CARD_ROWS, IndexRow, ModuleTitle, ON_CARD } from "./index-row"
 import { MatchContact } from "./match-contact"
-import { sgtDay, swapLabel } from "./utils"
+import { sgtDay, sgtDayTime, swapLabel } from "./utils"
 
 const REASONS: [ReportReason, string][] = [
   ["not_holding", "They do not hold that index"],
@@ -197,23 +197,30 @@ const MatchCard = ({
   const { give, get, contact } = match
   const accepted = match.status === "accepted"
   const starsOpensAt = useStarsOpensAt()
+  const tellUsBy = match.expiresAt + SWAP_TIMING.answerHours * HOUR_MS
 
   return (
     <li className={cn(cardVariants(), CARD_ROWS)}>
       <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <SectionHeading as="h3">
-            {accepted ? "Match accepted" : "You have a match"}
+            {accepted ? "You have both accepted" : "You have a match"}
           </SectionHeading>
           <p className="text-sm">
             {give.code} <ModuleTitle code={give.code} />
           </p>
         </div>
-        {accepted ? (
-          <Deadline
-            at={match.expiresAt + SWAP_TIMING.answerHours * HOUR_MS}
-            label="Tell us by"
-          />
+        {accepted && starsOpensAt !== null ? (
+          // No countdown yet: neither of them can do anything before then.
+          <span
+            className={cn(
+              chipBase,
+              "bg-primary-subtle text-primary shrink-0 self-start text-sm font-medium"
+            )}>
+            Swap from {sgtDay(starsOpensAt)}
+          </span>
+        ) : accepted ? (
+          <Deadline at={tellUsBy} label="Tell us by" />
         ) : (
           <Deadline
             at={match.expiresAt}
@@ -227,7 +234,7 @@ const MatchCard = ({
       <div className="space-y-3 py-4">
         <p className="text-muted-foreground text-sm">
           {accepted
-            ? `Email them and swap in STARS${starsOpensAt === null ? "" : ` from ${sgtDay(starsOpensAt)}`}. If neither of you tells us how it went, we assume you swapped and close both requests.`
+            ? `${starsOpensAt === null ? "Email them and swap in STARS, then press Swap done." : `Nothing more to do here until ${sgtDay(starsOpensAt)}, but email them now to plan it. Then swap in STARS and press Swap done by ${sgtDayTime(tellUsBy)}.`} If neither of you tells us how it went, we assume you swapped and close both requests.`
             : match.iAccepted
               ? "You accepted. If they do not in time, your request opens again."
               : `${match.theyAccepted ? "The other student has accepted. " : ""}If you do not answer in time, your request is paused.`}
@@ -253,11 +260,11 @@ const MatchCard = ({
                 onClick={() => setReporting(true)}>
                 Something went wrong
               </Button>
-              {starsOpensAt === null && (
-                <Button disabled={busy} onClick={() => setConfirm("completed")}>
-                  Swap done
-                </Button>
-              )}
+              <Button
+                disabled={busy || starsOpensAt !== null}
+                onClick={() => setConfirm("completed")}>
+                Swap done
+              </Button>
             </>
           ) : (
             <>

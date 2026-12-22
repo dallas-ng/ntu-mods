@@ -463,6 +463,24 @@ describe("Outcomes", () => {
   const contact = { email: "them@e.ntu.edu.sg", name: "Sam" }
   const asked = { ...match(contact), asking: true }
 
+  it("holds Swap done back until STARS opens, and says when", async () => {
+    routes["GET /api/swaps/me"] = () =>
+      reply(signedIn({ matches: [match(contact)] }))
+    routes["GET /api/swaps/board"] = () =>
+      reply({
+        ...BOARD,
+        phase: "early",
+        addDropAt: Date.parse("2027-01-11T00:00:00+08:00")
+      })
+    await mySwaps()
+    const done = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent === "Swap done"
+    )!
+    expect(done.disabled).toBe(true)
+    expect(text()).toContain("Swap from 11 Jan")
+    expect(text()).not.toContain("left")
+  })
+
   it("asks what went wrong, then confirms before closing the match", async () => {
     routes["GET /api/swaps/me"] = () =>
       reply(
