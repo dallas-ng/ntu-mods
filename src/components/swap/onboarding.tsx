@@ -1,9 +1,9 @@
 "use client"
 
-import { Fragment, useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 
 import { saveProfile, signOut } from "@/hooks/use-swap-me"
-import { NAME_MAX, parseName, SWAP_TIMING } from "@/lib/swap/config"
+import { NAME_MAX, SWAP_TIMING } from "@/lib/swap/config"
 import type { SignedIn } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -39,7 +39,7 @@ export const AutoAcceptField = ({
       // Only what the switch is set to now, so there is one thing to read.
       hint={
         checked
-          ? "You accept every match in advance, so you get each other's contact once they accept. Pauses if you do nothing here for a day or a match says you never replied."
+          ? "You accept every match in advance. Pauses if you do nothing here for a day or a match says you never replied."
           : "We email you each match. If you do not accept in time, your request is paused."
       }>
       <Switch
@@ -91,20 +91,18 @@ export const NameField = ({
 
 /** What ticking the box agrees to. */
 const DATA_USE = [
-  ["We store", "Your NTU email, name, Telegram username and requests."],
-  ["We email you", "About matches, vacancies and whether you swapped."],
-  [
-    "A match gets",
-    "Your name and Telegram username once you both accept, or your NTU email if you have not connected Telegram."
-  ],
-  [
-    "We delete",
-    `Your account ${SWAP_TIMING.retentionDays} days after add/drop, or when you choose.`
-  ],
-  [
-    "We keep",
-    "A permanent log of what you do here, to see how it is used. It has a coded id, not your email, name or Telegram username."
-  ]
+  {
+    title: "Who sees your contact",
+    text: "Only a student you match with, once you both accept. They get your Telegram username, or your NTU email without one."
+  },
+  {
+    title: "What we email you",
+    text: "Matches, vacancies in indexes you want, and whether you swapped."
+  },
+  {
+    title: "What we keep",
+    text: `We delete your account ${SWAP_TIMING.retentionDays} days after add/drop, and you can delete it sooner. We always keep a log of what you did here, without your email, name or Telegram username.`
+  }
 ]
 
 const Onboarding = ({
@@ -121,10 +119,8 @@ const Onboarding = ({
   bare?: boolean
 }) => {
   const uid = useId()
-  const [name, setName] = useState(me.name ?? "")
   const [autoAccept, setAutoAccept] = useState(me.autoAccept)
   const [consent, setConsent] = useState(false)
-  const [nameError, setNameError] = useState(false)
   const [consentError, setConsentError] = useState(false)
   const { busy, error, run } = useAction()
   const introRef = useRef<HTMLDivElement>(null)
@@ -139,11 +135,9 @@ const Onboarding = ({
       className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault()
-        const parsed = parseName(name)
-        setNameError(parsed === undefined)
         setConsentError(!consent)
-        if (parsed === undefined || !consent) return
-        void run(() => saveProfile({ name: parsed, autoAccept }, true))
+        if (consent)
+          void run(() => saveProfile({ name: me.name, autoAccept }, true))
       }}>
       <div ref={introRef} tabIndex={-1} className="space-y-1 outline-none">
         {!bare && <SectionHeading as="h3">{SET_UP_TITLE}</SectionHeading>}
@@ -161,73 +155,71 @@ const Onboarding = ({
       </div>
       <div
         className={cn(
-          "grid gap-5",
-          !bare && "lg:grid-cols-2 lg:gap-10 lg:border-t lg:pt-5"
+          "grid gap-5 border-y py-5",
+          !bare && "lg:grid-cols-2 lg:gap-10"
         )}>
-        <div
-          className={cn(
-            "divide-y self-start border-y *:py-4",
-            !bare && "lg:border-y-0 lg:*:first:pt-0"
-          )}>
+        {/* The hints are read here, not glanced at, so they match the text
+            beside them. */}
+        <div className="space-y-5 [&_p]:text-sm">
           <TelegramField onCard={!bare} />
           <AutoAcceptField checked={autoAccept} onChange={setAutoAccept} />
-          <NameField value={name} invalid={nameError} onChange={setName} />
         </div>
-        <div className="space-y-5">
-          <section className="space-y-3">
-            <SectionHeading as="h3" className="text-sm">
-              What happens to your data
-            </SectionHeading>
-            <dl
-              id={`${uid}-consent-list`}
-              className="grid gap-x-4 text-sm sm:grid-cols-[6rem_1fr] sm:gap-y-2">
-              {DATA_USE.map(([label, text]) => (
-                <Fragment key={label}>
-                  <dt className="font-medium">{label}</dt>
-                  <dd className="text-muted-foreground max-sm:mb-2">{text}</dd>
-                </Fragment>
-              ))}
-            </dl>
-          </section>
-          <div className="space-y-2">
-            <div className="flex items-start gap-3">
-              <Checkbox
-                id={`${uid}-consent`}
-                className="bg-background border-muted-foreground mt-0.5"
-                checked={consent}
-                aria-invalid={consentError}
-                aria-describedby={
-                  consentError
-                    ? `${uid}-consent-list ${uid}-consent-error`
-                    : `${uid}-consent-list`
-                }
-                onCheckedChange={(value) => {
-                  setConsent(value === true)
-                  setConsentError(false)
-                }}
-              />
-              <p className="text-muted-foreground text-sm">
-                <Label
-                  htmlFor={`${uid}-consent`}
-                  className="text-foreground inline leading-normal">
-                  I agree to this.
-                </Label>{" "}
-                Read the <TextLink href="/privacy">Privacy Policy</TextLink> and{" "}
-                <TextLink href="/terms">Terms of Use</TextLink>.
+        <dl id={`${uid}-consent-list`} className="space-y-5 text-sm">
+          {DATA_USE.map(({ title, text }) => (
+            <div key={title} className="space-y-0.5">
+              <dt className="font-medium">{title}</dt>
+              <dd className="text-muted-foreground">{text}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <div
+        className={cn(
+          "space-y-4",
+          !bare &&
+            "sm:flex sm:items-center sm:justify-between sm:gap-6 sm:space-y-0"
+        )}>
+        <div className="space-y-2">
+          <div className="flex items-start gap-3">
+            <Checkbox
+              id={`${uid}-consent`}
+              className="bg-background border-muted-foreground mt-0.5"
+              checked={consent}
+              aria-invalid={consentError}
+              aria-describedby={
+                consentError
+                  ? `${uid}-consent-list ${uid}-consent-error`
+                  : `${uid}-consent-list`
+              }
+              onCheckedChange={(value) => {
+                setConsent(value === true)
+                setConsentError(false)
+              }}
+            />
+            <div className="space-y-0.5 text-sm">
+              <Label
+                htmlFor={`${uid}-consent`}
+                className="block leading-normal">
+                I agree that NTUMods stores my details and gives my contact to
+                students I match with.
+              </Label>
+              <p className="text-muted-foreground">
+                More in the <TextLink href="/privacy">Privacy Policy</TextLink>{" "}
+                and <TextLink href="/terms">Terms of Use</TextLink>.
               </p>
             </div>
-            <FieldError
-              id={`${uid}-consent-error`}
-              error={consentError ? "Tick the box to continue." : null}
-            />
           </div>
+          <FieldError
+            id={`${uid}-consent-error`}
+            error={consentError ? "Tick the box to continue." : null}
+          />
           <FieldError error={error} />
-          <ModalFooter>
-            <Button type="submit" disabled={busy}>
-              Continue
-            </Button>
-          </ModalFooter>
         </div>
+        <ModalFooter>
+          <Button type="submit" disabled={busy}>
+            Continue
+          </Button>
+        </ModalFooter>
       </div>
     </form>
   )

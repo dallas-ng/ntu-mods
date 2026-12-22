@@ -31,7 +31,7 @@ const TelegramField = ({ onCard = false }: { onCard?: boolean }) => {
         hint={
           me.telegram
             ? `A match sees @${me.telegram} on Telegram, not your NTU email.`
-            : "With Telegram, a match sees your username, not your NTU email."
+            : "A match sees your Telegram username instead of your NTU email."
         }
         className={SETTING_ROW}>
         <Button
