@@ -16,8 +16,10 @@ export const prerender = true
   containerClassName="space-y-8">
   {
     /* Telegram returns here with a one-time code. As in answer.astro, it leaves
-      the address bar before analytics loads. */
+      the address bar before analytics loads, and is never sent on as the
+      referrer. */
   }
+  <meta slot="head" name="referrer" content="origin" />
   <script is:inline slot="head">
     ;(function () {
       if (!location.search) return
