@@ -68,7 +68,7 @@ export const ResponsiveModal = ({
       <Root open={open} onOpenChange={onOpenChange}>
         <DrawerContent
           onCloseAutoFocus={onCloseAutoFocus}
-          className="border-primary overflow-hidden p-2 !duration-150 focus:outline-none data-[vaul-drawer-direction=bottom]:mt-24 data-[vaul-drawer-direction=bottom]:max-h-[calc(100svh-6rem)] data-[vaul-drawer-direction=bottom]:rounded-t-3xl data-[vaul-drawer-direction=bottom]:border-4 data-[vaul-drawer-direction=bottom]:border-b-0">
+          className="border-primary overflow-clip p-2 !duration-150 focus:outline-none data-[vaul-drawer-direction=bottom]:mt-24 data-[vaul-drawer-direction=bottom]:max-h-[calc(100svh-6rem)] data-[vaul-drawer-direction=bottom]:rounded-t-3xl data-[vaul-drawer-direction=bottom]:border-4 data-[vaul-drawer-direction=bottom]:border-b-0">
           <DrawerTitle className="flex items-center px-3 text-left text-base font-semibold">
             {title}
           </DrawerTitle>
