@@ -91,6 +91,19 @@ export async function postRequest(
   await assertAnswered(db, studentId, now)
   await assertExist(data, sem, [have, ...wants])
 
+  // Stored now, so a change the job's cursor has already passed is not lost.
+  const latest = await data
+    .prepare("SELECT data FROM vacancy_latest WHERE sem = ?1 AND code = ?2")
+    .bind(sem, have.code)
+    .first<{ data: string }>()
+    .catch(() => null)
+  let counts: Record<string, [number, number]> = {}
+  try {
+    if (latest) counts = JSON.parse(latest.data)
+  } catch {
+    // An unreadable reading is the same as none.
+  }
+
   const id = crypto.randomUUID()
   const made = "EXISTS (SELECT 1 FROM requests WHERE id = ?1)"
   const stats = `ON CONFLICT (sem, code, index_key) DO UPDATE SET
@@ -110,11 +123,20 @@ export async function postRequest(
         .bind(id, studentId, sem, have.code, have.index, now),
       db
         .prepare(
-          `INSERT INTO request_wants (request_id, rank, code, index_key)
-           SELECT ?1, key + 1, json_extract(value, '$.code'), json_extract(value, '$.index')
+          `INSERT INTO request_wants (request_id, rank, code, index_key, last_vacancies)
+           SELECT ?1, key + 1, json_extract(value, '$.code'), json_extract(value, '$.index'),
+             json_extract(value, '$.vacancies')
            FROM json_each(?2) WHERE ${made}`
         )
-        .bind(id, JSON.stringify(wants)),
+        .bind(
+          id,
+          JSON.stringify(
+            wants.map((want) => ({
+              ...want,
+              vacancies: counts[want.index]?.[0] ?? null
+            }))
+          )
+        ),
       db
         .prepare(
           `INSERT INTO index_stats (sem, code, index_key, offered, wanted, updated_at)

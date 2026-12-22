@@ -59,7 +59,7 @@ const post = (code, index, wants, minutesAgo) => {
      VALUES (${q(id)}, ${q(id)}, ${q(sem)}, ${q(code)}, ${q(index)}, 'open', ${at}, ${at});`,
     ...wants.map(
       ([wantCode, want], i) =>
-        `INSERT INTO request_wants VALUES (${q(id)}, ${i + 1}, ${q(wantCode)}, ${q(want)});`
+        `INSERT INTO request_wants (request_id, rank, code, index_key) VALUES (${q(id)}, ${i + 1}, ${q(wantCode)}, ${q(want)});`
     )
   )
   stat(code, index, at)

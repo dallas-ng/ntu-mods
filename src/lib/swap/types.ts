@@ -51,11 +51,16 @@ export type RequestStatus = "open" | "matched" | "stale" | "done" | "cancelled"
 export type MatchStatus =
   "proposed" | "accepted" | "completed" | "declined" | "expired" | "failed"
 
+export interface MyWant extends IndexRef {
+  /** When we last emailed that it had a vacancy. */
+  vacancyEmailedAt: number | null
+}
+
 export interface MyRequest {
   id: string
   have: IndexRef
   /** Favourite first. */
-  wants: IndexRef[]
+  wants: MyWant[]
   status: RequestStatus
   createdAt: number
   updatedAt: number

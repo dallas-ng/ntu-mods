@@ -4,7 +4,10 @@
  * match ids, never an email address or a name: those are read when the email is
  * sent.
  */
-export type OutboxKind = "match_proposed" | "match_accepted"
+export type OutboxKind = "match_proposed" | "match_accepted" | "vacancy_open"
+
+/** Sent on the next run, and they take everything else pending with them. */
+export const URGENT_KINDS: OutboxKind[] = ["match_proposed", "match_accepted"]
 
 /** Which side of a match `mine` is, for use inside {@link queueMatch}. */
 export const MY_ACCEPT =

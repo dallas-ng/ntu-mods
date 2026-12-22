@@ -131,7 +131,8 @@ const Onboarding = ({
         <ul id="swap-consent-list" className="list-disc space-y-1 pl-5 text-sm">
           <li>
             NTUMods stores your NTU email and swap requests, and emails you
-            about matches and whether you swapped.
+            about matches, vacancies in indexes you want and whether you
+            swapped.
           </li>
           <li>
             Your email and name go to a student you match with once you both

@@ -21,6 +21,7 @@ export type DigestItem =
       /** Null when links cannot be signed: they then go to the page. */
       token: string | null
     }
+  | { kind: "vacancy_open"; code: string; index: string; vacancies: number }
 
 const PAGE_URL = `https://ntumods.com${SWAP_PATH}`
 const FOOTER = [
@@ -148,6 +149,28 @@ const TEMPLATES: Templates = {
       [
         "Until you answer, this request cannot be matched with anyone else and you cannot post a new one."
       ]
+    ]
+  },
+  vacancy_open: {
+    subject: "An index you want has a vacancy",
+    blocks: (item) => [
+      [
+        `${item.code} index ${item.index} has ${item.vacancies} ${item.vacancies === 1 ? "vacancy" : "vacancies"}. You can change to it in STARS now, without a swap. We do not hold it for you, and places go quickly.`
+      ],
+      [
+        {
+          label: "If you get it",
+          url: `${PAGE_URL}?tab=mine`,
+          result:
+            "cancel your swap request, so nobody is matched with an index you no longer have."
+        },
+        {
+          label: "If you do not",
+          result:
+            "you need do nothing. Your request stays open and we keep looking for a swap."
+        }
+      ],
+      ["We email you about the same index at most once a day."]
     ]
   }
 }

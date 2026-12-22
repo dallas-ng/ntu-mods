@@ -131,7 +131,9 @@ export function addRequest(
   ).run(id, student, SEM, have, createdAt, createdAt)
   wants.forEach((want, i) =>
     db
-      .prepare(`INSERT INTO request_wants VALUES (?, ?, 'SC2001', ?)`)
+      .prepare(
+        `INSERT INTO request_wants (request_id, rank, code, index_key) VALUES (?, ?, 'SC2001', ?)`
+      )
       .run(id, i + 1, want)
   )
 }

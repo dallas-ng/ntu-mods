@@ -1,6 +1,7 @@
 import type { AnalyticsEvent } from "@/lib/analytics-events"
 import { createPostHogClient } from "@/lib/posthog-server"
 import { CONSENT_VERSION, MATCH_TTL_MS } from "@/lib/swap/config"
+import { isSwapOpen } from "@/lib/swap/phase"
 import {
   emailErrorCode,
   getSender,
@@ -16,7 +17,13 @@ import {
 import { makeAnswerToken } from "./answer"
 import { swapSecret } from "./auth"
 import { renderDigest, type DigestItem } from "./email"
-import { MY_ACCEPT, queueMatch, touchStats, type OutboxKind } from "./outbox"
+import {
+  MY_ACCEPT,
+  queueMatch,
+  touchStats,
+  URGENT_KINDS,
+  type OutboxKind
+} from "./outbox"
 import { deleteStudents } from "./release"
 import {
   currentSwap,
@@ -27,23 +34,29 @@ import {
 
 /**
  * The index swap job, run once a minute by the cron trigger in src/worker.ts:
- * expire, match, send email, purge. docs/index-swap.md
+ * expire, match, vacancy alerts, send email, purge. docs/index-swap.md
  */
 
 const LEASE_MS = 120_000
 /** Pairs claimed per batch: one set of statements, whatever the size. */
 const CLAIM_CHUNK = 500
+const VACANCY_STALE_MS = 2 * 3_600_000
+const EMAIL_GAP_MS = 15 * 60_000
+/** One vacancy email per wanted index in this time, however often it reopens. */
+const VACANCY_REPEAT_MS = 24 * 3_600_000
 const RETRY_MS = 5 * 60_000
 const MAX_ATTEMPTS = 3
 const STUDENTS_PER_RUN = 200
 const SEND_CONCURRENCY = 5
+/** Share of the daily cap vacancy email may fill. */
+const VACANCY_SHARE = 0.6
 const PURGE_EVERY_MS = 3_600_000
 const DAY_MS = 86_400_000
 
 export interface JobDeps {
   /** SWAPS_DB. */
   db: D1Database
-  /** DB: course data. */
+  /** DB: course data and vacancy readings. */
   data: D1Database
   /** Null when email is not hooked up: items wait in the outbox. */
   send: SendEmail | null
@@ -61,6 +74,7 @@ export interface JobCounts {
   asked: number
   /** Closed as swapped because nobody answered. */
   assumed: number
+  vacancy_alerts: number
   emails_sent: number
   emails_failed: number
 }
@@ -83,6 +97,7 @@ export async function runSwapJob(
     expired: 0,
     asked: 0,
     assumed: 0,
+    vacancy_alerts: 0,
     emails_sent: 0,
     emails_failed: 0,
     errors: []
@@ -120,6 +135,10 @@ export async function runSwapJob(
     await step("expire", () => expire(db, now, result))
     await step("match", async () => {
       if (swap?.phase === "matching") await match(db, swap, now, result)
+    })
+    await step("vacancy", async () => {
+      if (swap?.sem && isSwapOpen(swap.phase))
+        await vacancyAlerts(deps, swap.sem, now, result)
     })
     await step("send", () => sendOutbox(deps, now, result))
     await step("purge", () => purge(db, now))
@@ -422,6 +441,126 @@ async function match(
   }
 }
 
+interface WantedIndex {
+  request_id: string
+  rank: number
+  student_id: string
+  status: string
+  code: string
+  index_key: string
+  last_vacancies: number | null
+  notified_at: number | null
+}
+
+/**
+ * Emails students looking for a swap when an index they want goes from full to
+ * having a vacancy: they can take it in STARS without anyone's help.
+ */
+async function vacancyAlerts(
+  { db, data }: JobDeps,
+  sem: string,
+  now: number,
+  result: JobResult
+) {
+  const { results: modules = [] } = await db
+    .prepare(
+      `SELECT DISTINCT have_code AS code FROM requests
+       WHERE sem = ?1 AND status IN ('open','matched','stale')`
+    )
+    .bind(sem)
+    .all<{ code: string }>()
+  if (!modules.length) return
+  const codes = JSON.stringify(modules.map((row) => row.code))
+  const cursor = await db
+    .prepare("SELECT value FROM swap_state WHERE key = 'vacancy_cursor'")
+    .first<{ value: string }>()
+  const { results: rows = [] } = await data
+    .prepare(
+      `SELECT code, at, data FROM vacancy_latest WHERE sem = ?1 AND at > ?2
+       AND code IN (SELECT value FROM json_each(?3))`
+    )
+    .bind(sem, Number(cursor?.value ?? 0), codes)
+    .all<{ code: string; at: number; data: string }>()
+  if (!rows.length) return
+
+  const readings = new Map<
+    string,
+    { at: number; indexes: Record<string, [number, number]> }
+  >()
+  for (const row of rows) {
+    try {
+      readings.set(row.code, { at: row.at, indexes: JSON.parse(row.data) })
+    } catch {
+      console.error(`[swaps] unreadable vacancy row for ${row.code}`)
+    }
+  }
+  const { results: wants = [] } = await db
+    .prepare(
+      `SELECT w.request_id, w.rank, r.student_id, r.status, w.code, w.index_key,
+         w.last_vacancies, w.notified_at
+       FROM requests r JOIN request_wants w ON w.request_id = r.id
+       WHERE r.sem = ?1 AND r.status IN ('open','matched','stale')
+         AND r.have_code IN (SELECT value FROM json_each(?2))`
+    )
+    .bind(sem, JSON.stringify([...readings.keys()]))
+    .all<WantedIndex>()
+
+  const seen: [string, number, number, number | null][] = []
+  const alerts: [string, string, string, number, number][] = []
+  for (const want of wants) {
+    const reading = readings.get(want.code)
+    const vacancies = reading?.indexes[want.index_key]?.[0]
+    if (!reading || vacancies === undefined) continue
+    const alert =
+      want.status === "open" &&
+      want.last_vacancies === 0 &&
+      vacancies > 0 &&
+      (want.notified_at ?? 0) <= now - VACANCY_REPEAT_MS
+    if (alert)
+      alerts.push([
+        want.student_id,
+        want.code,
+        want.index_key,
+        vacancies,
+        reading.at
+      ])
+    if (vacancies !== want.last_vacancies)
+      seen.push([want.request_id, want.rank, vacancies, alert ? now : null])
+  }
+
+  const field = (i: number) => `json_extract(j.value, '$[${i}]')`
+  const writes = [
+    db
+      .prepare(
+        `UPDATE request_wants SET last_vacancies = ${field(2)},
+           notified_at = coalesce(${field(3)}, notified_at)
+         FROM json_each(?1) AS j
+         WHERE request_wants.request_id = ${field(0)}
+           AND request_wants.rank = ${field(1)}`
+      )
+      .bind(JSON.stringify(seen)),
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO outbox (student_id, kind, dedupe_key, payload, send_after)
+         SELECT ${field(0)}, 'vacancy_open',
+           'vacancy:' || ${field(0)} || ':' || ${field(1)} || ':' || ${field(2)} || ':' || ${field(4)},
+           json_object('code', ${field(1)}, 'index', ${field(2)},
+             'vacancies', ${field(3)}, 'queuedAt', ?2), ?2
+         FROM json_each(?1) AS j
+         JOIN students s ON s.id = ${field(0)} AND s.blocked_at IS NULL`
+      )
+      .bind(JSON.stringify(alerts), now),
+    db
+      .prepare(
+        `INSERT INTO swap_state (key, value) VALUES ('vacancy_cursor', ?1)
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value`
+      )
+      .bind(String(Math.max(...rows.map((row) => row.at))))
+  ]
+  const results = await db.batch(writes)
+  result.vacancy_alerts = results[1].meta?.changes ?? 0
+}
+
 interface Pending {
   id: number
   student_id: string
@@ -432,11 +571,14 @@ interface Pending {
   my_accept: number | null
   contact_email: string | null
   contact_name: string | null
+  still_wanted: number
   match_id: string | null
   is_a: number
   their_accept: number | null
   match_expires_at: number | null
 }
+
+const URGENT = `(${URGENT_KINDS.map((kind) => `'${kind}'`).join(",")})`
 
 const PENDING_SQL = `
   SELECT o.id, o.student_id, o.kind, o.payload, s.email AS "to",
@@ -445,7 +587,11 @@ const PENDING_SQL = `
     them.email AS contact_email, them.name AS contact_name,
     m.id AS match_id, mine.id = m.a_request AS is_a,
     CASE WHEN mine.id = m.a_request THEN m.b_accept_at ELSE m.a_accept_at END AS their_accept,
-    m.expires_at AS match_expires_at
+    m.expires_at AS match_expires_at,
+    EXISTS (SELECT 1 FROM requests r JOIN request_wants w ON w.request_id = r.id
+      WHERE r.student_id = o.student_id AND r.status = 'open'
+      AND w.code = json_extract(o.payload, '$.code')
+      AND w.index_key = json_extract(o.payload, '$.index')) AS still_wanted
   FROM outbox o
   JOIN students s ON s.id = o.student_id
   LEFT JOIN matches m ON m.id = json_extract(o.payload, '$.matchId')
@@ -455,7 +601,10 @@ const PENDING_SQL = `
     CASE WHEN mine.id = m.a_request THEN m.b_request ELSE m.a_request END
   LEFT JOIN students them ON them.id = theirs.student_id
   WHERE o.sent_at IS NULL AND o.attempts < ${MAX_ATTEMPTS}
-    AND o.student_id IN (SELECT value FROM json_each(?1))
+    AND o.student_id IN (SELECT json_extract(value, '$[0]') FROM json_each(?1))
+    AND (o.send_after <= ?2 OR o.student_id IN
+      (SELECT json_extract(value, '$[0]') FROM json_each(?1)
+       WHERE json_extract(value, '$[1]')))
   ORDER BY o.id`
 
 /** The email item, or null when it is no longer true. */
@@ -465,6 +614,8 @@ async function digestItem(
 ): Promise<DigestItem | null> {
   const payload = JSON.parse(row.payload)
   switch (row.kind) {
+    case "vacancy_open":
+      return row.still_wanted ? { kind: row.kind, ...payload } : null
     case "match_proposed":
       return row.match_status === "proposed" && row.my_accept === null
         ? {
@@ -510,22 +661,40 @@ async function sendOutbox(
   now: number,
   result: JobResult
 ) {
+  // Never sent, so it does not use up the day's one email for that index.
+  const late = `sent_at IS NULL AND kind = 'vacancy_open'
+    AND json_extract(payload, '$.queuedAt') < ?1`
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE request_wants SET notified_at = NULL
+         FROM requests r, outbox o
+         WHERE r.id = request_wants.request_id AND r.student_id = o.student_id
+           AND request_wants.code = json_extract(o.payload, '$.code')
+           AND request_wants.index_key = json_extract(o.payload, '$.index')
+           AND ${late}`
+      )
+      .bind(now - VACANCY_STALE_MS),
+    db.prepare(`DELETE FROM outbox WHERE ${late}`).bind(now - VACANCY_STALE_MS)
+  ])
   if (!send) return
 
   const { results: students = [] } = await db
     .prepare(
-      `SELECT student_id AS id FROM outbox
-       WHERE sent_at IS NULL AND attempts < ${MAX_ATTEMPTS} AND send_after <= ?1
-       GROUP BY student_id ORDER BY min(send_after)
+      `SELECT o.student_id AS id, max(o.kind IN ${URGENT}) AS urgent
+       FROM outbox o JOIN students s ON s.id = o.student_id
+       WHERE o.sent_at IS NULL AND o.attempts < ${MAX_ATTEMPTS} AND o.send_after <= ?1
+         AND (o.kind IN ${URGENT} OR s.last_emailed_at IS NULL OR s.last_emailed_at <= ?2)
+       GROUP BY o.student_id ORDER BY urgent DESC, min(o.send_after)
        LIMIT ${STUDENTS_PER_RUN}`
     )
-    .bind(now)
-    .all<{ id: string }>()
+    .bind(now, now - EMAIL_GAP_MS)
+    .all<{ id: string; urgent: number }>()
   if (!students.length) return
 
   const { results: rows = [] } = await db
     .prepare(PENDING_SQL)
-    .bind(JSON.stringify(students.map((s) => s.id)))
+    .bind(JSON.stringify(students.map((s) => [s.id, s.urgent])), now)
     .all<Pending>()
 
   const stale: number[] = []
@@ -549,22 +718,23 @@ async function sendOutbox(
     emails.set(row.student_id, email)
   }
 
+  // Keep room in the day's cap for what matters most.
   let used = await emailsToday(db, now)
-  const due: { to: string; ids: number[]; items: DigestItem[] }[] = []
+  const due: [string, { to: string; ids: number[]; items: DigestItem[] }][] = []
   let capped = false
-  for (const { id } of students) {
+  for (const { id, urgent } of students) {
     const email = emails.get(id)
     if (!email) continue
-    if (used >= SWAP_EMAIL_DAILY_CAP) {
+    if (used >= SWAP_EMAIL_DAILY_CAP * (urgent ? 1 : VACANCY_SHARE)) {
       capped = true
       continue
     }
     used++
-    due.push(email)
+    due.push([id, email])
   }
   if (capped) await logCap(db, now)
 
-  const ids = due.flatMap((email) => email.ids)
+  const ids = due.flatMap(([, email]) => email.ids)
   if (stale.length)
     await db
       .prepare(
@@ -585,7 +755,8 @@ async function sendOutbox(
 
   const queue = [...due]
   const worker = async () => {
-    for (let email = queue.shift(); email; email = queue.shift()) {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const [studentId, email] = next
       try {
         await send({ to: email.to, ...renderDigest(email.items) })
       } catch (error) {
@@ -594,12 +765,16 @@ async function sendOutbox(
         continue
       }
       result.emails_sent++
-      await db
-        .prepare(
-          "UPDATE outbox SET sent_at = ?1 WHERE id IN (SELECT value FROM json_each(?2))"
-        )
-        .bind(now, JSON.stringify(email.ids))
-        .run()
+      await db.batch([
+        db
+          .prepare(
+            "UPDATE outbox SET sent_at = ?1 WHERE id IN (SELECT value FROM json_each(?2))"
+          )
+          .bind(now, JSON.stringify(email.ids)),
+        db
+          .prepare("UPDATE students SET last_emailed_at = ?1 WHERE id = ?2")
+          .bind(now, studentId)
+      ])
     }
   }
   await Promise.all(Array.from({ length: SEND_CONCURRENCY }, worker))

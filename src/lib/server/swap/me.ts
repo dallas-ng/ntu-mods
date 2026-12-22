@@ -1,10 +1,10 @@
 import { CONSENT_VERSION } from "@/lib/swap/config"
 import { isSwapOpen } from "@/lib/swap/phase"
 import type {
-  IndexRef,
   MatchStatus,
   MyMatch,
   MyRequest,
+  MyWant,
   RequestStatus,
   SwapMe
 } from "@/lib/swap/types"
@@ -74,7 +74,7 @@ export async function readMe(
       .bind(student.id),
     db
       .prepare(
-        `SELECT w.request_id, w.code, w.index_key FROM request_wants w
+        `SELECT w.request_id, w.code, w.index_key, w.notified_at FROM request_wants w
          JOIN requests r ON r.id = w.request_id
          WHERE r.student_id = ?1 ORDER BY w.request_id, w.rank`
       )
@@ -100,14 +100,19 @@ export async function readMe(
   ])
   const rows = <T>(i: number) => (results[i].results ?? []) as T[]
 
-  const wants = new Map<string, IndexRef[]>()
+  const wants = new Map<string, MyWant[]>()
   for (const want of rows<{
     request_id: string
     code: string
     index_key: string
+    notified_at: number | null
   }>(1)) {
     const list = wants.get(want.request_id) ?? []
-    list.push({ code: want.code, index: want.index_key })
+    list.push({
+      code: want.code,
+      index: want.index_key,
+      vacancyEmailedAt: want.notified_at
+    })
     wants.set(want.request_id, list)
   }
 

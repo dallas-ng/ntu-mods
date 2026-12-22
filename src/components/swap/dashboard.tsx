@@ -33,10 +33,10 @@ import { ORDINALS, sgtDay, type Prefill } from "./utils"
 type SignedIn = Extract<SwapMe, { signedIn: true }>
 
 const statusText = (status: MyRequest["status"], phase: SwapPhase | null) => {
-  if (status === "stale") return "Paused: you did not answer a match in time."
-  if (phase === "posting") return "Waiting for matching to start."
-  if (phase === "ended") return "Not matched."
-  return "Looking for a match. We email you when there is one."
+  if (phase === "ended") return "Not matched. Add/drop is over."
+  if (status === "stale")
+    return "Paused, as you did not answer a match in time. No matches or vacancy emails until you reopen it."
+  return `${phase === "posting" ? "Waiting for matching to start" : "Looking for a match"}. Vacancy emails are on: if an index you want opens up, we tell you.`
 }
 
 /** Has a card. A matched or finished one is told by its match. */
@@ -99,9 +99,20 @@ const RequestCard = ({
             as="li"
             key={want.index}
             label={wants.length > 1 ? `${ORDINALS[i]} choice` : "You want"}
-            {...want}
+            code={want.code}
+            index={want.index}
             semester={semester}
-            note={open && <FreeNow {...want} semester={semester} />}
+            note={
+              open &&
+              status === "open" && (
+                <FreeNow
+                  code={want.code}
+                  index={want.index}
+                  semester={semester}
+                  emailedAt={want.vacancyEmailedAt}
+                />
+              )
+            }
           />
         ))}
       </ol>
@@ -110,7 +121,7 @@ const RequestCard = ({
           open
           onOpenChange={setConfirming}
           title="Cancel this request?"
-          description="It comes off the board and is no longer matched."
+          description="It comes off the board. We stop looking for a match and stop emailing you about vacancies in the indexes it wants."
           confirmLabel="Cancel request"
           destructive
           onConfirm={() =>

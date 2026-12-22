@@ -12,6 +12,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { ClassSlots } from "@/components/mods/class-slots"
 
 import { IndexVacancy } from "./index-vacancy"
+import { sgtDayTime } from "./utils"
 
 /** Rows in a card, split as on the exam list. */
 export const CARD_ROWS = "divide-background divide-y-2"
@@ -58,18 +59,37 @@ export const IndexClasses = ({
   )
 }
 
-/** Says when a wanted index can be had in STARS without anyone's help. */
+/**
+ * Says when a wanted index can be had in STARS without anyone's help, and when
+ * we emailed about it, so someone coming back from that email finds it here.
+ */
 export const FreeNow = ({
   code,
   index,
-  semester
-}: IndexRef & { semester: string }) => {
+  semester,
+  emailedAt = null
+}: IndexRef & { semester: string; emailedAt?: number | null }) => {
   const counts = useCourseVacancies(code, semester)?.indexes[index]
-  if (!counts || counts[0] <= 0) return null
+  const free = !!counts && counts[0] > 0
+  if (!free && emailedAt === null) return null
   return (
-    <p className="text-success">
-      Has a vacancy: change to it in STARS now, no swap needed.
-    </p>
+    <>
+      {free && (
+        <p className="text-success">
+          Has a vacancy: change to it in STARS now, no swap needed.
+        </p>
+      )}
+      {emailedAt !== null && (
+        <p className="text-muted-foreground text-xs">
+          We emailed you about a vacancy on {sgtDayTime(emailedAt)}.{" "}
+          {free
+            ? "If you get it, cancel this request."
+            : counts
+              ? "It is full again, so we are still looking for a swap."
+              : "If you got it, cancel this request."}
+        </p>
+      )}
+    </>
   )
 }
 

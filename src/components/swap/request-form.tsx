@@ -316,6 +316,10 @@ const RequestForm = ({
             </div>
           </Field>
           <div className="space-y-3 px-5 py-4">
+            <p className="text-muted-foreground text-sm">
+              We email you when you have a match, or when an index you want gets
+              a vacancy and you can take it without a swap.
+            </p>
             <FieldError error={error} />
             <div className="flex flex-wrap items-center gap-2">
               <Button type="submit" disabled={busy}>

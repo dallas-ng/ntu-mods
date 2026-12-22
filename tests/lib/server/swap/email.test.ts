@@ -58,6 +58,15 @@ describe("swap emails", () => {
     )
   })
 
+  it("says a vacancy needs no swap and what to do next", () => {
+    const { text } = renderDigest([
+      { kind: "vacancy_open", ...get, vacancies: 1 }
+    ])
+    expect(text).toContain("has 1 vacancy. You can change to it in STARS now")
+    expect(text).toContain("cancel your swap request")
+    expect(text).toContain("at most once a day")
+  })
+
   it("escapes what goes into the html", () => {
     const { html } = renderDigest([
       {

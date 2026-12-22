@@ -287,6 +287,21 @@ describe("requests", () => {
       )
     ).toEqual({ offered: 1, wanted: 1 })
   })
+
+  it("stores the vacancies of wanted indexes, to notice when one opens", async () => {
+    dbs.course.exec(
+      `INSERT INTO vacancy_latest VALUES ('${SEM}', 'SC2001', 1, '{"10002":[0,3]}')`
+    )
+    const cookie = await signUp("abc")
+    await call(
+      post,
+      { have: ref("10001"), wants: [ref("10002"), ref("10003")] },
+      { cookie }
+    )
+    expect(
+      all(dbs.swaps, "SELECT last_vacancies FROM request_wants ORDER BY rank")
+    ).toEqual([{ last_vacancies: 0 }, { last_vacancies: null }])
+  })
 })
 
 describe("a swap from start to finish", () => {

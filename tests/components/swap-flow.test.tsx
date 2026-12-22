@@ -249,7 +249,7 @@ describe("My swaps", () => {
     id: "r1",
     status: "open",
     have: { code: "SC2002", index: "10234" },
-    wants: [{ code: "SC2002", index: "10235" }],
+    wants: [{ code: "SC2002", index: "10235", vacancyEmailedAt: null }],
     createdAt: 0
   }
 
@@ -278,6 +278,22 @@ describe("My swaps", () => {
 
     await click("New swap request")
     expect(text()).toContain("Post request")
+  })
+
+  it("shows someone back from a vacancy email what is going on", async () => {
+    const wants = [
+      {
+        ...request.wants[0],
+        vacancyEmailedAt: Date.parse("2027-01-12T15:10:00+08:00")
+      }
+    ]
+    routes["GET /api/swaps/me"] = () =>
+      reply(signedIn({ requests: [{ ...request, wants }] }))
+    const { click } = await mySwaps()
+    expect(text()).toContain("Vacancy emails are on")
+    expect(text()).toContain("We emailed you about a vacancy on 12 Jan")
+    await click('[aria-label="Cancel request"]')
+    expect(text()).toContain("stop emailing you about vacancies")
   })
 
   it("shows the form directly with no requests", async () => {
@@ -342,7 +358,7 @@ describe("Outcomes", () => {
     id: "r1",
     status: "matched",
     have: { code: "SC2002", index: "10234" },
-    wants: [{ code: "SC2002", index: "10235" }],
+    wants: [{ code: "SC2002", index: "10235", vacancyEmailedAt: null }],
     createdAt: 0
   }
   const contact = { email: "them@e.ntu.edu.sg", name: "Sam" }

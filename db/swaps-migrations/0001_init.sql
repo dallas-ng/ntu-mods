@@ -13,6 +13,7 @@ CREATE TABLE students (
   created_at      INTEGER NOT NULL,
   expires_at      INTEGER NOT NULL,          -- the purge deletes the row after this
   blocked_at      INTEGER,
+  last_emailed_at INTEGER,
   active_at       INTEGER,                   -- last change, sign-in or email answer
   -- A match said they never replied: auto accept waits until they do something.
   auto_hold       INTEGER NOT NULL DEFAULT 0
@@ -61,6 +62,8 @@ CREATE TABLE request_wants (
   rank       INTEGER NOT NULL,               -- 1 is the favourite
   code       TEXT NOT NULL,
   index_key  TEXT NOT NULL,
+  last_vacancies INTEGER,                    -- NULL until first read
+  notified_at    INTEGER,                    -- when its last vacancy email was queued
   PRIMARY KEY (request_id, rank),
   UNIQUE (request_id, code, index_key)
 ) WITHOUT ROWID;
@@ -141,7 +144,7 @@ CREATE TABLE taken_swaps (
 );
 CREATE INDEX idx_taken_sem ON taken_swaps(sem, at);
 
--- Small key/value state: the job lease, daily email counts.
+-- Small key/value state: the job lease, the vacancy cursor, daily email counts.
 CREATE TABLE swap_state (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL

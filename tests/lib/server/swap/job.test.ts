@@ -401,6 +401,75 @@ describe("auto accept when idle", () => {
   })
 })
 
+describe("vacancy emails", () => {
+  const HOUR = 60 * MIN
+  const read = async (vacancies: number, at: number, deps = {}) => {
+    dbs.course.exec(
+      `INSERT OR REPLACE INTO vacancy_latest VALUES ('${SEM}', 'SC2001', ${at}, '{"10002":[${vacancies},0]}')`
+    )
+    return run(at, deps)
+  }
+  beforeEach(() => {
+    addStudent(dbs.swaps, "a")
+    addRequest(dbs.swaps, "ra", "a", "10001", ["10002"])
+  })
+
+  it("goes out when a wanted index opens, at most once a day", async () => {
+    expect((await read(3, POSTING)).vacancy_alerts).toBe(0)
+    await read(0, POSTING + HOUR)
+    expect((await read(2, POSTING + 2 * HOUR)).emails_sent).toBe(1)
+    expect(sent[0].text).toContain("SC2001 index 10002 has 2 vacancies")
+    await read(0, POSTING + 3 * HOUR)
+    expect((await read(1, POSTING + 4 * HOUR)).vacancy_alerts).toBe(0)
+    await read(0, POSTING + 27 * HOUR)
+    expect((await read(1, POSTING + 28 * HOUR)).vacancy_alerts).toBe(1)
+  })
+
+  it("only covers an open request", async () => {
+    await read(0, POSTING)
+    dbs.swaps.exec("UPDATE requests SET status = 'cancelled'")
+    expect((await read(2, POSTING + HOUR)).vacancy_alerts).toBe(0)
+    dbs.swaps.exec("UPDATE requests SET status = 'stale'")
+    expect((await read(0, POSTING + 2 * HOUR)).vacancy_alerts).toBe(0)
+    expect((await read(2, POSTING + 3 * HOUR)).vacancy_alerts).toBe(0)
+  })
+
+  it("is dropped if the request is cancelled before it is sent", async () => {
+    await read(0, POSTING)
+    await read(2, POSTING + MIN, { send: null })
+    dbs.swaps.exec("UPDATE requests SET status = 'cancelled'")
+    expect((await run(POSTING + 2 * MIN)).emails_sent).toBe(0)
+    expect(count("outbox")).toBe(0)
+  })
+
+  it("goes stale unsent after two hours, without using up the day", async () => {
+    await read(0, POSTING)
+    await read(1, POSTING + MIN, { send: null })
+    expect(count("outbox")).toBe(1)
+    await run(POSTING + 3 * HOUR)
+    expect(count("outbox")).toBe(0)
+    expect(sent).toHaveLength(0)
+    expect(one(dbs.swaps, "SELECT notified_at FROM request_wants")).toEqual({
+      notified_at: null
+    })
+  })
+
+  it("waits 15 minutes after another email and stops at 60% of the cap", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    dbs.swaps.exec(`UPDATE students SET last_emailed_at = ${POSTING}`)
+    await read(0, POSTING)
+    expect((await read(1, POSTING + MIN)).emails_sent).toBe(0)
+    dbs.swaps.exec(
+      `INSERT INTO swap_state VALUES ('${emailCountKey(POSTING)}', '600')`
+    )
+    expect((await run(POSTING + 20 * MIN)).emails_sent).toBe(0)
+    dbs.swaps.exec(
+      `UPDATE swap_state SET value = '599' WHERE key = '${emailCountKey(POSTING)}'`
+    )
+    expect((await run(POSTING + 21 * MIN)).emails_sent).toBe(1)
+  })
+})
+
 describe("outbox", () => {
   beforeEach(() => {
     for (const id of ["a", "b"]) addStudent(dbs.swaps, id)
