@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { parseName, parseStudentEmail } from "@/lib/swap/config"
-import { swapPhase, swapWindow } from "@/lib/swap/phase"
+import { parseName, parseStudentEmail, SWAP_DATES } from "@/lib/swap/config"
+import { acceptBy, swapPhase, swapWindow } from "@/lib/swap/phase"
 
 const at = (date: string) => Date.parse(`${date}+08:00`)
 
@@ -10,10 +10,10 @@ describe("swap phases", () => {
 
   it.each([
     ["2027-01-03T23:59:59", "closed"],
-    ["2027-01-04T00:00:00", "posting"],
-    ["2027-01-10T23:59:59", "posting"],
-    ["2027-01-11T00:00:00", "matching"],
-    ["2027-01-24T23:59:59", "matching"],
+    ["2027-01-04T00:00:00", "early"],
+    ["2027-01-10T23:59:59", "early"],
+    ["2027-01-11T00:00:00", "add_drop"],
+    ["2027-01-24T23:59:59", "add_drop"],
     ["2027-01-25T00:00:00", "ended"]
   ])("is %s -> %s", (time, phase) => {
     expect(swapPhase(window, at(time))).toBe(phase)
@@ -21,6 +21,30 @@ describe("swap phases", () => {
 
   it("purges 30 days after add/drop", () => {
     expect(window.purgeAt).toBe(at("2027-02-24T00:00:00"))
+  })
+
+  it("takes a semester with no dates of its own from the calendar", () => {
+    const listed = SWAP_DATES["2026_2"]
+    delete SWAP_DATES["2026_2"]
+    try {
+      expect(swapWindow("2026_2")).toEqual(window)
+    } finally {
+      SWAP_DATES["2026_2"] = listed
+    }
+  })
+
+  it.each(Object.entries(SWAP_DATES))("has dates in order for %s", (sem) => {
+    const { opensAt, addDropAt, earlyUntil, closesAt } = swapWindow(sem)!
+    const order = [opensAt, addDropAt, earlyUntil, closesAt]
+    expect(order.every(Number.isFinite)).toBe(true)
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
+  })
+
+  it("gives a day to accept from add/drop on, never past its end", () => {
+    const start = at("2027-01-11T00:00:00")
+    expect(acceptBy(window, start - 1)).toBe(at("2027-01-13T23:59:00"))
+    expect(acceptBy(window, start)).toBe(at("2027-01-12T00:00:00"))
+    expect(acceptBy(window, at("2027-01-24T12:00:00"))).toBe(window.closesAt)
   })
 
   it("is closed with no calendar", () => {

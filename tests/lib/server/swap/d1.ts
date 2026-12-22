@@ -54,9 +54,9 @@ const migration = (file: string) =>
 
 export const SEM = "2026_2"
 /** Registration is open; nothing is matched yet. */
-export const POSTING = Date.parse("2027-01-05T10:00:00+08:00")
+export const EARLY = Date.parse("2027-01-05T10:00:00+08:00")
 /** Add/drop, week 1. */
-export const MATCHING = Date.parse("2027-01-11T10:00:00+08:00")
+export const ADD_DROP = Date.parse("2027-01-11T10:00:00+08:00")
 export const ENDED = Date.parse("2027-02-10T10:00:00+08:00")
 export const PURGE_AT = Date.parse("2027-02-24T00:00:00+08:00")
 
@@ -112,7 +112,7 @@ export function addStudent(
     `Name ${id}`,
     auto ? 1 : 0,
     consent,
-    POSTING,
+    EARLY,
     PURGE_AT
   )
 }
@@ -124,7 +124,7 @@ export function addRequest(
   student: string,
   have: string,
   wants: string[],
-  createdAt = POSTING,
+  createdAt = EARLY,
   code = "SC2001"
 ) {
   db.prepare(`INSERT INTO requests VALUES (?, ?, ?, ?, ?, 'open', ?, ?)`).run(

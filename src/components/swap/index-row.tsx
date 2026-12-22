@@ -4,6 +4,7 @@ import { useMemo } from "react"
 
 import { useAllModules } from "@/hooks/use-all-modules"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
+import { useStarsOpensAt } from "@/hooks/use-swap-board"
 import { useCourseVacancies } from "@/hooks/use-vacancies"
 import { ownSessions } from "@/lib/common-lecture"
 import type { IndexRef } from "@/lib/swap/types"
@@ -12,7 +13,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { ClassSlots } from "@/components/mods/class-slots"
 
 import { IndexVacancy } from "./index-vacancy"
-import { sgtDayTime } from "./utils"
+import { sgtDay, sgtDayTime } from "./utils"
 
 /** Rows in a card, split as on the exam list. */
 export const CARD_ROWS = "divide-background divide-y-2"
@@ -85,13 +86,16 @@ export const FreeNow = ({
   emailedAt = null
 }: IndexRef & { semester: string; emailedAt?: number | null }) => {
   const counts = useCourseVacancies(code, semester)?.indexes[index]
+  const starsOpensAt = useStarsOpensAt()
   const free = !!counts && counts[0] > 0
   if (!free && emailedAt === null) return null
   return (
     <>
       {free && (
         <p className="text-success">
-          {index} has a vacancy: change to it in STARS now, no swap needed.
+          {index} has a vacancy: change to it in STARS{" "}
+          {starsOpensAt === null ? "now" : `from ${sgtDay(starsOpensAt)}`}, no
+          swap needed.
         </p>
       )}
       {emailedAt !== null && (

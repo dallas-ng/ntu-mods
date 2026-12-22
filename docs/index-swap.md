@@ -6,14 +6,16 @@ The page is `/index-swap`, hidden until `INDEX_SWAP_LIVE` in [config.ts](../src/
 
 ## Phases
 
-From the newest semester's teaching week 1 ([phase.ts](../src/lib/swap/phase.ts)).
+Dates are per semester in `SWAP_DATES`, durations in `SWAP_TIMING` ([config.ts](../src/lib/swap/config.ts)). For a new semester, add its entry there: nothing else changes. One without an entry takes its dates from the academic calendar (`SWAP_DEFAULT_DAYS` around teaching week 1).
 
-| Phase      | When                           | What works                                        |
-| ---------- | ------------------------------ | ------------------------------------------------- |
-| `closed`   | more than a week before week 1 | browsing                                          |
-| `posting`  | the week before week 1         | sign-in, requests, vacancy emails                 |
-| `matching` | weeks 1 and 2 (add/drop)       | the same, plus matching                           |
-| `ended`    | after add/drop                 | sign-in, cancel, answer or report a match, delete |
+| Phase      | 2026_2       | What works                                                  |
+| ---------- | ------------ | ----------------------------------------------------------- |
+| `closed`   | before 4 Jan | browsing                                                    |
+| `early`    | 4 to 10 Jan  | sign-in, requests, matching, accepting, vacancy emails      |
+| `add_drop` | 11 to 24 Jan | the same, and swapping in STARS, so `completed` is accepted |
+| `ended`    | after 24 Jan | sign-in, cancel, answer or report a match, delete           |
+
+A match made in `early` can be accepted until the end of `earlyMatchesUntil` (13 Jan). Once both accept, we ask whether they swapped at the end of 12 Jan rather than a day later, since nobody can swap before add/drop. From the first day of add/drop the times below apply ([phase.ts](../src/lib/swap/phase.ts), `acceptBy` and `askAt`).
 
 ## Match lifecycle
 
@@ -26,12 +28,12 @@ Students tend to swap and not come back, so silence means "probably swapped". 24
 | Answer                          | From                                    | Result                                                                             |
 | ------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------- |
 | `completed` (yes, we swapped)   | accepted, or assumed                    | counted as taken once                                                              |
-| `waiting` (still arranging)     | accepted                                | another 48 hours                                                                   |
+| `waiting` (still arranging)     | accepted                                | at least 48 more hours                                                             |
 | `failed` (they did not swap)    | accepted                                | both requests reopen                                                               |
 | `no_reply` (they never replied) | accepted                                | the same, and their auto accept is held (`auto_hold`) until they next do something |
 | `undo` (it did not happen)      | completed or failed, 7 days, swaps open | only my request reopens; a confirmed swap is uncounted once, whoever says it first |
 
-A student who was asked is not matched, and cannot post or reopen until they answer; the page shows only the question. An unanswered proposed match also blocks posting and reopening. Auto accept counts only if the student did something (sign-in, a change, an email answer) in the last day, matching opening included. Opening the page is not enough.
+A student who was asked is not matched, and cannot post or reopen until they answer; the page shows only the question. An unanswered proposed match also blocks posting and reopening. Auto accept counts only if the student did something (sign-in, a change, an email answer) in the last day, the first day of add/drop included, so it never pauses before that. Opening the page is not enough.
 
 Matching takes the lowest sum of the two sides' ranks, then the oldest request. It pairs from the requests in memory, not from a SQL self-join: two popular indexes make millions of pairs.
 
@@ -54,7 +56,7 @@ A student is emailed only when they have to act, get their partner's contact or 
 - 1000 emails a Singapore day, sign-in codes included. Vacancy-only emails stop at 60%.
 - A failed send is retried after 5 minutes, 3 attempts in all.
 
-In dev, codes and emails are printed in the server log and no Turnstile is needed. Requests are open in dev before the real opening date. `pnpm db:seed-swaps` fills the local board with fake requests that accept any match. Sign in once, then add `--mine` to clear your own account and give it a match to answer, a request we emailed about and a past match; `--mine --all` adds an accepted match, a paused request and a declined match. To run the job at a chosen time (epoch milliseconds):
+In dev, codes and emails are printed in the server log and no Turnstile is needed. Requests and matching are open in dev before the real opening date. `pnpm db:seed-swaps` fills the local board with fake requests that accept any match. Sign in once, then add `--mine` to clear your own account and give it a match to answer, a request we emailed about and a past match; `--mine --all` adds an accepted match, a paused request and a declined match. To run the job at a chosen time (epoch milliseconds):
 
 ```bash
 curl "http://localhost:4321/cdn-cgi/handler/scheduled?cron=*+0,14-23+*+*+*&time=1799632800000"

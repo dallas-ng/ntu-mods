@@ -141,3 +141,9 @@ export function useSwapBoard(enabled = true) {
   )
   return { board: state.data, failed: state.failed, refresh: board.refresh }
 }
+
+/** When STARS starts swapping indexes, or null once it does. */
+export function useStarsOpensAt() {
+  const { board } = useSwapBoard()
+  return board?.phase === "early" ? board.addDropAt : null
+}

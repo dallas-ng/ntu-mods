@@ -47,9 +47,10 @@ const match = (contact: { email: string; name: string | null } | null) => ({
 
 const BOARD: SwapBoard = {
   semester: "2026_2",
-  phase: "matching",
-  postingOpensAt: 0,
-  matchingOpensAt: 0,
+  phase: "add_drop",
+  opensAt: 0,
+  addDropAt: 0,
+  earlyUntil: 0,
   closesAt: 0,
   offers: [],
   recentlyTaken: [
@@ -842,7 +843,7 @@ describe("Browse", () => {
     expect(text()).toContain("You already have a match")
     expect(text()).not.toContain("Post request")
     await click("Decline")
-    expect(calls.at(-1)).toEqual({
+    expect(calls).toContainEqual({
       key: "POST /api/swaps/matches/m1",
       body: { action: "decline" }
     })

@@ -27,7 +27,6 @@ const NextSwap = ({
   match,
   better,
   owed,
-  matchingOpen,
   semester
 }: {
   match: MyMatch
@@ -35,7 +34,6 @@ const NextSwap = ({
   better: string[]
   /** The match to answer before anything new can be posted. */
   owed: MyMatch | undefined
-  matchingOpen: boolean
   semester: string
 }) => {
   const { busy, error, run } = useAction()
@@ -49,8 +47,7 @@ const NextSwap = ({
       () =>
         postRequest(
           match.get,
-          better.map((want) => ({ code, index: want })),
-          matchingOpen
+          better.map((want) => ({ code, index: want }))
         ),
       "Request posted"
     )

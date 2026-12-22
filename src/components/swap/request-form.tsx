@@ -59,7 +59,6 @@ const RequestForm = ({
   semester,
   draft: { code, held, wants },
   onDraft,
-  matchingOpen,
   live,
   onPosted,
   onCancel
@@ -67,7 +66,6 @@ const RequestForm = ({
   semester: string
   draft: Draft
   onDraft: (change: (draft: Draft) => Draft) => void
-  matchingOpen: boolean
   /** Their requests that are not finished or cancelled. */
   live: MyRequest[]
   onPosted: (posted: Posted) => void
@@ -132,7 +130,6 @@ const RequestForm = ({
         : postRequest(
             { code, index: held },
             wants.map((index) => ({ code, index })),
-            matchingOpen,
             existing?.id
           )
     )

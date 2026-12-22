@@ -3,7 +3,8 @@
 import { useState } from "react"
 
 import { answerMatch, reportMatch } from "@/hooks/use-swap-me"
-import { MATCH_TTL_MS } from "@/lib/swap/config"
+import { useStarsOpensAt } from "@/hooks/use-swap-board"
+import { HOUR_MS, SWAP_TIMING } from "@/lib/swap/config"
 import type { MyMatch, ReportReason } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -18,7 +19,7 @@ import { Deadline } from "./deadline"
 import { FieldError, useAction } from "./form-parts"
 import { CARD_ROWS, IndexRow, ModuleTitle } from "./index-row"
 import { MatchContact } from "./match-contact"
-import { swapLabel } from "./utils"
+import { sgtDay, swapLabel } from "./utils"
 
 const REASONS: [ReportReason, string][] = [
   ["not_holding", "They do not hold that index"],
@@ -172,6 +173,7 @@ const MatchCard = ({
   const [reporting, setReporting] = useState(false)
   const { give, get, contact } = match
   const accepted = match.status === "accepted"
+  const starsOpensAt = useStarsOpensAt()
 
   return (
     <li className={cn(cardVariants(), CARD_ROWS)}>
@@ -185,7 +187,10 @@ const MatchCard = ({
           </p>
         </div>
         {accepted ? (
-          <Deadline at={match.expiresAt + MATCH_TTL_MS} label="Tell us by" />
+          <Deadline
+            at={match.expiresAt + SWAP_TIMING.answerHours * HOUR_MS}
+            label="Tell us by"
+          />
         ) : (
           <Deadline
             at={match.expiresAt}
@@ -199,9 +204,9 @@ const MatchCard = ({
       <div className="space-y-3 px-5 py-4">
         <p className="text-muted-foreground text-sm">
           {accepted
-            ? "Email them to arrange the swap, then tell us how it went. If neither of you does in time, we assume you swapped and close both requests."
+            ? `Email them to arrange the swap${starsOpensAt === null ? "" : ` in STARS from ${sgtDay(starsOpensAt)}`}, then tell us how it went. If neither of you does in time, we assume you swapped and close both requests.`
             : match.iAccepted
-              ? "You accepted. If the other student does not in time, your request opens again."
+              ? "You accepted. If the other student does not in time, your request opens again. Decline if you do not want to wait."
               : `${match.theyAccepted ? "The other student has accepted. " : ""}If you do not answer in time, it counts as not accepted and your request is paused.`}
         </p>
 
@@ -236,9 +241,11 @@ const MatchCard = ({
                 onClick={() => setConfirm("failed")}>
                 We did not swap
               </Button>
-              <Button disabled={busy} onClick={() => setConfirm("completed")}>
-                Swap done
-              </Button>
+              {starsOpensAt === null && (
+                <Button disabled={busy} onClick={() => setConfirm("completed")}>
+                  Swap done
+                </Button>
+              )}
             </>
           ) : (
             <>

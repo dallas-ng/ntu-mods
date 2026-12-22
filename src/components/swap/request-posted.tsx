@@ -1,5 +1,6 @@
 "use client"
 
+import { SWAP_TIMING } from "@/lib/swap/config"
 import type { SwapBoard, SwapMe } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
 import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
@@ -32,7 +33,7 @@ const RequestPosted = ({
   onMine?: () => void
   onClose: () => void
 }) => {
-  const opens = board?.phase === "posting" ? board.matchingOpensAt : null
+  const early = board?.phase === "early" ? board : null
   return (
     <ResponsiveModal
       open
@@ -48,16 +49,22 @@ const RequestPosted = ({
             <li>
               {matched
                 ? `Finish your current match first. If that swap does not happen, we look for ${orList(wants)} too.`
-                : opens
-                  ? `We start looking for your match on ${sgtDay(opens)}.`
-                  : "We are looking for your match now."}
+                : "We are looking for your match now."}
             </li>
             {!matched && (
               <li className="break-words">
                 We email {me?.email ?? "you"} when we find one.{" "}
                 {me?.autoAccept && !me.autoAcceptPaused
                   ? "It is accepted for you."
-                  : "You then have 24 hours to accept."}
+                  : early?.addDropAt && early.earlyUntil
+                    ? `You have until ${sgtDay(early.earlyUntil)} to accept, or ${SWAP_TIMING.acceptHours} hours if we find it from ${sgtDay(early.addDropAt)}.`
+                    : `You then have ${SWAP_TIMING.acceptHours} hours to accept.`}
+              </li>
+            )}
+            {early?.addDropAt && (
+              <li>
+                You can swap in STARS from {sgtDay(early.addDropAt)}, when
+                add/drop starts.
               </li>
             )}
             <li>You can follow or cancel it in My swaps.</li>

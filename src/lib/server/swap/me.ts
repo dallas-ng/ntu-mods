@@ -124,10 +124,10 @@ export async function readMe(
     autoAccept: !!student.auto_accept,
     autoAcceptPaused:
       !!student.auto_accept &&
-      phase === "matching" &&
+      isSwapOpen(phase) &&
       !!window &&
       (!!student.auto_hold ||
-        (student.active_at ?? 0) <= idleCutoff(window.matchingOpensAt, now)),
+        (student.active_at ?? 0) <= idleCutoff(window.addDropAt, now)),
     expiresAt: student.expires_at,
     requests: rows<RequestRow>(0).map((r): MyRequest => ({
       id: r.id,

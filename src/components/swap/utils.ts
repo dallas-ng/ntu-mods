@@ -118,28 +118,25 @@ export const students = (count: number) =>
 /** Where the semester is, and its dates. closesAt is an exclusive midnight. */
 export function phaseText({
   phase,
-  postingOpensAt,
-  matchingOpensAt,
+  opensAt,
+  addDropAt,
   closesAt
-}: Pick<
-  SwapBoard,
-  "phase" | "postingOpensAt" | "matchingOpensAt" | "closesAt"
->) {
-  if (postingOpensAt === null || matchingOpensAt === null || closesAt === null)
+}: Pick<SwapBoard, "phase" | "opensAt" | "addDropAt" | "closesAt">) {
+  if (opensAt === null || addDropAt === null || closesAt === null)
     return { title: "Not open yet", detail: "You can browse until then." }
-  const posting = sgtDay(postingOpensAt)
-  const matching = sgtDay(matchingOpensAt)
+  const opens = sgtDay(opensAt)
+  const addDrop = sgtDay(addDropAt)
   const closes = sgtDay(closesAt - 1)
   return {
     closed: {
-      title: `Opens ${posting}`,
-      detail: `Post requests from ${posting}. We match students from ${matching} to ${closes}.`
+      title: `Opens ${opens}`,
+      detail: `Get matched from ${opens}, then swap in STARS from ${addDrop} to ${closes}.`
     },
-    posting: {
-      title: `Open from ${posting} to ${closes}`,
-      detail: `Post your request now. We start matching students on ${matching}.`
+    early: {
+      title: `Open from ${opens} to ${closes}`,
+      detail: `We are matching students now. You can swap in STARS from ${addDrop}.`
     },
-    matching: {
+    add_drop: {
       title: `Open until ${closes}`,
       detail: "We are matching students now."
     },

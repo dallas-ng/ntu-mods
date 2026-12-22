@@ -38,8 +38,10 @@ export interface SwapBoard {
   /** "2026_2", or null when there is no swap database yet. */
   semester: string | null
   phase: SwapPhase
-  postingOpensAt: number | null
-  matchingOpensAt: number | null
+  opensAt: number | null
+  addDropAt: number | null
+  /** The last minute for matches made before add/drop. */
+  earlyUntil: number | null
   closesAt: number | null
   offers: BoardOffer[]
   /** Newest first, last 7 days, at most 50. */

@@ -132,7 +132,6 @@ const RequestDialog = ({
         semester={semester}
         draft={draft}
         onDraft={setDraft}
-        matchingOpen={board?.phase === "matching"}
         live={me.requests.filter(isLive)}
         onPosted={setPosted}
         onCancel={close}

@@ -140,15 +140,13 @@ export const deleteAccount = () =>
 export function postRequest(
   have: IndexRef,
   wants: IndexRef[],
-  matchingOpen: boolean,
   /** The waiting request for the module that this one takes the place of. */
   replace?: string
 ) {
   return change("requests", "POST", { have, wants, replace }, () =>
     track("index_swap_request_posted", {
       have_code: have.code,
-      want_count: wants.length,
-      matching_open: matchingOpen
+      want_count: wants.length
     })
   )
 }

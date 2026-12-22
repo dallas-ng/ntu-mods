@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 
 import { answerByLink } from "@/hooks/use-swap-me"
-import { SWAP_PATH } from "@/lib/swap/config"
+import { SWAP_PATH, SWAP_TIMING } from "@/lib/swap/config"
 import type { OutcomeAction, SwapAnswer } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -28,7 +28,7 @@ const LINKS: Record<string, OutcomeAction> = {
 
 const RESULTS: Record<OutcomeAction, string> = {
   completed: "Thanks. We closed both requests.",
-  waiting: "OK. You both have another 48 hours.",
+  waiting: `OK. You both have at least ${SWAP_TIMING.askAfterHours + SWAP_TIMING.answerHours} more hours.`,
   failed: "Both requests are open again. We will look for someone else.",
   no_reply:
     "Your request is open again. We will look for someone else, and they have to accept their next match themselves.",

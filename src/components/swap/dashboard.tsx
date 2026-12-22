@@ -36,9 +36,7 @@ const statusText = (status: MyRequest["status"], phase: SwapPhase | null) => {
   if (phase === "ended") return "Not matched. Add/drop is over."
   if (status === "stale")
     return "Paused, as you did not answer a match in time."
-  return phase === "posting"
-    ? "Waiting for matching to start."
-    : "Looking for a match."
+  return "Looking for a match."
 }
 
 const IndexLine = ({
@@ -436,7 +434,6 @@ const Dashboard = ({
           match={match}
           better={better}
           owed={owed}
-          matchingOpen={phase === "matching"}
           semester={semester}
         />
       ))}

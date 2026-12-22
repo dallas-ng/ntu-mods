@@ -1,5 +1,8 @@
-import { MATCH_TTL_MS } from "@/lib/swap/config"
+import { DAY_MS, SWAP_TIMING } from "@/lib/swap/config"
+import { askAt, type SwapWindow } from "@/lib/swap/phase"
 import type { MatchStatus, RequestStatus } from "@/lib/swap/types"
+
+import { sgtDay } from "@/components/swap/utils"
 
 import { SwapHttpError } from "./errors"
 import { queueMatch, touchStats } from "./outbox"
@@ -11,8 +14,8 @@ import { releasePartners } from "./release"
  * before the status change, each conditioned on the status it changes from.
  */
 
-const REPORT_WINDOW_MS = 7 * 86_400_000
-const UNDO_WINDOW_MS = 7 * 86_400_000
+const REPORT_WINDOW_MS = SWAP_TIMING.reportDays * DAY_MS
+const UNDO_WINDOW_MS = SWAP_TIMING.undoDays * DAY_MS
 /** Distinct reporters that block an account. */
 const REPORTS_TO_BLOCK = 3
 const REASONS = ["not_holding", "abuse"]
@@ -186,6 +189,7 @@ function accept(
   matchId: string,
   isA: boolean,
   myRequest: string,
+  window: SwapWindow | null,
   now: number
 ): D1PreparedStatement[] {
   const column = isA ? "a_accept_at" : "b_accept_at"
@@ -202,7 +206,7 @@ function accept(
          WHERE id = ?2 AND status = 'proposed' AND expires_at > ?3
            AND a_accept_at IS NOT NULL AND b_accept_at IS NOT NULL`
       )
-      .bind(now + MATCH_TTL_MS, matchId, now),
+      .bind(askAt(window, now), matchId, now),
     queueMatch(
       db,
       "match_accepted",
@@ -240,6 +244,7 @@ export async function actOnMatch(
   studentId: string,
   matchId: string,
   body: { action?: unknown; reason?: unknown },
+  window: SwapWindow | null,
   now: number
 ) {
   const { action, reason } = body
@@ -250,7 +255,9 @@ export async function actOnMatch(
     // Accepting twice is not an error.
     if (mine.my_accept !== null && mine.status === "accepted") return
     if (mine.status !== "proposed" || mine.expires_at <= now) throw wrong
-    await db.batch(accept(db, matchId, !!mine.is_a, mine.request_id, now))
+    await db.batch(
+      accept(db, matchId, !!mine.is_a, mine.request_id, window, now)
+    )
     const after = await readMine(db, studentId, matchId)
     if (after.status !== "proposed" && after.status !== "accepted") throw wrong
     return
@@ -298,7 +305,7 @@ export async function actOnMatch(
         `UPDATE matches SET asked_at = NULL, expires_at = ?1
          WHERE id = ?2 AND status = 'accepted'`
       )
-      .bind(now + MATCH_TTL_MS, matchId)
+      .bind(askAt(window, now), matchId)
       .run()
     if (!meta.changes) throw wrong
     return
@@ -307,6 +314,11 @@ export async function actOnMatch(
   if (action === "completed") {
     if (mine.status === "completed" && !mine.assumed) return
     if (mine.status !== "accepted" && mine.status !== "completed") throw wrong
+    if (window && now < window.addDropAt)
+      throw new SwapHttpError(
+        409,
+        `You can swap in STARS from ${sgtDay(window.addDropAt)}. Tell us after you have.`
+      )
     const results = await db.batch(complete(db, matchId, now))
     if (results.at(-1)?.meta?.changes) return
     // Both marking it done at once is fine.

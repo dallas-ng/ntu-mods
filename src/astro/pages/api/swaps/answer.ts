@@ -38,7 +38,14 @@ export const POST: APIRoute = ({ request }) =>
       throw new SwapHttpError(400, "Unknown action.")
     if (action === "undo" && !open)
       throw new SwapHttpError(409, "Index Marketplace is closed right now.")
-    await actOnMatch(db, found.studentId, token.matchId, { action }, now)
+    await actOnMatch(
+      db,
+      found.studentId,
+      token.matchId,
+      { action },
+      swap.window,
+      now
+    )
     await markActive(db, found.studentId, now)
     const after = await readAnswer(db, token, open, now)
     if (!after) throw invalid

@@ -17,7 +17,7 @@ export const POST: APIRoute = ({ request, params }) =>
         body.action === "undo"
     },
     async ({ db, body, student, now, swap }) => {
-      await actOnMatch(db, student.id, params.id!, body, now)
+      await actOnMatch(db, student.id, params.id!, body, swap.window, now)
       return reply(await readMe(db, student, swap, now))
     }
   )

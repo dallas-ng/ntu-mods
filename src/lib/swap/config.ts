@@ -19,12 +19,58 @@ export const MAX_WANTS = 5
 export const MAX_LIVE_REQUESTS = 8
 export const NAME_MAX = 40
 
-/** How long to accept a match, until we ask how it went, and then to answer. */
-export const MATCH_TTL_MS = 24 * 60 * 60_000
-/** Auto accept pauses for a student who has done nothing for this long. */
-export const AUTO_ACCEPT_IDLE_MS = 24 * 60 * 60_000
-/** Accounts and requests are deleted this long after add/drop ends. */
-export const RETENTION_DAYS = 30
+/** Singapore dates, each including the whole of that day. */
+export interface SwapDates {
+  /** Requests open, and are matched from the start. */
+  opens: string
+  /** Students can swap in STARS from here. */
+  addDropStarts: string
+  /** Matches made before add/drop can be accepted, then carried out, until. */
+  earlyMatchesUntil: string
+  /** Last day of add/drop. */
+  closes: string
+}
+
+/**
+ * Add the next semester here once its add/drop dates are out. One that is not
+ * listed takes its dates from the academic calendar and `SWAP_DEFAULT_DAYS`.
+ */
+export const SWAP_DATES: Record<string, SwapDates> = {
+  "2026_2": {
+    opens: "2027-01-04",
+    addDropStarts: "2027-01-11",
+    earlyMatchesUntil: "2027-01-13",
+    closes: "2027-01-24"
+  }
+}
+
+/** Counted from the Monday of teaching week 1, when add/drop starts. */
+export const SWAP_DEFAULT_DAYS = {
+  opensBefore: 7,
+  /** Days of add/drop that early matches get. */
+  earlyMatches: 3,
+  addDrop: 14
+}
+
+/** During add/drop. Early matches wait for `earlyMatchesUntil` if later. */
+export const SWAP_TIMING = {
+  /** To accept a match. */
+  acceptHours: 24,
+  /** From both accepting until we ask whether they swapped. */
+  askAfterHours: 24,
+  /** To answer that, before we assume they did. */
+  answerHours: 24,
+  /** Auto accept pauses for a student who has done nothing for this long. */
+  autoAcceptIdleHours: 24,
+  /** To say a swap did not happen after all, and to report a closed match. */
+  undoDays: 7,
+  reportDays: 7,
+  /** Accounts and requests are deleted this long after add/drop ends. */
+  retentionDays: 30
+}
+
+export const HOUR_MS = 3_600_000
+export const DAY_MS = 24 * HOUR_MS
 
 /** Student addresses only. No "+", so one inbox is one account. */
 const EMAIL = /^[a-z0-9][a-z0-9._-]{0,63}@e\.ntu\.edu\.sg$/

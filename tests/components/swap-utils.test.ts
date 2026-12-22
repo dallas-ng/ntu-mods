@@ -84,18 +84,18 @@ describe("betterChoices", () => {
 })
 
 describe("labels", () => {
-  it("states the matching period in Singapore time", () => {
+  it("states the dates in Singapore time", () => {
     // AY2026 S2 teaching week 1 starts on 11 Jan 2027, and closesAt is
     // midnight after the last day.
-    expect(phaseText({ phase: "posting", ...swapWindow("2026_2")! })).toEqual({
+    expect(phaseText({ phase: "early", ...swapWindow("2026_2")! })).toEqual({
       title: "Open from 4 Jan to 24 Jan",
-      detail: "Post your request now. We start matching students on 11 Jan."
+      detail: "We are matching students now. You can swap in STARS from 11 Jan."
     })
     expect(
       phaseText({
         phase: "closed",
-        postingOpensAt: null,
-        matchingOpensAt: null,
+        opensAt: null,
+        addDropAt: null,
         closesAt: null
       }).title
     ).toBe("Not open yet")

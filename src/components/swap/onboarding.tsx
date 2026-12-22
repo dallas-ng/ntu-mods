@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 
 import { saveProfile, signOut } from "@/hooks/use-swap-me"
-import { NAME_MAX, parseName, RETENTION_DAYS } from "@/lib/swap/config"
+import { NAME_MAX, parseName, SWAP_TIMING } from "@/lib/swap/config"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { cardVariants } from "@/components/ui/card"
@@ -46,7 +46,7 @@ export const ProfileFields = ({
       hint={
         autoAccept
           ? "Your side is accepted straight away. Once the other student accepts, you get each other's email. Pauses if you do nothing here for a day or a match says you never replied."
-          : "We email you each match. If you do not accept within 24 hours, your request is paused."
+          : "We email you each match. If you do not accept in time, your request is paused."
       }>
       <Switch
         id="swap-auto"
@@ -150,8 +150,8 @@ const Onboarding = ({
             match in advance.
           </li>
           <li>
-            Everything is deleted {RETENTION_DAYS} days after add/drop, or
-            whenever you delete it.
+            Everything is deleted {SWAP_TIMING.retentionDays} days after
+            add/drop, or whenever you delete it.
           </li>
         </ul>
       </div>

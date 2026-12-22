@@ -39,19 +39,16 @@ describe("swap changes", () => {
   it("track once, after the server says ok", async () => {
     const swap = await load()
     response = () => new Response(JSON.stringify(ME))
-    const error = await swap.postRequest(
-      { code: "SC2002", index: "10234" },
-      [{ code: "SC2002", index: "10301" }],
-      false
-    )
+    const error = await swap.postRequest({ code: "SC2002", index: "10234" }, [
+      { code: "SC2002", index: "10301" }
+    ])
     expect(error).toBeNull()
     expect(track.mock.calls).toEqual([
       [
         "index_swap_request_posted",
         {
           have_code: "SC2002",
-          want_count: 1,
-          matching_open: false
+          want_count: 1
         }
       ]
     ])

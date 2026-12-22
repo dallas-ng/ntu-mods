@@ -8,17 +8,25 @@ const URL = "https://ntumods.com/index-swap"
 
 const contact = { email: "a@e.ntu.edu.sg", name: "Sam" }
 
+const times = {
+  askAt: Date.UTC(2027, 0, 12, 7),
+  answerBy: Date.UTC(2027, 0, 13, 7)
+}
+
 describe("swap emails", () => {
   it("says what accepting, declining and doing nothing lead to", () => {
-    const { subject, text, html } = renderDigest([
-      {
-        kind: "match_proposed",
-        give,
-        get,
-        theyAccepted: true,
-        answerBy: Date.UTC(2027, 0, 12, 7)
-      }
-    ])
+    const { subject, text, html } = renderDigest(
+      [
+        {
+          kind: "match_proposed",
+          give,
+          get,
+          theyAccepted: true,
+          answerBy: Date.UTC(2027, 0, 12, 7)
+        }
+      ],
+      null
+    )
     expect(subject).toBe("Accept or decline your match: SC2001 10243 for 10244")
     expect(text).toContain("answer by 12 Jan, 3:00 pm")
     expect(text).toContain("already accepted")
@@ -39,9 +47,10 @@ describe("swap emails", () => {
       give,
       get,
       contact,
-      token: "m.a.sig"
+      token: "m.a.sig",
+      ...times
     }
-    const { text, html } = renderDigest([item])
+    const { text, html } = renderDigest([item], null)
     for (const [answer, label] of [
       ["yes", "Yes, we swapped"],
       ["waiting", "Still arranging"],
@@ -52,16 +61,19 @@ describe("swap emails", () => {
         `<a href="${URL}/answer#${answer}.m.a.sig">${label}</a>: `
       )
     expect(text).toContain("Sam, a@e.ntu.edu.sg")
-    expect(text).toContain("within 48 hours: we assume you swapped")
-    expect(renderDigest([{ ...item, token: null }]).html).not.toContain(
+    expect(text).toContain(
+      "If neither of you answers by 13 Jan, 3:00 pm: we assume you swapped"
+    )
+    expect(renderDigest([{ ...item, token: null }], null).html).not.toContain(
       "/answer"
     )
   })
 
   it("says a vacancy needs no swap and what to do next", () => {
-    const { text } = renderDigest([
-      { kind: "vacancy_open", ...get, vacancies: 1 }
-    ])
+    const { text } = renderDigest(
+      [{ kind: "vacancy_open", ...get, vacancies: 1 }],
+      null
+    )
     expect(text).toContain(
       "has 1 vacancy. It is one you want, so you can change to it in STARS now, no swap needed"
     )
@@ -69,16 +81,28 @@ describe("swap emails", () => {
     expect(text).toContain("at most once a day")
   })
 
+  it("gives the date STARS opens when a vacancy comes before it", () => {
+    const { text } = renderDigest(
+      [{ kind: "vacancy_open", ...get, vacancies: 1 }],
+      Date.UTC(2027, 0, 10, 16)
+    )
+    expect(text).toContain("change to it in STARS from 11 Jan, no swap needed")
+  })
+
   it("escapes what goes into the html", () => {
-    const { html } = renderDigest([
-      {
-        kind: "match_accepted",
-        give,
-        get,
-        contact: { ...contact, name: "<b>x</b>" },
-        token: `"><script>`
-      }
-    ])
+    const { html } = renderDigest(
+      [
+        {
+          kind: "match_accepted",
+          give,
+          get,
+          contact: { ...contact, name: "<b>x</b>" },
+          token: `"><script>`,
+          ...times
+        }
+      ],
+      null
+    )
     expect(html).not.toMatch(/<script|<b>/)
     expect(html).toContain("#yes.&quot;")
   })

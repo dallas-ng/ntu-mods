@@ -75,8 +75,9 @@ export async function readBoard(
     return {
       semester: sem,
       phase: currentPhase(window, now),
-      postingOpensAt: window?.postingOpensAt ?? null,
-      matchingOpensAt: window?.matchingOpensAt ?? null,
+      opensAt: window?.opensAt ?? null,
+      addDropAt: window?.addDropAt ?? null,
+      earlyUntil: window?.earlyUntil ?? null,
       closesAt: window?.closesAt ?? null,
       offers: [],
       recentlyTaken: [],

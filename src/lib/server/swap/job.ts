@@ -1,7 +1,12 @@
 import type { AnalyticsEvent } from "@/lib/analytics-events"
 import { createPostHogClient } from "@/lib/posthog-server"
-import { CONSENT_VERSION, MATCH_TTL_MS } from "@/lib/swap/config"
-import { isSwapOpen } from "@/lib/swap/phase"
+import {
+  CONSENT_VERSION,
+  DAY_MS,
+  HOUR_MS,
+  SWAP_TIMING
+} from "@/lib/swap/config"
+import { acceptBy, askAt, isSwapOpen, type SwapWindow } from "@/lib/swap/phase"
 import {
   emailErrorCode,
   getSender,
@@ -51,7 +56,10 @@ const SEND_CONCURRENCY = 5
 /** Share of the daily cap vacancy email may fill. */
 const VACANCY_SHARE = 0.6
 const PURGE_EVERY_MS = 3_600_000
-const DAY_MS = 86_400_000
+/** From asking whether they swapped until silence counts as a yes. */
+const ANSWER_MS = SWAP_TIMING.answerHours * HOUR_MS
+/** What the contact email gives them to answer, at the least. */
+const SILENCE_MS = SWAP_TIMING.askAfterHours * HOUR_MS + ANSWER_MS
 
 export interface JobDeps {
   /** SWAPS_DB. */
@@ -134,13 +142,15 @@ export async function runSwapJob(
     })
     await step("expire", () => expire(db, now, result))
     await step("match", async () => {
-      if (swap?.phase === "matching") await match(db, swap, now, result)
+      if (swap && isSwapOpen(swap.phase)) await match(db, swap, now, result)
     })
     await step("vacancy", async () => {
       if (swap?.sem && isSwapOpen(swap.phase))
         await vacancyAlerts(deps, swap.sem, now, result)
     })
-    await step("send", () => sendOutbox(deps, now, result))
+    await step("send", () =>
+      sendOutbox(deps, swap?.window ?? null, now, result)
+    )
     await step("purge", () => purge(db, now))
   } finally {
     await db
@@ -153,15 +163,15 @@ export async function runSwapJob(
 
 async function expire(db: D1Database, now: number, result: JobResult) {
   const due = "status = 'proposed' AND expires_at <= "
-  // Silence counts only once the contact email, which says so, is 48 hours old:
-  // email can be capped, failing or off. ?1 is now, ?2 is 48 hours ago.
+  // Silence counts only once the contact email, which says so, is `SILENCE_MS`
+  // old: email can be capped, failing or off. ?1 is now, ?2 is that long ago.
   const silent = `status = 'accepted' AND asked_at IS NOT NULL
     AND expires_at <= ?1
     AND NOT EXISTS (SELECT 1 FROM requests r JOIN outbox o ON o.dedupe_key =
         'match_accepted:' || matches.id || ':' || r.student_id
       WHERE r.id IN (matches.a_request, matches.b_request)
         AND coalesce(o.sent_at, ?1) > ?2)`
-  const emailed = now - 2 * MATCH_TTL_MS
+  const emailed = now - SILENCE_MS
   const sides = (where: (side: "a" | "b") => string) =>
     `SELECT a_request FROM matches WHERE ${where("a")}
      UNION SELECT b_request FROM matches WHERE ${where("b")}`
@@ -191,7 +201,7 @@ async function expire(db: D1Database, now: number, result: JobResult) {
         `UPDATE matches SET asked_at = ?1, expires_at = ?2
          WHERE status = 'accepted' AND asked_at IS NULL AND expires_at <= ?1`
       )
-      .bind(now, now + MATCH_TTL_MS),
+      .bind(now, now + ANSWER_MS),
     touchStats(
       db,
       sides(() => `${due}?2`),
@@ -335,7 +345,7 @@ export async function claimMatches(
   db: D1Database,
   sem: string,
   claims: [id: string, a: string, b: string][],
-  { matchingOpensAt, closesAt }: { matchingOpensAt: number; closesAt: number },
+  window: Pick<SwapWindow, "addDropAt" | "earlyUntil" | "closesAt">,
   now: number
 ) {
   const auto = (s: string) =>
@@ -356,8 +366,7 @@ export async function claimMatches(
            CASE WHEN ${auto("sb")} THEN ?3 END,
            CASE WHEN ${auto("sa")} AND ${auto("sb")} THEN 'accepted' ELSE 'proposed' END,
            ?3,
-           CASE WHEN ${auto("sa")} AND ${auto("sb")} THEN ?3 + ?4
-             ELSE min(?3 + ?4, ?5) END
+           CASE WHEN ${auto("sa")} AND ${auto("sb")} THEN ?4 ELSE ?5 END
          FROM json_each(?1) j
          JOIN requests ra ON ra.id = json_extract(j.value, '$[1]') AND ra.status = 'open'
          JOIN requests rb ON rb.id = json_extract(j.value, '$[2]') AND rb.status = 'open'
@@ -368,9 +377,9 @@ export async function claimMatches(
         json,
         sem,
         now,
-        MATCH_TTL_MS,
-        closesAt,
-        idleCutoff(matchingOpensAt, now)
+        askAt(window, now),
+        acceptBy(window, now),
+        idleCutoff(window.addDropAt, now)
       ),
     db
       .prepare(
@@ -576,6 +585,7 @@ interface Pending {
   is_a: number
   their_accept: number | null
   match_expires_at: number | null
+  match_asked_at: number | null
 }
 
 const URGENT = `(${URGENT_KINDS.map((kind) => `'${kind}'`).join(",")})`
@@ -587,7 +597,7 @@ const PENDING_SQL = `
     them.email AS contact_email, them.name AS contact_name,
     m.id AS match_id, mine.id = m.a_request AS is_a,
     CASE WHEN mine.id = m.a_request THEN m.b_accept_at ELSE m.a_accept_at END AS their_accept,
-    m.expires_at AS match_expires_at,
+    m.expires_at AS match_expires_at, m.asked_at AS match_asked_at,
     EXISTS (SELECT 1 FROM requests r JOIN request_wants w ON w.request_id = r.id
       WHERE r.student_id = o.student_id AND r.status = 'open'
       AND w.code = json_extract(o.payload, '$.code')
@@ -610,7 +620,8 @@ const PENDING_SQL = `
 /** The email item, or null when it is no longer true. */
 async function digestItem(
   row: Pending,
-  secret: string | null
+  secret: string | null,
+  now: number
 ): Promise<DigestItem | null> {
   const payload = JSON.parse(row.payload)
   switch (row.kind) {
@@ -633,6 +644,13 @@ async function digestItem(
             give: payload.give,
             get: payload.get,
             contact: { email: row.contact_email, name: row.contact_name },
+            askAt: row.match_asked_at === null ? row.match_expires_at : null,
+            // As in expire(): silence counts once both have passed.
+            answerBy: Math.max(
+              row.match_expires_at! +
+                (row.match_asked_at === null ? ANSWER_MS : 0),
+              now + SILENCE_MS
+            ),
             token:
               secret && row.match_id
                 ? await makeAnswerToken(
@@ -658,6 +676,7 @@ async function logCap(db: D1Database, now: number) {
 
 async function sendOutbox(
   { db, send, secret }: JobDeps,
+  window: SwapWindow | null,
   now: number,
   result: JobResult
 ) {
@@ -678,6 +697,8 @@ async function sendOutbox(
     db.prepare(`DELETE FROM outbox WHERE ${late}`).bind(now - VACANCY_STALE_MS)
   ])
   if (!send) return
+  const starsOpensAt =
+    window && now < window.addDropAt ? window.addDropAt : null
 
   const { results: students = [] } = await db
     .prepare(
@@ -703,7 +724,7 @@ async function sendOutbox(
     { to: string; ids: number[]; items: DigestItem[] }
   >()
   for (const row of rows) {
-    const item = await digestItem(row, secret)
+    const item = await digestItem(row, secret, now)
     if (!item) {
       stale.push(row.id)
       continue
@@ -758,7 +779,7 @@ async function sendOutbox(
     for (let next = queue.shift(); next; next = queue.shift()) {
       const [studentId, email] = next
       try {
-        await send({ to: email.to, ...renderDigest(email.items) })
+        await send({ to: email.to, ...renderDigest(email.items, starsOpensAt) })
       } catch (error) {
         result.emails_failed++
         result.errors.push(`send: ${emailErrorCode(error)}`)

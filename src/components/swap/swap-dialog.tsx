@@ -69,9 +69,7 @@ const SwapDialog = ({
 
   const ready = me?.signedIn && me.onboarded ? me : null
   const checking = known && !me && !failed
-  const matching = board.phase === "matching"
-  const opens =
-    board.matchingOpensAt === null ? null : sgtDay(board.matchingOpensAt)
+  const starsOpensAt = board.phase === "early" ? board.addDropAt : null
 
   // A module has one request at a time, so another want joins the one it has.
   const existing = ready?.requests.find(
@@ -110,7 +108,6 @@ const SwapDialog = ({
         : postRequest(
             give,
             [...kept.map((i) => ({ code: want.code, index: i })), want],
-            matching,
             existing?.id
           )
     )
@@ -205,12 +202,14 @@ const SwapDialog = ({
                 <li>You sign in with your NTU email and post the request.</li>
               )}
               <li>
-                {matching || !opens
-                  ? "We match you with a student who wants this swap and email you both."
-                  : `From ${opens}, we match you with a student who wants this swap and email you both.`}
+                We match you with a student who wants this swap and email you
+                both.
               </li>
               <li>Once you both accept, you get each other&apos;s email.</li>
-              <li>You swap in STARS together.</li>
+              <li>
+                You swap in STARS together
+                {starsOpensAt !== null && ` from ${sgtDay(starsOpensAt)}`}.
+              </li>
             </ol>
           </ModalSection>
         )}
