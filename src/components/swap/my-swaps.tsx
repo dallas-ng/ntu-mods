@@ -24,7 +24,7 @@ const MySwaps = ({
 }: {
   board: SwapBoard | null
   boardFailed: boolean
-  /** The new request dialog is open, and signs them in itself. */
+  /** The new request dialog is open, with its own sign-in. */
   requesting: boolean
   /** The module whose request to scroll to, and what to call once done. */
   target?: string | null
@@ -44,7 +44,7 @@ const MySwaps = ({
   const previous = useRef(step)
   const moved = previous.current !== step && previous.current !== "loading"
   const movedRef = useRef(false)
-  if (moved) movedRef.current = true
+  if (moved && !requesting) movedRef.current = true
   useEffect(() => {
     previous.current = step
   }, [step])
@@ -57,7 +57,10 @@ const MySwaps = ({
     )
 
   if (!me.signedIn || !me.onboarded)
-    return requesting ? null : <GetStarted me={me} focus={movedRef.current} />
+    return (
+      // Started again when the dialog closes, to pick up a code it asked for.
+      <GetStarted key={String(requesting)} me={me} focus={movedRef.current} />
+    )
 
   // The semester decides which indexes the form offers. Titles and vacancies
   // add lines to a request, so they come with it.

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 
 import { requestCode, verifyCode } from "@/hooks/use-swap-me"
 import { parseStudentEmail } from "@/lib/swap/config"
@@ -45,6 +45,8 @@ const SignIn = ({
   /** Without its card and heading, for inside a dialog that has both. */
   bare?: boolean
 }) => {
+  // The page and the request dialog can both show this.
+  const uid = useId()
   const [challenge, keepChallenge] = useState(lastChallenge)
   const setChallenge = (next: Challenge | null) => {
     pending = next
@@ -155,25 +157,25 @@ const SignIn = ({
           </p>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="swap-email">NTU email</Label>
+          <Label htmlFor={`${uid}-email`}>NTU email</Label>
           <div className={FIELD_ROW}>
             <Input
               ref={emailRef}
-              id="swap-email"
+              id={`${uid}-email`}
               type="email"
               autoComplete="email"
               placeholder="name@e.ntu.edu.sg"
               className="bg-background"
               value={email}
               aria-invalid={error !== null}
-              aria-describedby={error ? "swap-email-error" : undefined}
+              aria-describedby={error ? `${uid}-email-error` : undefined}
               onChange={(e) => setEmail(e.target.value)}
             />
             <Button type="submit" disabled={busy}>
               {busy ? "Sending" : "Email me a code"}
             </Button>
           </div>
-          <FieldError id="swap-email-error" error={error} />
+          <FieldError id={`${uid}-email-error`} error={error} />
           {bot}
         </div>
       </form>
@@ -205,18 +207,18 @@ const SignIn = ({
         </p>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="swap-code">Code</Label>
+        <Label htmlFor={`${uid}-code`}>Code</Label>
         <div className={FIELD_ROW}>
           <Input
             ref={codeRef}
-            id="swap-code"
+            id={`${uid}-code`}
             inputMode="numeric"
             autoComplete="one-time-code"
             className="bg-background tabular-nums"
             value={code}
             readOnly={busy}
             aria-invalid={error !== null}
-            aria-describedby={error ? "swap-code-error" : undefined}
+            aria-describedby={error ? `${uid}-code-error` : undefined}
             onChange={(e) => {
               const digits = e.target.value.replace(/\D/g, "").slice(0, 6)
               setCode(digits)
@@ -227,7 +229,7 @@ const SignIn = ({
             {busy ? "Checking" : "Sign in"}
           </Button>
         </div>
-        <FieldError id="swap-code-error" error={error} />
+        <FieldError id={`${uid}-code-error`} error={error} />
         <p className="text-muted-foreground text-sm tabular-nums">
           No email? Check Junk{" "}
           {wait > 0 ? (

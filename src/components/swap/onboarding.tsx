@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useId, useRef, useState } from "react"
 
 import { saveProfile, signOut } from "@/hooks/use-swap-me"
 import { NAME_MAX, parseName, SWAP_TIMING } from "@/lib/swap/config"
@@ -28,26 +28,29 @@ export const AutoAcceptField = ({
 }: {
   checked: boolean
   onChange: (on: boolean) => void
-}) => (
-  <ModalOption
-    title="Accept matches for me"
-    htmlFor="swap-auto"
-    hintId="swap-auto-help"
-    className={SETTING_ROW}
-    // Only what the switch is set to now, so there is one thing to read.
-    hint={
-      checked
-        ? "You accept every match in advance, so you get each other's contact once they accept. Pauses if you do nothing here for a day or a match says you never replied."
-        : "We email you each match. If you do not accept in time, your request is paused."
-    }>
-    <Switch
-      id="swap-auto"
-      checked={checked}
-      onCheckedChange={onChange}
-      aria-describedby="swap-auto-help"
-    />
-  </ModalOption>
-)
+}) => {
+  const uid = useId()
+  return (
+    <ModalOption
+      title="Accept matches for me"
+      htmlFor={`${uid}-auto`}
+      hintId={`${uid}-auto-help`}
+      className={SETTING_ROW}
+      // Only what the switch is set to now, so there is one thing to read.
+      hint={
+        checked
+          ? "You accept every match in advance, so you get each other's contact once they accept. Pauses if you do nothing here for a day or a match says you never replied."
+          : "We email you each match. If you do not accept in time, your request is paused."
+      }>
+      <Switch
+        id={`${uid}-auto`}
+        checked={checked}
+        onCheckedChange={onChange}
+        aria-describedby={`${uid}-auto-help`}
+      />
+    </ModalOption>
+  )
+}
 
 export const NameField = ({
   value,
@@ -60,25 +63,31 @@ export const NameField = ({
   onChange: (name: string) => void
   /** A button on the right of the input. */
   children?: React.ReactNode
-}) => (
-  <div className="space-y-2">
-    <Label htmlFor="swap-name">Name shown to a match (optional)</Label>
-    <div className="flex gap-2">
-      <Input
-        id="swap-name"
-        autoComplete="given-name"
-        maxLength={NAME_MAX}
-        className="bg-background min-w-0 flex-1"
-        value={value}
-        aria-invalid={invalid}
-        aria-describedby={invalid ? "swap-name-error" : undefined}
-        onChange={(e) => onChange(e.target.value)}
+}) => {
+  const uid = useId()
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={`${uid}-name`}>Name shown to a match (optional)</Label>
+      <div className="flex gap-2">
+        <Input
+          id={`${uid}-name`}
+          autoComplete="given-name"
+          maxLength={NAME_MAX}
+          className="bg-background min-w-0 flex-1"
+          value={value}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? `${uid}-name-error` : undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {children}
+      </div>
+      <FieldError
+        id={`${uid}-name-error`}
+        error={invalid ? NAME_ERROR : null}
       />
-      {children}
     </div>
-    <FieldError id="swap-name-error" error={invalid ? NAME_ERROR : null} />
-  </div>
-)
+  )
+}
 
 /** What ticking the box agrees to. */
 const DATA_USE = [
@@ -111,6 +120,7 @@ const Onboarding = ({
   /** Without its card and heading, for inside a dialog that has both. */
   bare?: boolean
 }) => {
+  const uid = useId()
   const [name, setName] = useState(me.name ?? "")
   const [autoAccept, setAutoAccept] = useState(me.autoAccept)
   const [consent, setConsent] = useState(false)
@@ -169,7 +179,7 @@ const Onboarding = ({
               What happens to your data
             </SectionHeading>
             <dl
-              id="swap-consent-list"
+              id={`${uid}-consent-list`}
               className="grid gap-x-4 text-sm sm:grid-cols-[6rem_1fr] sm:gap-y-2">
               {DATA_USE.map(([label, text]) => (
                 <Fragment key={label}>
@@ -182,14 +192,14 @@ const Onboarding = ({
           <div className="space-y-2">
             <div className="flex items-start gap-3">
               <Checkbox
-                id="swap-consent"
+                id={`${uid}-consent`}
                 className="bg-background border-muted-foreground mt-0.5"
                 checked={consent}
                 aria-invalid={consentError}
                 aria-describedby={
                   consentError
-                    ? "swap-consent-list swap-consent-error"
-                    : "swap-consent-list"
+                    ? `${uid}-consent-list ${uid}-consent-error`
+                    : `${uid}-consent-list`
                 }
                 onCheckedChange={(value) => {
                   setConsent(value === true)
@@ -198,7 +208,7 @@ const Onboarding = ({
               />
               <p className="text-muted-foreground text-sm">
                 <Label
-                  htmlFor="swap-consent"
+                  htmlFor={`${uid}-consent`}
                   className="text-foreground inline leading-normal">
                   I agree to this.
                 </Label>{" "}
@@ -207,7 +217,7 @@ const Onboarding = ({
               </p>
             </div>
             <FieldError
-              id="swap-consent-error"
+              id={`${uid}-consent-error`}
               error={consentError ? "Tick the box to continue." : null}
             />
           </div>

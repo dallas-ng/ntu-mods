@@ -234,33 +234,33 @@ describe("My swaps", () => {
     routes["POST /api/swaps/me"] = () => reply(signedIn())
     const { find, click, type } = await mySwaps()
 
-    await type("#swap-email", "someone@gmail.com")
+    await type("[type=email]", "someone@gmail.com")
     await click("Email me a code")
     expect(text()).toContain("ending in @e.ntu.edu.sg")
     expect(sent("POST /api/swaps/auth/code")).toHaveLength(0)
 
-    await type("#swap-email", "Me@E.NTU.EDU.SG")
+    await type("[type=email]", "Me@E.NTU.EDU.SG")
     await click("Email me a code")
     expect(sent("POST /api/swaps/auth/code")[0].body).toEqual({
       email: "me@e.ntu.edu.sg",
       turnstileToken: null
     })
-    expect(document.activeElement).toBe(find("#swap-code"))
+    expect(document.activeElement).toBe(find("[autocomplete=one-time-code]"))
 
     // The sixth digit submits; a wrong code fires nothing.
-    await type("#swap-code", "111111")
+    await type("[autocomplete=one-time-code]", "111111")
     expect(text()).toContain("That code is not right.")
     expect(events()).toEqual(["index_swap_code_requested"])
 
-    await type("#swap-code", "222222")
+    await type("[autocomplete=one-time-code]", "222222")
     expect(text()).toContain("Set up Index Marketplace")
-    expect(find("#swap-consent").getAttribute("aria-checked")).toBe("false")
+    expect(find("[role=checkbox]").getAttribute("aria-checked")).toBe("false")
 
     await click("Continue")
     expect(text()).toContain("Tick the box to continue.")
     expect(sent("POST /api/swaps/me")).toHaveLength(0)
 
-    await click("#swap-consent")
+    await click("[role=checkbox]")
     await click("Continue")
     expect(sent("POST /api/swaps/me")[0].body).toEqual({
       name: null,
@@ -280,7 +280,7 @@ describe("My swaps", () => {
       reply({ ...SIGNED_OUT, signInReady: false })
     await mySwaps()
     expect(text()).toContain("Sign-in is not open yet.")
-    expect(document.querySelector("#swap-email")).toBeNull()
+    expect(document.querySelector("[type=email]")).toBeNull()
   })
 
   it("posts a prefilled request", async () => {
@@ -309,8 +309,8 @@ describe("My swaps", () => {
 
     await click("Settings")
     // A name typed but not saved is kept, and not sent with the switch.
-    await type("#swap-name", "Sam")
-    await click("#swap-auto")
+    await type("[autocomplete=given-name]", "Sam")
+    await click("[role=switch]")
     expect(sent("POST /api/swaps/me")[0].body).toEqual({
       name: null,
       autoAccept: true,
@@ -330,9 +330,9 @@ describe("My swaps", () => {
     routes["POST /api/swaps/me"] = () => reply({ error: "No luck." }, 500)
     const { click } = await mySwaps()
     await click("Settings")
-    await click("#swap-auto")
+    await click("[role=switch]")
     expect(
-      document.querySelector("#swap-auto")?.getAttribute("aria-checked")
+      document.querySelector("[role=switch]")?.getAttribute("aria-checked")
     ).toBe("false")
     expect(document.querySelector("[role=dialog] [role=alert]")).not.toBeNull()
   })
@@ -348,10 +348,10 @@ describe("My swaps", () => {
       wants: [{ code: "SC2002", index: "10235" }]
     })
     expect(text()).toContain("post your request for SC2002 10235")
-    await type("#swap-email", "me@e.ntu.edu.sg")
+    await type("[type=email]", "me@e.ntu.edu.sg")
     await click("Email me a code")
-    await type("#swap-code", "111111")
-    await click("#swap-consent")
+    await type("[autocomplete=one-time-code]", "111111")
+    await click("[role=checkbox]")
     await click("Continue")
     expect(text()).toContain("Post request")
     expect(text()).toContain("10235")
@@ -376,6 +376,18 @@ describe("My swaps", () => {
       )!
     )
     expect(find("[role=dialog]")).toBeNull()
+  })
+
+  it("keeps the sign-in card behind the new request dialog", async () => {
+    routes["GET /api/swaps/me"] = () => reply(SIGNED_OUT)
+    const { click, settle } = await swapPage("?tab=mine")
+    const emails = () => [...document.querySelectorAll("[type=email]")]
+    await click("New swap request")
+    await vi.waitFor(async () => {
+      await settle()
+      expect(emails()).toHaveLength(2)
+    })
+    expect(new Set(emails().map((input) => input.id)).size).toBe(2)
   })
 
   it("opens a linked swap on Browse and clears the link after", async () => {
