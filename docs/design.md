@@ -35,9 +35,10 @@ Never copy a shared piece's classes into a page. If it cannot do what you need, 
 | Side nav link styles              | `sideNavLabel`, `sideNavItem` from `ui/side-nav.ts`                                                                      | Your own active state                    |
 | Loading placeholder               | `Skeleton` with no colour class                                                                                          | `bg-foreground/10 dark:bg-background`    |
 | Objective module label            | `ModuleLabelChips` (`src/components/mods/module-label-chips.tsx`), with `MODULE_LABELS` as the only source of label text | Your own label text or chip              |
+| A class index in a picker or list | `IndexOption`, `IndexCommandItem` (`components/timetable/index-option.tsx`)                                              | Your own class rows                      |
 | Segmented tabs for sibling pages  | `ChangelogTabs` (link-styled tabs matching `TabsList`)                                                                   | Copying `TabsList` styles onto links     |
 
-All of these live in `src/components/ui/` except `Header` and `SectionHeading` (`components/header.tsx`), `NewBadge` (`components/new-dot.tsx`), `ArticleToc` (`components/articles/article-toc.tsx`), `ChangelogTabs` (`components/changelog/changelog-tabs.tsx`) and `Term` (`astro/components/Term.astro`). React components render fine in `.astro` files without a `client:` directive; pass `className`, not `class`, and never pass JSX as a prop from Astro (it arrives as an object and breaks the render).
+All of these live in `src/components/ui/` except `IndexOption`, `Header` and `SectionHeading` (`components/header.tsx`), `NewBadge` (`components/new-dot.tsx`), `ArticleToc` (`components/articles/article-toc.tsx`), `ChangelogTabs` (`components/changelog/changelog-tabs.tsx`) and `Term` (`astro/components/Term.astro`). React components render fine in `.astro` files without a `client:` directive; pass `className`, not `class`, and never pass JSX as a prop from Astro (it arrives as an object and breaks the render).
 
 ## Type
 

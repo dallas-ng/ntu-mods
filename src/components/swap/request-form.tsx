@@ -1,33 +1,25 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { ArrowDown, ArrowUp, Plus, X } from "lucide-react"
-import { useBoundState } from "@/state/bound.state"
+import { ArrowUp, Plus, X } from "lucide-react"
 
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
-import type { SeasonIndexes } from "@/hooks/use-season-indexes"
 import { postRequest } from "@/hooks/use-swap-me"
 import { useCourseVacancies } from "@/hooks/use-vacancies"
-import { TRUN_DAY_MAP } from "@/lib/module-constants"
+import { mergeVenues } from "@/lib/common-lecture"
 import { MAX_LIVE_REQUESTS, MAX_WANTS, SWAP_PATH } from "@/lib/swap/config"
-import type { IndexRef, MyWatch } from "@/lib/swap/types"
+import type { IndexRef } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { cardVariants, controlOnCard } from "@/components/ui/card"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { SectionHeading } from "@/components/header"
+import { IndexCommandItem } from "@/components/timetable/index-option"
 import { replaceSearchParams } from "@/hooks/use-search-params"
 
-import { FieldError, useAction, WatchButton } from "./form-parts"
-import { IndexVacancy } from "./index-vacancy"
+import { FieldError, useAction } from "./form-parts"
+import IndexPicker from "./index-picker"
 import ModulePicker from "./module-picker"
 import { sameIndex, type Prefill } from "./utils"
 
@@ -38,55 +30,33 @@ interface WantRow {
   index: string
 }
 
-const ClassTimes = ({
+const ORDINALS = ["1st", "2nd", "3rd", "4th", "5th"]
+
+const classKey = (c: Index) => `${c.type}|${c.day}|${c.time}|${c.venue}`
+
+/** An index's classes, or only those that differ from the ones `held`. */
+const ClassTile = ({
   classes,
-  id
+  held
 }: {
   classes: Index[] | undefined
-  id?: string
+  held?: Index[]
 }) => {
   if (!classes?.length) return null
-  const lines = new Set(
-    classes.map(
-      (c) =>
-        `${c.type} ${TRUN_DAY_MAP[c.day as keyof typeof TRUN_DAY_MAP] ?? ""} ${c.time}`
-    )
-  )
+  const kept = new Set(held && mergeVenues(held).map(classKey))
+  const shown = mergeVenues(classes).filter((c) => !kept.has(classKey(c)))
   return (
-    <p id={id} className="text-muted-foreground text-xs">
-      {Array.from(lines).join(" · ")}
-    </p>
-  )
-}
-
-const IndexSelect = ({
-  code,
-  value,
-  seasonIndexes,
-  label,
-  onChange
-}: {
-  code: string
-  value: string
-  seasonIndexes: SeasonIndexes
-  label: string
-  onChange: (index: string) => void
-}) => {
-  const indexes = Object.keys(seasonIndexes[code] ?? {}).sort()
-  return (
-    <Select value={value} onValueChange={onChange} disabled={!indexes.length}>
-      <SelectTrigger aria-label={label} className="bg-background w-32">
-        {/* Spelt out so a prefilled value shows before the list has loaded. */}
-        <SelectValue placeholder="Index">{value || undefined}</SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        {indexes.map((index) => (
-          <SelectItem key={index} value={index}>
-            {index}
-          </SelectItem>
+    <div className="bg-background space-y-2 rounded-lg p-3 text-sm">
+      {held &&
+        (shown.length ? (
+          <p className="text-muted-foreground text-xs">What changes</p>
+        ) : (
+          <p>No new classes</p>
         ))}
-      </SelectContent>
-    </Select>
+      {shown.map((c, i) => (
+        <IndexCommandItem key={i} index={c} />
+      ))}
+    </div>
   )
 }
 
@@ -112,51 +82,22 @@ const OpenNow = ({
   )
 }
 
-/** Indexes in the plan on this device, one tap to fill "have". */
-const QuickPicks = ({
-  seasonIndexes,
-  onPick
-}: {
-  seasonIndexes: SeasonIndexes
-  onPick: (ref: IndexRef) => void
-}) => {
-  const timetable = useBoundState((s) => s.timetables[s.timetableIndex])
-  const picks = Object.entries(timetable ?? {}).filter(
-    ([code, index]) => seasonIndexes[code]?.[index]
-  )
-  if (!picks.length) return null
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="text-muted-foreground text-xs">From your timetable</span>
-      {picks.map(([code, index]) => (
-        <Button
-          key={code}
-          type="button"
-          variant="outline"
-          size="xs"
-          className={controlOnCard}
-          onClick={() => onPick({ code, index })}>
-          {code} {index}
-        </Button>
-      ))}
-    </div>
-  )
-}
-
 const RequestForm = ({
   semester,
   prefill,
   matchingOpen,
   liveRequests,
-  watches,
-  focus
+  focus,
+  onPosted,
+  onCancel
 }: {
   semester: string
   prefill: Prefill
   matchingOpen: boolean
   liveRequests: number
-  watches: MyWatch[]
   focus: boolean
+  onPosted: () => void
+  onCancel?: () => void
 }) => {
   const [year, term] = semester.split("_")
   const { indexes: seasonIndexes, isLoading } = useSeasonIndexes(year, term)
@@ -206,11 +147,20 @@ const RequestForm = ({
       "Request posted"
     )
     if (!ok) return
-    setHave({ code: "", index: "" })
-    setWants([{ key: nextKey.current++, code: "", index: "" }])
     // A reload must not fill the form with what was just posted.
     replaceSearchParams(SWAP_PATH, "tab=mine")
+    onPosted()
   }
+
+  const cancel = onCancel && (
+    <Button
+      type="button"
+      variant="outline"
+      className={controlOnCard}
+      onClick={onCancel}>
+      Cancel
+    </Button>
+  )
 
   return (
     <form
@@ -229,143 +179,155 @@ const RequestForm = ({
       </SectionHeading>
 
       {liveRequests >= MAX_LIVE_REQUESTS ? (
-        <p className="text-muted-foreground text-sm">
-          You have {MAX_LIVE_REQUESTS} live requests, the most allowed. Cancel
-          one to post another.
-        </p>
+        <>
+          <p className="text-muted-foreground text-sm">
+            You have {MAX_LIVE_REQUESTS} live requests, the most allowed. Cancel
+            one to post another.
+          </p>
+          {cancel}
+        </>
       ) : isLoading ? (
-        <div className="space-y-2" aria-label="Loading indexes">
-          <Skeleton className="h-9 w-full sm:w-80" />
-          <Skeleton className="h-9 w-full sm:w-80" />
-        </div>
+        <>
+          <div
+            className="grid gap-6 md:grid-cols-2"
+            aria-label="Loading indexes">
+            {[0, 1].map((side) => (
+              <div key={side} className="space-y-2">
+                <div className="flex h-5 items-center">
+                  <Skeleton className="h-4 w-20" />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Skeleton className="h-9" />
+                  <Skeleton className="h-9" />
+                </div>
+              </div>
+            ))}
+          </div>
+          <Skeleton className="h-9 w-32" />
+        </>
       ) : (
         <>
-          <fieldset className="space-y-2">
-            <legend className="mb-2 text-sm font-medium">I have</legend>
-            <QuickPicks seasonIndexes={seasonIndexes} onPick={setHave} />
-            <div className="flex flex-wrap gap-2">
-              <ModulePicker
-                label="Module you have"
-                value={have.code}
-                seasonIndexes={seasonIndexes}
-                onChange={(code) => setHave({ code, index: "" })}
-              />
-              <IndexSelect
-                label="Index you have"
-                code={have.code}
-                value={have.index}
-                seasonIndexes={seasonIndexes}
-                onChange={(index) => setHave({ ...have, index })}
-              />
-            </div>
-            <ClassTimes classes={seasonIndexes[have.code]?.[have.index]} />
-            {have.index && (
-              <IndexVacancy {...have} semester={semester} prefix="Now: " />
-            )}
-          </fieldset>
+          <div className="grid gap-6 md:grid-cols-2">
+            <fieldset className="min-w-0 space-y-2">
+              <legend className="mb-2 text-sm font-medium">You have</legend>
+              <div className="grid grid-cols-2 gap-2">
+                <ModulePicker
+                  label="Module you have"
+                  value={have.code}
+                  seasonIndexes={seasonIndexes}
+                  onChange={(code) => setHave({ code, index: "" })}
+                  onPickIndex={setHave}
+                />
+                <IndexPicker
+                  label="Index you have"
+                  code={have.code}
+                  value={have.index}
+                  semester={semester}
+                  seasonIndexes={seasonIndexes}
+                  onChange={(index) => setHave({ ...have, index })}
+                />
+              </div>
+              <ClassTile classes={seasonIndexes[have.code]?.[have.index]} />
+            </fieldset>
 
-          <fieldset className="space-y-3">
-            <legend className="mb-2 text-sm font-medium">
-              I want, favourite first
-            </legend>
-            <ol className="space-y-3">
-              {rows.map((row, i) => (
-                <li key={row.key} className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-muted-foreground w-4 text-xs tabular-nums">
-                      {i + 1}
-                    </span>
-                    <ModulePicker
-                      label={`Module for choice ${i + 1}`}
-                      value={row.code}
-                      seasonIndexes={seasonIndexes}
-                      onChange={(code) => update(row.key, { code, index: "" })}
-                    />
-                    <IndexSelect
-                      label={`Index for choice ${i + 1}`}
-                      code={row.code}
-                      value={row.index}
-                      seasonIndexes={seasonIndexes}
-                      onChange={(index) => update(row.key, { index })}
-                    />
+            <fieldset className="min-w-0 space-y-3">
+              <legend className="mb-2 text-sm font-medium">You want</legend>
+              <ol className="space-y-4">
+                {rows.map((row, i) => (
+                  <li key={row.key} className="space-y-2">
                     {rows.length > 1 && (
-                      <>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Move choice ${i + 1} up`}
-                          disabled={i === 0}
-                          onClick={() => move(i, i - 1)}>
-                          <ArrowUp />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Move choice ${i + 1} down`}
-                          disabled={i === rows.length - 1}
-                          onClick={() => move(i, i + 1)}>
-                          <ArrowDown />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Remove choice ${i + 1}`}
-                          onClick={() =>
-                            setWants((all) =>
-                              all.filter((w) => w.key !== row.key)
-                            )
-                          }>
-                          <X />
-                        </Button>
-                      </>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground text-sm">
+                          {ORDINALS[i]} choice
+                        </span>
+                        <span className="flex gap-1">
+                          {i > 0 && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Move choice ${i + 1} up`}
+                              onClick={(e) => {
+                                // First place has no such button to stay on.
+                                if (i === 1)
+                                  (
+                                    e.currentTarget
+                                      .nextElementSibling as HTMLElement
+                                  ).focus()
+                                move(i, i - 1)
+                              }}>
+                              <ArrowUp />
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Remove choice ${i + 1}`}
+                            onClick={() =>
+                              setWants((all) =>
+                                all.filter((w) => w.key !== row.key)
+                              )
+                            }>
+                            <X />
+                          </Button>
+                        </span>
+                      </div>
                     )}
-                    {row.index && (
-                      <WatchButton
-                        target={{ code: row.code, index: row.index }}
-                        watches={watches}
-                        source="swap_page"
+                    <div className="grid grid-cols-2 gap-2">
+                      <ModulePicker
+                        label={`Module for choice ${i + 1}`}
+                        value={row.code}
+                        seasonIndexes={seasonIndexes}
+                        onChange={(code) =>
+                          update(row.key, { code, index: "" })
+                        }
                       />
-                    )}
-                  </div>
-                  <ClassTimes classes={seasonIndexes[row.code]?.[row.index]} />
-                  {row.index && (
-                    <>
-                      <IndexVacancy
+                      <IndexPicker
+                        label={`Index for choice ${i + 1}`}
                         code={row.code}
-                        index={row.index}
+                        value={row.index}
                         semester={semester}
-                        prefix="Now: "
+                        seasonIndexes={seasonIndexes}
+                        onChange={(index) => update(row.key, { index })}
                       />
+                    </div>
+                    <ClassTile
+                      classes={seasonIndexes[row.code]?.[row.index]}
+                      held={
+                        row.code === have.code
+                          ? seasonIndexes[have.code]?.[have.index]
+                          : undefined
+                      }
+                    />
+                    {row.index && (
                       <OpenNow
                         want={row}
                         have={have.code}
                         semester={semester}
                       />
-                    </>
-                  )}
-                </li>
-              ))}
-            </ol>
-            {rows.length < MAX_WANTS && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className={controlOnCard}
-                onClick={() =>
-                  setWants((all) => [
-                    ...all,
-                    { key: nextKey.current++, code: "", index: "" }
-                  ])
-                }>
-                <Plus />
-                Add another
-              </Button>
-            )}
-          </fieldset>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              {rows.length < MAX_WANTS && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className={controlOnCard}
+                  onClick={() =>
+                    setWants((all) => [
+                      ...all,
+                      { key: nextKey.current++, code: "", index: "" }
+                    ])
+                  }>
+                  <Plus />
+                  Add another choice
+                </Button>
+              )}
+            </fieldset>
+          </div>
 
           {crossModule && (
             <Alert variant="warning" role="note">
@@ -377,9 +339,12 @@ const RequestForm = ({
             </Alert>
           )}
           <FieldError error={error} />
-          <Button type="submit" disabled={busy}>
-            Post request
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={busy}>
+              Post request
+            </Button>
+            {cancel}
+          </div>
         </>
       )}
     </form>

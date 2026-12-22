@@ -73,7 +73,7 @@ const MySwaps = ({
     return me.signInReady ? (
       <SignIn siteKey={me.turnstileSiteKey} />
     ) : (
-      <p className={cn(cardVariants(), "p-5 text-sm")}>
+      <p className={cn(cardVariants(), "mx-auto w-full max-w-xl p-5 text-sm")}>
         Sign-in is not open yet. You can still browse swaps.
       </p>
     )

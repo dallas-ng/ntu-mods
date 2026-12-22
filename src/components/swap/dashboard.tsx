@@ -8,13 +8,16 @@ import {
   saveProfile,
   signOut
 } from "@/hooks/use-swap-me"
-import { parseName } from "@/lib/swap/config"
+import { replaceSearchParams } from "@/hooks/use-search-params"
+import { parseName, SWAP_PATH } from "@/lib/swap/config"
 import type { SwapPhase } from "@/lib/swap/phase"
 import type { MyRequest, MyWatch, SwapMe } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { cardVariants, controlOnCard } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { ModalFooter } from "@/components/ui/modal-parts"
+import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { SectionHeading } from "@/components/header"
 
 import { FieldError, useAction, WatchButton } from "./form-parts"
@@ -22,7 +25,7 @@ import { IndexVacancy } from "./index-vacancy"
 import MatchCard, { ClosedMatchRow } from "./match-card"
 import { ProfileFields } from "./onboarding"
 import RequestForm from "./request-form"
-import { sgtDay, type Prefill } from "./utils"
+import { sameIndex, sgtDay, type Prefill } from "./utils"
 
 type SignedIn = Extract<SwapMe, { signedIn: true }>
 
@@ -55,26 +58,32 @@ const RequestRow = ({
   const live = status === "open" || status === "matched" || status === "stale"
 
   return (
-    <li className={cn(cardVariants(), "space-y-2 p-4 text-sm")}>
-      <p className="font-medium">
-        {have.code} {have.index}
-      </p>
-      <p className="text-muted-foreground">{statusText(status, phase)}</p>
-      <ol className="list-inside list-decimal space-y-1">
+    <li className={cn(cardVariants(), "space-y-3 p-4 text-sm")}>
+      <div>
+        <SectionHeading as="h3">
+          {have.code} {have.index}
+        </SectionHeading>
+        <p className="text-muted-foreground">{statusText(status, phase)}</p>
+      </div>
+      <p className="font-medium">You want</p>
+      <ol className="-mt-2 divide-y">
         {wants.map((want) => (
-          <li key={`${want.code}:${want.index}`}>
-            {want.code} {want.index}{" "}
-            {live && (
-              <>
-                <IndexVacancy {...want} semester={semester} />{" "}
-                {open && (
-                  <WatchButton
-                    target={want}
-                    watches={watches}
-                    source="swap_page"
-                  />
-                )}
-              </>
+          <li
+            key={`${want.code}:${want.index}`}
+            className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 py-2">
+            <span>
+              {want.code} {want.index}{" "}
+              {live && <IndexVacancy {...want} semester={semester} />}
+            </span>
+            {live && open && (
+              <span className="flex items-center gap-2">
+                <WatchButton
+                  target={want}
+                  watches={watches}
+                  source="swap_page"
+                  label
+                />
+              </span>
             )}
           </li>
         ))}
@@ -122,62 +131,98 @@ const RequestRow = ({
   )
 }
 
-const Settings = ({ me }: { me: SignedIn }) => {
+const SettingsForm = ({
+  me,
+  onSaved
+}: {
+  me: SignedIn
+  onSaved: () => void
+}) => {
   const [name, setName] = useState(me.name ?? "")
   const [autoAccept, setAutoAccept] = useState(me.autoAccept)
   const [nameError, setNameError] = useState(false)
-  const [deleting, setDeleting] = useState(false)
   const save = useAction()
-  const leave = useAction()
 
   return (
-    <section className="space-y-3">
-      <SectionHeading>Settings</SectionHeading>
-      <form
-        noValidate
-        className={cn(cardVariants(), "space-y-4 p-5")}
-        onSubmit={(event) => {
-          event.preventDefault()
-          const parsed = parseName(name)
-          setNameError(parsed === undefined)
-          if (parsed === undefined) return
-          void save.run(
-            () => saveProfile({ name: parsed, autoAccept }, false),
-            "Settings saved"
-          )
-        }}>
-        <p className="text-muted-foreground text-sm break-words">
-          Signed in as {me.email}. We delete this account and its requests on{" "}
-          {sgtDay(me.expiresAt)}.
-        </p>
-        <ProfileFields
-          name={name}
-          autoAccept={autoAccept}
-          nameError={nameError}
-          onName={setName}
-          onAutoAccept={setAutoAccept}
-        />
-        <FieldError error={save.error} />
+    <form
+      noValidate
+      className="space-y-4"
+      onSubmit={async (event) => {
+        event.preventDefault()
+        const parsed = parseName(name)
+        setNameError(parsed === undefined)
+        if (parsed === undefined) return
+        const ok = await save.run(
+          () => saveProfile({ name: parsed, autoAccept }, false),
+          "Settings saved"
+        )
+        if (ok) onSaved()
+      }}>
+      <ProfileFields
+        name={name}
+        autoAccept={autoAccept}
+        nameError={nameError}
+        onName={setName}
+        onAutoAccept={setAutoAccept}
+      />
+      <p className="text-muted-foreground text-sm">
+        We delete this account and its requests on {sgtDay(me.expiresAt)}.
+      </p>
+      <FieldError error={save.error} />
+      <ModalFooter>
         <Button type="submit" disabled={save.busy}>
           Save
         </Button>
-      </form>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="outline"
-          disabled={leave.busy}
-          onClick={() => leave.run(signOut)}>
-          Sign out
-        </Button>
-        <Button
-          variant="ghost"
-          className="text-destructive hover:text-destructive"
-          disabled={leave.busy}
-          onClick={() => setDeleting(true)}>
-          Delete everything
-        </Button>
-      </div>
-      <FieldError error={leave.error} />
+      </ModalFooter>
+    </form>
+  )
+}
+
+const Settings = ({ me }: { me: SignedIn }) => {
+  const [open, setOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const leave = useAction()
+  const buttonRef = useRef<HTMLButtonElement>(null)
+
+  return (
+    <div>
+      <Button ref={buttonRef} variant="outline" onClick={() => setOpen(true)}>
+        Swap settings
+      </Button>
+      {!open && <FieldError error={leave.error} />}
+      <ResponsiveModal
+        open={open}
+        onOpenChange={setOpen}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          if (!deleting) buttonRef.current?.focus()
+        }}
+        nested={false}
+        title="Swap settings">
+        <div className="space-y-4">
+          {/* Mounted with the modal, so it reads `me` afresh on each open. */}
+          <SettingsForm me={me} onSaved={() => setOpen(false)} />
+          <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
+            <Button
+              variant="outline"
+              disabled={leave.busy}
+              onClick={() => leave.run(signOut)}>
+              Sign out
+            </Button>
+            <Button
+              variant="ghost"
+              className="text-destructive hover:text-destructive"
+              disabled={leave.busy}
+              onClick={() => {
+                setDeleting(true)
+                setOpen(false)
+              }}>
+              Delete everything
+            </Button>
+          </div>
+          <FieldError error={leave.error} />
+        </div>
+      </ResponsiveModal>
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
@@ -187,7 +232,7 @@ const Settings = ({ me }: { me: SignedIn }) => {
         destructive
         onConfirm={() => leave.run(deleteAccount, "Everything deleted")}
       />
-    </section>
+    </div>
   )
 }
 
@@ -209,12 +254,35 @@ const Dashboard = ({
   prefillNonce: number
   focus: boolean
 }) => {
-  const headingRef = useRef<HTMLHeadingElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const requestsRef = useRef<HTMLHeadingElement>(null)
   const prefilled = prefill.have !== null || prefill.wants.length > 0
+  // With no requests the form always shows; otherwise it is asked for.
+  const [formOpen, setFormOpen] = useState(prefilled)
+  const [seenNonce, setSeenNonce] = useState(prefillNonce)
+  if (prefillNonce !== seenNonce) {
+    setSeenNonce(prefillNonce)
+    if (prefilled) setFormOpen(true)
+  }
+  const hasRequests = me.requests.length > 0
+  const showForm = open && (formOpen || !hasRequests)
 
   useEffect(() => {
-    if (focus && !(prefilled && open)) headingRef.current?.focus()
+    if (!focus || (prefilled && open)) return
+    const root = rootRef.current
+    const first = root?.querySelector<HTMLElement>("h2, h3")
+    ;(first ?? root)?.focus()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Focus goes back to the list once the form has closed.
+  const [closes, setCloses] = useState(0)
+  useEffect(() => {
+    if (closes) requestsRef.current?.focus()
+  }, [closes])
+  const closeForm = () => {
+    setFormOpen(false)
+    setCloses((n) => n + 1)
+  }
 
   // Matches waiting on this student come first, then the rest.
   const matches = me.matches
@@ -233,73 +301,122 @@ const Dashboard = ({
     (r) => r.status !== "done" && r.status !== "cancelled"
   ).length
 
+  // An index with its own alert button on a request card is not listed twice.
+  const onCards = open
+    ? me.requests
+        .filter((r) => r.status !== "done" && r.status !== "cancelled")
+        .flatMap((r) => r.wants)
+    : []
+  const watched = me.watches.filter(
+    (watch) => !onCards.some((want) => sameIndex(want, watch))
+  )
+
   return (
-    <div className="space-y-8">
-      <section className="space-y-3" aria-live="polite">
-        <SectionHeading ref={headingRef} tabIndex={-1} className="outline-none">
-          Matches
-        </SectionHeading>
-        {matches.length ? (
-          <ul className="space-y-3">
-            {matches.map((match) => (
-              <MatchCard key={match.id} match={match} />
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground text-sm">
-            No matches yet. We email you when there is one.
+    <div ref={rootRef} tabIndex={-1} className="space-y-8 outline-none">
+      <p className="sr-only" aria-live="polite">
+        {matches.length
+          ? `You have ${matches.length} ${matches.length === 1 ? "match" : "matches"}`
+          : ""}
+      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 text-sm">
+          <p className="break-words">Signed in as {me.email}</p>
+          <p className="text-muted-foreground">
+            {me.autoAccept
+              ? "Matches are accepted for you."
+              : "You accept each match yourself."}
           </p>
-        )}
-        {closed.length > 0 && (
-          <ul className={cn(cardVariants(), "divide-y px-4 text-sm")}>
-            {closed.map((match) => (
-              <ClosedMatchRow key={match.id} match={match} />
-            ))}
-          </ul>
-        )}
-      </section>
+        </div>
+        <Settings me={me} />
+      </div>
+
+      {(matches.length > 0 || closed.length > 0) && (
+        <section className="space-y-3">
+          <SectionHeading tabIndex={-1} className="outline-none">
+            Matches
+          </SectionHeading>
+          {matches.length > 0 && (
+            <ul className="space-y-3">
+              {matches.map((match) => (
+                <MatchCard key={match.id} match={match} />
+              ))}
+            </ul>
+          )}
+          {closed.length > 0 && (
+            <ul className={cn(cardVariants(), "divide-y px-4 text-sm")}>
+              {closed.map((match) => (
+                <ClosedMatchRow key={match.id} match={match} />
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section className="space-y-3">
-        <SectionHeading>My requests</SectionHeading>
-        {me.requests.length > 0 && (
-          <ul className="space-y-3">
-            {me.requests.map((request) => (
-              <RequestRow
-                key={request.id}
-                request={request}
-                phase={phase}
-                semester={semester}
-                watches={me.watches}
-                open={open}
-              />
-            ))}
-          </ul>
+        {hasRequests && (
+          <>
+            <div className="flex items-center justify-between gap-3">
+              <SectionHeading
+                ref={requestsRef}
+                tabIndex={-1}
+                className="outline-none">
+                My requests
+              </SectionHeading>
+              {open && !formOpen && (
+                <Button onClick={() => setFormOpen(true)}>New request</Button>
+              )}
+            </div>
+            <ul className="grid gap-3 md:grid-cols-2">
+              {me.requests.map((request) => (
+                <RequestRow
+                  key={request.id}
+                  request={request}
+                  phase={phase}
+                  semester={semester}
+                  watches={me.watches}
+                  open={open}
+                />
+              ))}
+            </ul>
+          </>
         )}
-        {open ? (
+        {showForm && (
           <RequestForm
             key={prefillNonce}
             semester={semester}
             prefill={prefill}
             matchingOpen={phase === "matching"}
             liveRequests={live}
-            watches={me.watches}
-            focus={prefilled}
+            focus={formOpen}
+            onPosted={closeForm}
+            onCancel={
+              hasRequests
+                ? () => {
+                    // So picking the same swap on Browse opens the form again.
+                    replaceSearchParams(SWAP_PATH, "tab=mine")
+                    closeForm()
+                  }
+                : undefined
+            }
           />
-        ) : (
+        )}
+        {!open && (
           <p className="text-muted-foreground text-sm">
             New requests are not open right now.
           </p>
         )}
       </section>
 
-      {me.watches.length > 0 && (
+      {watched.length > 0 && (
         <section className="space-y-3">
-          <SectionHeading>Watched indexes</SectionHeading>
+          <SectionHeading tabIndex={-1} className="outline-none">
+            Vacancy alerts
+          </SectionHeading>
           <p className="text-muted-foreground text-sm">
             We email you when one of these has a vacancy.
           </p>
           <ul className={cn(cardVariants(), "divide-y px-4 text-sm")}>
-            {me.watches.map((watch) => (
+            {watched.map((watch) => (
               <li
                 key={`${watch.code}:${watch.index}`}
                 className="flex items-center justify-between gap-3 py-3">
@@ -312,6 +429,7 @@ const Dashboard = ({
                     target={watch}
                     watches={me.watches}
                     source="swap_page"
+                    label
                   />
                 </span>
               </li>
@@ -319,8 +437,6 @@ const Dashboard = ({
           </ul>
         </section>
       )}
-
-      <Settings me={me} />
     </div>
   )
 }

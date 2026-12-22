@@ -110,7 +110,7 @@ const SignIn = ({ siteKey }: { siteKey: string | null }) => {
     return (
       <form
         noValidate
-        className={cn(cardVariants(), "space-y-3 p-5")}
+        className={cn(cardVariants(), "mx-auto w-full max-w-xl space-y-3 p-5")}
         onSubmit={(event) => {
           event.preventDefault()
           const address = parseStudentEmail(email)
@@ -150,7 +150,7 @@ const SignIn = ({ siteKey }: { siteKey: string | null }) => {
 
   return (
     <form
-      className={cn(cardVariants(), "space-y-3 p-5")}
+      className={cn(cardVariants(), "mx-auto w-full max-w-xl space-y-3 p-5")}
       onSubmit={(event) => {
         event.preventDefault()
         if (code.length === 6) void verify(code)

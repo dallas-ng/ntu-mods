@@ -3,20 +3,13 @@
 import { Fragment, useEffect, useRef, useState } from "react"
 import { useBoundState } from "@/state/bound.state"
 import { useIndexHover } from "@/state/index-hover.state"
-import { Check } from "lucide-react"
 
 import { track } from "@/lib/analytics"
-import { getIndexType } from "@/lib/get-index-type"
-import { getIndexTypeStyle } from "@/lib/get-index-type-style"
+import { commonLectures } from "@/lib/common-lecture"
 import { DAY_MAP } from "@/lib/module-constants"
 import { latestSemester, latestYear } from "@/lib/semesters"
 import { REMARK_SCOPE_ICON_CLASS } from "@/lib/remark-scope"
 import { cn } from "@/lib/utils"
-import {
-  VACANCY_TONE_CLASS,
-  vacancyLabel,
-  vacancyTone
-} from "@/lib/vacancy/format"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import { useSettings } from "@/hooks/use-settings"
 import { useTimetable } from "@/hooks/use-timetable"
@@ -40,35 +33,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Textarea } from "../ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group"
 import VacancyUpdated from "../vacancy-updated"
-import { VacancyDot } from "../mods/class-slot-tooltip"
+import { IndexCommandItem, IndexOption } from "./index-option"
 import InfoTip from "./info-tip"
 import { NoteDiamond } from "./note-diamond"
 
 type Indexes = Record<string, Index[]>
-
-const IndexCommandItem = ({ index }: { index: Index }) => {
-  const indexStyle = getIndexTypeStyle(index.type)
-  const isOnline = !index.day || index.day === 0
-
-  return (
-    <div>
-      <div className="flex w-full justify-between gap-2">
-        <span>
-          {isOnline ? "Online" : (DAY_MAP as Record<number, string>)[index.day]}
-        </span>
-
-        <span className={cn(indexStyle.textAlt, "font-semibold")}>
-          {getIndexType(index.type)} - {index.group}
-        </span>
-      </div>
-
-      <div className="text-muted-foreground flex w-full justify-between gap-2 text-xs">
-        <span>{isOnline ? "No scheduled timeslot" : index.time}</span>
-        <span>{index.venue}</span>
-      </div>
-    </div>
-  )
-}
 
 interface TimetableIndexNoteProps {
   moduleKey: string
@@ -229,39 +198,8 @@ const TimetableIndexModifier = (props: Props) => {
     setFilteredIndexes(raw)
   }, [moduleKey, seasonIndexes])
 
-  const randomLecture =
-    Object.values(indexes)
-      .find((index) => index.some((item) => getIndexType(item.type) === "LEC"))
-      ?.filter((x) => getIndexType(x.type) === "LEC") || []
-
-  const moduleLectures = Object.values(indexes)
-    .flat()
-    .filter((index) => getIndexType(index.type) === "LEC")
-
-  const hasCommonLecture =
-    moduleLectures.length > 0 && randomLecture.length > 0
-      ? moduleLectures.every((item) =>
-          randomLecture.some((x) => x.day === item.day && x.time === item.time)
-        )
-      : false
-
-  // NTU lists a lecture once per venue (LT1A most weeks, ONLINE in week 10);
-  // one row per class, with its venues together, is enough here.
-  const commonLecture = [
-    ...randomLecture
-      .reduce((byClass, lecture) => {
-        const key = `${lecture.day}|${lecture.time}|${lecture.type}|${lecture.group}`
-        const seen = byClass.get(key)
-        byClass.set(
-          key,
-          seen && !seen.venue.split(", ").includes(lecture.venue)
-            ? { ...seen, venue: `${seen.venue}, ${lecture.venue}` }
-            : (seen ?? lecture)
-        )
-        return byClass
-      }, new Map<string, Index>())
-      .values()
-  ]
+  const commonLecture = commonLectures(indexes)
+  const hasCommonLecture = commonLecture.length > 0
 
   const handleSearch = (val: string) => {
     const searchTerm = val.toLowerCase()
@@ -399,57 +337,14 @@ const TimetableIndexModifier = (props: Props) => {
                   }
                   onMouseLeave={() => setHovered(null)}
                   className="hover:bg-accent cursor-pointer transition-colors">
-                  <div className="flex w-full justify-between gap-2 text-sm">
-                    <span className="flex items-start gap-1">
-                      <Check
-                        className={cn(
-                          "mt-0.5 inline size-4 shrink-0",
-                          active ? "opacity-100" : "opacity-0"
-                        )}
-                      />
-
-                      {/* Fixed width while vacancies show, so "5 waiting"
-                          does not push one row's times out of line. */}
-                      <span
-                        className={cn(
-                          "flex flex-col",
-                          vacancies && "w-16 shrink-0"
-                        )}>
-                        <span className="font-semibold tabular-nums">
-                          {indexKey}
-                        </span>
-                        {/* The grid's dot, so the colour reads at a glance. */}
-                        {counts && (
-                          <span
-                            className={cn(
-                              "flex items-center gap-1 text-xs font-medium whitespace-nowrap tabular-nums",
-                              VACANCY_TONE_CLASS[vacancyTone(counts)]
-                            )}>
-                            <VacancyDot counts={counts} />
-                            {vacancyLabel(counts)}
-                          </span>
-                        )}
-                        {counts && counts[1] > 0 && (
-                          <span className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">
-                            {counts[1]} waiting
-                          </span>
-                        )}
-                      </span>
-                    </span>
-
-                    {/* Dont remove this flex-col, there can be multiple timeslots for 1 index (e.g. lab, tutorial, lecture) */}
-                    <div className="flex w-full flex-col gap-1">
-                      {slots.map((index, i) => {
-                        if (
-                          hasCommonLecture &&
-                          getIndexType(index.type) === "LEC"
-                        )
-                          return null
-
-                        return <IndexCommandItem key={i} index={index} />
-                      })}
-                    </div>
-                  </div>
+                  <IndexOption
+                    indexKey={indexKey}
+                    slots={slots}
+                    active={active}
+                    counts={counts}
+                    reserveVacancy={!!vacancies}
+                    hasCommonLecture={hasCommonLecture}
+                  />
                 </CommandItem>
 
                 <hr />

@@ -4,6 +4,7 @@ import { webPageJsonLd } from "@/lib/json-ld"
 import { INDEX_SWAP_LIVE, SWAP_PATH } from "@/lib/swap/config"
 import Header, { SectionHeading } from "@/components/header"
 import SwapPage from "@/components/swap/swap-page"
+import { ToolSteps } from "@/components/tools/tool-steps"
 import JsonLd from "@/astro/components/JsonLd.astro"
 import BaseLayout from "@/astro/layouts/BaseLayout.astro"
 
@@ -12,10 +13,18 @@ export const prerender = true
 const { title, desc } = siteConfig.metatags.indexSwap
 
 const STEPS = [
-  "Sign in with your NTU email.",
-  "Post the index you have and up to 5 you would take, favourite first.",
-  "During add/drop we match you with someone who holds one and wants yours.",
-  "Once you both accept, you see each other's email. Arrange the swap and do it in STARS."
+  {
+    title: "Post your index",
+    body: "Sign in with your NTU email, then add the index you have and up to 5 you would take."
+  },
+  {
+    title: "Get matched",
+    body: "During add/drop we look for someone who has one of them and wants yours."
+  },
+  {
+    title: "Swap in STARS",
+    body: "Once you both accept, you see each other's email and arrange the swap in STARS."
+  }
 ]
 
 const NOTES = [
@@ -47,9 +56,7 @@ const NOTES = [
 
   <section class="space-y-3">
     <SectionHeading>How it works</SectionHeading>
-    <ol class="list-decimal space-y-1 pl-5 text-sm">
-      {STEPS.map((step) => <li>{step}</li>)}
-    </ol>
+    <ToolSteps steps={STEPS} />
   </section>
 
   <section class="space-y-3">

@@ -210,7 +210,7 @@ describe("My swaps", () => {
       autoAccept: false,
       consent: true
     })
-    expect(text()).toContain("My requests")
+    expect(text()).toContain("New swap request")
     expect(track.mock.calls).toEqual([
       ["index_swap_code_requested"],
       ["index_swap_signed_in", { onboarded: false }],
@@ -238,6 +238,77 @@ describe("My swaps", () => {
     await click("Post request")
     expect(sent("POST /api/swaps/requests")[0].body).toEqual({ have, wants })
     expect(events()).toEqual(["index_swap_request_posted"])
+  })
+
+  const request = {
+    id: "r1",
+    status: "open",
+    have: { code: "SC2002", index: "10234" },
+    wants: [{ code: "SC2002", index: "10235" }],
+    createdAt: 0
+  }
+
+  it("saves auto accept from the settings modal", async () => {
+    routes["GET /api/swaps/me"] = () => reply(signedIn())
+    routes["POST /api/swaps/me"] = () => reply(signedIn({ autoAccept: true }))
+    const { click } = await mySwaps()
+
+    await click("Swap settings")
+    await click("#swap-auto")
+    await click("Save")
+    expect(sent("POST /api/swaps/me")[0].body).toEqual({
+      name: null,
+      autoAccept: true,
+      consent: true
+    })
+    expect(document.querySelector("#swap-auto")).toBeNull()
+    expect(text()).toContain("Matches are accepted for you.")
+  })
+
+  it("opens the form on New request when a request exists", async () => {
+    routes["GET /api/swaps/me"] = () => reply(signedIn({ requests: [request] }))
+    const { click } = await mySwaps()
+    expect(text()).toContain("My requests")
+    expect(text()).not.toContain("New swap request")
+
+    await click("New request")
+    expect(text()).toContain("New swap request")
+  })
+
+  it("shows the form directly with no requests", async () => {
+    routes["GET /api/swaps/me"] = () => reply(signedIn())
+    await mySwaps()
+    expect(text()).toContain("New swap request")
+    expect(text()).not.toContain("My requests")
+  })
+
+  it("shows only the classes that differ for the same module", async () => {
+    const lecture = {
+      type: "LEC",
+      group: "L1",
+      day: 1,
+      time: "0830-0930",
+      venue: "LT1A"
+    }
+    const lab = { type: "LAB", day: 2, time: "1030-1220" }
+    routes["GET /api/swaps/me"] = () => reply(signedIn())
+    routes["GET /data/api/indexes/2026_2.json"] = () =>
+      reply({
+        SC2002: {
+          "10234": [lecture, { ...lab, group: "A1", venue: "HWLAB1" }],
+          "10235": [lecture, { ...lab, group: "A2", venue: "HWLAB2" }]
+        }
+      })
+    await mySwaps({
+      have: request.have,
+      wants: request.wants
+    })
+
+    const [held, wanted] = Array.from(document.querySelectorAll("fieldset"))
+    expect(held.textContent).toContain("LT1A")
+    expect(wanted.textContent).toContain("What changes")
+    expect(wanted.textContent).toContain("HWLAB2")
+    expect(wanted.textContent).not.toContain("LT1A")
   })
 
   it("shows no contact before both accept", async () => {

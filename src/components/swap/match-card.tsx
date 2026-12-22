@@ -147,7 +147,7 @@ const MatchCard = ({ match }: { match: MyMatch }) => {
         </strong>
         .
       </p>
-      <p className="text-muted-foreground text-xs">
+      <p className="text-muted-foreground text-sm">
         {accepted
           ? `Confirm by ${sgtDayTime(match.expiresAt)}`
           : match.iAccepted

@@ -10,6 +10,7 @@ import { cardVariants } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { ModalOption } from "@/components/ui/modal-parts"
 import { Switch } from "@/components/ui/switch"
 import { TextLink, textLinkVariants } from "@/components/ui/text-link"
 import { SectionHeading } from "@/components/header"
@@ -18,21 +19,46 @@ import { FieldError, useAction } from "./form-parts"
 
 const NAME_ERROR = `Use letters only, up to ${NAME_MAX} characters.`
 
-/** The name and auto accept fields, shared with Settings. */
+/** The auto accept and name fields, shared with Settings. */
 export const ProfileFields = ({
   name,
   autoAccept,
   nameError,
   onName,
-  onAutoAccept
+  onAutoAccept,
+  optionClassName
 }: {
   name: string
   autoAccept: boolean
   nameError: boolean
   onName: (name: string) => void
   onAutoAccept: (on: boolean) => void
+  optionClassName?: string
 }) => (
   <>
+    <ModalOption
+      title="Accept matches automatically"
+      htmlFor="swap-auto"
+      hintId="swap-auto-help"
+      className={cn("[&_p]:text-sm", optionClassName)}
+      hint={
+        <>
+          <span className="block">
+            On: the swap goes ahead as soon as the other student agrees, and
+            they get your email and name.
+          </span>
+          <span className="block">
+            Off: we email you first and you have up to 24 hours to accept.
+          </span>
+        </>
+      }>
+      <Switch
+        id="swap-auto"
+        checked={autoAccept}
+        onCheckedChange={onAutoAccept}
+        aria-describedby="swap-auto-help"
+      />
+    </ModalOption>
     <div className="space-y-2">
       <Label htmlFor="swap-name">Name shown to a match (optional)</Label>
       <Input
@@ -46,21 +72,6 @@ export const ProfileFields = ({
         onChange={(e) => onName(e.target.value)}
       />
       <FieldError id="swap-name-error" error={nameError ? NAME_ERROR : null} />
-    </div>
-    <div className="flex items-start gap-3">
-      <Switch
-        id="swap-auto"
-        checked={autoAccept}
-        onCheckedChange={onAutoAccept}
-        aria-describedby="swap-auto-help"
-      />
-      <div className="space-y-1">
-        <Label htmlFor="swap-auto">Accept matches for me</Label>
-        <p id="swap-auto-help" className="text-muted-foreground text-xs">
-          Skips your accept step. The other student gets your email and name as
-          soon as they accept, or straight away if they have this on too.
-        </p>
-      </div>
     </div>
   </>
 )
@@ -91,7 +102,7 @@ const Onboarding = ({
   return (
     <form
       noValidate
-      className={cn(cardVariants(), "space-y-4 p-5")}
+      className={cn(cardVariants(), "mx-auto w-full max-w-xl space-y-6 p-5")}
       onSubmit={(event) => {
         event.preventDefault()
         const parsed = parseName(name)
@@ -100,23 +111,44 @@ const Onboarding = ({
         if (parsed === undefined || !consent) return
         void run(() => saveProfile({ name: parsed, autoAccept }, true))
       }}>
-      <SectionHeading
-        as="h3"
-        ref={headingRef}
-        tabIndex={-1}
-        className="outline-none">
-        Set up index swap
-      </SectionHeading>
-      <p className="text-muted-foreground text-sm break-words">
-        Signed in as {email}.
-      </p>
+      <div className="space-y-1">
+        <SectionHeading
+          as="h3"
+          ref={headingRef}
+          tabIndex={-1}
+          className="outline-none">
+          Set up index swap
+        </SectionHeading>
+        <p className="text-muted-foreground text-sm break-words">
+          Signed in as {email}
+        </p>
+      </div>
       <ProfileFields
         name={name}
         autoAccept={autoAccept}
         nameError={nameError}
         onName={setName}
         onAutoAccept={setAutoAccept}
+        optionClassName="bg-background p-4"
       />
+      <div className="space-y-2">
+        <p className="text-sm font-medium">What happens to your data</p>
+        <ul id="swap-consent-list" className="list-disc space-y-1 pl-5 text-sm">
+          <li>
+            NTUMods stores your NTU email and swap requests, and emails you
+            about matches and alerts.
+          </li>
+          <li>
+            Your email and name go to a student you match with once you both
+            accept. Accepting automatically counts as accepting every match in
+            advance.
+          </li>
+          <li>
+            Everything is deleted {RETENTION_DAYS} days after add/drop, or
+            whenever you delete it.
+          </li>
+        </ul>
+      </div>
       <div className="space-y-2">
         <div className="flex items-start gap-3">
           <Checkbox
@@ -124,23 +156,21 @@ const Onboarding = ({
             className="bg-background mt-0.5"
             checked={consent}
             aria-invalid={consentError}
-            aria-describedby={consentError ? "swap-consent-error" : undefined}
+            aria-describedby={
+              consentError
+                ? "swap-consent-list swap-consent-error"
+                : "swap-consent-list"
+            }
             onCheckedChange={(value) => {
               setConsent(value === true)
               setConsentError(false)
             }}
           />
           <Label htmlFor="swap-consent" className="leading-normal font-normal">
-            <span>
-              I agree that NTUMods stores my NTU email and swap requests, emails
-              me about matches and alerts, and shares my email and name with a
-              student I match with once we both accept. With the switch on, I
-              accept every match in advance. This data is deleted{" "}
-              {RETENTION_DAYS} days after add/drop, or whenever I delete it.
-            </span>
+            I agree to this
           </Label>
         </div>
-        <p className="text-muted-foreground pl-7 text-xs">
+        <p className="text-muted-foreground pl-7 text-sm">
           Read the <TextLink href="/privacy">Privacy Policy</TextLink> and{" "}
           <TextLink href="/terms">Terms of Use</TextLink>.
         </p>

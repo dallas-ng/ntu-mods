@@ -52,24 +52,28 @@ export const FieldError = ({
 export const WatchButton = ({
   target,
   watches,
-  source
+  source,
+  label
 }: {
   target: IndexRef
   watches: MyWatch[]
   source: "swap_page" | "module_page"
+  /** Spell the state out beside the bell. */
+  label?: boolean
 }) => {
   const { busy, error, run } = useAction()
   const on = watches.some((watch) => sameIndex(watch, target))
   const Icon = on ? BellRing : Bell
+  const text = label && on ? "Alert on" : "Vacancy alert"
   return (
     <>
       <Button
         type="button"
         variant="ghost"
-        size="icon-xs"
+        size={label ? "sm" : "icon-xs"}
         disabled={busy}
         aria-pressed={on}
-        aria-label={`Vacancy email for ${target.code} ${target.index}`}
+        aria-label={`${text} for ${target.code} ${target.index}`}
         onClick={() =>
           run(
             () => setWatch(target, !on, source),
@@ -77,8 +81,9 @@ export const WatchButton = ({
           )
         }>
         <Icon className={on ? "text-primary" : "text-muted-foreground"} />
+        {label && text}
       </Button>
-      <FieldError error={error} className="text-xs" />
+      <FieldError error={error} className={label ? undefined : "text-xs"} />
     </>
   )
 }

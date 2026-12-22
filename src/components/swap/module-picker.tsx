@@ -2,13 +2,16 @@
 
 import { useState } from "react"
 import { ChevronDown } from "lucide-react"
+import { useBoundState } from "@/state/bound.state"
 
 import { useModuleSearchApi } from "@/hooks/use-module-search-api"
 import type { SeasonIndexes } from "@/hooks/use-season-indexes"
+import type { IndexRef } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
 import {
   Command,
   CommandEmpty,
+  CommandGroup,
   CommandInput,
   CommandItem,
   CommandList
@@ -21,14 +24,20 @@ import {
 
 const Results = ({
   seasonIndexes,
-  onPick
+  onPick,
+  onPickIndex
 }: {
   seasonIndexes: SeasonIndexes
   onPick: (code: string) => void
+  onPickIndex?: (ref: IndexRef) => void
 }) => {
   const [query, setQuery] = useState("")
   const { results, isLoading } = useModuleSearchApi(query, 150)
   const modules = results.filter((module) => seasonIndexes[module.code])
+  const timetable = useBoundState((s) => s.timetables[s.timetableIndex])
+  const planned = Object.entries(timetable ?? {}).filter(
+    ([code, index]) => seasonIndexes[code]?.[index]
+  )
 
   return (
     <Command shouldFilter={false}>
@@ -45,6 +54,21 @@ const Results = ({
               ? "No modules found"
               : "Type a module code or title"}
         </CommandEmpty>
+        {onPickIndex && !query && planned.length > 0 && (
+          <CommandGroup heading="In your timetable">
+            {planned.map(([code, index]) => (
+              <CommandItem
+                key={code}
+                value={`${code}:${index}`}
+                onSelect={() => onPickIndex({ code, index })}>
+                <span className="font-medium">{code}</span>
+                <span className="text-muted-foreground tabular-nums">
+                  {index}
+                </span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
         {modules.map((module) => (
           <CommandItem
             key={module.code}
@@ -66,12 +90,15 @@ const ModulePicker = ({
   value,
   seasonIndexes,
   label,
-  onChange
+  onChange,
+  onPickIndex
 }: {
   value: string
   seasonIndexes: SeasonIndexes
   label: string
   onChange: (code: string) => void
+  /** Also offers the current plan's indexes, filling both at once. */
+  onPickIndex?: (ref: IndexRef) => void
 }) => {
   const [open, setOpen] = useState(false)
   return (
@@ -80,9 +107,9 @@ const ModulePicker = ({
         <Button
           type="button"
           variant="outline"
-          className="w-full justify-between sm:w-44"
+          className="w-full min-w-0 justify-between"
           aria-label={value ? `${label}: ${value}` : label}>
-          {value || "Choose module"}
+          <span className="truncate">{value || "Choose module"}</span>
           <ChevronDown className="text-muted-foreground" />
         </Button>
       </PopoverTrigger>
@@ -93,6 +120,13 @@ const ModulePicker = ({
             onChange(code)
             setOpen(false)
           }}
+          onPickIndex={
+            onPickIndex &&
+            ((ref) => {
+              onPickIndex(ref)
+              setOpen(false)
+            })
+          }
         />
       </PopoverContent>
     </Popover>
