@@ -745,6 +745,35 @@ describe("Browse", () => {
     )
   })
 
+  it("lists every index, and asks for one nobody offers", async () => {
+    const lab = { type: "LAB", time: "1030-1220" }
+    routes["GET /data/api/indexes/2026_2.json"] = () =>
+      reply({
+        SC2002: {
+          "10234": [{ ...lab, day: 2, group: "A1" }],
+          "10235": [{ ...lab, day: 3, group: "A2" }],
+          "10236": [{ ...lab, day: 4, group: "A3" }]
+        }
+      })
+    const { click } = await browse(many)
+    await click(rows()[0])
+    await click("See all indexes")
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll("[role=dialog] tbody tr")).toHaveLength(
+        3
+      )
+    )
+    const cells = [...document.querySelectorAll("[role=dialog] tbody tr")]
+    expect(cells[1].textContent).toContain("Yours")
+    expect(cells[1].textContent).not.toContain("Swap")
+    await click('[aria-label="Swap for SC2002 10236"]')
+    expect(onForm).toHaveBeenCalledWith(
+      { code: "SC2002", index: "10235" },
+      { code: "SC2002", index: "10236" }
+    )
+    expect(document.querySelector("[role=dialog]")).toBeNull()
+  })
+
   it("posts a swap and says what happens next, without leaving", async () => {
     localStorage.setItem("swap-signed-in", "1")
     routes["GET /api/swaps/me"] = () => reply(signedIn())

@@ -1,13 +1,14 @@
 "use client"
 
-import { useState } from "react"
+import { lazy, Suspense, useState } from "react"
+import { Table2 } from "lucide-react"
 
 import { heldWant, holds, type Group } from "@/lib/swap/board-view"
-import type { BoardOffer } from "@/lib/swap/types"
+import type { BoardOffer, IndexRef } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { controlOnCard } from "@/components/ui/card"
-import { TextLink, textLinkVariants } from "@/components/ui/text-link"
+import { textLinkVariants } from "@/components/ui/text-link"
 import ShowMore from "@/components/mods/show-more"
 
 import IndexPeek from "./index-peek"
@@ -15,6 +16,8 @@ import { CARD_ROWS } from "./index-row"
 import { IndexVacancy } from "./index-vacancy"
 import type { Picked } from "./swap-dialog"
 import { agoLabel, students } from "./utils"
+
+const IndexesDialog = lazy(() => import("./indexes-dialog"))
 
 const OFFERS_SHOWN = 5
 const OFFERS_MORE = 10
@@ -35,6 +38,8 @@ export interface ModuleContext {
   onMine: () => void
   /** Opens the full form for a module. */
   onStart: (code: string) => void
+  /** Opens it with an index they want, and the one they hold if known. */
+  onWant: (want: IndexRef) => void
 }
 
 /** Stands in for the column heading on phones. */
@@ -172,6 +177,39 @@ const BrowseModule = ({
   const offers = group.offers.slice(0, shown)
   const taken = group.taken[0]
 
+  const [listing, setListing] = useState(false)
+  const seeAll = (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        className={cn(controlOnCard, "text-foreground")}
+        onClick={() => setListing(true)}>
+        <Table2 aria-hidden />
+        See all indexes
+      </Button>
+      {listing && (
+        <Suspense fallback={null}>
+          <IndexesDialog
+            swaps={{
+              code: group.code,
+              semester: context.semester,
+              mine: context.plan[group.code],
+              requested: context.requested,
+              onSwap:
+                context.onSwap &&
+                ((index) => {
+                  setListing(false)
+                  context.onWant({ code: group.code, index })
+                })
+            }}
+            onClose={() => setListing(false)}
+          />
+        </Suspense>
+      )}
+    </>
+  )
+
   if (!group.offers.length)
     return (
       <div className="border-background flex flex-wrap items-center justify-between gap-3 border-t-2 px-5 py-4 text-sm">
@@ -179,30 +217,42 @@ const BrowseModule = ({
           Nobody has posted a swap for {group.code} yet.
           {context.onSwap && " Post yours and we match you when someone does."}
         </p>
-        {context.onSwap && (
-          <Button
-            variant="outline"
-            size="sm"
-            className={controlOnCard}
-            onClick={() => context.onStart(group.code)}>
-            New swap request
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {seeAll}
+          {context.onSwap && (
+            <Button
+              variant="outline"
+              size="sm"
+              className={controlOnCard}
+              onClick={() => context.onStart(group.code)}>
+              New swap request
+            </Button>
+          )}
+        </div>
       </div>
     )
 
   return (
     <div className={cn(CARD_ROWS, "border-background border-t-2")}>
       <div
-        aria-hidden
-        className={cn(COLUMNS, "text-muted-foreground py-2 text-xs")}>
-        <span className="max-md:hidden">They have</span>
-        <span className="max-md:hidden">They want</span>
-        <span className="justify-self-end whitespace-nowrap max-md:col-span-2 max-md:justify-self-start">
-          <span className="pointer-coarse:hidden">Hover over</span>
-          <span className="pointer-fine:hidden">Tap</span> an index to see its
-          classes
+        className={cn(
+          COLUMNS,
+          "text-muted-foreground items-center py-2 text-xs md:grid-cols-[14rem_minmax(0,1fr)_auto]"
+        )}>
+        <span aria-hidden className="max-md:hidden">
+          They have
         </span>
+        <span aria-hidden className="max-md:hidden">
+          They want
+        </span>
+        <div className="flex items-center justify-between gap-4 max-md:col-span-2 md:justify-self-end">
+          <span>
+            <span className="pointer-coarse:hidden">Hover over</span>
+            <span className="pointer-fine:hidden">Tap</span> an index to see its
+            classes
+          </span>
+          {seeAll}
+        </div>
       </div>
       <ul className={CARD_ROWS}>
         {offers.map((offer) => (
@@ -217,18 +267,13 @@ const BrowseModule = ({
           className="px-5 py-4"
         />
       )}
-      <div className="text-muted-foreground flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-3 text-xs">
-        {taken && (
-          <span data-taken>
-            Last swap: {taken.a.index} for {taken.b.index}
-            {context.now !== null &&
-              `, ${agoLabel("", taken.at, context.now).trim()}`}
-          </span>
-        )}
-        <TextLink href={`/mods/${group.code}`} variant="muted">
-          All {group.code} indexes
-        </TextLink>
-      </div>
+      {taken && (
+        <p data-taken className="text-muted-foreground px-5 py-3 text-xs">
+          Last swap: {taken.a.index} for {taken.b.index}
+          {context.now !== null &&
+            `, ${agoLabel("", taken.at, context.now).trim()}`}
+        </p>
+      )}
     </div>
   )
 }

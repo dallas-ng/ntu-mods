@@ -2,21 +2,21 @@
 
 import { useSwapBoard } from "@/hooks/use-swap-board"
 import { Skeleton } from "@/components/ui/skeleton"
-import { TextLink } from "@/components/ui/text-link"
+import { TextLink, textLinkVariants } from "@/components/ui/text-link"
+import type { SwapColumn } from "@/components/mods/mods-vacancies"
 
 import { useNow } from "./use-now"
 import { agoLabel, swapHref } from "./utils"
 
-/** One index's swaps on the module page. */
+/** One index's swaps, on the module page or in the list on Browse. */
 const ModuleSwapCell = ({
   code,
   index,
-  semester
-}: {
-  code: string
-  index: string
-  semester: string
-}) => {
+  semester,
+  mine,
+  requested,
+  onSwap
+}: SwapColumn & { index: string }) => {
   const { board, failed } = useSwapBoard()
   const now = useNow()
 
@@ -36,7 +36,7 @@ const ModuleSwapCell = ({
     board?.semester === semester ? board.stats[code]?.[index] : undefined
   const [offering = 0, wanted = 0, , updatedAt, takenAt] = stats ?? []
   const details =
-    stats && now !== null
+    onSwap === undefined && stats && now !== null
       ? [
           updatedAt ? agoLabel("Updated", updatedAt, now) : null,
           takenAt ? agoLabel("Last taken", takenAt, now) : null
@@ -51,16 +51,33 @@ const ModuleSwapCell = ({
             ? `${offering} offering · ${wanted} want it`
             : "None yet"}
         </span>
-        <TextLink href={swapHref({ want: { code, index } })}>Swap</TextLink>
+        {onSwap === undefined ? (
+          <TextLink href={swapHref({ want: { code, index } })}>Swap</TextLink>
+        ) : requested?.has(`${code} ${index}`) ? (
+          <span className="text-muted-foreground">Requested</span>
+        ) : (
+          onSwap &&
+          mine !== index && (
+            <button
+              type="button"
+              aria-label={`Swap for ${code} ${index}`}
+              className={textLinkVariants({ variant: "action" })}
+              onClick={() => onSwap(index)}>
+              Swap
+            </button>
+          )
+        )}
       </div>
-      <p className="text-muted-foreground min-h-4 text-xs">
-        {details.map((detail, i) => (
-          <span key={detail} className="max-sm:block sm:whitespace-nowrap">
-            {i > 0 && <span className="max-sm:hidden"> · </span>}
-            {detail}
-          </span>
-        ))}
-      </p>
+      {onSwap === undefined && (
+        <p className="text-muted-foreground min-h-4 text-xs">
+          {details.map((detail, i) => (
+            <span key={detail} className="max-sm:block sm:whitespace-nowrap">
+              {i > 0 && <span className="max-sm:hidden"> · </span>}
+              {detail}
+            </span>
+          ))}
+        </p>
+      )}
     </div>
   )
 }

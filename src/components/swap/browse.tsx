@@ -254,6 +254,8 @@ const Browse = ({
   // Filtering before the schools arrive would show the wrong results.
   const pending = schools.length > 0 && modulesLoading
 
+  const held = (code: string) =>
+    plan[code] ? { code, index: plan[code] } : null
   const moduleContext: ModuleContext = {
     semester,
     now,
@@ -267,8 +269,11 @@ const Browse = ({
     ),
     onSwap: isSwapOpen(board.phase) ? setPicked : null,
     onMine,
-    onStart: (code) =>
-      onStart(code, plan[code] ? { code, index: plan[code] } : null)
+    onStart: (code) => onStart(code, held(code)),
+    onWant: (want) => {
+      const have = held(want.code)
+      onForm(have?.index === want.index ? null : have, want)
+    }
   }
   const mine = groups.filter((group) => group.mine)
   const others = groups.filter((group) => !group.mine)
