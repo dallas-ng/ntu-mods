@@ -2,7 +2,7 @@ import { MATCH_TTL_MS } from "@/lib/swap/config"
 import type { MatchStatus, RequestStatus } from "@/lib/swap/types"
 
 import { SwapHttpError } from "./errors"
-import { DIGEST_DELAY_MS, queueMatch, touchStats } from "./outbox"
+import { queueMatch, touchStats } from "./outbox"
 import { releasePartners } from "./release"
 
 /**
@@ -15,7 +15,7 @@ const REPORT_WINDOW_MS = 7 * 86_400_000
 const UNDO_WINDOW_MS = 7 * 86_400_000
 /** Distinct reporters that block an account. */
 const REPORTS_TO_BLOCK = 3
-const REASONS = ["no_reply", "not_holding", "abuse"]
+const REASONS = ["not_holding", "abuse"]
 
 interface Mine {
   status: MatchStatus
@@ -38,19 +38,10 @@ function closeMatch(
   matchId: string,
   from: "proposed" | "accepted",
   to: "declined" | "failed",
-  myRequest: string,
   now: number
 ) {
   const is = `status = '${from}'`
   return [
-    queueMatch(
-      db,
-      "match_closed",
-      now + DIGEST_DELAY_MS,
-      `m.id = ?3 AND m.${is} AND mine.id <> ?4`,
-      matchId,
-      myRequest
-    ),
     touchStats(db, BOTH, now, matchId),
     db
       .prepare(
@@ -68,27 +59,26 @@ function closeMatch(
   ]
 }
 
+/**
+ * They never replied: their auto accept stops until they next do something, so
+ * nobody else is left waiting. If that is wrong, accepting a match undoes it.
+ */
+const holdAuto = (db: D1Database, matchId: string, studentId: string) =>
+  db
+    .prepare(
+      `UPDATE students SET auto_hold = 1 WHERE id = ?1
+       AND EXISTS (SELECT 1 FROM matches WHERE id = ?2 AND status = 'accepted')`
+    )
+    .bind(studentId, matchId)
+
 /** Not yet counted: still accepted, or closed only because nobody answered. */
 const unconfirmed = (m: string) =>
   `(${m}status = 'accepted' OR (${m}status = 'completed' AND ${m}assumed = 1))`
 
-/** The swap happened: counted as taken once, and the other side is told. */
-function complete(
-  db: D1Database,
-  matchId: string,
-  myRequest: string,
-  now: number
-) {
+/** The swap happened: counted as taken once. */
+function complete(db: D1Database, matchId: string, now: number) {
   const due = `EXISTS (SELECT 1 FROM matches WHERE id = ?2 AND ${unconfirmed("")})`
   return [
-    queueMatch(
-      db,
-      "match_done",
-      now + DIGEST_DELAY_MS,
-      `m.id = ?3 AND ${unconfirmed("m.")} AND mine.id <> ?4`,
-      matchId,
-      myRequest
-    ),
     db
       .prepare(
         `INSERT INTO taken_swaps (sem, a_code, a_index, b_code, b_index, at)
@@ -190,10 +180,12 @@ function undo(
   ]
 }
 
+/** Whoever accepts last sees the contact at once, so only the other is emailed. */
 function accept(
   db: D1Database,
   matchId: string,
   isA: boolean,
+  myRequest: string,
   now: number
 ): D1PreparedStatement[] {
   const column = isA ? "a_accept_at" : "b_accept_at"
@@ -215,8 +207,9 @@ function accept(
       db,
       "match_accepted",
       now,
-      "m.id = ?3 AND m.status = 'accepted'",
-      matchId
+      "m.id = ?3 AND m.status = 'accepted' AND mine.id <> ?4",
+      matchId,
+      myRequest
     )
   ]
 }
@@ -257,7 +250,7 @@ export async function actOnMatch(
     // Accepting twice is not an error.
     if (mine.my_accept !== null && mine.status === "accepted") return
     if (mine.status !== "proposed" || mine.expires_at <= now) throw wrong
-    await db.batch(accept(db, matchId, !!mine.is_a, now))
+    await db.batch(accept(db, matchId, !!mine.is_a, mine.request_id, now))
     const after = await readMine(db, studentId, matchId)
     if (after.status !== "proposed" && after.status !== "accepted") throw wrong
     return
@@ -314,7 +307,7 @@ export async function actOnMatch(
   if (action === "completed") {
     if (mine.status === "completed" && !mine.assumed) return
     if (mine.status !== "accepted" && mine.status !== "completed") throw wrong
-    const results = await db.batch(complete(db, matchId, mine.request_id, now))
+    const results = await db.batch(complete(db, matchId, now))
     if (results.at(-1)?.meta?.changes) return
     // Both marking it done at once is fine.
     const after = await readMine(db, studentId, matchId)
@@ -322,16 +315,17 @@ export async function actOnMatch(
     return
   }
 
-  if (action !== "decline" && action !== "failed")
+  if (action !== "decline" && action !== "failed" && action !== "no_reply")
     throw new SwapHttpError(400, "Unknown action.")
   const from = action === "decline" ? "proposed" : "accepted"
   const to = action === "decline" ? "declined" : "failed"
   if (mine.status === to) return
   if (mine.status !== from || (from === "proposed" && mine.expires_at <= now))
     throw wrong
-  const results = await db.batch(
-    closeMatch(db, matchId, from, to, mine.request_id, now)
-  )
+  const results = await db.batch([
+    ...(action === "no_reply" ? [holdAuto(db, matchId, mine.their_id)] : []),
+    ...closeMatch(db, matchId, from, to, now)
+  ])
   if (results.at(-1)?.meta?.changes) return
   if ((await readMine(db, studentId, matchId)).status !== to) throw wrong
 }
@@ -351,7 +345,7 @@ async function report(
          VALUES (?1, ?2, ?3, ?4, ?5)`
       )
       .bind(matchId, studentId, mine.their_id, reason, now),
-    ...closeMatch(db, matchId, "accepted", "failed", mine.request_id, now),
+    ...closeMatch(db, matchId, "accepted", "failed", now),
     db
       .prepare(
         `UPDATE students SET blocked_at = ?1 WHERE id = ?2 AND blocked_at IS NULL

@@ -10,7 +10,13 @@ import { isSwapOpen } from "@/lib/swap/phase"
 
 export const prerender = false
 
-const ACTIONS: unknown[] = ["completed", "waiting", "failed", "undo"]
+const ACTIONS: unknown[] = [
+  "completed",
+  "waiting",
+  "failed",
+  "no_reply",
+  "undo"
+]
 
 /** POST only: mail scanners open every link in an email. */
 export const POST: APIRoute = ({ request }) =>

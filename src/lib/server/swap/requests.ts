@@ -213,16 +213,20 @@ export async function setWatch(
   }
   const { meta } = await db
     .prepare(
-      `INSERT OR IGNORE INTO watches (student_id, sem, code, index_key, created_at, last_vacancies)
+      `INSERT INTO watches (student_id, sem, code, index_key, created_at, last_vacancies)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6
-       WHERE (SELECT COUNT(*) FROM watches WHERE student_id = ?1 AND sem = ?2) < ${MAX_WATCHES}`
+       WHERE (SELECT COUNT(*) FROM watches WHERE student_id = ?1 AND sem = ?2
+         AND notified_at IS NULL) < ${MAX_WATCHES}
+       ON CONFLICT DO UPDATE SET notified_at = NULL,
+         last_vacancies = excluded.last_vacancies
+       WHERE notified_at IS NOT NULL`
     )
     .bind(studentId, sem, code, index, now, vacancies)
     .run()
   if (meta.changes) return
   const exists = await db
     .prepare(
-      "SELECT 1 AS n FROM watches WHERE student_id = ?1 AND sem = ?2 AND code = ?3 AND index_key = ?4"
+      "SELECT 1 AS n FROM watches WHERE student_id = ?1 AND sem = ?2 AND code = ?3 AND index_key = ?4 AND notified_at IS NULL"
     )
     .bind(studentId, sem, code, index)
     .first()

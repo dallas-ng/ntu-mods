@@ -6,43 +6,75 @@ const give = { code: "SC2001", index: "10243" }
 const get = { code: "SC2001", index: "10244" }
 const URL = "https://ntumods.com/index-swap"
 
-describe("outcome emails", () => {
-  it("asks with three readable links, above an expired match", () => {
+const contact = { email: "a@e.ntu.edu.sg", name: "Sam" }
+
+describe("swap emails", () => {
+  it("says what accepting, declining and doing nothing lead to", () => {
     const { subject, text, html } = renderDigest([
-      { kind: "match_expired", give, get },
-      { kind: "swap_check", give, get, token: "m.a.sig" }
+      {
+        kind: "match_proposed",
+        give,
+        get,
+        theyAccepted: true,
+        answerBy: Date.UTC(2027, 0, 12, 7)
+      }
     ])
-    expect(subject).toBe("Did you swap your index?")
-    expect(text).toContain(`Yes, we swapped: ${URL}/answer#yes.m.a.sig`)
-    expect(text).toContain(`Still arranging: ${URL}/answer#waiting.m.a.sig`)
-    expect(text).toContain("we will take it that you swapped.")
-    expect(html).toContain(
-      `<a href="${URL}/answer#no.m.a.sig">It fell through</a>`
-    )
-    expect(html).toContain(`<a href="${URL}">${URL}</a>`)
+    expect(subject).toBe("A swap match is waiting for your answer")
+    expect(text).toContain("answer by 12 Jan, 3:00 pm")
+    expect(text).toContain("already accepted")
+    for (const choice of [
+      "If you accept",
+      "If you decline",
+      "If you do nothing"
+    ])
+      expect(html).toContain(`<strong>${choice}</strong>: `)
+    expect(text).toContain("it counts as not accepted")
+    expect(text).toContain("your request is paused")
+    expect(html).toContain(`<a href="${URL}?tab=mine">`)
   })
 
-  it("offers an undo, falling back to the page without a token", () => {
-    const item: DigestItem = { kind: "match_done", give, get, token: "m.b.sig" }
-    expect(renderDigest([item]).html).toContain(
-      `<a href="${URL}/answer#undo.m.b.sig">No, it did not happen</a>`
+  it("gives the contact with a link and a result for every outcome", () => {
+    const item: DigestItem = {
+      kind: "match_accepted",
+      give,
+      get,
+      contact,
+      token: "m.a.sig"
+    }
+    const { text, html } = renderDigest([item])
+    for (const [answer, label] of [
+      ["yes", "We swapped"],
+      ["waiting", "Still arranging"],
+      ["no", "It fell through"],
+      ["noreply", "They never replied"]
+    ])
+      expect(html).toContain(
+        `<a href="${URL}/answer#${answer}.m.a.sig">${label}</a>: `
+      )
+    expect(text).toContain("Sam, a@e.ntu.edu.sg")
+    expect(text).toContain("after 48 hours we take it that you swapped")
+    expect(renderDigest([{ ...item, token: null }]).html).not.toContain(
+      "/answer"
     )
-    expect(renderDigest([{ ...item, token: null }]).text).toContain(
-      `No, it did not happen: ${URL}\n`
-    )
+  })
+
+  it("says a vacancy alert is now off", () => {
+    expect(
+      renderDigest([{ kind: "vacancy_open", ...get, vacancies: 1 }]).text
+    ).toContain("This alert is now off")
   })
 
   it("escapes what goes into the html", () => {
     const { html } = renderDigest([
-      { kind: "match_done", give, get, token: `"><script>` },
       {
         kind: "match_accepted",
         give,
         get,
-        contact: { email: "a@e.ntu.edu.sg", name: "<b>x</b>" }
+        contact: { ...contact, name: "<b>x</b>" },
+        token: `"><script>`
       }
     ])
     expect(html).not.toMatch(/<script|<b>/)
-    expect(html).toContain("#undo.&quot;&gt;&lt;script&gt;")
+    expect(html).toContain("#yes.&quot;")
   })
 })

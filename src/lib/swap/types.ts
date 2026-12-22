@@ -86,6 +86,8 @@ export interface MyMatch {
 
 export interface MyWatch extends IndexRef {
   createdAt: number
+  /** When its one email was queued: off since then. */
+  sentAt: number | null
 }
 
 /** GET /api/swaps/me, and the reply to every change, so the page has one state. */
@@ -113,7 +115,14 @@ export type SwapMe =
     }
 
 export type MatchAction =
-  "accept" | "decline" | "completed" | "failed" | "waiting" | "undo"
+  | "accept"
+  | "decline"
+  | "completed"
+  | "failed"
+  /** Failed, and the other student never replied. */
+  | "no_reply"
+  | "waiting"
+  | "undo"
 /** What can be said about an accepted or closed match. */
 export type OutcomeAction = Exclude<MatchAction, "accept" | "decline">
 
@@ -126,7 +135,7 @@ export interface SwapAnswer {
   asking: boolean
   canUndo: boolean
 }
-export type ReportReason = "no_reply" | "not_holding" | "abuse"
+export type ReportReason = "not_holding" | "abuse"
 
 /** Every failed call: a sentence that can be shown as is. */
 export interface SwapError {

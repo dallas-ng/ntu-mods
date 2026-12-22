@@ -49,7 +49,7 @@ export const FieldError = ({
     </p>
   ) : null
 
-/** Vacancy email for one index, on or off. */
+/** Vacancy email for one index, on or off. It turns off once sent. */
 export const WatchButton = ({
   target,
   watches,
@@ -63,7 +63,9 @@ export const WatchButton = ({
   label?: boolean
 }) => {
   const { busy, error, run } = useAction()
-  const on = watches.some((watch) => sameIndex(watch, target))
+  const on = watches.some(
+    (watch) => watch.sentAt === null && sameIndex(watch, target)
+  )
   const Icon = on ? BellRing : Bell
   const text = label && on ? "Alert on" : "Vacancy alert"
   return (

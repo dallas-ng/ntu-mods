@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { markActive } from "@/lib/server/swap/auth"
 import { emailCountKey } from "@/lib/server/swap/cap"
 import { pickMatches, runSwapJob } from "@/lib/server/swap/job"
 import { actOnMatch } from "@/lib/server/swap/matches"
@@ -192,10 +193,8 @@ describe("match actions", () => {
   it("releases contacts when both accept at the same moment", async () => {
     await Promise.all([act("a", "accept"), act("b", "accept")])
     expect(match().status).toBe("accepted")
-    expect((await run(MATCHING + MIN)).emails_sent).toBe(2)
-    expect(
-      all(dbs.swaps, "SELECT * FROM outbox WHERE kind = 'match_accepted'")
-    ).toHaveLength(2)
+    // Whoever was last saw the contact on the page.
+    expect((await run(MATCHING + MIN)).emails_sent).toBe(1)
   })
 
   it("lets only one of accept and decline win", async () => {
@@ -233,24 +232,40 @@ describe("match actions", () => {
     expect(statuses()).toEqual(["done", "done"])
   })
 
-  it("reopens both and tells the other when a swap fails", async () => {
+  it("reopens both, with no email, when a swap fails", async () => {
     await act("a", "accept")
     await act("b", "accept")
     await act("a", "failed")
     expect(match().status).toBe("failed")
     expect(statuses()).toEqual(["open", "open"])
+    expect((await run(MATCHING + MIN)).emails_sent).toBe(0)
+  })
+
+  it("holds auto accept for a student who never replied, until they act", async () => {
+    dbs.swaps.exec("UPDATE students SET auto_accept = 1")
+    await act("a", "accept")
+    await act("b", "accept")
+    await act("a", "no_reply")
+    expect(statuses()).toEqual(["open", "open"])
+    addStudent(dbs.swaps, "c")
+    dbs.swaps.exec("UPDATE students SET auto_accept = 1")
+    addRequest(dbs.swaps, "rc", "c", "10001", ["10002"])
+    dbs.swaps.exec("UPDATE requests SET status = 'cancelled' WHERE id = 'ra'")
+    expect(await run(MATCHING + MIN)).toMatchObject({
+      matched: 1,
+      auto_released: 0
+    })
+    expect(sent.map((m) => m.to)).toEqual(["b@e.ntu.edu.sg"])
+    await markActive(dbs.db, "b", MATCHING)
     expect(
-      all(
-        dbs.swaps,
-        "SELECT student_id FROM outbox WHERE kind = 'match_closed'"
-      )
-    ).toEqual([{ student_id: "b" }])
+      one(dbs.swaps, "SELECT auto_hold FROM students WHERE id = 'b'")
+    ).toEqual({ auto_hold: 0 })
   })
 
   it("blocks after three reporters and cancels their requests", async () => {
     await act("a", "accept")
     await act("b", "accept")
-    await act("a", "report", MATCHING, "no_reply")
+    await act("a", "report", MATCHING, "not_holding")
     for (const id of ["c", "d"]) {
       addStudent(dbs.swaps, id)
       dbs.swaps.exec(
@@ -258,7 +273,7 @@ describe("match actions", () => {
       )
     }
     // Reporting again adds no reporter but applies the threshold.
-    await act("a", "report", MATCHING, "no_reply")
+    await act("a", "report", MATCHING, "not_holding")
     expect(
       one(dbs.swaps, "SELECT blocked_at FROM students WHERE id = 'b'")
     ).toEqual({ blocked_at: MATCHING })
@@ -275,15 +290,7 @@ describe("expiry", () => {
     expect((await run(later)).expired).toBe(1)
     expect(match().status).toBe("expired")
     expect(statuses()).toEqual(["open", "stale"])
-    expect(
-      all(
-        dbs.swaps,
-        "SELECT student_id, kind FROM outbox WHERE kind IN ('match_expired','request_paused') ORDER BY student_id"
-      )
-    ).toEqual([
-      { student_id: "a", kind: "match_expired" },
-      { student_id: "b", kind: "request_paused" }
-    ])
+    expect((await run(later + MIN)).emails_sent).toBe(0)
   })
 })
 
@@ -294,9 +301,6 @@ describe("asking whether they swapped", () => {
       dbs.swaps,
       "SELECT status, assumed, asked_at, expires_at, closed_at FROM matches"
     )
-  const checks = () =>
-    all(dbs.swaps, "SELECT * FROM outbox WHERE kind = 'swap_check'")
-
   beforeEach(async () => {
     addPair(dbs.swaps, { aAuto: true, bAuto: true })
     dbs.swaps.exec(
@@ -315,20 +319,7 @@ describe("asking whether they swapped", () => {
       expires_at: ASK + MATCH_TTL_MS
     })
     expect(statuses()).toEqual(["matched", "matched"])
-    expect(checks()).toHaveLength(2)
-
-    await run(ASK + 10 * MIN)
-    expect(sent.map((m) => m.subject)).toEqual([
-      "Did you swap your index?",
-      "Did you swap your index?"
-    ])
-    expect(sent[0].text).toContain(
-      "Yes, we swapped: https://ntumods.com/index-swap/answer#yes."
-    )
-    sent = []
-
-    // A day from when the email went out, not from when it was queued.
-    const DONE = ASK + 10 * MIN + MATCH_TTL_MS
+    const DONE = ASK + MATCH_TTL_MS
     expect((await run(DONE - MIN)).assumed).toBe(0)
     expect(await run(DONE)).toMatchObject({ asked: 0, assumed: 1 })
     expect(rows()).toMatchObject({
@@ -346,15 +337,17 @@ describe("asking whether they swapped", () => {
     expect(sent).toEqual([])
   })
 
-  it("assumes nothing while either email has not gone out", async () => {
-    await run(ASK, { send: null })
-    const later = ASK + 5 * MATCH_TTL_MS
-    expect((await run(later, { send: null })).assumed).toBe(0)
+  it("assumes nothing until the contact email is 48 hours old", async () => {
+    dbs.swaps.exec("UPDATE outbox SET sent_at = NULL, attempts = 3")
+    await run(ASK)
+    const later = ASK + 10 * MATCH_TTL_MS
+    expect((await run(later)).assumed).toBe(0)
     dbs.swaps.exec(
-      `UPDATE outbox SET sent_at = ${ASK} WHERE kind = 'swap_check' AND student_id = 'a'`
+      `UPDATE outbox SET sent_at = ${later} WHERE student_id = 'a'`
     )
-    expect((await run(later, { send: null })).assumed).toBe(0)
-    expect(rows()).toMatchObject({ status: "accepted", assumed: 0 })
+    dbs.swaps.exec(`UPDATE outbox SET sent_at = ${ASK} WHERE student_id = 'b'`)
+    expect((await run(later + MATCH_TTL_MS)).assumed).toBe(0)
+    expect((await run(later + 2 * MATCH_TTL_MS)).assumed).toBe(1)
   })
 
   it("never asks and assumes in one run, however late", async () => {
@@ -363,22 +356,15 @@ describe("asking whether they swapped", () => {
     expect(rows()).toMatchObject({ status: "accepted", asked_at: late })
   })
 
-  it("asks again, with another email, after still arranging", async () => {
+  it("asks again, with no email, after still arranging", async () => {
     await run(ASK)
     await act("a", "waiting", ASK + MIN)
     expect(rows()).toMatchObject({
       asked_at: null,
       expires_at: ASK + MIN + MATCH_TTL_MS
     })
-    await run(ASK + MIN + MATCH_TTL_MS)
-    expect(checks()).toHaveLength(4)
-  })
-
-  it("drops the question once answered", async () => {
-    await run(ASK)
-    await act("a", "waiting", ASK + MIN)
-    await run(ASK + 10 * MIN)
-    expect(sent.some((m) => m.subject.startsWith("Did you"))).toBe(false)
+    expect((await run(ASK + MIN + MATCH_TTL_MS)).asked).toBe(1)
+    expect(sent).toEqual([])
   })
 
   it("does not match a student who owes an answer", async () => {
@@ -427,7 +413,7 @@ describe("vacancy alerts", () => {
     )
   })
 
-  it("alerts when an index opens, at most once in two hours", async () => {
+  it("alerts once when an index opens, then is off", async () => {
     read(3, POSTING)
     expect((await run(POSTING)).vacancy_alerts).toBe(0)
     read(0, POSTING + 10 * MIN)
@@ -435,13 +421,13 @@ describe("vacancy alerts", () => {
     read(2, POSTING + 20 * MIN)
     expect((await run(POSTING + 20 * MIN)).vacancy_alerts).toBe(1)
     expect(sent.at(-1)!.text).toContain("SC2001 index 10001 has 2 vacancies")
-    read(0, POSTING + 30 * MIN)
-    await run(POSTING + 30 * MIN)
-    read(1, POSTING + 40 * MIN)
-    expect((await run(POSTING + 40 * MIN)).vacancy_alerts).toBe(0)
+    read(0, POSTING + 300 * MIN)
+    await run(POSTING + 300 * MIN)
+    read(1, POSTING + 310 * MIN)
+    expect((await run(POSTING + 310 * MIN)).vacancy_alerts).toBe(0)
   })
 
-  it("drops an alert that has gone stale unsent", async () => {
+  it("drops an alert that has gone stale unsent, and stays on", async () => {
     read(0, POSTING)
     await run(POSTING, { send: null })
     read(1, POSTING + MIN)
@@ -450,15 +436,20 @@ describe("vacancy alerts", () => {
     await run(POSTING + 3 * 3_600_000)
     expect(count("outbox")).toBe(0)
     expect(sent).toHaveLength(0)
+    expect(one(dbs.swaps, "SELECT notified_at FROM watches")).toEqual({
+      notified_at: null
+    })
   })
 })
 
 describe("outbox", () => {
   const queue = (student: string, sendAfter: number, key: string) =>
     dbs.swaps.exec(
-      `INSERT INTO outbox (student_id, kind, dedupe_key, payload, send_after)
-       VALUES ('${student}', 'match_closed', '${key}',
-         '{"give":{"code":"SC2001","index":"10001"},"get":{"code":"SC2002","index":"10002"}}', ${sendAfter})`
+      `INSERT OR IGNORE INTO watches (student_id, sem, code, index_key, created_at)
+       VALUES ('${student}', '${SEM}', 'SC2001', '10001', 0);
+       INSERT INTO outbox (student_id, kind, dedupe_key, payload, send_after)
+       VALUES ('${student}', 'vacancy_open', '${key}',
+         '{"code":"SC2001","index":"10001","vacancies":2,"queuedAt":${sendAfter}}', ${sendAfter})`
     )
   const emailed = (at: number) =>
     dbs.swaps.exec(`UPDATE students SET last_emailed_at = ${at}`)
@@ -481,7 +472,7 @@ describe("outbox", () => {
     const toA = sent.filter((m) => m.to === "a@e.ntu.edu.sg")
     expect(toA).toHaveLength(1)
     expect(toA[0].text).toContain("We found a swap")
-    expect(toA[0].text).toContain("no longer swapping")
+    expect(toA[0].text).toContain("has 2 vacancies")
     function addPair_() {
       addStudent(dbs.swaps, "b")
       addRequest(dbs.swaps, "ra", "a", "10001", ["10002"])
@@ -517,10 +508,10 @@ describe("outbox", () => {
     })
   })
 
-  it("holds digests at 80% of the daily cap but not match emails", async () => {
+  it("holds vacancy email at 60% of the daily cap but not match emails", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {})
     dbs.swaps.exec(
-      `INSERT INTO swap_state VALUES ('${emailCountKey(MATCHING)}', '800')`
+      `INSERT INTO swap_state VALUES ('${emailCountKey(MATCHING)}', '600')`
     )
     queue("a", MATCHING, "one")
     expect((await run()).emails_sent).toBe(0)
@@ -559,7 +550,6 @@ describe("purge", () => {
     expect(statuses()).toEqual(["open"])
     const left = all(dbs.swaps, "SELECT * FROM outbox")
     expect(left.every((row) => row.student_id === "b")).toBe(true)
-    expect(left.some((row) => row.kind === "match_closed")).toBe(true)
   })
 
   it("removes accounts that never opted in after a day", async () => {

@@ -398,8 +398,8 @@ const Dashboard = ({
         <Alert role="note">
           <AlertDescription>
             <p>
-              Matches are not accepted for you right now, because you have not
-              been active for 3 days.
+              Matches are not accepted for you right now, because you were away
+              for 3 days or a match said you never replied.
             </p>
             <Button
               size="sm"
@@ -508,7 +508,8 @@ const Dashboard = ({
             Vacancy alerts
           </SectionHeading>
           <p className="text-muted-foreground text-sm">
-            We email you when one of these has a vacancy.
+            We email you once when a full index gets a vacancy, then its alert
+            turns off.
           </p>
           <ul className={cn(cardVariants(), "divide-y px-4 text-sm")}>
             {watched.map((watch) => (
@@ -518,6 +519,11 @@ const Dashboard = ({
                 <span>
                   {watch.code} {watch.index}{" "}
                   <IndexVacancy {...watch} semester={semester} />
+                  {watch.sentAt !== null && (
+                    <span className="text-muted-foreground block">
+                      Emailed {sgtDay(watch.sentAt)}, alert off
+                    </span>
+                  )}
                 </span>
                 <span className="flex items-center gap-2">
                   <WatchButton

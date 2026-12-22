@@ -177,6 +177,8 @@ export interface Student {
   expires_at: number
   blocked_at: number | null
   active_at: number | null
+  /** A match said they never replied; cleared by the next thing they do. */
+  auto_hold: number
 }
 
 export async function readSession(
@@ -189,7 +191,7 @@ export async function readSession(
   return db
     .prepare(
       `SELECT s.id, s.email, s.name, s.auto_accept, s.consent_version,
-         s.expires_at, s.blocked_at, s.active_at
+         s.expires_at, s.blocked_at, s.active_at, s.auto_hold
        FROM sessions x JOIN students s ON s.id = x.student_id
        WHERE x.token_hash = ?1 AND x.expires_at > ?2`
     )
@@ -208,7 +210,7 @@ export async function endSession(db: D1Database, request: Request) {
 
 export const markActive = (db: D1Database, studentId: string, now: number) =>
   db
-    .prepare("UPDATE students SET active_at = ?1 WHERE id = ?2")
+    .prepare("UPDATE students SET active_at = ?1, auto_hold = 0 WHERE id = ?2")
     .bind(now, studentId)
     .run()
 

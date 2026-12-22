@@ -414,7 +414,7 @@ describe("Outcomes", () => {
       reply(signedIn({ autoAccept: true, autoAcceptPaused: true }))
     routes["POST /api/swaps/me"] = () => reply(signedIn({ autoAccept: true }))
     const { click } = await mySwaps()
-    expect(text()).toContain("not been active for 3 days")
+    expect(text()).toContain("away for 3 days")
     await click("Turn back on")
     expect(sent("POST /api/swaps/me")[0].body).toEqual({
       name: null,
@@ -451,7 +451,7 @@ describe("Answer page", () => {
 
     await click("It fell through")
     expect(calls.at(-1)!.body).toEqual({ token: "m1.a.sig", action: "failed" })
-    expect(text()).toContain("Your request is open again.")
+    expect(text()).toContain("Both requests are open again.")
     expect(track.mock.calls).toEqual([
       ["index_swap_match_answered", { action: "failed", source: "email" }]
     ])

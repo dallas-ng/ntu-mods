@@ -7,10 +7,11 @@ import { SectionHeading } from "@/components/header"
 
 import { MatchContact } from "./match-contact"
 
-const THREE: [OutcomeAction, string][] = [
+const OUTCOMES: [OutcomeAction, string][] = [
   ["completed", "Yes, we swapped"],
   ["waiting", "Still arranging"],
-  ["failed", "It fell through"]
+  ["failed", "It fell through"],
+  ["no_reply", "They never replied"]
 ]
 
 /** "Did you swap?" for one match. One tap answers it. */
@@ -18,7 +19,7 @@ const OutcomeQuestion = ({
   give,
   get,
   contact,
-  options = THREE,
+  options = OUTCOMES,
   primary = "completed",
   heading = true,
   busy,
@@ -53,6 +54,13 @@ const OutcomeQuestion = ({
         </Button>
       ))}
     </div>
+    {options === OUTCOMES && (
+      <p className="text-muted-foreground text-sm">
+        If you swapped, both requests come off the board. If not, both go back
+        and we look for someone else. If neither of you answers, we take it that
+        you swapped.
+      </p>
+    )}
   </div>
 )
 

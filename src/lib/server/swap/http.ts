@@ -125,7 +125,7 @@ export const studentMutation = (
     // The reply `run` builds must already count this change as activity.
     const response = await run({
       ...context,
-      student: { ...student, active_at: context.now }
+      student: { ...student, active_at: context.now, auto_hold: 0 }
     })
     await markActive(context.db, student.id, context.now)
     return response

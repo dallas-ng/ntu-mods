@@ -66,6 +66,7 @@ interface WatchRow {
   code: string
   index_key: string
   created_at: number
+  notified_at: number | null
 }
 
 export async function readMe(
@@ -108,7 +109,7 @@ export async function readMe(
       .bind(student.id),
     db
       .prepare(
-        `SELECT code, index_key, created_at FROM watches
+        `SELECT code, index_key, created_at, notified_at FROM watches
          WHERE student_id = ?1 ORDER BY created_at, code, index_key`
       )
       .bind(student.id)
@@ -136,7 +137,8 @@ export async function readMe(
       !!student.auto_accept &&
       phase === "matching" &&
       !!window &&
-      (student.active_at ?? 0) <= idleCutoff(window.matchingOpensAt, now),
+      (!!student.auto_hold ||
+        (student.active_at ?? 0) <= idleCutoff(window.matchingOpensAt, now)),
     expiresAt: student.expires_at,
     requests: rows<RequestRow>(0).map((r): MyRequest => ({
       id: r.id,
@@ -165,7 +167,8 @@ export async function readMe(
     watches: rows<WatchRow>(3).map((w) => ({
       code: w.code,
       index: w.index_key,
-      createdAt: w.created_at
+      createdAt: w.created_at,
+      sentAt: w.notified_at
     }))
   }
   return me

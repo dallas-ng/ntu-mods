@@ -21,13 +21,16 @@ const LINKS: Record<string, OutcomeAction> = {
   yes: "completed",
   waiting: "waiting",
   no: "failed",
+  noreply: "no_reply",
   undo: "undo"
 }
 
 const RESULTS: Record<OutcomeAction, string> = {
   completed: "Thanks. We took both requests off the board.",
-  waiting: "OK. We will ask again tomorrow.",
-  failed: "Your request is open again.",
+  waiting: "OK. You both have another 48 hours.",
+  failed: "Both requests are open again. We will look for someone else.",
+  no_reply:
+    "Your request is open again. We will look for someone else, and they have to accept their next match themselves.",
   undo: "Your request is open again."
 }
 
@@ -75,7 +78,9 @@ const Question = ({
         {...question}
         options={canUndo ? ASSUMED : ASSUMED.slice(0, 1)}
         primary={
-          wanted === "failed" || wanted === "undo" ? "undo" : "completed"
+          wanted && wanted !== "completed" && wanted !== "waiting"
+            ? "undo"
+            : "completed"
         }
       />
     )

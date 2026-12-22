@@ -1,5 +1,6 @@
 import { SWAP_PATH } from "@/lib/swap/config"
 import type { IndexRef } from "@/lib/swap/types"
+import { sgtDayTime } from "@/components/swap/utils"
 
 export interface EmailContent {
   subject: string
@@ -13,21 +14,17 @@ export type SendEmail = (
 
 export type DigestItem =
   | {
-      kind:
-        "match_proposed" | "match_expired" | "request_paused" | "match_closed"
+      kind: "match_proposed"
       give: IndexRef
       get: IndexRef
+      theyAccepted: boolean
+      answerBy: number
     }
   | {
       kind: "match_accepted"
       give: IndexRef
       get: IndexRef
       contact: { email: string; name: string | null }
-    }
-  | {
-      kind: "swap_check" | "match_done"
-      give: IndexRef
-      get: IndexRef
       /** Null when links cannot be signed: they then go to the page. */
       token: string | null
     }
@@ -67,20 +64,25 @@ const escape = (value: string) =>
       })[c]!
   )
 
-/** A link shows its label, or the address when it has none. */
-type Line = string | { url: string; label?: string }
+/** A choice or a link: its label, then what happens. */
+type Line = string | { label?: string; url?: string; result?: string }
 
-const textLine = (line: Line) =>
-  typeof line === "string"
-    ? line
-    : line.label
-      ? `${line.label}: ${line.url}`
-      : line.url
+const textLine = (line: Line) => {
+  if (typeof line === "string") return line
+  const { label, url, result } = line
+  if (!label) return url ?? ""
+  return `${label}: ${result}${url ? `\n${url}` : ""}`
+}
 
-const htmlLine = (line: Line) =>
-  typeof line === "string"
-    ? escape(line)
-    : `<a href="${escape(line.url)}">${escape(line.label ?? line.url)}</a>`
+const htmlLine = (line: Line) => {
+  if (typeof line === "string") return escape(line)
+  const { label, url, result } = line
+  const name = escape(label ?? url ?? "")
+  const shown = url
+    ? `<a href="${escape(url)}">${name}</a>`
+    : `<strong>${name}</strong>`
+  return result ? `${shown}: ${escape(result)}` : shown
+}
 
 /** A block is one or more lines that belong together. */
 function content(subject: string, blocks: Line[][], link = true): EmailContent {
@@ -120,60 +122,109 @@ const crossModule = (item: { give: IndexRef; get: IndexRef }) =>
       ]
 
 /** The answer page reads the fragment, which is never sent to a server. */
-const answerLink = (label: string, answer: string, token: string | null) => ({
+const answerLink = (
+  label: string,
+  answer: string,
+  token: string | null,
+  result: string
+) => ({
   label,
-  url: token ? `${PAGE_URL}/answer#${answer}.${token}` : PAGE_URL
+  url: token ? `${PAGE_URL}/answer#${answer}.${token}` : PAGE_URL,
+  result
 })
 
-function block(item: DigestItem): Line[] {
+/** Every choice says what it does, and so does making none. */
+function blocks(item: DigestItem): Line[][] {
   switch (item.kind) {
     case "match_proposed":
       return [
-        "We found a swap for you. Accept or decline it on the page by the time shown there, at most 24 hours from now.",
-        ...swapLines(item),
-        ...crossModule(item)
+        [
+          `We found a swap for you.${item.theyAccepted ? " The other student has already accepted." : ""}`,
+          ...swapLines(item),
+          ...crossModule(item)
+        ],
+        [
+          {
+            label: "Accept or decline on the page",
+            url: `${PAGE_URL}?tab=mine`,
+            result: `answer by ${sgtDayTime(item.answerBy)}.`
+          }
+        ],
+        [
+          {
+            label: "If you accept",
+            result: item.theyAccepted
+              ? "you see each other's name and email straight away, and arrange the swap yourselves."
+              : "once the other student accepts too, you see each other's name and email and arrange the swap yourselves. If they do not, your request goes back on the board by itself."
+          },
+          {
+            label: "If you decline",
+            result:
+              "you both go back on the board, and we will not match you two on these indexes again."
+          },
+          {
+            label: "If you do nothing",
+            result:
+              "it counts as not accepted. The match is cancelled and your request is paused, so you get no matches for it until you reopen it on the page."
+          }
+        ],
+        [
+          "Until you answer, this request cannot be matched with anyone else and you cannot post a new one."
+        ]
       ]
     case "match_accepted":
       return [
-        "You have both accepted this swap.",
-        ...swapLines(item),
-        `Your match: ${item.contact.name ? `${item.contact.name}, ` : ""}${item.contact.email}`,
-        "Next: agree a time with them and do the swap in STARS. Tomorrow we will ask how it went. If it falls through, tell us and we will look for someone else.",
-        ...crossModule(item)
-      ]
-    case "swap_check":
-      return [
-        "Did you swap?",
-        ...swapLines(item),
-        answerLink("Yes, we swapped", "yes", item.token),
-        answerLink("Still arranging", "waiting", item.token),
-        answerLink("It fell through", "no", item.token),
-        "If we do not hear from you by this time tomorrow, we will take it that you swapped."
-      ]
-    case "match_done":
-      return [
-        "The other student says you have swapped.",
-        ...swapLines(item),
-        answerLink("No, it did not happen", "undo", item.token)
-      ]
-    case "match_expired":
-      return [
-        "A match ran out of time. Your request is open again.",
-        ...swapLines(item)
-      ]
-    case "request_paused":
-      return [
-        "You did not answer a match in time, so your request is paused. Reopen it on the page to be matched again.",
-        ...swapLines(item)
-      ]
-    case "match_closed":
-      return [
-        "The other student is no longer swapping with you. Your request is open again.",
-        ...swapLines(item)
+        [
+          "You have both accepted this swap.",
+          ...swapLines(item),
+          `Your match: ${item.contact.name ? `${item.contact.name}, ` : ""}${item.contact.email}`
+        ],
+        [
+          "Nothing has changed in STARS yet. Agree a time with them and do the swap there.",
+          ...crossModule(item)
+        ],
+        [
+          "Then tell us how it went:",
+          answerLink(
+            "We swapped",
+            "yes",
+            item.token,
+            "both requests come off the board."
+          ),
+          answerLink(
+            "Still arranging",
+            "waiting",
+            item.token,
+            "you both get another 48 hours."
+          ),
+          answerLink(
+            "It fell through",
+            "no",
+            item.token,
+            "you both go back on the board and we look for someone else."
+          ),
+          answerLink(
+            "They never replied",
+            "noreply",
+            item.token,
+            "you both go back on the board, and they have to accept their next match themselves."
+          )
+        ],
+        [
+          {
+            label: "If neither of you answers",
+            result:
+              "after 48 hours we take it that you swapped, and both requests come off the board. If that is wrong, you can put yours back on the page within 7 days, while add/drop is open."
+          },
+          "From tomorrow, you cannot post or be matched again until you answer."
+        ]
       ]
     case "vacancy_open":
       return [
-        `${item.code} index ${item.index} has ${item.vacancies} ${item.vacancies === 1 ? "vacancy" : "vacancies"}. Places go quickly, so check STARS.`
+        [
+          `${item.code} index ${item.index} has ${item.vacancies} ${item.vacancies === 1 ? "vacancy" : "vacancies"}. We do not hold it for you: places go quickly, so check STARS now.`,
+          "This alert is now off. If you miss the place, turn it on again on the page."
+        ]
       ]
   }
 }
@@ -182,17 +233,12 @@ function block(item: DigestItem): Line[] {
 const ORDER: [DigestItem["kind"], string][] = [
   ["match_accepted", "Your index swap is confirmed by both sides"],
   ["match_proposed", "A swap match is waiting for your answer"],
-  ["swap_check", "Did you swap your index?"],
-  ["vacancy_open", "An index you watch has a vacancy"],
-  ["match_done", "Your swap was marked as done"],
-  ["request_paused", "Your swap request is paused"],
-  ["match_closed", "A swap match was closed"],
-  ["match_expired", "A swap match ran out of time"]
+  ["vacancy_open", "An index you watch has a vacancy"]
 ]
 
 export function renderDigest(items: DigestItem[]): EmailContent {
   const rank = (item: DigestItem) =>
     ORDER.findIndex(([kind]) => kind === item.kind)
   const sorted = [...items].sort((a, b) => rank(a) - rank(b))
-  return content(ORDER[rank(sorted[0])][1], sorted.map(block))
+  return content(ORDER[rank(sorted[0])][1], sorted.flatMap(blocks))
 }

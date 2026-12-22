@@ -297,6 +297,13 @@ describe("requests and watches", () => {
     expect(one(dbs.swaps, "SELECT last_vacancies FROM watches")).toEqual({
       last_vacancies: 0
     })
+    // Used up by its one email: turning it on again starts afresh.
+    dbs.swaps.exec("UPDATE watches SET notified_at = 5, last_vacancies = 9")
+    const again = await call(watch, { ...ref("10001"), on: true }, { cookie })
+    expect(again.body.watches).toMatchObject([{ sentAt: null }])
+    expect(one(dbs.swaps, "SELECT last_vacancies FROM watches")).toEqual({
+      last_vacancies: 0
+    })
     const off = await call(watch, { ...ref("10001"), on: false }, { cookie })
     expect(off.body.watches).toEqual([])
   })
@@ -421,7 +428,7 @@ const me = async (cookie: string) =>
 async function silence() {
   await job(MATCHING + MATCH_TTL_MS)
   dbs.swaps.exec(
-    `UPDATE outbox SET sent_at = ${MATCHING + MATCH_TTL_MS} WHERE kind = 'swap_check'`
+    `UPDATE outbox SET sent_at = ${MATCHING} WHERE kind = 'match_accepted'`
   )
   await job(MATCHING + 2 * MATCH_TTL_MS)
   vi.setSystemTime(MATCHING + 2 * MATCH_TTL_MS)
@@ -440,7 +447,7 @@ const requestStatuses = () =>
   ).map((r) => r.status)
 
 describe("outcomes", () => {
-  it("counts an assumed swap once when confirmed, telling the other", async () => {
+  it("counts an assumed swap once when confirmed", async () => {
     const { a, b, act } = await accepted()
     await silence()
     expect((await me(a)).matches[0]).toMatchObject({
@@ -454,9 +461,6 @@ describe("outcomes", () => {
     expect(both[0].body.matches[0].assumed).toBe(false)
     expect(swaps()).toHaveLength(1)
     expect(taken()).toMatchObject([{ taken: 1 }, { taken: 1 }])
-    expect(
-      all(dbs.swaps, "SELECT * FROM outbox WHERE kind = 'match_done'")
-    ).toHaveLength(1)
     expect((await act(b, "completed")).status).toBe(200)
   })
 

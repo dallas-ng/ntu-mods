@@ -46,10 +46,11 @@ export const ProfileFields = ({
           <span className="block">
             On: the swap goes ahead as soon as the other student agrees, and
             they get your email and name. Pauses if you do nothing here for 3
-            days.
+            days, or a match says you never replied.
           </span>
           <span className="block">
-            Off: we email you first and you have up to 24 hours to accept.
+            Off: we email you first. If you do not accept within 24 hours, your
+            request is paused.
           </span>
         </>
       }>

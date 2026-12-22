@@ -1,12 +1,12 @@
 import type { Student } from "./auth"
-import { DIGEST_DELAY_MS, queueMatch, touchStats } from "./outbox"
+import { touchStats } from "./outbox"
 
 const LIVE = "status IN ('proposed','accepted')"
 const IDS = (n: number) => `(SELECT value FROM json_each(?${n}))`
 
 /**
  * Closes every live match involving these students, before they are deleted or
- * blocked: the other side goes back to open and is told. Run in one batch.
+ * blocked: the other side goes back to open. Run in one batch.
  */
 export function releasePartners(
   db: D1Database,
@@ -20,14 +20,6 @@ export function releasePartners(
      FROM matches m JOIN requests o ON o.id IN (m.a_request, m.b_request)
      WHERE m.${LIVE} AND o.student_id IN ${IDS(n)}`
   return [
-    queueMatch(
-      db,
-      "match_closed",
-      now + DIGEST_DELAY_MS,
-      `m.${LIVE} AND theirs.student_id IN ${IDS(3)}
-       AND mine.student_id NOT IN ${IDS(3)}`,
-      ids
-    ),
     touchStats(db, partners(2), now, ids),
     db
       .prepare(

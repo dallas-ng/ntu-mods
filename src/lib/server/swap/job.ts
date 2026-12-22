@@ -14,7 +14,6 @@ import { swapSecret } from "./auth"
 import { getSender, renderDigest, type DigestItem } from "./email"
 import type { SendEmail } from "./email"
 import {
-  DIGEST_DELAY_MS,
   MY_ACCEPT,
   queueMatch,
   touchStats,
@@ -37,16 +36,14 @@ import {
 const LEASE_MS = 120_000
 /** Pairs claimed per batch: one set of statements, whatever the size. */
 const CLAIM_CHUNK = 500
-const ALERT_GAP_MS = 2 * 3_600_000
 const VACANCY_STALE_MS = 2 * 3_600_000
 const EMAIL_GAP_MS = 15 * 60_000
 const RETRY_MS = 5 * 60_000
 const MAX_ATTEMPTS = 3
 const STUDENTS_PER_RUN = 200
 const SEND_CONCURRENCY = 5
-/** Share of the daily cap each sort of email may fill. */
+/** Share of the daily cap vacancy email may fill. */
 const VACANCY_SHARE = 0.6
-const DIGEST_SHARE = 0.8
 const PURGE_EVERY_MS = 3_600_000
 const DAY_MS = 86_400_000
 
@@ -150,65 +147,45 @@ export async function runSwapJob(
 
 async function expire(db: D1Database, now: number, result: JobResult) {
   const due = "status = 'proposed' AND expires_at <= "
-  // Silence counts only from when both were really sent the question: email can
-  // be capped, failing or off. ?1 is a day ago.
+  // Silence counts only once the contact email, which says so, is 48 hours old:
+  // email can be capped, failing or off. ?1 is now, ?2 is 48 hours ago.
   const silent = `status = 'accepted' AND asked_at IS NOT NULL
-    AND 2 = (SELECT COUNT(*) FROM requests r JOIN outbox o ON o.dedupe_key =
-        'swap_check:' || matches.id || ':' || r.student_id || ':' || matches.asked_at
-      WHERE r.id IN (matches.a_request, matches.b_request) AND o.sent_at <= ?1)`
-  const dayAgo = now - MATCH_TTL_MS
+    AND expires_at <= ?1
+    AND NOT EXISTS (SELECT 1 FROM requests r JOIN outbox o ON o.dedupe_key =
+        'match_accepted:' || matches.id || ':' || r.student_id
+      WHERE r.id IN (matches.a_request, matches.b_request)
+        AND coalesce(o.sent_at, ?1) > ?2)`
+  const emailed = now - 2 * MATCH_TTL_MS
   const sides = (where: (side: "a" | "b") => string) =>
     `SELECT a_request FROM matches WHERE ${where("a")}
      UNION SELECT b_request FROM matches WHERE ${where("b")}`
-  const later = now + DIGEST_DELAY_MS
   const results = await db.batch([
     // Asked and not answered: probably swapped. Before asking, so that one run
     // never does both to a match, however long the job was down.
     touchStats(
       db,
-      sides(() => silent.replace("?1", "?2")),
+      sides(() => silent),
       now,
-      dayAgo
+      emailed
     ),
     db
       .prepare(
-        `UPDATE requests SET status = 'done', updated_at = ?2
+        `UPDATE requests SET status = 'done', updated_at = ?1
          WHERE status = 'matched' AND id IN (${sides(() => silent)})`
       )
-      .bind(dayAgo, now),
+      .bind(now, emailed),
     db
       .prepare(
-        `UPDATE matches SET status = 'completed', assumed = 1, closed_at = ?2
+        `UPDATE matches SET status = 'completed', assumed = 1, closed_at = ?1
          WHERE ${silent}`
       )
-      .bind(dayAgo, now),
+      .bind(now, emailed),
     db
       .prepare(
         `UPDATE matches SET asked_at = ?1, expires_at = ?2
          WHERE status = 'accepted' AND asked_at IS NULL AND expires_at <= ?1`
       )
       .bind(now, now + MATCH_TTL_MS),
-    queueMatch(
-      db,
-      "swap_check",
-      later,
-      "m.status = 'accepted' AND m.asked_at = ?3",
-      now
-    ),
-    queueMatch(
-      db,
-      "match_expired",
-      later,
-      `m.${due}?3 AND ${MY_ACCEPT} IS NOT NULL`,
-      now
-    ),
-    queueMatch(
-      db,
-      "request_paused",
-      later,
-      `m.${due}?3 AND ${MY_ACCEPT} IS NULL`,
-      now
-    ),
     touchStats(
       db,
       sides(() => `${due}?2`),
@@ -356,7 +333,7 @@ export async function claimMatches(
   now: number
 ) {
   const auto = (s: string) =>
-    `(${s}.auto_accept AND coalesce(${s}.active_at, 0) > ?6)`
+    `(${s}.auto_accept AND NOT ${s}.auto_hold AND coalesce(${s}.active_at, 0) > ?6)`
   const json = JSON.stringify(claims)
   const ids = (n: number) =>
     `(SELECT json_extract(value, '$[0]') FROM json_each(?${n}))`
@@ -516,9 +493,7 @@ async function vacancyAlerts(
     const vacancies = reading?.indexes[watch.index_key]?.[0]
     if (!reading || vacancies === undefined) continue
     const alert =
-      watch.last_vacancies === 0 &&
-      vacancies > 0 &&
-      now - (watch.notified_at ?? 0) >= ALERT_GAP_MS
+      watch.notified_at === null && watch.last_vacancies === 0 && vacancies > 0
     const key = [watch.student_id, watch.code, watch.index_key] as const
     if (alert) alerts.push([...key, vacancies, reading.at])
     if (alert || vacancies !== watch.last_vacancies)
@@ -571,7 +546,8 @@ interface Pending {
   watched: number
   match_id: string | null
   is_a: number
-  asked_at: number | null
+  their_accept: number | null
+  match_expires_at: number | null
 }
 
 const URGENT = `(${URGENT_KINDS.map((kind) => `'${kind}'`).join(",")})`
@@ -581,7 +557,9 @@ const PENDING_SQL = `
     m.status AS match_status,
     CASE WHEN mine.id = m.a_request THEN m.a_accept_at ELSE m.b_accept_at END AS my_accept,
     them.email AS contact_email, them.name AS contact_name,
-    m.id AS match_id, mine.id = m.a_request AS is_a, m.asked_at,
+    m.id AS match_id, mine.id = m.a_request AS is_a,
+    CASE WHEN mine.id = m.a_request THEN m.b_accept_at ELSE m.a_accept_at END AS their_accept,
+    m.expires_at AS match_expires_at,
     EXISTS (SELECT 1 FROM watches w WHERE w.student_id = o.student_id
       AND w.code = json_extract(o.payload, '$.code')
       AND w.index_key = json_extract(o.payload, '$.index')) AS watched
@@ -606,21 +584,18 @@ async function digestItem(
   secret: string | null
 ): Promise<DigestItem | null> {
   const payload = JSON.parse(row.payload)
-  const answerable = async (kind: "swap_check" | "match_done") => ({
-    kind,
-    give: payload.give,
-    get: payload.get,
-    token:
-      secret && row.match_id
-        ? await makeAnswerToken(secret, row.match_id, row.is_a ? "a" : "b")
-        : null
-  })
   switch (row.kind) {
     case "vacancy_open":
       return row.watched ? { kind: row.kind, ...payload } : null
     case "match_proposed":
       return row.match_status === "proposed" && row.my_accept === null
-        ? { kind: row.kind, give: payload.give, get: payload.get }
+        ? {
+            kind: row.kind,
+            give: payload.give,
+            get: payload.get,
+            theyAccepted: row.their_accept !== null,
+            answerBy: row.match_expires_at!
+          }
         : null
     case "match_accepted":
       return row.match_status === "accepted" && row.contact_email
@@ -628,17 +603,17 @@ async function digestItem(
             kind: row.kind,
             give: payload.give,
             get: payload.get,
-            contact: { email: row.contact_email, name: row.contact_name }
+            contact: { email: row.contact_email, name: row.contact_name },
+            token:
+              secret && row.match_id
+                ? await makeAnswerToken(
+                    secret,
+                    row.match_id,
+                    row.is_a ? "a" : "b"
+                  )
+                : null
           }
         : null
-    case "swap_check":
-      return row.match_status === "accepted" && row.asked_at !== null
-        ? answerable(row.kind)
-        : null
-    case "match_done":
-      return row.match_status === "completed" ? answerable(row.kind) : null
-    default:
-      return { kind: row.kind, give: payload.give, get: payload.get }
   }
 }
 
@@ -657,13 +632,19 @@ async function sendOutbox(
   now: number,
   result: JobResult
 ) {
-  await db
-    .prepare(
-      `DELETE FROM outbox WHERE sent_at IS NULL AND kind = 'vacancy_open'
-       AND json_extract(payload, '$.queuedAt') < ?1`
-    )
-    .bind(now - VACANCY_STALE_MS)
-    .run()
+  // Never sent, so the alert is still on.
+  const late = `sent_at IS NULL AND kind = 'vacancy_open'
+    AND json_extract(payload, '$.queuedAt') < ?1`
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE watches SET notified_at = NULL WHERE (student_id, code, index_key) IN
+           (SELECT student_id, json_extract(payload, '$.code'),
+              json_extract(payload, '$.index') FROM outbox WHERE ${late})`
+      )
+      .bind(now - VACANCY_STALE_MS),
+    db.prepare(`DELETE FROM outbox WHERE ${late}`).bind(now - VACANCY_STALE_MS)
+  ])
   if (!send) return
 
   const { results: students = [] } = await db
@@ -712,12 +693,7 @@ async function sendOutbox(
   for (const { id, urgent } of students) {
     const email = emails.get(id)
     if (!email) continue
-    const share = urgent
-      ? 1
-      : email.items.every((item) => item.kind === "vacancy_open")
-        ? VACANCY_SHARE
-        : DIGEST_SHARE
-    if (used >= SWAP_EMAIL_DAILY_CAP * share) {
+    if (used >= SWAP_EMAIL_DAILY_CAP * (urgent ? 1 : VACANCY_SHARE)) {
       capped = true
       continue
     }
@@ -809,7 +785,7 @@ async function purge(db: D1Database, now: number) {
     db
       .prepare(
         `DELETE FROM outbox WHERE sent_at < ?1
-         OR (sent_at IS NULL AND attempts >= ${MAX_ATTEMPTS} AND send_after < ?1)`
+         OR (sent_at IS NULL AND kind <> 'match_accepted' AND attempts >= ${MAX_ATTEMPTS} AND send_after < ?1)`
       )
       .bind(old),
     db

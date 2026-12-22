@@ -1,22 +1,13 @@
 /**
- * Email waiting to go (table `outbox`). Payloads hold indexes and match ids,
- * never an email address or a name: those are read when the email is sent.
+ * Email waiting to go (table `outbox`). Only what a student has to act on, or
+ * their partner's contact: other news is on the page. Payloads hold indexes and
+ * match ids, never an email address or a name: those are read when the email is
+ * sent.
  */
-export type OutboxKind =
-  | "match_proposed"
-  | "match_accepted"
-  | "match_expired"
-  | "request_paused"
-  | "match_closed"
-  | "swap_check"
-  | "match_done"
-  | "vacancy_open"
+export type OutboxKind = "match_proposed" | "match_accepted" | "vacancy_open"
 
 /** Sent on the next run, and they take everything else pending with them. */
 export const URGENT_KINDS: OutboxKind[] = ["match_proposed", "match_accepted"]
-
-/** How long other news waits, so that several things fold into one email. */
-export const DIGEST_DELAY_MS = 10 * 60_000
 
 /** Which side of a match `mine` is, for use inside {@link queueMatch}. */
 export const MY_ACCEPT =
@@ -26,7 +17,7 @@ export const MY_ACCEPT =
  * Queues one email item per side of every match `where` picks, with that side's
  * give and get. `m` is the match, `mine` the recipient's request, `theirs` the
  * other one. Parameters in `where` start at ?3. Safe to repeat: the dedupe key
- * is kind, match and student, plus the asking time where we can ask again.
+ * is kind, match and student.
  */
 export function queueMatch(
   db: D1Database,
@@ -38,8 +29,7 @@ export function queueMatch(
   return db
     .prepare(
       `INSERT OR IGNORE INTO outbox (student_id, kind, dedupe_key, payload, send_after)
-       SELECT mine.student_id, ?1, ?1 || ':' || m.id || ':' || mine.student_id
-           || CASE WHEN ?1 = 'swap_check' THEN ':' || m.asked_at ELSE '' END,
+       SELECT mine.student_id, ?1, ?1 || ':' || m.id || ':' || mine.student_id,
          json_object(
            'matchId', m.id,
            'give', json_object('code', mine.have_code, 'index', mine.have_index),

@@ -3,6 +3,7 @@
 import { useState } from "react"
 
 import { answerMatch, reportMatch } from "@/hooks/use-swap-me"
+import { MATCH_TTL_MS } from "@/lib/swap/config"
 import type { MyMatch, ReportReason } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -18,7 +19,6 @@ import { MatchContact } from "./match-contact"
 import { sgtDayTime } from "./utils"
 
 const REASONS: [ReportReason, string][] = [
-  ["no_reply", "They did not reply"],
   ["not_holding", "They do not hold that index"],
   ["abuse", "Abuse or harassment"]
 ]
@@ -33,20 +33,30 @@ const CLOSED_STATUS = {
 const CONFIRMS = {
   decline: {
     title: "Decline this match?",
-    description: "The other student is told it is off.",
+    description:
+      "You both go back on the board, and you two are not matched on these indexes again.",
     label: "Decline",
     done: "Match declined"
   },
   completed: {
     title: "Is the swap done?",
-    description: "Only confirm once you hold your new index in STARS.",
+    description:
+      "Both requests come off the board. Only confirm once you hold your new index in STARS.",
     label: "Swap done",
     done: "Swap marked as done"
   },
   failed: {
     title: "Did it fall through?",
-    description: "This closes the match and removes the contact details.",
+    description:
+      "You both go back on the board and we look for someone else. The contact details go.",
     label: "It fell through",
+    done: "Match closed"
+  },
+  no_reply: {
+    title: "Did they never reply?",
+    description:
+      "Your request goes back on the board and we look for someone else. They have to accept their next match themselves.",
+    label: "They never replied",
     done: "Match closed"
   }
 }
@@ -174,10 +184,10 @@ const MatchCard = ({ match }: { match: MyMatch }) => {
       </p>
       <p className="text-muted-foreground text-sm">
         {accepted
-          ? `We will ask how it went on ${sgtDayTime(match.expiresAt)}`
+          ? `Tell us how it goes. If neither of you does by ${sgtDayTime(match.expiresAt + MATCH_TTL_MS)}, we take it that you swapped and both requests come off the board.`
           : match.iAccepted
             ? `You accepted. Waiting for the other student until ${sgtDayTime(match.expiresAt)}.`
-            : `${match.theyAccepted ? "The other student has accepted. " : ""}Answer by ${sgtDayTime(match.expiresAt)}`}
+            : `${match.theyAccepted ? "The other student has accepted. " : ""}Answer by ${sgtDayTime(match.expiresAt)}. If you do not, it counts as not accepted and your request is paused.`}
       </p>
 
       {accepted && contact && (
@@ -196,6 +206,13 @@ const MatchCard = ({ match }: { match: MyMatch }) => {
               disabled={busy}
               onClick={() => setConfirm("failed")}>
               It fell through
+            </Button>
+            <Button
+              variant="outline"
+              className={controlOnCard}
+              disabled={busy}
+              onClick={() => setConfirm("no_reply")}>
+              They never replied
             </Button>
             <button
               type="button"
