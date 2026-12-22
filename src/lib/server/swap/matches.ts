@@ -5,9 +5,10 @@ import type { MatchStatus, RequestStatus } from "@/lib/swap/types"
 import { sgtDay } from "@/components/swap/utils"
 
 import { logStudents } from "./activity"
-import { SwapHttpError } from "./errors"
+import { orConflict, SwapHttpError } from "./errors"
 import { logContacts, queueMatch, touchStats } from "./outbox"
 import { releasePartners } from "./release"
+import { LIVE_REQUEST, MY_ACCEPT, requestsOf, SIDES } from "./sql"
 
 /**
  * What a student does with a match. Every change is one batch whose conditions
@@ -33,8 +34,7 @@ interface Mine {
   request_status: RequestStatus
 }
 
-const BOTH = `SELECT a_request FROM matches WHERE id = ?2
-  UNION SELECT b_request FROM matches WHERE id = ?2`
+const BOTH = requestsOf("id = ?2")
 
 /** Closes a live match and puts both requests back to open. */
 function closeMatch(
@@ -50,9 +50,7 @@ function closeMatch(
     db
       .prepare(
         `UPDATE requests SET status = 'open', updated_at = ?1
-         WHERE status = 'matched' AND id IN
-           (SELECT a_request FROM matches WHERE id = ?2 AND ${is}
-            UNION SELECT b_request FROM matches WHERE id = ?2 AND ${is})`
+         WHERE status = 'matched' AND id IN (${requestsOf(`id = ?2 AND ${is}`)})`
       )
       .bind(now, matchId),
     db
@@ -163,9 +161,7 @@ function undo(
                AND ((t.a_code = index_stats.code AND t.a_index = index_stats.index_key)
                  OR (t.b_code = index_stats.code AND t.b_index = index_stats.index_key)))
          WHERE ${confirmed} AND (sem, code, index_key) IN
-           (SELECT sem, have_code, have_index FROM requests WHERE id IN
-             (SELECT a_request FROM matches WHERE id = ?1
-              UNION SELECT b_request FROM matches WHERE id = ?1))`
+           (SELECT sem, have_code, have_index FROM requests WHERE id IN (${requestsOf("id = ?1")}))`
       )
       .bind(matchId, myRequest, since, now),
     db
@@ -224,14 +220,10 @@ async function readMine(db: D1Database, studentId: string, matchId: string) {
   const row = await db
     .prepare(
       `SELECT m.status, mine.id AS request_id, mine.id = m.a_request AS is_a,
-         theirs.student_id AS their_id,
-         CASE WHEN mine.id = m.a_request THEN m.a_accept_at ELSE m.b_accept_at END AS my_accept,
+         theirs.student_id AS their_id, ${MY_ACCEPT} AS my_accept,
          m.expires_at, m.closed_at, m.assumed, mine.status AS request_status
-       FROM matches m
-       JOIN requests mine ON mine.id IN (m.a_request, m.b_request) AND mine.student_id = ?2
-       JOIN requests theirs ON theirs.id =
-         CASE WHEN mine.id = m.a_request THEN m.b_request ELSE m.a_request END
-       WHERE m.id = ?1`
+       FROM matches m ${SIDES}
+       WHERE m.id = ?1 AND mine.student_id = ?2`
     )
     .bind(matchId, studentId)
     .first<Mine>()
@@ -284,17 +276,10 @@ export async function actOnMatch(
     )
       return
     if (!canUndo(mine, now)) throw wrong
-    let results
-    try {
-      results = await db.batch(undo(db, matchId, mine.request_id, now))
-    } catch (error) {
-      if (String(error).includes("UNIQUE constraint failed"))
-        throw new SwapHttpError(
-          409,
-          "You already have a newer request for this module. Cancel it first, then try again."
-        )
-      throw error
-    }
+    const results = await orConflict(
+      db.batch(undo(db, matchId, mine.request_id, now)),
+      "You already have a newer request for this module. Cancel it first, then try again."
+    )
     if (results[3].meta?.changes) return
     const after = await readMine(db, studentId, matchId)
     if (after.request_status === "done") throw wrong
@@ -394,7 +379,7 @@ async function report(
     db
       .prepare(
         `UPDATE requests SET status = 'cancelled', updated_at = ?1
-         WHERE student_id = ?2 AND status IN ('open','matched','stale')`
+         WHERE student_id = ?2 AND ${LIVE_REQUEST}`
       )
       .bind(now, mine.their_id)
   ])

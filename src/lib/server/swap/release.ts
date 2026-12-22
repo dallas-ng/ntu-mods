@@ -1,9 +1,7 @@
 import { logStudents } from "./activity"
 import type { Student } from "./auth"
 import { touchStats } from "./outbox"
-
-const LIVE = "status IN ('proposed','accepted')"
-const IDS = (n: number) => `(SELECT value FROM json_each(?${n}))`
+import { idsIn, LIVE_MATCH, SIDES } from "./sql"
 
 /**
  * Closes every live match involving these students, before they are deleted or
@@ -16,24 +14,22 @@ export function releasePartners(
 ): D1PreparedStatement[] {
   const ids = JSON.stringify(studentIds)
   // Requests on the other side of a live match with one of these students.
-  const partners = (n: number) =>
-    `SELECT CASE WHEN o.id = m.a_request THEN m.b_request ELSE m.a_request END
-     FROM matches m JOIN requests o ON o.id IN (m.a_request, m.b_request)
-     WHERE m.${LIVE} AND o.student_id IN ${IDS(n)}`
+  const partners = `SELECT theirs.id FROM matches m ${SIDES}
+     WHERE m.${LIVE_MATCH} AND mine.student_id IN ${idsIn(2)}`
   return [
-    touchStats(db, partners(2), now, ids),
+    touchStats(db, partners, now, ids),
     db
       .prepare(
         `UPDATE requests SET status = 'open', updated_at = ?1
-         WHERE status = 'matched' AND student_id NOT IN ${IDS(2)}
-           AND id IN (${partners(2)})`
+         WHERE status = 'matched' AND student_id NOT IN ${idsIn(2)}
+           AND id IN (${partners})`
       )
       .bind(now, ids),
     db
       .prepare(
-        `UPDATE matches SET status = 'failed', closed_at = ?1 WHERE ${LIVE}
+        `UPDATE matches SET status = 'failed', closed_at = ?1 WHERE ${LIVE_MATCH}
          AND EXISTS (SELECT 1 FROM requests r WHERE r.id IN (a_request, b_request)
-           AND r.student_id IN ${IDS(2)})`
+           AND r.student_id IN ${idsIn(2)})`
       )
       .bind(now, ids)
   ]
@@ -57,15 +53,15 @@ export async function deleteStudents(
     ...releasePartners(db, studentIds, now),
     ...(self
       ? []
-      : [logStudents(db, "account_expired", now, `id IN ${IDS(3)}`, ids)]),
+      : [logStudents(db, "account_expired", now, `id IN ${idsIn(3)}`, ids)]),
     // Codes hang off the address, not the student row.
     db
       .prepare(
         `DELETE FROM login_codes WHERE email IN
-         (SELECT email FROM students WHERE id IN ${IDS(1)})`
+         (SELECT email FROM students WHERE id IN ${idsIn(1)})`
       )
       .bind(ids),
-    db.prepare(`DELETE FROM students WHERE id IN ${IDS(1)}`).bind(ids),
+    db.prepare(`DELETE FROM students WHERE id IN ${idsIn(1)}`).bind(ids),
     ...(self && self.blocked_at !== null
       ? [
           db

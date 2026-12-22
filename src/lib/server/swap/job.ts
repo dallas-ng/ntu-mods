@@ -25,7 +25,6 @@ import { swapSecret } from "./auth"
 import { renderDigest, type DigestItem } from "./email"
 import {
   logContacts,
-  MY_ACCEPT,
   queueMatch,
   touchStats,
   URGENT_KINDS,
@@ -38,6 +37,15 @@ import {
   isMissingTable,
   type CurrentSwap
 } from "./semester"
+import {
+  idsIn,
+  LIVE_REQUEST,
+  MY_ACCEPT,
+  requestsOf,
+  rowsOf,
+  SIDES,
+  THEIR_ACCEPT
+} from "./sql"
 import { contactOf } from "./telegram"
 
 /**
@@ -48,23 +56,23 @@ import { contactOf } from "./telegram"
 const LEASE_MS = 120_000
 /** Pairs claimed per batch: one set of statements, whatever the size. */
 const CLAIM_CHUNK = 500
-const VACANCY_STALE_MS = 2 * 3_600_000
+const VACANCY_STALE_MS = 2 * HOUR_MS
 const EMAIL_GAP_MS = 15 * 60_000
 /** One vacancy email per wanted index in this time, however often it reopens. */
-const VACANCY_REPEAT_MS = 24 * 3_600_000
+const VACANCY_REPEAT_MS = DAY_MS
 const RETRY_MS = 5 * 60_000
 const MAX_ATTEMPTS = 3
 const STUDENTS_PER_RUN = 200
 const SEND_CONCURRENCY = 5
 /** Share of the daily cap vacancy email may fill. */
 const VACANCY_SHARE = 0.6
-const PURGE_EVERY_MS = 3_600_000
+const PURGE_EVERY_MS = HOUR_MS
 /** From asking whether they swapped until silence counts as a yes. */
 const ANSWER_MS = SWAP_TIMING.answerHours * HOUR_MS
 /** What the contact email gives them to answer, at the least. */
 const SILENCE_MS = SWAP_TIMING.askAfterHours * HOUR_MS + ANSWER_MS
 
-export interface JobDeps {
+interface JobDeps {
   /** SWAPS_DB. */
   db: D1Database
   /** DB: course data and vacancy readings. */
@@ -75,22 +83,22 @@ export interface JobDeps {
   secret: string | null
 }
 
-export interface JobCounts {
-  matched: number
+const NO_COUNTS = {
+  matched: 0,
   /** Matches where both sides had auto accept on, so contacts went out. */
-  auto_released: number
+  auto_released: 0,
   /** Proposed matches that ran out of time. */
-  expired: number
+  expired: 0,
   /** Accepted matches we asked about. */
-  asked: number
+  asked: 0,
   /** Closed as swapped because nobody answered. */
-  assumed: number
-  vacancy_alerts: number
-  emails_sent: number
-  emails_failed: number
+  assumed: 0,
+  vacancy_alerts: 0,
+  emails_sent: 0,
+  emails_failed: 0
 }
 
-export interface JobResult extends JobCounts {
+type JobResult = typeof NO_COUNTS & {
   /** `unavailable`: the tables are not there yet. */
   status: "done" | "busy" | "unavailable"
   errors: string[]
@@ -102,15 +110,8 @@ export async function runSwapJob(
 ): Promise<JobResult> {
   const { db } = deps
   const result: JobResult = {
+    ...NO_COUNTS,
     status: "done",
-    matched: 0,
-    auto_released: 0,
-    expired: 0,
-    asked: 0,
-    assumed: 0,
-    vacancy_alerts: 0,
-    emails_sent: 0,
-    emails_failed: 0,
     errors: []
   }
 
@@ -175,22 +176,14 @@ async function expire(db: D1Database, now: number, result: JobResult) {
       WHERE r.id IN (matches.a_request, matches.b_request)
         AND coalesce(o.sent_at, ?1) > ?2)`
   const emailed = now - SILENCE_MS
-  const sides = (where: (side: "a" | "b") => string) =>
-    `SELECT a_request FROM matches WHERE ${where("a")}
-     UNION SELECT b_request FROM matches WHERE ${where("b")}`
   const results = await db.batch([
     // Asked and not answered: probably swapped. Before asking, so that one run
     // never does both to a match, however long the job was down.
-    touchStats(
-      db,
-      sides(() => silent),
-      now,
-      emailed
-    ),
+    touchStats(db, requestsOf(silent), now, emailed),
     db
       .prepare(
         `UPDATE requests SET status = 'done', updated_at = ?1
-         WHERE status = 'matched' AND id IN (${sides(() => silent)})`
+         WHERE status = 'matched' AND id IN (${requestsOf(silent)})`
       )
       .bind(now, emailed),
     db
@@ -205,25 +198,21 @@ async function expire(db: D1Database, now: number, result: JobResult) {
          WHERE status = 'accepted' AND asked_at IS NULL AND expires_at <= ?1`
       )
       .bind(now, now + ANSWER_MS),
-    touchStats(
-      db,
-      sides(() => `${due}?2`),
-      now,
-      now
-    ),
+    touchStats(db, requestsOf(`${due}?2`), now, now),
     // Whoever did not answer waits until they reopen it; the rest go back.
     db
       .prepare(
         `UPDATE requests SET status = 'stale', updated_at = ?1
-         WHERE status = 'matched' AND id IN (${sides(
-           (side) => `${due}?1 AND ${side}_accept_at IS NULL`
+         WHERE status = 'matched' AND id IN (${requestsOf(
+           `${due}?1 AND a_accept_at IS NULL`,
+           `${due}?1 AND b_accept_at IS NULL`
          )})`
       )
       .bind(now),
     db
       .prepare(
         `UPDATE requests SET status = 'open', updated_at = ?1
-         WHERE status = 'matched' AND id IN (${sides(() => `${due}?1`)})`
+         WHERE status = 'matched' AND id IN (${requestsOf(`${due}?1`)})`
       )
       .bind(now),
     db
@@ -239,7 +228,7 @@ async function expire(db: D1Database, now: number, result: JobResult) {
   result.expired = results.at(-1)?.results?.length ?? 0
 }
 
-export interface Candidate {
+interface Candidate {
   id: string
   student: string
   /** "SC2001 10001". */
@@ -249,14 +238,13 @@ export interface Candidate {
   createdAt: number
 }
 
-export const pairKey = (a: string, b: string) =>
-  a < b ? `${a}|${b}` : `${b}|${a}`
+const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
 
 /** A student with the index they hold, which outlives any one request. */
 const holding = ({ student, have }: Pick<Candidate, "student" | "have">) =>
   `${student} ${have}`
 
-export interface MatchRules {
+interface MatchRules {
   /** `pairKey`s of "<student> <index held>" that have been matched before. */
   seen?: ReadonlySet<string>
   /** `pairKey`s of students where one has reported the other. */
@@ -342,7 +330,8 @@ export function pickMatches(
   return picked
 }
 
-// Open requests of students who can be matched, one row per want.
+// Open requests of students who can be matched, one row per want. Those who owe
+// an answer are read once, not looked up for each request.
 const CANDIDATES_SQL = `
   SELECT r.id, r.student_id AS student, r.have_code || ' ' || r.have_index AS have,
     r.created_at AS createdAt, w.code || ' ' || w.index_key AS want
@@ -351,10 +340,8 @@ const CANDIDATES_SQL = `
     AND s.blocked_at IS NULL AND s.consent_version = ?2
   JOIN request_wants w ON w.request_id = r.id
   WHERE r.sem = ?1 AND r.status = 'open'
-    AND NOT EXISTS (SELECT 1 FROM requests o
-      JOIN matches m ON o.id IN (m.a_request, m.b_request)
-      WHERE o.student_id = r.student_id AND m.status = 'accepted'
-        AND m.asked_at IS NOT NULL)
+    AND r.student_id NOT IN (SELECT mine.student_id FROM matches m ${SIDES}
+      WHERE m.status = 'accepted' AND m.asked_at IS NOT NULL)
   ORDER BY r.id, w.rank`
 
 // Students already matched on the indexes they hold. By student, not request:
@@ -375,8 +362,7 @@ const CONTACTS_SQL = `
     SELECT student_id AS student, at > ?1 AS day, 1 AS semester, 0 AS waiting
     FROM contact_log WHERE kind = 'contact'
     UNION ALL
-    SELECT r.student_id, 0, 0, 1 FROM matches m
-    JOIN requests r ON r.id IN (m.a_request, m.b_request)
+    SELECT mine.student_id, 0, 0, 1 FROM matches m ${SIDES}
     WHERE m.status = 'proposed'
   ) GROUP BY student`
 
@@ -396,9 +382,6 @@ export async function claimMatches(
   const json = JSON.stringify(claims)
   const ids = (n: number) =>
     `(SELECT json_extract(value, '$[0]') FROM json_each(?${n}))`
-  const requestsOf = (n: number) =>
-    `SELECT a_request FROM matches WHERE id IN ${ids(n)}
-     UNION SELECT b_request FROM matches WHERE id IN ${ids(n)}`
   const results = await db.batch([
     db
       .prepare(
@@ -427,7 +410,7 @@ export async function claimMatches(
     db
       .prepare(
         `UPDATE requests SET status = 'matched', updated_at = ?2
-         WHERE status = 'open' AND id IN (${requestsOf(1)})`
+         WHERE status = 'open' AND id IN (${requestsOf(`id IN ${ids(1)}`)})`
       )
       .bind(json, now),
     queueMatch(
@@ -444,7 +427,7 @@ export async function claimMatches(
       `m.id IN ${ids(3)} AND m.status = 'accepted'`,
       json
     ),
-    touchStats(db, requestsOf(2), now, json),
+    touchStats(db, requestsOf(`id IN ${ids(2)}`), now, json),
     logContacts(db, now, `m.id IN ${ids(2)}`, json),
     db
       .prepare(
@@ -473,28 +456,25 @@ async function match(
     db.prepare(CONTACTS_SQL).bind(now - DAY_MS)
   ])
   const requests = new Map<string, Candidate>()
-  for (const row of (candidates.results ?? []) as (Omit<Candidate, "wants"> & {
-    want: string
-  })[]) {
-    const { want, ...rest } = row
-    const request = requests.get(row.id) ?? { ...rest, wants: [] }
+  for (const { want, ...rest } of rowsOf<
+    Omit<Candidate, "wants"> & { want: string }
+  >(candidates)) {
+    const request = requests.get(rest.id) ?? { ...rest, wants: [] }
     request.wants.push(want)
-    requests.set(row.id, request)
+    requests.set(rest.id, request)
   }
-  const pairs = ({ results = [] }: { results?: unknown[] }) =>
+  const pairs = (result: { results?: unknown[] }) =>
     new Set(
-      (results as { a: string; b: string }[]).map(({ a, b }) => pairKey(a, b))
+      rowsOf<{ a: string; b: string }>(result).map(({ a, b }) => pairKey(a, b))
     )
   // A match still waiting for an answer may yet give a contact, so it counts.
   const left = new Map(
-    (
-      (contacts.results ?? []) as {
-        student: string
-        day: number
-        semester: number
-        waiting: number
-      }[]
-    ).map(({ student, day, semester, waiting }) => [
+    rowsOf<{
+      student: string
+      day: number
+      semester: number
+      waiting: number
+    }>(contacts).map(({ student, day, semester, waiting }) => [
       student,
       Math.min(
         SWAP_LIMITS.contactsPerDay - day,
@@ -539,7 +519,7 @@ async function vacancyAlerts(
   const { results: modules = [] } = await db
     .prepare(
       `SELECT DISTINCT have_code AS code FROM requests
-       WHERE sem = ?1 AND status IN ('open','matched','stale')`
+       WHERE sem = ?1 AND ${LIVE_REQUEST}`
     )
     .bind(sem)
     .all<{ code: string }>()
@@ -551,7 +531,7 @@ async function vacancyAlerts(
   const { results: rows = [] } = await data
     .prepare(
       `SELECT code, at, data FROM vacancy_latest WHERE sem = ?1 AND at > ?2
-       AND code IN (SELECT value FROM json_each(?3))`
+       AND code IN ${idsIn(3)}`
     )
     .bind(sem, Number(cursor?.value ?? 0), codes)
     .all<{ code: string; at: number; data: string }>()
@@ -573,8 +553,8 @@ async function vacancyAlerts(
       `SELECT w.request_id, w.rank, r.student_id, r.status, w.code, w.index_key,
          w.last_vacancies, w.notified_at
        FROM requests r JOIN request_wants w ON w.request_id = r.id
-       WHERE r.sem = ?1 AND r.status IN ('open','matched','stale')
-         AND r.have_code IN (SELECT value FROM json_each(?2))`
+       WHERE r.sem = ?1 AND r.${LIVE_REQUEST}
+         AND r.have_code IN ${idsIn(2)}`
     )
     .bind(sem, JSON.stringify([...readings.keys()]))
     .all<WantedIndex>()
@@ -660,11 +640,11 @@ const URGENT = `(${URGENT_KINDS.map((kind) => `'${kind}'`).join(",")})`
 const PENDING_SQL = `
   SELECT o.id, o.student_id, o.kind, o.payload, s.email AS "to",
     m.status AS match_status,
-    CASE WHEN mine.id = m.a_request THEN m.a_accept_at ELSE m.b_accept_at END AS my_accept,
+    ${MY_ACCEPT} AS my_accept,
     them.email AS contact_email, them.name AS contact_name,
     them.telegram AS contact_telegram, s.telegram AS my_telegram,
     m.id AS match_id, mine.id = m.a_request AS is_a,
-    CASE WHEN mine.id = m.a_request THEN m.b_accept_at ELSE m.a_accept_at END AS their_accept,
+    ${THEIR_ACCEPT} AS their_accept,
     m.expires_at AS match_expires_at, m.asked_at AS match_asked_at,
     EXISTS (SELECT 1 FROM requests r JOIN request_wants w ON w.request_id = r.id
       WHERE r.student_id = o.student_id AND r.status = 'open'
@@ -684,6 +664,13 @@ const PENDING_SQL = `
       (SELECT json_extract(value, '$[0]') FROM json_each(?1)
        WHERE json_extract(value, '$[1]')))
   ORDER BY o.id`
+
+/** One student's email, and the outbox rows in it. */
+interface Email {
+  to: string
+  ids: number[]
+  items: DigestItem[]
+}
 
 /** The email item, or null when it is no longer true. */
 async function digestItem(
@@ -792,10 +779,7 @@ async function sendOutbox(
     .all<Pending>()
 
   const stale: number[] = []
-  const emails = new Map<
-    string,
-    { to: string; ids: number[]; items: DigestItem[] }
-  >()
+  const emails = new Map<string, Email>()
   for (const row of rows) {
     const item = await digestItem(row, secret, now)
     if (!item) {
@@ -814,7 +798,7 @@ async function sendOutbox(
 
   // Keep room in the day's cap for what matters most.
   let used = await emailsToday(db, now)
-  const due: [string, { to: string; ids: number[]; items: DigestItem[] }][] = []
+  const due: [string, Email][] = []
   let capped = false
   for (const { id, urgent } of students) {
     const email = emails.get(id)
@@ -831,9 +815,7 @@ async function sendOutbox(
   const ids = due.flatMap(([, email]) => email.ids)
   if (stale.length)
     await db
-      .prepare(
-        "DELETE FROM outbox WHERE id IN (SELECT value FROM json_each(?1))"
-      )
+      .prepare(`DELETE FROM outbox WHERE id IN ${idsIn(1)}`)
       .bind(JSON.stringify(stale))
       .run()
   if (!due.length) return
@@ -841,7 +823,7 @@ async function sendOutbox(
   await db
     .prepare(
       `UPDATE outbox SET attempts = attempts + 1, send_after = ?1
-       WHERE id IN (SELECT value FROM json_each(?2))`
+       WHERE id IN ${idsIn(2)}`
     )
     .bind(now + RETRY_MS, JSON.stringify(ids))
     .run()
@@ -861,9 +843,7 @@ async function sendOutbox(
       result.emails_sent++
       await db.batch([
         db
-          .prepare(
-            "UPDATE outbox SET sent_at = ?1 WHERE id IN (SELECT value FROM json_each(?2))"
-          )
+          .prepare(`UPDATE outbox SET sent_at = ?1 WHERE id IN ${idsIn(2)}`)
           .bind(now, JSON.stringify(email.ids)),
         db
           .prepare("UPDATE students SET last_emailed_at = ?1 WHERE id = ?2")
@@ -909,7 +889,7 @@ async function purge(db: D1Database, now: number) {
       .bind(now - SWAP_TIMING.retentionDays * DAY_MS),
     db
       .prepare("DELETE FROM login_codes WHERE expires_at < ?1")
-      .bind(now - 3_600_000),
+      .bind(now - HOUR_MS),
     db.prepare("DELETE FROM sessions WHERE expires_at < ?1").bind(now),
     db
       .prepare(

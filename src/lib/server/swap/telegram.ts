@@ -8,7 +8,7 @@ import {
 import { HOUR_MS, SWAP_PATH } from "@/lib/swap/config"
 import type { MatchContact } from "@/lib/swap/types"
 
-import { SwapHttpError } from "./errors"
+import { orConflict, SwapHttpError } from "./errors"
 
 /**
  * Proves a student's Telegram username with Telegram's own login (OpenID
@@ -149,27 +149,20 @@ export async function finishTelegram(
 }
 
 /** `null` disconnects. One Telegram account belongs to one student. */
-export async function saveTelegram(
+export const saveTelegram = (
   db: D1Database,
   studentId: string,
   account: { username: string; key: string } | null
-) {
-  try {
-    await db
+) =>
+  orConflict(
+    db
       .prepare(
         "UPDATE students SET telegram = ?1, telegram_key = ?2 WHERE id = ?3"
       )
       .bind(account?.username ?? null, account?.key ?? null, studentId)
-      .run()
-  } catch (error) {
-    if (String(error).includes("UNIQUE constraint failed"))
-      throw new SwapHttpError(
-        409,
-        "That Telegram account is already connected to another NTU email."
-      )
-    throw error
-  }
-}
+      .run(),
+    "That Telegram account is already connected to another NTU email."
+  )
 
 /** What a match is given: the username when there is one, else the email. */
 export const contactOf = (them: {

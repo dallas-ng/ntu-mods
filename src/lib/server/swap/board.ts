@@ -1,11 +1,13 @@
+import { DAY_MS } from "@/lib/swap/config"
 import { isSwapOpen, swapWindow } from "@/lib/swap/phase"
 import type { BoardOffer, IndexSwapStats, SwapBoard } from "@/lib/swap/types"
 
 import { currentPhase, currentSwap, isMissingTable } from "./semester"
+import { rowsOf } from "./sql"
 
 /** The public board: counts only, no id, name or address. */
 
-const TAKEN_DAYS_MS = 7 * 86_400_000
+const TAKEN_DAYS_MS = 7 * DAY_MS
 
 async function readSemester(db: D1Database, sem: string, now: number) {
   const results = await db.batch([
@@ -38,30 +40,29 @@ async function readSemester(db: D1Database, sem: string, now: number) {
       )
       .bind(sem, now - TAKEN_DAYS_MS)
   ])
-  const rows = <T>(i: number) => (results[i].results ?? []) as T[]
   return {
-    offers: rows<Omit<BoardOffer, "wants">>(0),
-    wants: rows<{
+    offers: rowsOf<Omit<BoardOffer, "wants">>(results[0]),
+    wants: rowsOf<{
       haveCode: string
       haveIndex: string
       code: string
       index: string
       count: number
-    }>(1),
-    stats: rows<{
+    }>(results[1]),
+    stats: rowsOf<{
       code: string
       index_key: string
       taken: number
       updated_at: number
       taken_at: number | null
-    }>(2),
-    taken: rows<{
+    }>(results[2]),
+    taken: rowsOf<{
       a_code: string
       a_index: string
       b_code: string
       b_index: string
       at: number
-    }>(3)
+    }>(results[3])
   }
 }
 

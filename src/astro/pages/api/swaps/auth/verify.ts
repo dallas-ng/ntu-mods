@@ -2,7 +2,6 @@ import type { APIRoute } from "astro"
 import { env } from "cloudflare:workers"
 
 import {
-  readSession,
   redeemChallenge,
   sessionCookie,
   signIn,
@@ -30,16 +29,15 @@ export const POST: APIRoute = ({ request }) =>
       )
         throw new SwapHttpError(400, "Enter the 6-digit code from the email.")
       const email = await redeemChallenge(db, secret, challengeId, code, now)
-      const token = await signIn(db, secret, email, swap.window.purgeAt, now)
-      const cookie = sessionCookie(request, token)
-      const student = await readSession(
+      const { token, student } = await signIn(
         db,
-        new Request(request.url, { headers: { cookie } }),
+        secret,
+        email,
+        swap.window.purgeAt,
         now
       )
-      if (!student) throw new Error("new session not found")
       return reply(await readMe(db, student, swap, now), 200, {
-        "Set-Cookie": cookie
+        "Set-Cookie": sessionCookie(request, token)
       })
     }
   )

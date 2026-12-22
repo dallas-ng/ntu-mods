@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { EmailMessage } from "@/lib/server/email/send"
-import { markActive } from "@/lib/server/swap/auth"
+import { recordChange } from "@/lib/server/swap/activity"
 import { emailCountKey } from "@/lib/server/swap/cap"
 import { pickMatches, runSwapJob } from "@/lib/server/swap/job"
 import { actOnMatch } from "@/lib/server/swap/matches"
@@ -274,7 +274,7 @@ describe("match actions", () => {
       auto_released: 0
     })
     expect(sent.map((m) => m.to)).toEqual(["b@e.ntu.edu.sg"])
-    await markActive(dbs.db, "b", ADD_DROP).run()
+    await recordChange(dbs.db, "b", ["signed_in"], ADD_DROP)
     expect(
       one(dbs.swaps, "SELECT auto_hold FROM students WHERE id = 'b'")
     ).toEqual({ auto_hold: 0 })

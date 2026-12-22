@@ -1,3 +1,5 @@
+import { SIDES } from "./sql"
+
 /**
  * Email waiting to go (table `outbox`). Only what a student has to act on, or
  * their partner's contact: other news is on the page. Payloads hold indexes and
@@ -9,15 +11,10 @@ export type OutboxKind = "match_proposed" | "match_accepted" | "vacancy_open"
 /** Sent on the next run, and they take everything else pending with them. */
 export const URGENT_KINDS: OutboxKind[] = ["match_proposed", "match_accepted"]
 
-/** Which side of a match `mine` is, for use inside {@link queueMatch}. */
-export const MY_ACCEPT =
-  "CASE WHEN mine.id = m.a_request THEN m.a_accept_at ELSE m.b_accept_at END"
-
 /**
  * Queues one email item per side of every match `where` picks, with that side's
- * give and get. `m` is the match, `mine` the recipient's request, `theirs` the
- * other one. Parameters in `where` start at ?3. Safe to repeat: the dedupe key
- * is kind, match and student.
+ * give and get. Parameters in `where` start at ?3. Safe to repeat: the dedupe
+ * key is kind, match and student.
  */
 export function queueMatch(
   db: D1Database,
@@ -36,9 +33,7 @@ export function queueMatch(
            'get', json_object('code', theirs.have_code, 'index', theirs.have_index)
          ), ?2
        FROM matches m
-       JOIN requests mine ON mine.id IN (m.a_request, m.b_request)
-       JOIN requests theirs ON theirs.id =
-         CASE WHEN mine.id = m.a_request THEN m.b_request ELSE m.a_request END
+       ${SIDES}
        WHERE ${where}`
     )
     .bind(kind, sendAfter, ...params)
@@ -70,9 +65,7 @@ export const logContacts = (
       `INSERT OR IGNORE INTO contact_log (student_id, other_id, match_id, kind, at)
        SELECT mine.student_id, theirs.student_id, m.id, 'contact', ?1
        FROM matches m
-       JOIN requests mine ON mine.id IN (m.a_request, m.b_request)
-       JOIN requests theirs ON theirs.id IN (m.a_request, m.b_request)
-         AND theirs.id <> mine.id
+       ${SIDES}
        WHERE m.status = 'accepted' AND ${where}`
     )
     .bind(now, ...values)

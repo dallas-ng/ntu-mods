@@ -3,8 +3,7 @@ import { env } from "cloudflare:workers"
 
 import { swapSecret } from "@/lib/server/swap/auth"
 import { SwapHttpError } from "@/lib/server/swap/errors"
-import { reply, studentMutation } from "@/lib/server/swap/http"
-import { readMe } from "@/lib/server/swap/me"
+import { studentMutation } from "@/lib/server/swap/http"
 import { finishTelegram, saveTelegram } from "@/lib/server/swap/telegram"
 
 export const prerender = false
@@ -17,7 +16,7 @@ export const POST: APIRoute = ({ request }) =>
   studentMutation(
     request,
     { anyConsent: true, log: () => ["telegram_connected"] },
-    async ({ db, body, student, swap, now }) => {
+    async ({ db, body, student, now }) => {
       const secret = swapSecret(env)
       if (!secret) throw new SwapHttpError(503, "Telegram is not set up yet.")
       const account = await finishTelegram(
@@ -29,8 +28,6 @@ export const POST: APIRoute = ({ request }) =>
         now
       )
       await saveTelegram(db, student.id, account)
-      return reply(
-        await readMe(db, { ...student, telegram: account.username }, swap, now)
-      )
+      return { telegram: account.username }
     }
   )

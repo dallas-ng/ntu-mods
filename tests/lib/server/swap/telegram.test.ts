@@ -75,7 +75,7 @@ async function call(
 }
 
 const signUp = async (name: string) => {
-  const token = await signIn(
+  const { token } = await signIn(
     dbs.db,
     "secret",
     `${name}@e.ntu.edu.sg`,

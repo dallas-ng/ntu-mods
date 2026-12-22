@@ -9,7 +9,7 @@ const CODE_TTL_MS = 10 * 60_000
 const CODE_ATTEMPTS = 5
 const CODE_GAP_MS = 60_000
 const CODES_PER_HOUR = 5
-export const SESSION_MS = 30 * 86_400_000
+const SESSION_MS = 30 * 86_400_000
 const COOKIE = "ntumods_swap"
 const SITEVERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 
@@ -18,7 +18,7 @@ export const swapSecret = (env: WorkerEnv) =>
   env.SWAP_SECRET ?? (import.meta.env.DEV ? "dev-only-swap-secret" : null)
 
 /** Six digits, every value equally likely. */
-export function sixDigits(): string {
+function sixDigits(): string {
   const limit = Math.floor(2 ** 32 / 1e6) * 1e6
   const buffer = new Uint32Array(1)
   do crypto.getRandomValues(buffer)
@@ -135,7 +135,7 @@ export async function signIn(
   email: string,
   purgeAt: number,
   now: number
-): Promise<string> {
+) {
   const student = await db
     .prepare(
       `INSERT INTO students (id, email, created_at, expires_at, active_at)
@@ -143,11 +143,11 @@ export async function signIn(
        ON CONFLICT (email) DO UPDATE
        SET expires_at = max(students.expires_at, excluded.expires_at),
          active_at = excluded.active_at
-       RETURNING id, blocked_at, created_at`
+       RETURNING *`
     )
     // The same id if they delete the account and come back, so limits hold.
     .bind(await hmac(secret, `student:${email}`), email, now, purgeAt)
-    .first<{ id: string; blocked_at: number | null; created_at: number }>()
+    .first<Student>()
   if (!student) throw new Error("student upsert returned nothing")
   if (student.blocked_at !== null) throw new BlockedError()
   const token = toBase64Url(crypto.getRandomValues(new Uint8Array(32)))
@@ -164,7 +164,7 @@ export async function signIn(
       now
     )
   ])
-  return token
+  return { token, student }
 }
 
 export class BlockedError extends SwapHttpError {
@@ -176,7 +176,7 @@ export class BlockedError extends SwapHttpError {
   }
 }
 
-export const readToken = (request: Request) =>
+const readToken = (request: Request) =>
   request.headers
     .get("cookie")
     ?.match(/(?:^|;\s*)ntumods_swap=([A-Za-z0-9_-]+)/)?.[1] ?? null
@@ -188,6 +188,7 @@ export interface Student {
   telegram: string | null
   auto_accept: number
   consent_version: string | null
+  created_at: number
   expires_at: number
   blocked_at: number | null
   active_at: number | null
@@ -204,9 +205,7 @@ export async function readSession(
   if (!token) return null
   return db
     .prepare(
-      `SELECT s.id, s.email, s.name, s.telegram, s.auto_accept, s.consent_version,
-         s.expires_at, s.blocked_at, s.active_at, s.auto_hold
-       FROM sessions x JOIN students s ON s.id = x.student_id
+      `SELECT s.* FROM sessions x JOIN students s ON s.id = x.student_id
        WHERE x.token_hash = ?1 AND x.expires_at > ?2`
     )
     .bind(await sha256(token), now)
@@ -226,11 +225,6 @@ export async function endSession(
     .first<{ student_id: string }>()
   if (ended) await logActivity(db, ended.student_id, ["signed_out"], now).run()
 }
-
-export const markActive = (db: D1Database, studentId: string, now: number) =>
-  db
-    .prepare("UPDATE students SET active_at = ?1, auto_hold = 0 WHERE id = ?2")
-    .bind(now, studentId)
 
 /** An empty token clears the cookie. */
 export const sessionCookie = (request: Request, token: string) =>

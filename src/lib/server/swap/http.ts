@@ -11,9 +11,10 @@ import { json } from "@/lib/server/json"
 import { CONSENT_VERSION } from "@/lib/swap/config"
 import { isSwapOpen } from "@/lib/swap/phase"
 
-import { logActivity, type Activity } from "./activity"
-import { BlockedError, markActive, readSession, type Student } from "./auth"
+import { recordChange, type Activity } from "./activity"
+import { BlockedError, readSession, type Student } from "./auth"
 import { SwapHttpError } from "./errors"
+import { readMe } from "./me"
 import { currentSwap, isMissingTable, type CurrentSwap } from "./semester"
 
 /** The checks every swap route shares. */
@@ -24,9 +25,9 @@ const PRIVATE = "private, no-store"
 export const reply = (body: unknown, status = 200, headers?: HeadersInit) =>
   json(body, status, { "Cache-Control": PRIVATE, ...headers })
 
-export type Body = Record<string, unknown>
+type Body = Record<string, unknown>
 
-export interface RouteContext {
+interface RouteContext {
   request: Request
   db: D1Database
   data: D1Database
@@ -35,11 +36,11 @@ export interface RouteContext {
   now: number
 }
 
-export interface StudentContext extends RouteContext {
+interface StudentContext extends RouteContext {
   student: Student
 }
 
-export interface RouteOptions {
+interface RouteOptions {
   limiter?: "SWAP_LIMITER" | "SWAP_AUTH_LIMITER"
   /** Refused outside posting and add/drop when this is true. */
   open?: boolean | ((body: Body) => boolean)
@@ -49,7 +50,7 @@ export interface RouteOptions {
   anyBlocked?: boolean
 }
 
-export interface StudentOptions extends RouteOptions {
+interface StudentOptions extends RouteOptions {
   /** What the activity log says once the change has gone through. */
   log: (body: Body, student: Student) => Activity
 }
@@ -118,11 +119,15 @@ export async function mutation(
   }
 }
 
-/** A change by a signed-in student, opted in unless `anyConsent`. */
+/**
+ * A change by a signed-in student, opted in unless `anyConsent`. Replies with
+ * their whole state, so `run` returns only what it changed about the student,
+ * or a reply of its own.
+ */
 export const studentMutation = (
   request: Request,
   options: StudentOptions,
-  run: (context: StudentContext) => Promise<Response>
+  run: (context: StudentContext) => Promise<Response | Partial<Student> | void>
 ) =>
   mutation(request, options, async (context) => {
     const student = await readSession(context.db, request, context.now)
@@ -131,15 +136,17 @@ export const studentMutation = (
       throw new BlockedError()
     if (!options.anyConsent && student.consent_version !== CONSENT_VERSION)
       throw new SwapHttpError(403, "Agree to the terms first.")
-    // The reply `run` builds must already count this change as activity.
-    const response = await run({
-      ...context,
-      student: { ...student, active_at: context.now, auto_hold: 0 }
-    })
-    const { db, body, now } = context
-    await db.batch([
-      markActive(db, student.id, now),
-      logActivity(db, student.id, options.log(body, student), now)
+    const { db, body, swap, now } = context
+    // The reply must already count this change as activity.
+    const active = { ...student, active_at: now, auto_hold: 0 }
+    const result = await run({ ...context, student: active })
+    const [response] = await Promise.all([
+      result instanceof Response
+        ? result
+        : readMe(db, { ...active, ...result }, swap, now).then((me) =>
+            reply(me)
+          ),
+      recordChange(db, student.id, options.log(body, student), now)
     ])
     return response
   })

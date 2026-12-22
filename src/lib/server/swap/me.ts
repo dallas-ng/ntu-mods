@@ -14,6 +14,7 @@ import type {
 import { swapSecret, type Student } from "./auth"
 import { canUndo } from "./matches"
 import { idleCutoff, type CurrentSwap } from "./semester"
+import { MY_ACCEPT, rowsOf, SIDES, THEIR_ACCEPT } from "./sql"
 import { contactOf, telegramReady } from "./telegram"
 
 type ContactLimit = Extract<SwapMe, { signedIn: true }>["contactLimit"]
@@ -55,9 +56,8 @@ interface MatchRow {
   id: string
   status: MatchStatus
   request_id: string
-  is_a: number
-  a_accept_at: number | null
-  b_accept_at: number | null
+  my_accept: number | null
+  their_accept: number | null
   created_at: number
   expires_at: number
   closed_at: number | null
@@ -96,18 +96,15 @@ export async function readMe(
     // The other side's contact is only read while both have accepted.
     db
       .prepare(
-        `SELECT m.id, m.status, mine.id AS request_id, mine.id = m.a_request AS is_a,
-           m.a_accept_at, m.b_accept_at, m.created_at, m.expires_at, m.closed_at,
+        `SELECT m.id, m.status, mine.id AS request_id,
+           ${MY_ACCEPT} AS my_accept, ${THEIR_ACCEPT} AS their_accept, m.created_at, m.expires_at, m.closed_at,
            m.asked_at, m.assumed, mine.status AS request_status,
            mine.have_code AS give_code, mine.have_index AS give_index,
            theirs.have_code AS get_code, theirs.have_index AS get_index,
            CASE WHEN m.status = 'accepted' THEN them.email END AS email,
            CASE WHEN m.status = 'accepted' THEN them.name END AS name,
            CASE WHEN m.status = 'accepted' THEN them.telegram END AS telegram
-         FROM requests mine
-         JOIN matches m ON m.a_request = mine.id OR m.b_request = mine.id
-         JOIN requests theirs ON theirs.id =
-           CASE WHEN mine.id = m.a_request THEN m.b_request ELSE m.a_request END
+         FROM matches m ${SIDES}
          JOIN students them ON them.id = theirs.student_id
          WHERE mine.student_id = ?1 ORDER BY m.created_at DESC, m.id`
       )
@@ -118,7 +115,7 @@ export async function readMe(
       )
       .bind(student.id)
   ])
-  const rows = <T>(i: number) => (results[i].results ?? []) as T[]
+  const rows = <T>(i: number) => rowsOf<T>(results[i])
 
   const wants = new Map<string, MyWant[]>()
   for (const want of rows<{
@@ -169,8 +166,8 @@ export async function readMe(
       status: m.status,
       give: { code: m.give_code, index: m.give_index },
       get: { code: m.get_code, index: m.get_index },
-      iAccepted: (m.is_a ? m.a_accept_at : m.b_accept_at) !== null,
-      theyAccepted: (m.is_a ? m.b_accept_at : m.a_accept_at) !== null,
+      iAccepted: m.my_accept !== null,
+      theyAccepted: m.their_accept !== null,
       createdAt: m.created_at,
       expiresAt: m.expires_at,
       closedAt: m.closed_at,

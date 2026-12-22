@@ -4,7 +4,6 @@ import { env } from "cloudflare:workers"
 import { swapSecret } from "@/lib/server/swap/auth"
 import { SwapHttpError } from "@/lib/server/swap/errors"
 import { reply, studentMutation } from "@/lib/server/swap/http"
-import { readMe } from "@/lib/server/swap/me"
 import {
   saveTelegram,
   startTelegram,
@@ -32,8 +31,8 @@ export const DELETE: APIRoute = ({ request }) =>
   studentMutation(
     request,
     { anyConsent: true, log: () => ["telegram_removed"] },
-    async ({ db, student, swap, now }) => {
+    async ({ db, student }) => {
       await saveTelegram(db, student.id, null)
-      return reply(await readMe(db, { ...student, telegram: null }, swap, now))
+      return { telegram: null }
     }
   )
