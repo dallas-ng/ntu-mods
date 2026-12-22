@@ -17,7 +17,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { cardVariants, controlOnCard } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { ModalFooter, ModalOption } from "@/components/ui/modal-parts"
+import { ModalOption } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { SectionHeading } from "@/components/header"
 
@@ -27,7 +27,7 @@ import { CARD_ROWS, FreeNow, ModuleTitle } from "./index-row"
 import MatchCard, { ClosedMatchRow } from "./match-card"
 import NextSwap from "./next-swap"
 import OutcomeQuestion from "./outcome-question"
-import { ProfileFields, SETTING_ROW } from "./onboarding"
+import { AutoAcceptField, NameField, SETTING_ROW } from "./onboarding"
 import { betterChoices, owesAnswer, sgtDay } from "./utils"
 
 type SignedIn = Extract<SwapMe, { signedIn: true }>
@@ -155,47 +155,59 @@ const RequestCard = ({
   )
 }
 
-const SettingsForm = ({
-  me,
-  onSaved
-}: {
-  me: SignedIn
-  onSaved: () => void
-}) => {
+/** Each setting saves by itself, without touching what the other one holds. */
+const ProfileSettings = ({ me }: { me: SignedIn }) => {
   const [name, setName] = useState(me.name ?? "")
-  const [autoAccept, setAutoAccept] = useState(me.autoAccept)
   const [nameError, setNameError] = useState(false)
-  const save = useAction()
+  // Shown at once while it saves, and put back if that fails.
+  const [switching, setSwitching] = useState<boolean | null>(null)
+  const auto = useAction()
+  const naming = useAction()
+  const busy = auto.busy || naming.busy
+
+  const toggle = async (autoAccept: boolean) => {
+    if (busy) return
+    setSwitching(autoAccept)
+    await auto.run(
+      () => saveProfile({ name: me.name, autoAccept }, false),
+      autoAccept
+        ? "We accept matches for you"
+        : "You accept each match yourself"
+    )
+    setSwitching(null)
+  }
 
   return (
-    <form
-      noValidate
-      className="space-y-4"
-      onSubmit={async (event) => {
-        event.preventDefault()
-        const parsed = parseName(name)
-        setNameError(parsed === undefined)
-        if (parsed === undefined) return
-        const ok = await save.run(
-          () => saveProfile({ name: parsed, autoAccept }, false),
-          "Settings saved"
-        )
-        if (ok) onSaved()
-      }}>
-      <ProfileFields
-        name={name}
-        autoAccept={autoAccept}
-        nameError={nameError}
-        onName={setName}
-        onAutoAccept={setAutoAccept}
-      />
-      <FieldError error={save.error} />
-      <ModalFooter>
-        <Button type="submit" disabled={save.busy}>
-          Save
-        </Button>
-      </ModalFooter>
-    </form>
+    <>
+      <div className="space-y-2">
+        <AutoAcceptField
+          checked={switching ?? me.autoAccept}
+          onChange={(on) => void toggle(on)}
+        />
+        <FieldError error={auto.error} />
+      </div>
+      <form
+        noValidate
+        className="space-y-2 border-t pt-4"
+        onSubmit={(event) => {
+          event.preventDefault()
+          const parsed = parseName(name)
+          setNameError(parsed === undefined)
+          if (parsed === undefined || busy) return
+          void naming.run(
+            () =>
+              saveProfile({ name: parsed, autoAccept: me.autoAccept }, false),
+            parsed ? "Name saved" : "Name removed"
+          )
+        }}>
+        <NameField value={name} invalid={nameError} onChange={setName}>
+          <Button type="submit" disabled={busy}>
+            Save
+          </Button>
+        </NameField>
+        <FieldError error={naming.error} />
+      </form>
+    </>
   )
 }
 
@@ -226,7 +238,7 @@ const Settings = ({ me }: { me: SignedIn }) => {
         title="Swap settings">
         <div className="space-y-4">
           {/* Mounted with the modal, so it reads `me` afresh on each open. */}
-          <SettingsForm me={me} onSaved={() => setOpen(false)} />
+          <ProfileSettings me={me} />
           <div className="space-y-4 border-t pt-4">
             <ModalOption
               title="Signed in"
@@ -235,6 +247,7 @@ const Settings = ({ me }: { me: SignedIn }) => {
               <Button
                 variant="outline"
                 size="sm"
+                className="w-24"
                 disabled={leave.busy}
                 onClick={() => leave.run(signOut)}>
                 Sign out
@@ -247,7 +260,7 @@ const Settings = ({ me }: { me: SignedIn }) => {
               <Button
                 variant="outline"
                 size="sm"
-                className="text-destructive hover:text-destructive"
+                className="text-destructive hover:text-destructive w-24"
                 disabled={leave.busy}
                 onClick={() => {
                   setDeleting(true)

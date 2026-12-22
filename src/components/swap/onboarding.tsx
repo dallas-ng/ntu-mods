@@ -22,54 +22,62 @@ const NAME_ERROR = `Use letters only, up to ${NAME_MAX} characters.`
 /** A setting with its control on the right, without a box of its own. */
 export const SETTING_ROW = "gap-6 bg-transparent p-0"
 
-/** The auto accept and name fields, shared with Settings. */
-export const ProfileFields = ({
-  name,
-  autoAccept,
-  nameError,
-  onName,
-  onAutoAccept
+export const AutoAcceptField = ({
+  checked,
+  onChange
 }: {
-  name: string
-  autoAccept: boolean
-  nameError: boolean
-  onName: (name: string) => void
-  onAutoAccept: (on: boolean) => void
+  checked: boolean
+  onChange: (on: boolean) => void
 }) => (
-  <>
-    <ModalOption
-      title="Accept matches for me"
-      htmlFor="swap-auto"
-      hintId="swap-auto-help"
-      className={SETTING_ROW}
-      // Only what the switch is set to now, so there is one thing to read.
-      hint={
-        autoAccept
-          ? "Your side is accepted straight away. Once the other student accepts, you get each other's email. Pauses if you do nothing here for a day or a match says you never replied."
-          : "We email you each match. If you do not accept in time, your request is paused."
-      }>
-      <Switch
-        id="swap-auto"
-        checked={autoAccept}
-        onCheckedChange={onAutoAccept}
-        aria-describedby="swap-auto-help"
-      />
-    </ModalOption>
-    <div className="space-y-2">
-      <Label htmlFor="swap-name">Name shown to a match (optional)</Label>
+  <ModalOption
+    title="Accept matches for me"
+    htmlFor="swap-auto"
+    hintId="swap-auto-help"
+    className={SETTING_ROW}
+    // Only what the switch is set to now, so there is one thing to read.
+    hint={
+      checked
+        ? "Your side is accepted straight away. Once the other student accepts, you get each other's email. Pauses if you do nothing here for a day or a match says you never replied."
+        : "We email you each match. If you do not accept in time, your request is paused."
+    }>
+    <Switch
+      id="swap-auto"
+      checked={checked}
+      onCheckedChange={onChange}
+      aria-describedby="swap-auto-help"
+    />
+  </ModalOption>
+)
+
+export const NameField = ({
+  value,
+  invalid,
+  onChange,
+  children
+}: {
+  value: string
+  invalid: boolean
+  onChange: (name: string) => void
+  /** A button on the right of the input. */
+  children?: React.ReactNode
+}) => (
+  <div className="space-y-2">
+    <Label htmlFor="swap-name">Name shown to a match (optional)</Label>
+    <div className="flex gap-2">
       <Input
         id="swap-name"
         autoComplete="given-name"
         maxLength={NAME_MAX}
-        className="bg-background"
-        value={name}
-        aria-invalid={nameError}
-        aria-describedby={nameError ? "swap-name-error" : undefined}
-        onChange={(e) => onName(e.target.value)}
+        className="bg-background min-w-0 flex-1"
+        value={value}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? "swap-name-error" : undefined}
+        onChange={(e) => onChange(e.target.value)}
       />
-      <FieldError id="swap-name-error" error={nameError ? NAME_ERROR : null} />
+      {children}
     </div>
-  </>
+    <FieldError id="swap-name-error" error={invalid ? NAME_ERROR : null} />
+  </div>
 )
 
 const Onboarding = ({
@@ -129,13 +137,8 @@ const Onboarding = ({
           Signed in as {email}. {purpose}
         </p>
       </div>
-      <ProfileFields
-        name={name}
-        autoAccept={autoAccept}
-        nameError={nameError}
-        onName={setName}
-        onAutoAccept={setAutoAccept}
-      />
+      <AutoAcceptField checked={autoAccept} onChange={setAutoAccept} />
+      <NameField value={name} invalid={nameError} onChange={setName} />
       <div className="space-y-2">
         <p className="text-sm font-medium">What happens to your data</p>
         <ul id="swap-consent-list" className="list-disc space-y-1 pl-5 text-sm">

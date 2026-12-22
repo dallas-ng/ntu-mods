@@ -287,21 +287,39 @@ describe("My swaps", () => {
     createdAt: 0
   }
 
-  it("saves auto accept from the settings modal", async () => {
+  it("saves each setting by itself in the settings modal", async () => {
     routes["GET /api/swaps/me"] = () => reply(signedIn())
     routes["POST /api/swaps/me"] = () => reply(signedIn({ autoAccept: true }))
-    const { click } = await mySwaps()
+    const { click, type } = await mySwaps()
 
     await click("Settings")
+    // A name typed but not saved is kept, and not sent with the switch.
+    await type("#swap-name", "Sam")
     await click("#swap-auto")
-    await click("Save")
     expect(sent("POST /api/swaps/me")[0].body).toEqual({
       name: null,
       autoAccept: true,
       consent: true
     })
-    expect(document.querySelector("#swap-auto")).toBeNull()
     expect(text()).toContain("We accept matches for you.")
+    await click("Save")
+    expect(sent("POST /api/swaps/me")[1].body).toEqual({
+      name: "Sam",
+      autoAccept: true,
+      consent: true
+    })
+  })
+
+  it("puts the switch back when it could not be saved", async () => {
+    routes["GET /api/swaps/me"] = () => reply(signedIn())
+    routes["POST /api/swaps/me"] = () => reply({ error: "No luck." }, 500)
+    const { click } = await mySwaps()
+    await click("Settings")
+    await click("#swap-auto")
+    expect(
+      document.querySelector("#swap-auto")?.getAttribute("aria-checked")
+    ).toBe("false")
+    expect(document.querySelector("[role=dialog] [role=alert]")).not.toBeNull()
   })
 
   it("signs a new student in on the way to the form", async () => {
