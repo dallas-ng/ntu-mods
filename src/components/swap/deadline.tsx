@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Clock } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { chipBase } from "@/components/ui/card"
 
 import { useNow } from "./use-now"
 import { sgtDayTime, timeLeft } from "./utils"
@@ -30,12 +31,13 @@ export const Deadline = ({
     <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm sm:flex-col sm:items-end">
       <span
         className={cn(
-          "flex items-center gap-1.5 text-base font-semibold tabular-nums",
+          chipBase,
+          "flex items-center gap-1.5 font-medium tabular-nums",
           !mine
-            ? "text-muted-foreground"
+            ? "bg-background text-muted-foreground"
             : at - now < LAST_HOURS_MS
-              ? "text-destructive"
-              : "text-warning"
+              ? "bg-destructive-subtle text-destructive"
+              : "bg-warning-subtle text-warning"
         )}>
         <Clock className="size-4" />
         {timeLeft(at, now)}
