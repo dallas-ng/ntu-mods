@@ -11,7 +11,6 @@ import { textLinkVariants } from "@/components/ui/text-link"
 import ShowMore from "@/components/mods/show-more"
 
 import IndexPeek from "./index-peek"
-import { CARD_ROWS } from "./index-row"
 import { IndexVacancy } from "./index-vacancy"
 import type { Picked } from "./swap-dialog"
 import { agoLabel, students } from "./utils"
@@ -22,9 +21,15 @@ const OFFERS_SHOWN = 5
 const OFFERS_MORE = 10
 const WANTS_SHOWN = 8
 
+/** On dark, only an outline: a row of near-black boxes is all you would see. */
+const ON_CARD = cn(controlOnCard, "dark:hover:bg-accent dark:bg-transparent")
+
+/** Thin lines that stop short of the card's edges: one table, not strips. */
+const LINES = "divide-border border-border mx-5 divide-y border-t"
+
 /** Shared by the column headings and the rows, so they line up. */
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 px-5 md:grid-cols-[13rem_minmax(0,1fr)_11rem_6rem]"
+  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 md:grid-cols-[13rem_minmax(0,1fr)_11rem_6rem]"
 
 export interface ModuleContext {
   semester: string
@@ -108,7 +113,7 @@ const SwapButton = ({
       // One width, so they line up. Asked for already is a status, not a choice.
       variant={asked ? "ghost" : "outline"}
       size="sm"
-      className={cn("w-24", asked ? "text-muted-foreground" : controlOnCard)}
+      className={cn("w-24", asked ? "text-muted-foreground" : ON_CARD)}
       aria-label={
         asked
           ? `Requested ${offer.code} ${offer.index}: see My swaps`
@@ -181,7 +186,7 @@ const BrowseModule = ({
     <>
       <button
         type="button"
-        className={cn(textLinkVariants({ variant: "action" }), "shrink-0")}
+        className={cn(textLinkVariants({ variant: "muted" }), "shrink-0")}
         onClick={() => setListing(true)}>
         See all indexes
       </button>
@@ -209,7 +214,7 @@ const BrowseModule = ({
 
   if (!group.offers.length)
     return (
-      <div className="border-background flex flex-wrap items-center justify-between gap-3 border-t-2 px-5 py-4 text-sm">
+      <div className="border-border mx-5 flex flex-wrap items-center justify-between gap-3 border-t py-4 text-sm">
         <p className="text-muted-foreground">
           Nobody has posted a swap for {group.code} yet.
           {context.onSwap && " Post yours and we match you when someone does."}
@@ -220,7 +225,7 @@ const BrowseModule = ({
             <Button
               variant="outline"
               size="sm"
-              className={controlOnCard}
+              className={ON_CARD}
               onClick={() => context.onStart(group.code)}>
               New swap request
             </Button>
@@ -230,7 +235,7 @@ const BrowseModule = ({
     )
 
   return (
-    <div className={cn(CARD_ROWS, "border-background border-t-2")}>
+    <div className={LINES}>
       <div
         className={cn(
           COLUMNS,
@@ -251,7 +256,7 @@ const BrowseModule = ({
           {seeAll}
         </div>
       </div>
-      <ul className={CARD_ROWS}>
+      <ul className="divide-border divide-y">
         {offers.map((offer) => (
           <OfferRow key={offer.index} offer={offer} {...context} />
         ))}
@@ -261,11 +266,11 @@ const BrowseModule = ({
           shown={offers.length}
           total={group.offers.length}
           onClick={() => setLimit((n) => n + OFFERS_MORE)}
-          className="px-5 py-4"
+          className="py-4"
         />
       )}
       {taken && (
-        <p data-taken className="text-muted-foreground px-5 py-3 text-xs">
+        <p data-taken className="text-muted-foreground py-3 text-xs">
           Last swap: {taken.a.index} for {taken.b.index}
           {context.now !== null &&
             `, ${agoLabel("", taken.at, context.now).trim()}`}
