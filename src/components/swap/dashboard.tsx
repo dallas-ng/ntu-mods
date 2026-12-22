@@ -12,41 +12,34 @@ import {
 import { replaceSearchParams } from "@/hooks/use-search-params"
 import { parseName, SWAP_PATH } from "@/lib/swap/config"
 import type { SwapPhase } from "@/lib/swap/phase"
-import type { MyMatch, MyRequest, MyWatch, SwapMe } from "@/lib/swap/types"
+import type { MyMatch, MyRequest, SwapMe } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { cardVariants, controlOnCard } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { ModalFooter } from "@/components/ui/modal-parts"
+import { ModalFooter, ModalOption } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { SectionHeading } from "@/components/header"
 
-import { FieldError, useAction, WatchSwitch } from "./form-parts"
-import { CARD_ROWS, IndexRow, ModuleTitle } from "./index-row"
+import { FieldError, useAction } from "./form-parts"
+import { CARD_ROWS, FreeNow, IndexRow, ModuleTitle } from "./index-row"
 import MatchCard, { ClosedMatchRow } from "./match-card"
 import OutcomeQuestion from "./outcome-question"
-import { ProfileFields } from "./onboarding"
+import { ProfileFields, SETTING_ROW } from "./onboarding"
 import RequestForm from "./request-form"
-import { ORDINALS, sameIndex, sgtDay, type Prefill } from "./utils"
+import { ORDINALS, sgtDay, type Prefill } from "./utils"
 
 type SignedIn = Extract<SwapMe, { signedIn: true }>
 
-const statusText = (
-  status: MyRequest["status"],
-  phase: SwapPhase | null,
-  assumed: boolean
-) => {
-  if (status === "matched") return "Matched"
-  if (status === "stale") return "Paused: you did not answer a match in time"
-  if (status === "done") return assumed ? "Probably swapped" : "Swapped"
-  if (status === "cancelled") return "Cancelled"
-  if (phase === "posting") return "Waiting for matching to start"
-  if (phase === "ended") return "Not matched"
-  return "Looking for a match"
+const statusText = (status: MyRequest["status"], phase: SwapPhase | null) => {
+  if (status === "stale") return "Paused: you did not answer a match in time."
+  if (phase === "posting") return "Waiting for matching to start."
+  if (phase === "ended") return "Not matched."
+  return "Looking for a match. We email you when there is one."
 }
 
-/** Has a card. A matched one is told by its match, and the rest are over. */
+/** Has a card. A matched or finished one is told by its match. */
 const isWaiting = ({ status }: MyRequest) =>
   status === "open" || status === "stale"
 
@@ -54,13 +47,11 @@ const RequestCard = ({
   request,
   phase,
   semester,
-  watches,
   open
 }: {
   request: MyRequest
   phase: SwapPhase | null
   semester: string
-  watches: MyWatch[]
   open: boolean
 }) => {
   const { busy, error, run } = useAction()
@@ -75,7 +66,7 @@ const RequestCard = ({
             {have.code} <ModuleTitle code={have.code} />
           </h3>
           <p className="text-muted-foreground text-sm">
-            {statusText(status, phase, false)}
+            {statusText(status, phase)}
           </p>
           <FieldError error={error} />
         </div>
@@ -109,9 +100,9 @@ const RequestCard = ({
             key={want.index}
             label={wants.length > 1 ? `${ORDINALS[i]} choice` : "You want"}
             {...want}
-            semester={semester}>
-            {open && <WatchSwitch target={want} watches={watches} />}
-          </IndexRow>
+            semester={semester}
+            note={open && <FreeNow {...want} semester={semester} />}
+          />
         ))}
       </ol>
       {confirming && (
@@ -165,9 +156,6 @@ const SettingsForm = ({
         onName={setName}
         onAutoAccept={setAutoAccept}
       />
-      <p className="text-muted-foreground text-sm">
-        We delete this account and its requests on {sgtDay(me.expiresAt)}.
-      </p>
       <FieldError error={save.error} />
       <ModalFooter>
         <Button type="submit" disabled={save.busy}>
@@ -206,23 +194,35 @@ const Settings = ({ me }: { me: SignedIn }) => {
         <div className="space-y-4">
           {/* Mounted with the modal, so it reads `me` afresh on each open. */}
           <SettingsForm me={me} onSaved={() => setOpen(false)} />
-          <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
-            <Button
-              variant="outline"
-              disabled={leave.busy}
-              onClick={() => leave.run(signOut)}>
-              Sign out
-            </Button>
-            <Button
-              variant="ghost"
-              className="text-destructive hover:text-destructive"
-              disabled={leave.busy}
-              onClick={() => {
-                setDeleting(true)
-                setOpen(false)
-              }}>
-              Delete everything
-            </Button>
+          <div className="space-y-4 border-t pt-4">
+            <ModalOption
+              title="Signed in"
+              hint={me.email}
+              className={SETTING_ROW}>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={leave.busy}
+                onClick={() => leave.run(signOut)}>
+                Sign out
+              </Button>
+            </ModalOption>
+            <ModalOption
+              title="Delete account"
+              hint={`Happens by itself on ${sgtDay(me.expiresAt)}.`}
+              className={SETTING_ROW}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-destructive hover:text-destructive"
+                disabled={leave.busy}
+                onClick={() => {
+                  setDeleting(true)
+                  setOpen(false)
+                }}>
+                Delete
+              </Button>
+            </ModalOption>
           </div>
           <FieldError error={leave.error} />
         </div>
@@ -230,11 +230,11 @@ const Settings = ({ me }: { me: SignedIn }) => {
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title="Delete everything?"
-        description="Your account, requests, matches and watched indexes are deleted now. This cannot be undone."
-        confirmLabel="Delete everything"
+        title="Delete your account?"
+        description="Your account, requests and matches are deleted now. This cannot be undone."
+        confirmLabel="Delete account"
         destructive
-        onConfirm={() => leave.run(deleteAccount, "Everything deleted")}
+        onConfirm={() => leave.run(deleteAccount, "Account deleted")}
       />
     </div>
   )
@@ -264,31 +264,36 @@ const Dashboard = ({
   open,
   prefill,
   prefillNonce,
+  asked: newAsked,
   focus
 }: {
   me: SignedIn
   semester: string
   phase: SwapPhase | null
-  /** Posting, reopening and watching are allowed. */
+  /** Posting and reopening are allowed. */
   open: boolean
   prefill: Prefill
   prefillNonce: number
+  /** Goes up each time a new request is asked for. */
+  asked: number
   focus: boolean
 }) => {
   const rootRef = useRef<HTMLDivElement>(null)
   const requestsRef = useRef<HTMLHeadingElement>(null)
   const prefilled = prefill.have !== null || prefill.wants.length > 0
   // With no requests the form always shows; otherwise it is asked for.
-  const [formOpen, setFormOpen] = useState(prefilled)
+  const [formOpen, setFormOpen] = useState(prefilled || newAsked > 0)
+  const [seenAsked, setSeenAsked] = useState(newAsked)
+  if (newAsked !== seenAsked) {
+    setSeenAsked(newAsked)
+    setFormOpen(true)
+  }
   const [seenNonce, setSeenNonce] = useState(prefillNonce)
   if (prefillNonce !== seenNonce) {
     setSeenNonce(prefillNonce)
     if (prefilled) setFormOpen(true)
   }
-  const hasRequests = me.requests.length > 0
   const waiting = me.requests.filter(isWaiting)
-  const rest = me.requests.filter((r) => !isWaiting(r))
-  const showForm = open && (formOpen || !hasRequests)
 
   useEffect(() => {
     if (!focus || (prefilled && open)) return
@@ -320,6 +325,8 @@ const Dashboard = ({
   const closed = me.matches.filter(
     (m) => m.closedAt !== null && m.closedAt > now - 7 * 86_400_000
   )
+  const hasRequests = waiting.length > 0 || matches.length > 0
+  const showForm = open && (formOpen || !hasRequests)
   const live = me.requests.filter(
     (r) => r.status !== "done" && r.status !== "cancelled"
   ).length
@@ -337,12 +344,6 @@ const Dashboard = ({
     if (wasAsked.current && !asked.length) rootRef.current?.focus()
     wasAsked.current = asked.length > 0
   }, [asked.length])
-
-  // An index with its own alert button on a request card is not listed twice.
-  const onCards = open ? waiting.flatMap((r) => r.wants) : []
-  const watched = me.watches.filter(
-    (watch) => !onCards.some((want) => sameIndex(want, watch))
-  )
 
   const account = (
     <div className="flex items-center justify-between gap-3">
@@ -409,25 +410,16 @@ const Dashboard = ({
         </Alert>
       )}
 
-      {(matches.length > 0 || closed.length > 0) && (
+      {matches.length > 0 && (
         <section className="space-y-3">
           <SectionHeading tabIndex={-1} className="outline-none">
             Matches
           </SectionHeading>
-          {matches.length > 0 && (
-            <ul className="space-y-3">
-              {matches.map((match) => (
-                <MatchCard key={match.id} match={match} semester={semester} />
-              ))}
-            </ul>
-          )}
-          {closed.length > 0 && (
-            <ul className={cn(cardVariants(), CARD_ROWS, "text-sm")}>
-              {closed.map((match) => (
-                <ClosedMatchRow key={match.id} match={match} />
-              ))}
-            </ul>
-          )}
+          <ul className="space-y-3">
+            {matches.map((match) => (
+              <MatchCard key={match.id} match={match} semester={semester} />
+            ))}
+          </ul>
         </section>
       )}
 
@@ -442,7 +434,9 @@ const Dashboard = ({
                 My requests
               </SectionHeading>
               {open && !formOpen && !owesAnswer && (
-                <Button onClick={() => setFormOpen(true)}>New request</Button>
+                <Button onClick={() => setFormOpen(true)}>
+                  New swap request
+                </Button>
               )}
             </div>
             {waiting.length > 0 && (
@@ -453,33 +447,17 @@ const Dashboard = ({
                     request={request}
                     phase={phase}
                     semester={semester}
-                    watches={me.watches}
                     open={open}
                   />
                 ))}
               </ul>
             )}
-            {rest.length > 0 && (
-              <ul className={cn(cardVariants(), CARD_ROWS, "text-sm")}>
-                {rest.map(({ id, have, status }) => (
-                  <li
-                    key={id}
-                    className="flex items-center justify-between gap-4 px-5 py-3">
-                    <span>
-                      {have.code} {have.index}
-                    </span>
-                    <span className="text-muted-foreground">
-                      {statusText(
-                        status,
-                        phase,
-                        me.matches.some((m) => m.requestId === id && m.assumed)
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </>
+        )}
+        {hasRequests && !waiting.length && !owesAnswer && !showForm && (
+          <p className="text-muted-foreground text-sm">
+            Nothing else is waiting for a match.
+          </p>
         )}
         {open && owesAnswer && (
           <p className="text-muted-foreground text-sm">
@@ -513,33 +491,14 @@ const Dashboard = ({
         )}
       </section>
 
-      {watched.length > 0 && (
+      {closed.length > 0 && (
         <section className="space-y-3">
           <SectionHeading tabIndex={-1} className="outline-none">
-            Vacancy alerts
+            Past matches
           </SectionHeading>
-          <p className="text-muted-foreground text-sm">
-            We email you once when a full index gets a vacancy, then its alert
-            turns off.
-          </p>
-          <ul className={cn(cardVariants(), CARD_ROWS)}>
-            {watched.map((watch) => (
-              <IndexRow
-                as="li"
-                key={`${watch.code}:${watch.index}`}
-                label={watch.code}
-                code={watch.code}
-                index={watch.index}
-                semester={semester}
-                note={
-                  watch.sentAt !== null && (
-                    <p className="text-muted-foreground text-xs">
-                      Emailed {sgtDay(watch.sentAt)}, alert off
-                    </p>
-                  )
-                }>
-                <WatchSwitch target={watch} watches={me.watches} />
-              </IndexRow>
+          <ul className={cn(cardVariants(), CARD_ROWS, "text-sm")}>
+            {closed.map((match) => (
+              <ClosedMatchRow key={match.id} match={match} />
             ))}
           </ul>
         </section>

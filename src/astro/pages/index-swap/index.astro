@@ -4,28 +4,12 @@ import { webPageJsonLd } from "@/lib/json-ld"
 import { INDEX_SWAP_LIVE, SWAP_PATH } from "@/lib/swap/config"
 import Header, { SectionHeading } from "@/components/header"
 import SwapPage from "@/components/swap/swap-page"
-import { ToolSteps } from "@/components/tools/tool-steps"
 import JsonLd from "@/astro/components/JsonLd.astro"
 import BaseLayout from "@/astro/layouts/BaseLayout.astro"
 
 export const prerender = true
 
 const { title, desc } = siteConfig.metatags.indexSwap
-
-const STEPS = [
-  {
-    title: "Post your index",
-    body: "Sign in with your NTU email, then add the index you have and up to 5 of the same module you would take."
-  },
-  {
-    title: "Get matched",
-    body: "During add/drop we look for someone who has one of them and wants yours."
-  },
-  {
-    title: "Swap in STARS",
-    body: "Once you both accept, you see each other's email and arrange the swap in STARS."
-  }
-]
 
 const NOTES = [
   "Never share your STARS password.",
@@ -46,17 +30,12 @@ const NOTES = [
   />
   <Header
     title="Index swap"
-    subtitle="Find another NTU student to swap class indexes with during add/drop."
+    subtitle="Got the wrong class index? Swap it with another NTU student during add/drop."
   />
 
   <div>
     <SwapPage client:load />
   </div>
-
-  <section class="space-y-3">
-    <SectionHeading>How it works</SectionHeading>
-    <ToolSteps steps={STEPS} />
-  </section>
 
   <section class="space-y-3">
     <SectionHeading>Before you swap</SectionHeading>

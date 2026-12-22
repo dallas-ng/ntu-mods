@@ -11,8 +11,7 @@ const ME = {
   autoAccept: false,
   expiresAt: 0,
   requests: [],
-  matches: [],
-  watches: []
+  matches: []
 }
 
 let response: () => Response
@@ -62,18 +61,12 @@ describe("swap changes", () => {
   it("return the server's sentence and track nothing on failure", async () => {
     const swap = await load()
     response = () =>
-      new Response(JSON.stringify({ error: "Too many watches." }), {
+      new Response(JSON.stringify({ error: "Not now." }), {
         status: 400
       })
-    expect(
-      await swap.setWatch(
-        { code: "SC2002", index: "10234" },
-        true,
-        "module_page"
-      )
-    ).toBe("Too many watches.")
-    expect(await swap.deleteAccount()).toBe("Too many watches.")
-    expect(await swap.answerMatch("m1", "accept")).toBe("Too many watches.")
+    expect(await swap.changeRequest("r1", "cancel")).toBe("Not now.")
+    expect(await swap.deleteAccount()).toBe("Not now.")
+    expect(await swap.answerMatch("m1", "accept")).toBe("Not now.")
     expect(track).not.toHaveBeenCalled()
   })
 })

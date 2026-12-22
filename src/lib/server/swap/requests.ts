@@ -1,10 +1,10 @@
-import { MAX_LIVE_REQUESTS, MAX_WANTS, MAX_WATCHES } from "@/lib/swap/config"
+import { MAX_LIVE_REQUESTS, MAX_WANTS } from "@/lib/swap/config"
 import type { IndexRef } from "@/lib/swap/types"
 
 import { SwapHttpError } from "./errors"
 import { touchStats } from "./outbox"
 
-/** A student's requests and watches. */
+/** A student's requests. */
 
 const CODE = /^[A-Z0-9]{2,12}$/
 const INDEX = /^[A-Z0-9]{1,10}$/
@@ -184,61 +184,4 @@ export async function changeRequest(
         ? "This request has a match. Answer the match first."
         : "This request is already closed."
   )
-}
-
-export async function setWatch(
-  { db, data }: { db: D1Database; data: D1Database },
-  studentId: string,
-  sem: string,
-  body: { code?: unknown; index?: unknown; on?: unknown },
-  now: number
-) {
-  const { code, index } = parseRef(body)
-  if (typeof body.on !== "boolean")
-    throw new SwapHttpError(400, "Say whether to watch this index.")
-  if (!body.on) {
-    await db
-      .prepare(
-        "DELETE FROM watches WHERE student_id = ?1 AND sem = ?2 AND code = ?3 AND index_key = ?4"
-      )
-      .bind(studentId, sem, code, index)
-      .run()
-    return
-  }
-  await assertExist(data, sem, [{ code, index }])
-  // Stored now, so a change the job's cursor has already passed is not lost.
-  const latest = await data
-    .prepare("SELECT data FROM vacancy_latest WHERE sem = ?1 AND code = ?2")
-    .bind(sem, code)
-    .first<{ data: string }>()
-  let vacancies: number | null = null
-  try {
-    vacancies = latest ? (JSON.parse(latest.data)[index]?.[0] ?? null) : null
-  } catch {
-    // An unreadable reading is the same as none.
-  }
-  const { meta } = await db
-    .prepare(
-      `INSERT INTO watches (student_id, sem, code, index_key, created_at, last_vacancies)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6
-       WHERE (SELECT COUNT(*) FROM watches WHERE student_id = ?1 AND sem = ?2
-         AND notified_at IS NULL) < ${MAX_WATCHES}
-       ON CONFLICT DO UPDATE SET notified_at = NULL,
-         last_vacancies = excluded.last_vacancies
-       WHERE notified_at IS NOT NULL`
-    )
-    .bind(studentId, sem, code, index, now, vacancies)
-    .run()
-  if (meta.changes) return
-  const exists = await db
-    .prepare(
-      "SELECT 1 AS n FROM watches WHERE student_id = ?1 AND sem = ?2 AND code = ?3 AND index_key = ?4 AND notified_at IS NULL"
-    )
-    .bind(studentId, sem, code, index)
-    .first()
-  if (!exists)
-    throw new SwapHttpError(
-      409,
-      `You can watch at most ${MAX_WATCHES} indexes.`
-    )
 }

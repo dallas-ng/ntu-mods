@@ -5,23 +5,34 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react"
 import { useSearchParams, replaceSearchParams } from "@/hooks/use-search-params"
 import { useSwapBoard } from "@/hooks/use-swap-board"
 import { setPageViewProperties } from "@/lib/analytics"
-import { formatCount } from "@/lib/format"
 import { SWAP_PATH } from "@/lib/swap/config"
-import type { IndexRef, SwapBoard } from "@/lib/swap/types"
-import { cn } from "@/lib/utils"
+import { isSwapOpen } from "@/lib/swap/phase"
+import type { IndexRef } from "@/lib/swap/types"
+import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { ToolSteps } from "@/components/tools/tool-steps"
 
 import Browse from "./browse"
-import {
-  matchingPeriod,
-  parsePrefill,
-  phaseStatus,
-  type Prefill
-} from "./utils"
+import { parsePrefill, phaseText, type Prefill } from "./utils"
 
 // Most visitors only browse.
 const MySwaps = lazy(() => import("./my-swaps"))
+
+const STEPS = [
+  {
+    title: "Say what you have and want",
+    body: "Sign in with your NTU email and pick your indexes."
+  },
+  {
+    title: "We find your match",
+    body: "Someone who has what you want and wants what you have."
+  },
+  {
+    title: "Swap in STARS",
+    body: "You both accept, get each other's email and swap in STARS."
+  }
+]
 
 type Tab = "browse" | "mine"
 
@@ -29,33 +40,6 @@ const tabOf = (params: URLSearchParams): Tab => {
   const tab = params.get("tab")
   if (tab === "mine" || tab === "browse") return tab
   return params.has("have") || params.has("want") ? "mine" : "browse"
-}
-
-/** The semester at a glance, laid out as on the exam schedule. */
-const Facts = ({ board }: { board: SwapBoard | null }) => {
-  const facts: [string, string | null][] = [
-    ["Matching period", board && matchingPeriod(board)],
-    ["Status", board && phaseStatus(board.phase)],
-    [
-      "Open requests",
-      board &&
-        formatCount(board.offers.reduce((sum, offer) => sum + offer.count, 0))
-    ]
-  ]
-  return (
-    <dl className="flex flex-wrap gap-x-10 gap-y-3">
-      {facts.map(([label, value], i) => (
-        <div
-          key={label}
-          className={cn("space-y-1", i === 0 && "max-sm:w-full")}>
-          <dt className="text-muted-foreground text-sm">{label}</dt>
-          <dd className="text-xl font-bold tracking-tight tabular-nums">
-            {value ?? <Skeleton className="h-7 w-28" />}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  )
 }
 
 /** The index swap page's interactive part. */
@@ -79,6 +63,9 @@ const SwapPage = () => {
     if (have || wants) setNonce((n) => n + 1)
   }, [have, wants])
 
+  // Asked for with the button, so the form opens even beside other requests.
+  const [asked, setAsked] = useState(0)
+
   useEffect(() => {
     if (board) setPageViewProperties({ swap_tab: tab, swap_phase: board.phase })
   }, [tab, board])
@@ -94,43 +81,59 @@ const SwapPage = () => {
   }
 
   return (
-    <div className="space-y-8">
-      {!failed && <Facts board={board} />}
-      <Tabs
-        value={tab}
-        onValueChange={(value) => go(value as Tab)}
-        className="gap-4">
-        <TabsList className="grid w-full grid-cols-2 sm:w-64">
-          <TabsTrigger value="browse">Browse</TabsTrigger>
-          <TabsTrigger value="mine">My swaps</TabsTrigger>
-        </TabsList>
-        <TabsContent value="browse">
-          <Browse
-            board={board}
-            failed={failed}
-            onRetry={() => void refresh()}
-            onHave={(haveRef, want) => go("mine", { have: haveRef, want })}
-            onPost={() => go("mine")}
-          />
-        </TabsContent>
-        <TabsContent
-          value="mine"
-          forceMount
-          className="data-[state=inactive]:hidden">
-          {visitedMine && (
-            <Suspense
-              fallback={<Skeleton className="h-40 w-full rounded-2xl" />}>
-              <MySwaps
-                board={board}
-                boardFailed={failed}
-                prefill={prefill}
-                prefillNonce={nonce}
-              />
-            </Suspense>
+    <Tabs
+      value={tab}
+      onValueChange={(value) => go(value as Tab)}
+      className="gap-6">
+      <div className="space-y-3">
+        {!failed && (
+          <div className="flex min-h-5 items-center text-sm">
+            {board ? phaseText(board) : <Skeleton className="h-4 w-80" />}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <TabsList className="grid w-full grid-cols-2 sm:w-64">
+            <TabsTrigger value="browse">Browse</TabsTrigger>
+            <TabsTrigger value="mine">My swaps</TabsTrigger>
+          </TabsList>
+          {tab === "browse" && board && isSwapOpen(board.phase) && (
+            <Button
+              className="max-sm:w-full"
+              onClick={() => {
+                setAsked((n) => n + 1)
+                go("mine")
+              }}>
+              New swap request
+            </Button>
           )}
-        </TabsContent>
-      </Tabs>
-    </div>
+        </div>
+      </div>
+      <TabsContent value="browse" className="space-y-6">
+        <ToolSteps steps={STEPS} compact />
+        <Browse
+          board={board}
+          failed={failed}
+          onRetry={() => void refresh()}
+          onHave={(haveRef, want) => go("mine", { have: haveRef, want })}
+        />
+      </TabsContent>
+      <TabsContent
+        value="mine"
+        forceMount
+        className="data-[state=inactive]:hidden">
+        {visitedMine && (
+          <Suspense fallback={<Skeleton className="h-40 w-full rounded-2xl" />}>
+            <MySwaps
+              board={board}
+              boardFailed={failed}
+              prefill={prefill}
+              prefillNonce={nonce}
+              asked={asked}
+            />
+          </Suspense>
+        )}
+      </TabsContent>
+    </Tabs>
   )
 }
 

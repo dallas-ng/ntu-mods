@@ -38,9 +38,6 @@ const board: Pick<SwapBoard, "offers" | "recentlyTaken"> = {
   ]
 }
 
-const lesson = (day: number, type = "TUT") =>
-  ({ day, type, time: "0930-1020" }) as Index
-
 const context: BoardContext = {
   titles: new Map([["SC2001", "Algorithm Design"]]),
   schools: new Map([
@@ -48,14 +45,7 @@ const context: BoardContext = {
     ["MH1810", "MATH"]
   ]),
   plan: {},
-  favourites: [],
-  watches: [],
-  indexes: {
-    SC2001: {
-      "10": [lesson(5, "LEC"), lesson(1), lesson(0, "SEM")],
-      "12": [lesson(5, "LEC"), lesson(1, "LAB"), lesson(2)]
-    }
-  }
+  favourites: []
 }
 
 const view = (
@@ -66,11 +56,8 @@ const view = (
     board,
     {
       query: "",
-      show: null,
       levels: [],
       schools: [],
-      days: [],
-      sort: "active",
       ...filters
     },
     { ...context, ...patch }
@@ -82,10 +69,21 @@ const codes = (...args: Parameters<typeof view>) =>
   view(...args).map((g) => g.code)
 
 describe("groupBoard", () => {
-  it("sorts by requests, latest or code", () => {
+  it("puts modules with the most requests first", () => {
     expect(codes()).toEqual(["SC2001", "MH1810", "CC0001"])
-    expect(codes({ sort: "latest" })).toEqual(["MH1810", "SC2001", "CC0001"])
-    expect(codes({ sort: "code" })).toEqual(["CC0001", "MH1810", "SC2001"])
+  })
+
+  it("puts my modules first, led by one where my index is wanted", () => {
+    const groups = view(
+      {},
+      { plan: { MH1810: "2", CC0001: "9" }, favourites: ["SC2001"] }
+    )
+    expect(groups.map((g) => [g.code, g.mine, g.wanted])).toEqual([
+      ["MH1810", true, "2"],
+      ["SC2001", true, null],
+      ["CC0001", true, null]
+    ])
+    expect(view().some((g) => g.mine)).toBe(false)
   })
 
   it("puts offers wanting an index I hold first", () => {
@@ -101,43 +99,18 @@ describe("groupBoard", () => {
     expect(codes({ query: "mh1810" })).toEqual(["MH1810"])
   })
 
-  it("filters by each preset", () => {
-    const plan = { SC2001: "11" }
-    expect(rows({ show: "mine" }, { plan })).toEqual(["SC2001 10"])
-    expect(codes({ show: "modules" }, { plan })).toEqual(["SC2001"])
-    expect(
-      rows(
-        { show: "watching" },
-        {
-          favourites: ["MH1810"],
-          watches: [{ code: "SC2001", index: "12" }]
-        }
-      )
-    ).toEqual(["MH1810 1", "SC2001 12"])
-    expect(codes({ show: "taken" })).toEqual(["MH1810"])
-  })
-
-  it("filters by level, school and days", () => {
+  it("filters by level and school", () => {
     expect(codes({ levels: ["1"] })).toEqual(["MH1810"])
     expect(codes({ schools: ["CSC"] })).toEqual(["SC2001"])
-    // Index 12 also meets on Tuesday. The shared Friday lecture and the class
-    // with no day are ignored.
-    expect(rows({ days: [1] })).toEqual(["SC2001 10"])
-    expect(rows({ days: [1, 2] })).toEqual(["SC2001 10", "SC2001 12"])
   })
 })
 
 describe("parseBoardParams", () => {
   it("ignores unknown values", () => {
-    const params = new URLSearchParams(
-      "show=nope&sort=nope&level=2,9&school=CSC,XYZ&day=1,0"
-    )
+    const params = new URLSearchParams("level=2,9&school=CSC,XYZ")
     expect(parseBoardParams(params)).toEqual({
-      show: null,
-      sort: "active",
       levels: ["2"],
-      schools: ["CSC"],
-      days: [1]
+      schools: ["CSC"]
     })
   })
 })

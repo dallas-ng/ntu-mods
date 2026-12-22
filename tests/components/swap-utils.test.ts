@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import {
   agoLabel,
-  matchingPeriod,
   parsePrefill,
+  phaseText,
   swapHref
 } from "@/components/swap/utils"
 import { swapWindow } from "@/lib/swap/phase"
@@ -47,10 +47,12 @@ describe("labels", () => {
   it("states the matching period in Singapore time", () => {
     // AY2026 S2 teaching week 1 starts on 11 Jan 2027, and closesAt is
     // midnight after the last day.
-    expect(matchingPeriod(swapWindow("2026_2")!)).toBe("11 Jan to 24 Jan")
-    expect(matchingPeriod({ matchingOpensAt: null, closesAt: null })).toBe(
-      "TBC"
+    expect(phaseText({ phase: "posting", ...swapWindow("2026_2")! })).toBe(
+      "Open for requests now. Matching runs from 11 Jan to 24 Jan."
     )
+    expect(
+      phaseText({ phase: "closed", matchingOpensAt: null, closesAt: null })
+    ).toBe("Not open yet. You can browse until then.")
   })
 
   it("labels how long ago a swap was taken", () => {

@@ -17,7 +17,6 @@ export const CONSENT_VERSION = "2026-12-22"
 
 export const MAX_WANTS = 5
 export const MAX_LIVE_REQUESTS = 8
-export const MAX_WATCHES = 10
 export const NAME_MAX = 40
 
 /** How long to accept a match, until we ask how it went, and then to answer. */

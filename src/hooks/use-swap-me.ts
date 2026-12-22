@@ -181,12 +181,3 @@ export const reportMatch = (id: string, reason: ReportReason) =>
         source: "page"
       })
   )
-
-export const setWatch = (
-  { code, index }: IndexRef,
-  on: boolean,
-  source: "swap_page" | "module_page"
-) =>
-  change("watches", "POST", { code, index, on }, () =>
-    track("index_swap_watch_toggled", { code, on, source })
-  )

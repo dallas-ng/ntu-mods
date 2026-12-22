@@ -84,12 +84,6 @@ export interface MyMatch {
   contact: { email: string; name: string | null } | null
 }
 
-export interface MyWatch extends IndexRef {
-  createdAt: number
-  /** When its one email was queued: off since then. */
-  sentAt: number | null
-}
-
 /** GET /api/swaps/me, and the reply to every change, so the page has one state. */
 export type SwapMe =
   | {
@@ -111,7 +105,6 @@ export type SwapMe =
       expiresAt: number
       requests: MyRequest[]
       matches: MyMatch[]
-      watches: MyWatch[]
     }
 
 export type MatchAction =

@@ -19,40 +19,34 @@ import { FieldError, useAction } from "./form-parts"
 
 const NAME_ERROR = `Use letters only, up to ${NAME_MAX} characters.`
 
+/** A setting with its control on the right, without a box of its own. */
+export const SETTING_ROW = "gap-6 bg-transparent p-0"
+
 /** The auto accept and name fields, shared with Settings. */
 export const ProfileFields = ({
   name,
   autoAccept,
   nameError,
   onName,
-  onAutoAccept,
-  optionClassName
+  onAutoAccept
 }: {
   name: string
   autoAccept: boolean
   nameError: boolean
   onName: (name: string) => void
   onAutoAccept: (on: boolean) => void
-  optionClassName?: string
 }) => (
   <>
     <ModalOption
-      title="Accept matches automatically"
+      title="Accept matches for me"
       htmlFor="swap-auto"
       hintId="swap-auto-help"
-      className={cn("[&_p]:text-sm", optionClassName)}
+      className={SETTING_ROW}
+      // Only what the switch is set to now, so there is one thing to read.
       hint={
-        <>
-          <span className="block">
-            On: the swap goes ahead as soon as the other student agrees, and
-            they get your email and name. Pauses if you do nothing here for 3
-            days, or a match says you never replied.
-          </span>
-          <span className="mt-2 block">
-            Off: we email you first. If you do not accept within 24 hours, your
-            request is paused.
-          </span>
-        </>
+        autoAccept
+          ? "Your side is accepted straight away. Once the other student accepts, you get each other's email. Pauses if you are away for 3 days or a match says you never replied."
+          : "We email you each match. If you do not accept within 24 hours, your request is paused."
       }>
       <Switch
         id="swap-auto"
@@ -67,7 +61,7 @@ export const ProfileFields = ({
         id="swap-name"
         autoComplete="given-name"
         maxLength={NAME_MAX}
-        className="bg-background max-w-xs"
+        className="bg-background"
         value={name}
         aria-invalid={nameError}
         aria-describedby={nameError ? "swap-name-error" : undefined}
@@ -131,19 +125,18 @@ const Onboarding = ({
         nameError={nameError}
         onName={setName}
         onAutoAccept={setAutoAccept}
-        optionClassName="bg-background p-4"
       />
       <div className="space-y-2">
         <p className="text-sm font-medium">What happens to your data</p>
         <ul id="swap-consent-list" className="list-disc space-y-1 pl-5 text-sm">
           <li>
             NTUMods stores your NTU email and swap requests, and emails you
-            about matches, alerts and whether you swapped.
+            about matches and whether you swapped.
           </li>
           <li>
             Your email and name go to a student you match with once you both
-            accept. Accepting automatically counts as accepting every match in
-            advance.
+            accept. &quot;Accept matches for me&quot; counts as accepting every
+            match in advance.
           </li>
           <li>
             Everything is deleted {RETENTION_DAYS} days after add/drop, or

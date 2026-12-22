@@ -2,10 +2,8 @@
 
 import { useState } from "react"
 
-import { replaceSearchParams } from "@/hooks/use-search-params"
 import { heldWant, holds, type Group } from "@/lib/swap/board-view"
-import { SWAP_PATH } from "@/lib/swap/config"
-import type { BoardOffer, IndexRef, MyWatch, SwapBoard } from "@/lib/swap/types"
+import type { BoardOffer, IndexRef } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { controlOnCard } from "@/components/ui/card"
@@ -13,31 +11,38 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
 import { TextLink, textLinkVariants } from "@/components/ui/text-link"
 import ShowMore from "@/components/mods/show-more"
 
-import { WatchSwitch } from "./form-parts"
 import { CARD_ROWS, IndexClasses } from "./index-row"
 import { IndexVacancy } from "./index-vacancy"
-import { agoLabel, swapHref } from "./utils"
+import { agoLabel, students } from "./utils"
 
 const OFFERS_SHOWN = 5
 const OFFERS_MORE = 10
 const WANTS_SHOWN = 4
-const TAKEN_SHOWN = 1
+
+/** Shared by the column headings and the rows, so they line up. */
+const COLUMNS =
+  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 px-5 md:grid-cols-[10rem_minmax(0,1fr)_minmax(0,15rem)_4rem]"
 
 export interface ModuleContext {
   semester: string
-  stats: SwapBoard["stats"]
   now: number | null
   plan: Record<string, string>
-  /** Null until signed in and onboarded. */
-  watches: MyWatch[] | null
   /** Null when posting is not open. */
   onHave: ((have: IndexRef, want: IndexRef) => void) | null
 }
+
+/** Stands in for the column heading on phones. */
+const PhoneLabel = ({ children }: { children: string }) => (
+  <span className="text-muted-foreground text-sm font-normal md:hidden">
+    {children}{" "}
+  </span>
+)
 
 const Wants = ({
   offer,
@@ -56,30 +61,19 @@ const Wants = ({
   const hidden = all ? 0 : Math.max(0, wants.length - WANTS_SHOWN)
 
   return (
-    <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs tabular-nums">
-      <span className="text-muted-foreground mr-0.5">Wants</span>
+    <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-sm tabular-nums">
+      <PhoneLabel>They want</PhoneLabel>
       {wants.slice(0, wants.length - hidden).map((want) => (
         <span
           key={want[1]}
-          className={cn(
-            "rounded-md px-1.5 py-0.5",
-            held(want) ? "bg-primary-subtle text-primary" : "bg-background"
-          )}>
-          {want[1]}
-          {want[2] > 1 && (
-            <>
-              {" "}
-              <span className="sr-only">wanted by</span>
-              <span aria-hidden>×</span>
-              {want[2]}
-            </>
-          )}
+          className={held(want) ? "text-primary font-medium" : undefined}>
+          {held(want) ? `Your ${want[1]}` : want[1]}
         </span>
       ))}
       {hidden > 0 && (
         <button
           type="button"
-          className={textLinkVariants({ variant: "action" })}
+          className={cn(textLinkVariants({ variant: "action" }), "text-xs")}
           onClick={() => setAll(true)}>
           +{hidden} more
         </button>
@@ -88,7 +82,7 @@ const Wants = ({
   )
 }
 
-const HaveButton = ({
+const SwapButton = ({
   offer,
   plan,
   onHave
@@ -102,6 +96,7 @@ const HaveButton = ({
   const [first] = offer.wants
 
   if (!first) return null
+  const label = `Swap for ${offer.code} ${offer.index}`
   // The index they hold, or the only one wanted, needs no picking.
   const have =
     mine ??
@@ -112,6 +107,7 @@ const HaveButton = ({
         variant="outline"
         size="sm"
         className={controlOnCard}
+        aria-label={label}
         onClick={() => onHave(have, want)}>
         Swap
       </Button>
@@ -119,16 +115,21 @@ const HaveButton = ({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className={controlOnCard}>
+        <Button
+          variant="outline"
+          size="sm"
+          className={controlOnCard}
+          aria-label={label}>
           Swap
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        <DropdownMenuLabel>Which index do you have?</DropdownMenuLabel>
         {offer.wants.map(([code, index]) => (
           <DropdownMenuItem
-            key={`${code}:${index}`}
+            key={index}
             onSelect={() => onHave({ code, index }, want)}>
-            I have {index}
+            {index}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -139,53 +140,41 @@ const HaveButton = ({
 const OfferRow = ({
   offer,
   semester,
-  stats,
   now,
   plan,
-  watches,
   onHave
 }: ModuleContext & { offer: BoardOffer }) => {
-  const want = { code: offer.code, index: offer.index }
-  const takenAt = stats[offer.code]?.[offer.index]?.[4] ?? null
+  const has = { code: offer.code, index: offer.index }
 
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-3 md:grid-cols-[10rem_minmax(0,1fr)_minmax(0,13rem)_auto]">
+    <li className={cn(COLUMNS, "items-center gap-y-2 py-3")}>
       <div className="min-w-0">
         <p className="flex flex-wrap items-baseline gap-x-2">
-          <span className="font-semibold tabular-nums">{offer.index}</span>
-          <IndexVacancy {...want} semester={semester} />
+          <span className="font-semibold tabular-nums">
+            <PhoneLabel>They have</PhoneLabel>
+            {offer.index}
+          </span>
+          <IndexVacancy {...has} semester={semester} />
         </p>
         <p className="text-muted-foreground text-xs">
-          {offer.count} offering
+          {students(offer.count)}
           {now !== null && ` · ${agoLabel("", offer.updatedAt, now).trim()}`}
         </p>
-        {now !== null && takenAt !== null && (
-          <p className="text-muted-foreground text-xs">
-            {agoLabel("Last taken", takenAt, now)}
-          </p>
-        )}
       </div>
       <div className="min-w-0 max-md:order-1 max-md:col-span-2">
-        <IndexClasses {...want} semester={semester} />
+        <IndexClasses {...has} semester={semester} />
       </div>
       <div className="min-w-0 max-md:order-2 max-md:col-span-2">
         <Wants offer={offer} plan={plan} />
       </div>
-      <div className="flex items-center justify-end gap-4">
-        <WatchSwitch
-          target={want}
-          watches={watches}
-          onSignIn={() =>
-            replaceSearchParams(SWAP_PATH, swapHref({ want }).split("?")[1])
-          }
-        />
-        {onHave && <HaveButton offer={offer} plan={plan} onHave={onHave} />}
+      <div className="flex justify-end">
+        {onHave && <SwapButton offer={offer} plan={plan} onHave={onHave} />}
       </div>
     </li>
   )
 }
 
-/** One module's offers and recent swaps, mounted while its row is open. */
+/** One module's offers and its last swap, mounted while its row is open. */
 const BrowseModule = ({
   group,
   ...context
@@ -194,39 +183,46 @@ const BrowseModule = ({
   // No button for the sake of one or two rows.
   const shown = group.offers.length <= limit + 2 ? undefined : limit
   const offers = group.offers.slice(0, shown)
+  const taken = group.taken[0]
 
   return (
-    <>
-      <ul className={cn(CARD_ROWS, "border-background border-t-2")}>
+    <div className={cn(CARD_ROWS, "border-background border-t-2")}>
+      <div
+        aria-hidden
+        className={cn(
+          COLUMNS,
+          "text-muted-foreground py-2 text-xs max-md:hidden"
+        )}>
+        <span>They have</span>
+        <span>Classes</span>
+        <span>They want</span>
+      </div>
+      <ul className={CARD_ROWS}>
         {offers.map((offer) => (
           <OfferRow key={offer.index} offer={offer} {...context} />
         ))}
-        <li className="text-muted-foreground flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-3 text-xs">
-          <span className="flex flex-col gap-1">
-            {group.taken.slice(0, TAKEN_SHOWN).map((taken) => (
-              <span
-                key={`${taken.at}:${taken.a.index}:${taken.b.index}`}
-                data-taken>
-                {taken.a.index} swapped with {taken.b.index}
-                {context.now !== null &&
-                  `, ${agoLabel("", taken.at, context.now).trim()}`}
-              </span>
-            ))}
-          </span>
-          <TextLink href={`/mods/${group.code}`} variant="muted">
-            All {group.code} indexes
-          </TextLink>
-        </li>
       </ul>
       {group.offers.length > offers.length && (
         <ShowMore
           shown={offers.length}
           total={group.offers.length}
           onClick={() => setLimit((n) => n + OFFERS_MORE)}
-          className="px-5 pb-4"
+          className="px-5 py-4"
         />
       )}
-    </>
+      <div className="text-muted-foreground flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-3 text-xs">
+        {taken && (
+          <span data-taken>
+            Last swap: {taken.a.index} with {taken.b.index}
+            {context.now !== null &&
+              `, ${agoLabel("", taken.at, context.now).trim()}`}
+          </span>
+        )}
+        <TextLink href={`/mods/${group.code}`} variant="muted">
+          All {group.code} indexes
+        </TextLink>
+      </div>
+    </div>
   )
 }
 

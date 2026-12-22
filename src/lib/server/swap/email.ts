@@ -21,12 +21,11 @@ export type DigestItem =
       /** Null when links cannot be signed: they then go to the page. */
       token: string | null
     }
-  | { kind: "vacancy_open"; code: string; index: string; vacancies: number }
 
 const PAGE_URL = `https://ntumods.com${SWAP_PATH}`
 const FOOTER = [
   "NTUMods is not affiliated with NTU. Never share your STARS password with anyone.",
-  "To stop these emails, delete your account or remove your watch on the index swap page."
+  "To stop these emails, cancel your request or delete your account on the index swap page."
 ]
 
 export const renderCode = (code: string) =>
@@ -148,15 +147,6 @@ const TEMPLATES: Templates = {
       ],
       [
         "Until you answer, this request cannot be matched with anyone else and you cannot post a new one."
-      ]
-    ]
-  },
-  vacancy_open: {
-    subject: "An index you watch has a vacancy",
-    blocks: (item) => [
-      [
-        `${item.code} index ${item.index} has ${item.vacancies} ${item.vacancies === 1 ? "vacancy" : "vacancies"}. We do not hold it for you: places go quickly, so check STARS now.`,
-        "This alert is now off. If you miss the place, turn it on again on the page."
       ]
     ]
   }

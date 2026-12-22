@@ -2,7 +2,7 @@
 
 Part of [NTUMods](../README.md). A student posts "I hold index A, I would take B, C or D"; a cron job matches two students who each hold what the other wants; both accept, then each sees the other's email. The swap itself happens in STARS. A request stays within one module, since STARS only swaps indexes of the same module; the server refuses anything else.
 
-The page is `/index-swap`, hidden until `INDEX_SWAP_LIVE` in [config.ts](../src/lib/swap/config.ts). API routes are in `src/astro/pages/api/swaps/`, logic in `src/lib/server/swap/`, shapes in [types.ts](../src/lib/swap/types.ts). The Browse tab groups the board by module ([board-view.ts](../src/lib/swap/board-view.ts)) and keeps its preset (`show`), facets (`level`, `school`, `day`) and `sort` in the URL; the search text is not kept there. Data is in its own D1 database (`SWAPS_DB`, [db/swaps-migrations](../db/swaps-migrations/0001_init.sql)) so that `db:pull`, the data publish and previews never see it.
+The page is `/index-swap`, hidden until `INDEX_SWAP_LIVE` in [config.ts](../src/lib/swap/config.ts). API routes are in `src/astro/pages/api/swaps/`, logic in `src/lib/server/swap/`, shapes in [types.ts](../src/lib/swap/types.ts). The Browse tab groups the board by module ([board-view.ts](../src/lib/swap/board-view.ts)) and lists the student's own modules first (their timetable and favourites, the only way to save something here). Its `level` and `school` filters are in the URL; the search text is not. Data is in its own D1 database (`SWAPS_DB`, [db/swaps-migrations](../db/swaps-migrations/0001_init.sql)) so that `db:pull`, the data publish and previews never see it.
 
 ## Phases
 
@@ -11,7 +11,7 @@ From the newest semester's teaching week 1 ([phase.ts](../src/lib/swap/phase.ts)
 | Phase      | When                            | What works                                        |
 | ---------- | ------------------------------- | ------------------------------------------------- |
 | `closed`   | more than 6 weeks before week 1 | browsing                                          |
-| `posting`  | from then to week 1             | sign-in, requests, watches, vacancy emails        |
+| `posting`  | from then to week 1             | sign-in, requests                                 |
 | `matching` | weeks 1 and 2 (add/drop)        | the same, plus matching                           |
 | `ended`    | after add/drop                  | sign-in, cancel, answer or report a match, delete |
 
@@ -37,18 +37,17 @@ Matching takes the lowest sum of the two sides' ranks, then the oldest request. 
 
 The job runs every minute. Each student gets at most one email per run, holding everything due.
 
-A student is emailed only when they have to act or get their partner's contact. Everything else (declined, expired, paused, fell through, done, a new swap for a watched index) is on the page.
+A student is emailed only when they have to act or get their partner's contact. Everything else (declined, expired, paused, fell through, done) is on the page.
 
 | Email            | To                                                               | Says                                                                   |
 | ---------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | `match_proposed` | whoever still has to accept                                      | what accepting, declining and doing nothing each lead to               |
 | `match_accepted` | both, or on a manual accept only the one who did not just accept | the contact, a link per outcome with its result, and what silence does |
-| `vacancy_open`   | the watcher, once: the alert is then off until turned on         | the vacancies                                                          |
 
 - Wording is in [swap/email.ts](../src/lib/server/swap/email.ts): one entry in `TEMPLATES` per kind. Keep every email clear on what each choice, and no choice, leads to. Senders, providers and the layout are shared with the feedback form in [server/email](../src/lib/server/email/send.ts).
 - The outcome links go to `/index-swap/answer#<answer>.<token>` and answer without signing in. The token is an HMAC (`SWAP_SECRET`) over the match and side, so rotating the secret breaks sent links. The page takes the fragment off the address bar before analytics loads and sends nothing until a button is pressed (`POST /api/swaps/answer`; no GET, mail scanners open links).
-- Match emails go on the next run and take a pending vacancy alert with them. Vacancy-only email waits until 15 minutes after the last one, and stays on if unsent after 2 hours.
-- 1000 emails a Singapore day, sign-in codes included. Vacancy-only emails stop at 60%.
+- There are no vacancy emails: a wanted index with a vacancy says so on the request, since it can be had in STARS without a swap.
+- 1000 emails a Singapore day, sign-in codes included.
 - A failed send is retried after 5 minutes, 3 attempts in all.
 
 In dev, codes and emails are printed in the server log and no Turnstile is needed. `pnpm db:seed-swaps` fills the local board with fake requests that accept any match. To run the job at a chosen time (epoch milliseconds):
@@ -59,7 +58,7 @@ curl "http://localhost:4321/cdn-cgi/handler/scheduled?cron=*+0,14-23+*+*+*&time=
 
 ## Data and retention
 
-Email, optional name, requests, matches, reports, watches and when they were last active, deleted 30 days after add/drop ends, or at once when the student deletes the account (live partners are reopened). A blocked student who deletes keeps only the address and the block until the purge. Accounts that never opted in go after a day. Codes and session tokens are stored hashed. `index_stats` and `taken_swaps` are anonymous and kept. Nothing logs an address, code, name or token.
+Email, optional name, requests, matches, reports and when they were last active, deleted 30 days after add/drop ends, or at once when the student deletes the account (live partners are reopened). A blocked student who deletes keeps only the address and the block until the purge. Accounts that never opted in go after a day. Codes and session tokens are stored hashed. `index_stats` and `taken_swaps` are anonymous and kept. Nothing logs an address, code, name or token.
 
 ## Kill switch
 

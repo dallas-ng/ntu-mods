@@ -8,7 +8,6 @@ import { POST as matchRoute } from "@/astro/pages/api/swaps/matches/[id]"
 import { DELETE, GET, POST as saveMe } from "@/astro/pages/api/swaps/me"
 import { POST as change } from "@/astro/pages/api/swaps/requests/[id]"
 import { POST as post } from "@/astro/pages/api/swaps/requests/index"
-import { POST as watch } from "@/astro/pages/api/swaps/watches"
 import { makeAnswerToken } from "@/lib/server/swap/answer"
 import { readBoard } from "@/lib/server/swap/board"
 import { runSwapJob } from "@/lib/server/swap/job"
@@ -252,9 +251,6 @@ describe("route guards", () => {
     // The 30 day session has run out by then.
     dbs.swaps.exec(`UPDATE sessions SET expires_at = ${ENDED * 2}`)
     expect((await call(post, body, { cookie })).status).toBe(409)
-    expect(
-      (await call(watch, { ...ref("10003"), on: true }, { cookie })).status
-    ).toBe(409)
     const cancelled = await call(change, { action: "cancel" }, { cookie, id })
     expect(cancelled.body.requests[0].status).toBe("cancelled")
     const gone = await call(DELETE, undefined, { cookie, method: "DELETE" })
@@ -264,7 +260,7 @@ describe("route guards", () => {
   })
 })
 
-describe("requests and watches", () => {
+describe("requests", () => {
   it("validates, caps and refuses a second request for one index", async () => {
     const cookie = await signUp("abc")
     const ask = (have: unknown, wants: unknown) =>
@@ -290,27 +286,6 @@ describe("requests and watches", () => {
         "SELECT offered, wanted FROM index_stats WHERE index_key = '10002' AND code = 'SC2001'"
       )
     ).toEqual({ offered: 1, wanted: 1 })
-  })
-
-  it("stores the current vacancy count with a new watch", async () => {
-    dbs.course.exec(
-      `INSERT INTO vacancy_latest VALUES ('${SEM}', 'SC2001', 1, '{"10001":[0,3]}')`
-    )
-    const cookie = await signUp("abc")
-    const on = await call(watch, { ...ref("10001"), on: true }, { cookie })
-    expect(on.body.watches).toHaveLength(1)
-    expect(one(dbs.swaps, "SELECT last_vacancies FROM watches")).toEqual({
-      last_vacancies: 0
-    })
-    // Used up by its one email: turning it on again starts afresh.
-    dbs.swaps.exec("UPDATE watches SET notified_at = 5, last_vacancies = 9")
-    const again = await call(watch, { ...ref("10001"), on: true }, { cookie })
-    expect(again.body.watches).toMatchObject([{ sentAt: null }])
-    expect(one(dbs.swaps, "SELECT last_vacancies FROM watches")).toEqual({
-      last_vacancies: 0
-    })
-    const off = await call(watch, { ...ref("10001"), on: false }, { cookie })
-    expect(off.body.watches).toEqual([])
   })
 })
 
@@ -556,9 +531,6 @@ describe("outcomes", () => {
     const reopen = () =>
       call(change, { action: "reopen" }, { cookie: a, id: "old" })
     expect((await reopen()).status).toBe(409)
-    expect(
-      (await call(watch, { ...ref("10003"), on: true }, { cookie: a })).status
-    ).toBe(200)
     await act(a, "waiting")
     expect((await ask()).status).toBe(200)
     expect((await reopen()).status).toBe(200)

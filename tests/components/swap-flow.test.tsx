@@ -25,7 +25,6 @@ const signedIn = (patch: object = {}): SwapMe => ({
   expiresAt: Date.parse("2027-02-24T00:00:00+08:00"),
   requests: [],
   matches: [],
-  watches: [],
   ...patch
 })
 
@@ -121,6 +120,7 @@ const mySwaps = async (prefill: Prefill = { have: null, wants: [] }) => {
       boardFailed={false}
       prefill={prefill}
       prefillNonce={0}
+      asked={0}
     />
   )
   return tools
@@ -270,14 +270,14 @@ describe("My swaps", () => {
     expect(text()).toContain("Matches are accepted for you.")
   })
 
-  it("opens the form on New request when a request exists", async () => {
+  it("opens the form from the button when a request exists", async () => {
     routes["GET /api/swaps/me"] = () => reply(signedIn({ requests: [request] }))
     const { click } = await mySwaps()
     expect(text()).toContain("My requests")
-    expect(text()).not.toContain("New swap request")
+    expect(text()).not.toContain("Post request")
 
-    await click("New request")
-    expect(text()).toContain("New swap request")
+    await click("New swap request")
+    expect(text()).toContain("Post request")
   })
 
   it("shows the form directly with no requests", async () => {
@@ -309,8 +309,8 @@ describe("My swaps", () => {
       wants: request.wants
     })
 
-    expect(text()).toContain("You have10234LABTue1030-1220")
-    expect(text()).toContain("You want10235LABWed1030-1220")
+    expect(text()).toContain("Index you have10234LABTue1030-1220")
+    expect(text()).toContain("1st10235LABWed1030-1220")
     expect(text()).not.toContain("0830-0930")
   })
 
@@ -397,7 +397,7 @@ describe("Outcomes", () => {
     routes["POST /api/swaps/matches/m1"] = () => reply(signedIn())
     const { click } = await mySwaps()
     expect(text()).toContain("probably swapped")
-    expect(text()).toContain("Probably swapped")
+    expect(text()).toContain("probably swapped")
 
     await click("It did not happen")
     expect(sent("POST /api/swaps/matches/m1")).toHaveLength(0)
@@ -484,13 +484,7 @@ describe("Browse", () => {
       planSemesters: []
     })
     await tools.render(
-      <Browse
-        board={board}
-        failed={false}
-        onRetry={() => {}}
-        onHave={onHave}
-        onPost={() => {}}
-      />
+      <Browse board={board} failed={false} onRetry={() => {}} onHave={onHave} />
     )
     return tools
   }
@@ -517,20 +511,20 @@ describe("Browse", () => {
     useBoundState.setState({ timetables: [{}] })
   })
 
-  it("lists a taken swap with no action", async () => {
-    await browse()
+  it("names a module's last swap", async () => {
+    await browse({ ...BOARD, offers: [offer("SC2002")] })
     const row = document.querySelector("[data-taken]")!
-    expect(row.textContent).toBe("10234 swapped with 10235, 5 min ago")
-    expect(row.querySelector("button")).toBeNull()
+    expect(row.textContent).toBe("Last swap: 10234 with 10235, 5 min ago")
   })
 
-  it("starts collapsed and offers my index from an opened row", async () => {
+  it("lists my module first and offers my index from its row", async () => {
     const { click } = await browse(many)
     expect(rows()).toHaveLength(4)
-    expect(text()).toContain("4 modules · 4 offering")
+    expect(rows()[0].textContent).toContain("SC2002")
+    expect(rows()[0].textContent).toContain("Your 10235 is wanted")
     expect(document.querySelector("li")).toBeNull()
 
-    await click(rows()[1])
+    await click(rows()[0])
     expect(text()).not.toContain("1419")
     await click("+2 more")
     expect(text()).toContain("1419")
@@ -543,12 +537,13 @@ describe("Browse", () => {
   })
 
   it("filters from the URL and clears it all", async () => {
-    window.history.replaceState(null, "", "/?tab=browse&show=modules")
-    const { click } = await browse(many)
+    window.history.replaceState(null, "", "/?tab=browse&level=3")
+    const { click, type } = await browse(many)
     expect(rows()).toHaveLength(1)
     expect(document.querySelector("li")).not.toBeNull()
 
-    await click("Clear all")
+    await type("input", "nothing")
+    await click("Clear filters")
     expect(rows()).toHaveLength(4)
     expect(window.location.search).toBe("?tab=browse")
   })

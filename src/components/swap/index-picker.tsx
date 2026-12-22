@@ -40,12 +40,14 @@ const Results = ({
   value,
   semester,
   seasonIndexes,
+  exclude,
   onPick
 }: {
   code: string
   value: string
   semester: string
   seasonIndexes: SeasonIndexes
+  exclude: string[]
   onPick: (index: string) => void
 }) => {
   const [query, setQuery] = useState("")
@@ -53,7 +55,10 @@ const Results = ({
   const hasCommonLecture = commonLectures(seasonIndexes[code] ?? {}).length > 0
   const q = query.trim().toLowerCase()
   const indexes = Object.entries(seasonIndexes[code] ?? {})
-    .filter(([index, classes]) => matches(index, classes, q))
+    .filter(
+      ([index, classes]) =>
+        !exclude.includes(index) && matches(index, classes, q)
+    )
     .sort(([a], [b]) => a.localeCompare(b))
 
   return (
@@ -98,6 +103,9 @@ const IndexPicker = ({
   semester,
   seasonIndexes,
   label,
+  placeholder = "Choose index",
+  prefix,
+  exclude = [],
   onChange
 }: {
   code: string
@@ -105,6 +113,11 @@ const IndexPicker = ({
   semester: string
   seasonIndexes: SeasonIndexes
   label: string
+  placeholder?: string
+  /** Before the number, such as its rank. */
+  prefix?: string
+  /** Indexes already used elsewhere in the form. */
+  exclude?: string[]
   onChange: (index: string) => void
 }) => {
   const [open, setOpen] = useState(false)
@@ -118,7 +131,12 @@ const IndexPicker = ({
           disabled={!code}
           aria-label={value ? `${label}: ${value}` : label}>
           <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate">{value || "Choose index"}</span>
+            {prefix && (
+              <span className="text-muted-foreground font-normal">
+                {prefix}
+              </span>
+            )}
+            <span className="truncate">{value || placeholder}</span>
             {value && (
               <IndexVacancy code={code} index={value} semester={semester} />
             )}
@@ -132,6 +150,7 @@ const IndexPicker = ({
           value={value}
           semester={semester}
           seasonIndexes={seasonIndexes}
+          exclude={exclude}
           onPick={(index) => {
             onChange(index)
             setOpen(false)

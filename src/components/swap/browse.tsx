@@ -6,8 +6,6 @@ import { useAllModules } from "@/hooks/use-all-modules"
 import { useFavourites } from "@/hooks/use-favourites"
 import { usePathname } from "@/hooks/use-pathname"
 import { replaceSearchParams, useSearchParams } from "@/hooks/use-search-params"
-import { useSeasonIndexes } from "@/hooks/use-season-indexes"
-import { hasSignedInBefore, useSwapMe } from "@/hooks/use-swap-me"
 import { track } from "@/lib/analytics"
 import { formatCount } from "@/lib/format"
 import { latestSemester, latestYear } from "@/lib/semesters"
@@ -15,10 +13,9 @@ import {
   groupBoard,
   levelOf,
   parseBoardParams,
-  PRESETS,
   type BoardContext,
   type BoardFilters,
-  type SwapSort
+  type Group
 } from "@/lib/swap/board-view"
 import { isSwapOpen } from "@/lib/swap/phase"
 import type { IndexRef, SwapBoard } from "@/lib/swap/types"
@@ -33,38 +30,29 @@ import {
 } from "@/components/ui/accordion"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { cardVariants } from "@/components/ui/card"
+import { cardVariants, chipBase } from "@/components/ui/card"
 import { SearchField } from "@/components/ui/search-field"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { textLinkVariants } from "@/components/ui/text-link"
+import { SectionHeading } from "@/components/header"
 import ModsFavouriteButton from "@/components/mods/mods-favourite-button"
 import type { FacetKey } from "@/components/mods/mods-filter-shared"
 import ShowMore from "@/components/mods/show-more"
 
-import BrowseFilters, { FILTER_ROW } from "./browse-filters"
+import BrowseFilters from "./browse-filters"
 import BrowseModule, { type ModuleContext } from "./browse-module"
 import { useNow } from "./use-now"
-import { agoLabel } from "./utils"
+import { agoLabel, students } from "./utils"
 
 const MODULES_SHOWN = 20
 const AUTO_OPEN_MAX = 3
 const SEARCH_SETTLE_MS = 1000
 const CLICK_SETTLE_MS = 800
 
-const SORT_LABELS: Record<SwapSort, string> = {
-  active: "Most active",
-  latest: "Latest",
-  code: "Module code"
-}
+/** Search on its own line on phones, everything on one from sm. */
+const TOOLBAR = "flex flex-wrap items-center gap-2"
 
-type Filter = "preset" | "level" | "school" | "day" | "sort"
+type Filter = "level" | "school"
 
 const ListSkeleton = () => (
   <div className="space-y-2">
@@ -90,20 +78,18 @@ const ListSkeleton = () => (
 )
 
 export const BrowseSkeleton = () => (
-  <div className="space-y-3" aria-label="Loading swaps">
-    <div className="flex gap-2">
-      <Skeleton className="h-9 flex-1" />
-      <Skeleton className="h-9 w-36" />
+  <div className="space-y-6" aria-label="Loading swaps">
+    <div className={TOOLBAR}>
+      <Skeleton className="h-9 w-full sm:w-auto sm:flex-1" />
+      <Skeleton className="h-8 w-20 rounded-full" />
+      <Skeleton className="h-8 w-24 rounded-full" />
     </div>
-    <div className={FILTER_ROW}>
-      {["w-32", "w-28", "w-20", "w-24", "w-20"].map((width, i) => (
-        <Skeleton key={i} className={cn("h-8 shrink-0 rounded-full", width)} />
-      ))}
+    <div className="space-y-3">
+      <div className="flex h-7 items-center">
+        <Skeleton className="h-5 w-32" />
+      </div>
+      <ListSkeleton />
     </div>
-    <div className="flex h-4 items-center">
-      <Skeleton className="h-3 w-32" />
-    </div>
-    <ListSkeleton />
   </div>
 )
 
@@ -111,32 +97,21 @@ const Browse = ({
   board,
   failed,
   onRetry,
-  onHave,
-  onPost
+  onHave
 }: {
   board: SwapBoard | null
   failed: boolean
   onRetry: () => void
   onHave: (have: IndexRef, want: IndexRef) => void
-  onPost: () => void
 }) => {
   const [query, setQuery] = useState("")
   const pathname = usePathname()
   const params = useSearchParams()
   const filters: BoardFilters = { query, ...parseBoardParams(params) }
-  const { show, levels, schools, days, sort } = filters
+  const { levels, schools } = filters
 
   const semester = board?.semester ?? `${latestYear}_${latestSemester}`
-  const [year, term] = semester.split("_")
   const { modules, isLoading: modulesLoading } = useAllModules()
-  const { indexes, isLoading: indexesLoading } = useSeasonIndexes(
-    year,
-    term,
-    days.length > 0
-  )
-  const [signedIn, setSignedIn] = useState(false)
-  useEffect(() => setSignedIn(hasSignedInBefore()), [])
-  const { me } = useSwapMe(signedIn)
   const { favouriteModules } = useFavourites()
   const timetable = useBoundState((s) => s.timetables[s.timetableIndex])
   const planSemester = useBoundState((s) => s.planSemesters[s.timetableIndex])
@@ -147,7 +122,6 @@ const Browse = ({
     !planSemester || planSemester === CURRENT_SEMESTER_CODE
       ? (timetable ?? {})
       : {}
-  const watches = me?.signedIn ? me.watches : []
   const titles = useMemo(
     () => new Map(modules.map((m) => [m.code, m.title])),
     [modules]
@@ -156,17 +130,12 @@ const Browse = ({
     titles,
     schools: new Map(modules.map((m) => [m.code, m.faculty ?? ""])),
     plan,
-    favourites: favouriteModules,
-    watches,
-    indexes
+    favourites: favouriteModules
   }
   const groups = board ? groupBoard(board, filters, context) : []
 
-  const active =
-    query.trim() !== "" ||
-    show !== null ||
-    levels.length + schools.length + days.length > 0
-  const filterKey = [query.trim(), show, levels, schools, days].join("|")
+  const active = query.trim() !== "" || levels.length + schools.length > 0
+  const filterKey = [query.trim(), levels, schools].join("|")
   const [view, setView] = useState({
     key: filterKey,
     open: {} as Record<string, boolean>,
@@ -180,13 +149,6 @@ const Browse = ({
     const pending = timers.current
     return () => Object.values(pending).forEach((id) => clearTimeout(id))
   }, [])
-  const trackFilter = (filter: Filter, value: string) => {
-    clearTimeout(timers.current[filter])
-    timers.current[filter] = window.setTimeout(
-      () => track("index_swap_browse_filtered", { filter, value }),
-      CLICK_SETTLE_MS
-    )
-  }
 
   const resultCount = useRef(0)
   resultCount.current = groups.length
@@ -217,15 +179,20 @@ const Browse = ({
       next.toString().replace(/%3A/g, ":").replace(/%2C/g, ",")
     )
   }
-  const setFilter = (filter: Filter, param: string, value: string) => {
-    writeParams((next) => (value ? next.set(param, value) : next.delete(param)))
-    trackFilter(filter, value || "all")
+  const setFilter = (filter: Filter, value: string) => {
+    writeParams((next) =>
+      value ? next.set(filter, value) : next.delete(filter)
+    )
+    clearTimeout(timers.current[filter])
+    timers.current[filter] = window.setTimeout(
+      () =>
+        track("index_swap_browse_filtered", { filter, value: value || "all" }),
+      CLICK_SETTLE_MS
+    )
   }
   const clearAll = () => {
     setQuery("")
-    writeParams((next) =>
-      ["show", "level", "school", "day"].forEach((p) => next.delete(p))
-    )
+    writeParams((next) => ["level", "school"].forEach((p) => next.delete(p)))
   }
 
   if (!board)
@@ -242,24 +209,18 @@ const Browse = ({
       <BrowseSkeleton />
     )
 
-  const open = isSwapOpen(board.phase)
-
-  if (board.offers.length === 0 && board.recentlyTaken.length === 0)
+  if (board.offers.length === 0)
     return (
-      <div className={cn(cardVariants(), "space-y-3 p-5 text-center text-sm")}>
-        <p className="text-muted-foreground">No swaps posted yet.</p>
-        {open && (
-          <Button size="sm" onClick={onPost}>
-            Post yours
-          </Button>
-        )}
-      </div>
+      <p
+        className={cn(
+          cardVariants(),
+          "text-muted-foreground p-5 text-center text-sm"
+        )}>
+        No swaps posted yet.
+      </p>
     )
 
-  const boardCodes = new Set([
-    ...board.offers.map((o) => o.code),
-    ...board.recentlyTaken.map((t) => t.a.code)
-  ])
+  const boardCodes = new Set(board.offers.map((o) => o.code))
   const present = {
     moduleLevel: new Set([...boardCodes].map(levelOf)),
     moduleFaculty: new Set(
@@ -276,165 +237,152 @@ const Browse = ({
       context
     ).length
 
-  const hasPlan = Object.keys(plan).length > 0
-  const presets = PRESETS.filter((preset) => {
-    if (preset === show) return true
-    if (preset === "mine" || preset === "modules") return hasPlan
-    if (preset === "watching")
-      return favouriteModules.length > 0 || watches.length > 0
-    return true
-  })
-
-  // Filtering before these arrive would show the wrong results.
-  const pending =
-    (days.length > 0 && indexesLoading) ||
-    (schools.length > 0 && modulesLoading)
+  // Filtering before the schools arrive would show the wrong results.
+  const pending = schools.length > 0 && modulesLoading
 
   const moduleContext: ModuleContext = {
     semester,
-    stats: board.stats,
     now,
     plan,
-    watches: me?.signedIn && me.onboarded ? me.watches : null,
-    onHave: open ? onHave : null
+    onHave: isSwapOpen(board.phase) ? onHave : null
   }
-  const shown = groups.slice(0, view.limit)
+  const mine = groups.filter((group) => group.mine)
+  const others = groups.filter((group) => !group.mine)
+  const shown = others.slice(0, view.limit)
   const autoOpen =
     boardCodes.size === 1 || (active && groups.length <= AUTO_OPEN_MAX)
-  const opened = shown
-    .map((g) => g.code)
-    .filter((code) => view.open[code] ?? autoOpen)
-  const offering = groups.reduce((sum, g) => sum + g.requests, 0)
+
+  const list = (listed: Group[]) => (
+    <Accordion
+      type="multiple"
+      value={listed
+        .map((g) => g.code)
+        .filter((code) => view.open[code] ?? autoOpen)}
+      onValueChange={(next) =>
+        setView((v) => ({
+          ...v,
+          open: {
+            ...v.open,
+            ...Object.fromEntries(
+              listed.map((g) => [g.code, next.includes(g.code)])
+            )
+          }
+        }))
+      }
+      className="space-y-2">
+      {listed.map((group) => (
+        <AccordionItem
+          key={group.code}
+          value={group.code}
+          className={cn(cardVariants(), "overflow-hidden border-b-0")}>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 px-5">
+            <AccordionTrigger className="min-w-0 items-center py-3 hover:no-underline">
+              <span className="flex min-w-0 flex-1 flex-col gap-y-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <span className="flex min-w-0 items-baseline gap-2 sm:gap-4">
+                  <span className="shrink-0 font-semibold sm:w-16">
+                    {group.code}
+                  </span>
+                  <span className="truncate font-normal">
+                    {titles.get(group.code)}
+                  </span>
+                </span>
+                <span className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-xs font-normal tabular-nums">
+                  {group.wanted && (
+                    <span
+                      className={cn(
+                        chipBase,
+                        "bg-primary-subtle text-primary font-medium"
+                      )}>
+                      Your {group.wanted} is wanted
+                    </span>
+                  )}
+                  <span>
+                    {students(group.requests)}
+                    {now !== null &&
+                      ` · ${agoLabel("", group.latest, now).trim()}`}
+                  </span>
+                </span>
+              </span>
+            </AccordionTrigger>
+            <ModsFavouriteButton
+              moduleKey={group.code}
+              // The icon, not its tap target, lines up with the buttons below.
+              className="-mr-2.5 size-9"
+            />
+          </div>
+          <AccordionContent className="pb-0">
+            <BrowseModule key={filterKey} group={group} {...moduleContext} />
+          </AccordionContent>
+        </AccordionItem>
+      ))}
+    </Accordion>
+  )
 
   return (
-    <div className="space-y-3">
-      <div className="flex gap-2">
+    <div className="space-y-6">
+      <div className={TOOLBAR}>
         <SearchField
           aria-label="Search swaps by module code, title or index"
-          placeholder="Module or index"
+          placeholder="Search a module or index"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          wrapperClassName="min-w-0 flex-1"
+          wrapperClassName="w-full min-w-0 sm:w-auto sm:flex-1"
         />
-        <Select
-          value={sort}
-          onValueChange={(next) => {
-            writeParams((p) =>
-              next === "active" ? p.delete("sort") : p.set("sort", next)
-            )
-            trackFilter("sort", next)
-          }}>
-          <SelectTrigger aria-label="Sort by" className="w-36 shrink-0">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent align="end">
-            {Object.entries(SORT_LABELS).map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <BrowseFilters
+          filters={filters}
+          present={present}
+          countOption={countOption}
+          onFacet={(param, next) => setFilter(param, next.join(","))}
+        />
       </div>
-      <BrowseFilters
-        filters={filters}
-        presets={presets}
-        present={present}
-        countOption={countOption}
-        onPreset={(next) => setFilter("preset", "show", next ?? "")}
-        onFacet={(param, next) => setFilter(param, param, next.join(","))}
-        onClearAll={active ? clearAll : undefined}
-      />
-      <p
-        aria-live="polite"
-        className={
-          // Nothing found has its own line below.
-          !pending && groups.length === 0
-            ? "sr-only"
-            : "text-muted-foreground min-h-4 text-xs tabular-nums"
-        }>
+      <p aria-live="polite" className="sr-only">
         {!pending &&
-          `${formatCount(groups.length)} ${
-            groups.length === 1 ? "module" : "modules"
-          } · ${formatCount(offering)} offering`}
+          `${formatCount(groups.length)} ${groups.length === 1 ? "module" : "modules"}`}
       </p>
 
       {pending ? (
         <ListSkeleton />
       ) : groups.length === 0 ? (
         <p className="text-muted-foreground text-sm">
-          No swaps match these filters.{" "}
+          Nobody has posted a swap for this yet.{" "}
           <button
             type="button"
             className={textLinkVariants({ variant: "action" })}
             onClick={clearAll}>
-            Clear all
+            Clear filters
           </button>
         </p>
       ) : (
-        <Accordion
-          type="multiple"
-          value={opened}
-          onValueChange={(next) =>
-            setView((v) => ({
-              ...v,
-              open: {
-                ...v.open,
-                ...Object.fromEntries(
-                  shown.map((g) => [g.code, next.includes(g.code)])
-                )
-              }
-            }))
-          }
-          className="space-y-2">
-          {shown.map((group) => (
-            <AccordionItem
-              key={group.code}
-              value={group.code}
-              className={cn(cardVariants(), "overflow-hidden border-b-0")}>
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 px-5">
-                <AccordionTrigger className="min-w-0 items-center py-3 hover:no-underline">
-                  <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
-                    <span className="flex min-w-0 items-baseline gap-2 sm:gap-4">
-                      <span className="shrink-0 font-semibold sm:w-16">
-                        {group.code}
-                      </span>
-                      <span className="truncate font-normal">
-                        {titles.get(group.code)}
-                      </span>
-                    </span>
-                    <span className="text-muted-foreground shrink-0 text-xs font-normal tabular-nums">
-                      {group.requests} offering
-                      {now !== null &&
-                        ` · ${agoLabel("", group.latest, now).trim()}`}
-                    </span>
-                  </span>
-                </AccordionTrigger>
-                <ModsFavouriteButton
-                  moduleKey={group.code}
-                  // The icon, not its tap target, lines up with the buttons below.
-                  className="-mr-2.5 size-9"
-                />
+        <>
+          {mine.length > 0 && (
+            <section className="space-y-3">
+              <div>
+                <SectionHeading>Your modules</SectionHeading>
+                <p className="text-muted-foreground text-sm">
+                  From your timetable and favourites.
+                </p>
               </div>
-              <AccordionContent className="pb-0">
-                <BrowseModule
-                  key={filterKey}
-                  group={group}
-                  {...moduleContext}
+              {list(mine)}
+            </section>
+          )}
+          {others.length > 0 && (
+            <section className="space-y-3">
+              <SectionHeading>
+                {mine.length > 0 ? "Other modules" : "Open swaps"}
+              </SectionHeading>
+              {list(shown)}
+              {others.length > shown.length && (
+                <ShowMore
+                  shown={shown.length}
+                  total={others.length}
+                  onClick={() =>
+                    setView((v) => ({ ...v, limit: v.limit + MODULES_SHOWN }))
+                  }
                 />
-              </AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
-      )}
-      {!pending && groups.length > shown.length && (
-        <ShowMore
-          shown={shown.length}
-          total={groups.length}
-          onClick={() =>
-            setView((v) => ({ ...v, limit: v.limit + MODULES_SHOWN }))
-          }
-        />
+              )}
+            </section>
+          )}
+        </>
       )}
     </div>
   )

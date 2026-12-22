@@ -401,132 +401,60 @@ describe("auto accept when idle", () => {
   })
 })
 
-describe("vacancy alerts", () => {
-  const read = (vacancies: number, at: number) =>
-    dbs.course.exec(
-      `INSERT OR REPLACE INTO vacancy_latest VALUES ('${SEM}', 'SC2001', ${at}, '{"10001":[${vacancies},0]}')`
-    )
-  beforeEach(() => {
-    addStudent(dbs.swaps, "a")
-    dbs.swaps.exec(
-      `INSERT INTO watches (student_id, sem, code, index_key, created_at)
-       VALUES ('a', '${SEM}', 'SC2001', '10001', 0)`
-    )
-  })
-
-  it("alerts once when an index opens, then is off", async () => {
-    read(3, POSTING)
-    expect((await run(POSTING)).vacancy_alerts).toBe(0)
-    read(0, POSTING + 10 * MIN)
-    await run(POSTING + 10 * MIN)
-    read(2, POSTING + 20 * MIN)
-    expect((await run(POSTING + 20 * MIN)).vacancy_alerts).toBe(1)
-    expect(sent.at(-1)!.text).toContain("SC2001 index 10001 has 2 vacancies")
-    read(0, POSTING + 300 * MIN)
-    await run(POSTING + 300 * MIN)
-    read(1, POSTING + 310 * MIN)
-    expect((await run(POSTING + 310 * MIN)).vacancy_alerts).toBe(0)
-  })
-
-  it("drops an alert that has gone stale unsent, and stays on", async () => {
-    read(0, POSTING)
-    await run(POSTING, { send: null })
-    read(1, POSTING + MIN)
-    await run(POSTING + MIN, { send: null })
-    expect(count("outbox")).toBe(1)
-    await run(POSTING + 3 * 3_600_000)
-    expect(count("outbox")).toBe(0)
-    expect(sent).toHaveLength(0)
-    expect(one(dbs.swaps, "SELECT notified_at FROM watches")).toEqual({
-      notified_at: null
-    })
-  })
-})
-
 describe("outbox", () => {
-  const queue = (student: string, sendAfter: number, key: string) =>
-    dbs.swaps.exec(
-      `INSERT OR IGNORE INTO watches (student_id, sem, code, index_key, created_at)
-       VALUES ('${student}', '${SEM}', 'SC2001', '10001', 0);
-       INSERT INTO outbox (student_id, kind, dedupe_key, payload, send_after)
-       VALUES ('${student}', 'vacancy_open', '${key}',
-         '{"code":"SC2001","index":"10001","vacancies":2,"queuedAt":${sendAfter}}', ${sendAfter})`
-    )
-  const emailed = (at: number) =>
-    dbs.swaps.exec(`UPDATE students SET last_emailed_at = ${at}`)
-  beforeEach(() => addStudent(dbs.swaps, "a"))
-
-  it("folds a student's due news into one email, 15 minutes apart", async () => {
-    queue("a", POSTING, "one")
-    queue("a", POSTING, "two")
-    emailed(POSTING - 5 * MIN)
-    expect((await run(POSTING)).emails_sent).toBe(0)
-    expect((await run(POSTING + 10 * MIN)).emails_sent).toBe(1)
-    expect((await run(POSTING + 11 * MIN)).emails_sent).toBe(0)
+  beforeEach(() => {
+    for (const id of ["a", "b"]) addStudent(dbs.swaps, id)
+    addRequest(dbs.swaps, "ra", "a", "10001", ["10002"])
+    addRequest(dbs.swaps, "rb", "b", "10002", ["10001"])
   })
 
-  it("lets an urgent item take everything pending with it", async () => {
-    addPair_()
-    queue("a", MATCHING + 10 * MIN, "later")
-    emailed(MATCHING - MIN)
-    await run()
+  it("puts everything due for a student in one email", async () => {
+    addRequest(dbs.swaps, "ra2", "a", "10003", ["10004"])
+    addRequest(dbs.swaps, "rb2", "b", "10004", ["10003"])
+    expect((await run()).emails_sent).toBe(2)
     const toA = sent.filter((m) => m.to === "a@e.ntu.edu.sg")
     expect(toA).toHaveLength(1)
-    expect(toA[0].text).toContain("We found a swap")
-    expect(toA[0].text).toContain("has 2 vacancies")
-    function addPair_() {
-      addStudent(dbs.swaps, "b")
-      addRequest(dbs.swaps, "ra", "a", "10001", ["10002"])
-      addRequest(dbs.swaps, "rb", "b", "10002", ["10001"])
-    }
+    expect(toA[0].text.match(/We found a swap/g)).toHaveLength(2)
+    expect((await run(MATCHING + MIN)).emails_sent).toBe(0)
   })
 
   it("retries a failed send, gives up after three and never sends twice", async () => {
-    queue("a", POSTING, "one")
     const fail = async () => {
       throw Object.assign(new Error("a@e.ntu.edu.sg bounced"), {
         code: "E_DELIVERY_FAILED"
       })
     }
-    const first = await run(POSTING, { send: fail })
+    const first = await run(MATCHING, { send: fail })
     expect(first).toMatchObject({
-      emails_failed: 1,
-      errors: ["send: E_DELIVERY_FAILED"]
+      emails_failed: 2,
+      errors: ["send: E_DELIVERY_FAILED", "send: E_DELIVERY_FAILED"]
     })
     // Claimed: not due again for five minutes.
-    expect((await run(POSTING + MIN)).emails_sent).toBe(0)
-    await run(POSTING + 6 * MIN, { send: fail })
-    await run(POSTING + 12 * MIN, { send: fail })
-    expect((await run(POSTING + 20 * MIN)).emails_sent).toBe(0)
+    expect((await run(MATCHING + MIN)).emails_sent).toBe(0)
+    await run(MATCHING + 6 * MIN, { send: fail })
+    await run(MATCHING + 12 * MIN, { send: fail })
+    expect((await run(MATCHING + 20 * MIN)).emails_sent).toBe(0)
   })
 
   it("leaves items unsent with no sender", async () => {
-    queue("a", POSTING, "one")
-    expect((await run(POSTING, { send: null })).errors).toEqual([])
-    expect(one(dbs.swaps, "SELECT attempts, sent_at FROM outbox")).toEqual({
-      attempts: 0,
-      sent_at: null
-    })
+    expect((await run(MATCHING, { send: null })).errors).toEqual([])
+    expect(all(dbs.swaps, "SELECT attempts, sent_at FROM outbox")).toEqual([
+      { attempts: 0, sent_at: null },
+      { attempts: 0, sent_at: null }
+    ])
   })
 
-  it("holds vacancy email at 60% of the daily cap but not match emails", async () => {
+  it("holds email at the daily cap and says so once", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {})
     dbs.swaps.exec(
-      `INSERT INTO swap_state VALUES ('${emailCountKey(MATCHING)}', '600')`
+      `INSERT INTO swap_state VALUES ('${emailCountKey(MATCHING)}', '1000')`
     )
-    queue("a", MATCHING, "one")
     expect((await run()).emails_sent).toBe(0)
-    addStudent(dbs.swaps, "b")
-    addRequest(dbs.swaps, "ra", "a", "10001", ["10002"])
-    addRequest(dbs.swaps, "rb", "b", "10002", ["10001"])
-    expect((await run(MATCHING + MIN)).emails_sent).toBe(2)
+    expect((await run(MATCHING + MIN)).emails_sent).toBe(0)
     expect(console.warn).toHaveBeenCalledTimes(1)
   })
 
   it("drops a match item that is no longer true", async () => {
-    addStudent(dbs.swaps, "b")
-    addRequest(dbs.swaps, "ra", "a", "10001", ["10002"])
-    addRequest(dbs.swaps, "rb", "b", "10002", ["10001"])
     await run(MATCHING, { send: null })
     await act("a", "decline")
     await run(MATCHING + MIN)
@@ -541,11 +469,10 @@ describe("purge", () => {
     dbs.swaps.exec(
       `UPDATE students SET expires_at = ${MATCHING} WHERE id = 'a';
        INSERT INTO login_codes VALUES ('c', 'a@e.ntu.edu.sg', 'h', 0, ${MATCHING}, ${MATCHING * 2});
-       INSERT INTO sessions VALUES ('t', 'a', ${MATCHING * 2});
-       INSERT INTO watches (student_id, sem, code, index_key, created_at) VALUES ('a', '${SEM}', 'SC2001', '10001', 0);`
+       INSERT INTO sessions VALUES ('t', 'a', ${MATCHING * 2});`
     )
     await run(MATCHING + 61 * MIN, { send: null })
-    for (const table of ["login_codes", "sessions", "watches", "matches"])
+    for (const table of ["login_codes", "sessions", "matches"])
       expect(count(table)).toBe(0)
     expect(all(dbs.swaps, "SELECT id FROM students")).toEqual([{ id: "b" }])
     expect(statuses()).toEqual(["open"])
@@ -580,13 +507,9 @@ describe("runSwapJob", () => {
 
   it("carries on after a step fails", async () => {
     addPair(dbs.swaps)
-    dbs.course.exec("DROP TABLE vacancy_latest")
-    dbs.swaps.exec(
-      `INSERT INTO watches (student_id, sem, code, index_key, created_at)
-       VALUES ('a', '${SEM}', 'SC2001', '10001', 0)`
-    )
+    dbs.swaps.exec("DROP TABLE login_codes")
     const result = await run()
-    expect(result.errors).toEqual([expect.stringContaining("vacancy:")])
+    expect(result.errors).toEqual([expect.stringContaining("purge:")])
     expect(result).toMatchObject({ matched: 1, emails_sent: 2 })
   })
 })

@@ -25,7 +25,7 @@ const PrivacyContent = () => {
         </TextLink>{" "}
         (the &quot;Service&quot;). NTUMods is a free, open-source timetable
         planning tool for NTU students. We do not sell your data. You do not
-        need an account to use the Service, except to post or watch swaps in{" "}
+        need an account to use the Service, except to post a swap in{" "}
         <TextLink href="#index-swap">Index swap</TextLink>.
       </p>
 
@@ -247,8 +247,8 @@ const PrivacyContent = () => {
             match
           </li>
           <li>
-            Your swap requests, matches, watched indexes, settings and any
-            report you make or that is made about you
+            Your swap requests, matches, settings and any report you make or
+            that is made about you
           </li>
           <li>The time you consented and which version of the wording</li>
           <li>
@@ -261,14 +261,14 @@ const PrivacyContent = () => {
 
         <p>
           We use this only to sign you in, match requests, email you about
-          matches and vacancy alerts, and prevent abuse. Links in those emails
-          let you answer without signing in, so do not forward them. The public
-          board shows indexes with counts and times, grouped so that no row is
-          tied to a person. When you and another student both accept a match,
-          each of you sees the other&apos;s email address and name. With
-          &quot;Accept matches for me&quot; on, your side is accepted as soon as
-          you are matched, so the other student sees your details once they
-          accept. We cannot take back details another student has already seen.
+          matches, and prevent abuse. Links in those emails let you answer
+          without signing in, so do not forward them. The public board shows
+          indexes with counts and times, grouped so that no row is tied to a
+          person. When you and another student both accept a match, each of you
+          sees the other&apos;s email address and name. With &quot;Accept
+          matches for me&quot; on, your side is accepted as soon as you are
+          matched, so the other student sees your details once they accept. We
+          cannot take back details another student has already seen.
         </p>
 
         <p>

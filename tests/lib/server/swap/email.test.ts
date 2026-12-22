@@ -58,12 +58,6 @@ describe("swap emails", () => {
     )
   })
 
-  it("says a vacancy alert is now off", () => {
-    expect(
-      renderDigest([{ kind: "vacancy_open", ...get, vacancies: 1 }]).text
-    ).toContain("This alert is now off")
-  })
-
   it("escapes what goes into the html", () => {
     const { html } = renderDigest([
       {

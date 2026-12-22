@@ -1,41 +1,75 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { ArrowUp, Plus, X } from "lucide-react"
+import { ArrowUp, X } from "lucide-react"
 
+import { replaceSearchParams } from "@/hooks/use-search-params"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import { postRequest } from "@/hooks/use-swap-me"
-import { useCourseVacancies } from "@/hooks/use-vacancies"
 import { MAX_LIVE_REQUESTS, MAX_WANTS, SWAP_PATH } from "@/lib/swap/config"
-import type { IndexRef } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { cardVariants, controlOnCard } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { SectionHeading } from "@/components/header"
-import { replaceSearchParams } from "@/hooks/use-search-params"
 
 import { FieldError, useAction } from "./form-parts"
 import IndexPicker from "./index-picker"
-import { CARD_ROWS, IndexRow } from "./index-row"
+import { CARD_ROWS, FreeNow, IndexClasses } from "./index-row"
 import ModulePicker from "./module-picker"
-import { ORDINALS, sameIndex, type Prefill } from "./utils"
+import { ORDINALS, type Prefill } from "./utils"
 
-interface WantRow {
-  key: number
+/** One question: what is asked on the left, its answer on the right. */
+const Field = ({
+  label,
+  hint,
+  children
+}: {
+  label: string
+  hint?: string
+  children: React.ReactNode
+}) => (
+  <div
+    role="group"
+    aria-label={label}
+    className="grid gap-x-6 gap-y-3 px-5 py-4 md:grid-cols-[13rem_minmax(0,1fr)]">
+    <div className="space-y-0.5 text-sm md:pt-2">
+      <p className="font-medium">{label}</p>
+      {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
+    </div>
+    <div className="min-w-0">{children}</div>
+  </div>
+)
+
+/** A picker, the classes of what it holds, and its buttons. */
+const Pick = ({
+  code,
+  index,
+  semester,
+  picker,
+  note,
+  children
+}: {
+  code: string
   index: string
-}
-
-/** Says when a wanted index can be had in STARS without anyone's help. */
-const OpenNow = ({ want, semester }: { want: IndexRef; semester: string }) => {
-  const counts = useCourseVacancies(want.code, semester)?.indexes[want.index]
-  if (!counts || counts[0] <= 0) return null
-  return (
-    <p className="font-medium">
-      Has vacancies: switch in STARS now, without a swap.
-    </p>
-  )
-}
+  semester: string
+  picker: React.ReactNode
+  note?: React.ReactNode
+  children?: React.ReactNode
+}) => (
+  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 text-sm lg:grid-cols-[13rem_minmax(0,1fr)_auto]">
+    <div className={cn("min-w-0", !children && "max-lg:col-span-2")}>
+      {picker}
+    </div>
+    {index && (
+      <div className="min-w-0 space-y-1 max-lg:order-last max-lg:col-span-2">
+        <IndexClasses code={code} index={index} semester={semester} />
+        {note}
+      </div>
+    )}
+    {children && <div className="flex items-center gap-1">{children}</div>}
+  </div>
+)
 
 const RequestForm = ({
   semester,
@@ -56,18 +90,17 @@ const RequestForm = ({
 }) => {
   const [year, term] = semester.split("_")
   const { indexes: seasonIndexes, isLoading } = useSeasonIndexes(year, term)
-  const nextKey = useRef(prefill.wants.length + 1)
   // One module for the whole request: STARS only swaps within a module.
   const [code, setCode] = useState(
     prefill.have?.code ?? prefill.wants[0]?.code ?? ""
   )
   const [held, setHeld] = useState(prefill.have?.index ?? "")
-  const [wants, setWants] = useState<WantRow[]>(() =>
-    prefill.wants.length
-      ? prefill.wants
-          .slice(0, MAX_WANTS)
-          .map(({ index }, key) => ({ key, index }))
-      : [{ key: 0, index: "" }]
+  /** Best first. The pickers leave out what is already used. */
+  const [wants, setWants] = useState(() =>
+    prefill.wants
+      .map((want) => want.index)
+      .filter((index) => index !== prefill.have?.index)
+      .slice(0, MAX_WANTS)
   )
   const { busy, error, setError, run } = useAction()
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -76,33 +109,32 @@ const RequestForm = ({
     if (focus) headingRef.current?.focus()
   }, [focus])
 
-  const pickModule = (next: string, index = "") => {
+  const pickHeld = (index: string) => {
+    setError(null)
     setHeld(index)
-    if (next === code) return
-    setCode(next)
-    setWants([{ key: nextKey.current++, index: "" }])
+    setWants((all) => all.filter((want) => want !== index))
   }
-  const move = (from: number, to: number) =>
-    setWants((all) => {
-      const next = [...all]
-      next.splice(to, 0, ...next.splice(from, 1))
-      return next
-    })
+  const pickModule = (next: string, index = "") => {
+    if (next !== code) setWants([])
+    setCode(next)
+    pickHeld(index)
+  }
+  const editWants = (change: (all: string[]) => string[]) => {
+    setError(null)
+    setWants(change)
+  }
 
   const submit = async () => {
-    const have: IndexRef = { code, index: held }
-    const list: IndexRef[] = wants
-      .filter((row) => row.index)
-      .map(({ index }) => ({ code, index }))
-    if (!code || !held)
-      return setError("Choose the module and the index you have.")
-    if (!list.length) return setError("Add at least one index you want.")
-    if (list.some((w) => sameIndex(w, have)))
-      return setError("You cannot want the index you already have.")
-    if (list.some((w, i) => list.findIndex((o) => sameIndex(o, w)) !== i))
-      return setError("Each wanted index can only be listed once.")
+    if (!code) return setError("Choose a module.")
+    if (!held) return setError("Choose the index you have.")
+    if (!wants.length) return setError("Choose at least one index you want.")
     const ok = await run(
-      () => postRequest(have, list, matchingOpen),
+      () =>
+        postRequest(
+          { code, index: held },
+          wants.map((index) => ({ code, index })),
+          matchingOpen
+        ),
       "Request posted"
     )
     if (!ok) return
@@ -120,6 +152,7 @@ const RequestForm = ({
       Cancel
     </Button>
   )
+  const picker = { code, semester, seasonIndexes }
 
   return (
     <form
@@ -147,17 +180,21 @@ const RequestForm = ({
         </div>
       ) : isLoading ? (
         <div className={CARD_ROWS} aria-label="Loading indexes">
-          {["max-w-xl", "max-w-56", "max-w-56"].map((width, i) => (
-            <div key={i} className="px-5 py-3">
+          {["max-w-md", "max-w-52", "max-w-52"].map((width, i) => (
+            <div
+              key={i}
+              className="grid gap-x-6 gap-y-3 px-5 py-4 md:grid-cols-[13rem_minmax(0,1fr)]">
+              <div className="flex h-5 items-center md:mt-2">
+                <Skeleton className="h-4 w-28" />
+              </div>
               <Skeleton className={cn("h-9", width)} />
             </div>
           ))}
         </div>
       ) : (
         <>
-          <div className="flex items-center gap-2 px-5 py-3 text-sm">
-            <span className="text-muted-foreground w-20 shrink-0">Module</span>
-            <div className="max-w-md min-w-0 flex-1">
+          <Field label="Module">
+            <div className="max-w-md">
               <ModulePicker
                 label="Module"
                 value={code}
@@ -166,91 +203,118 @@ const RequestForm = ({
                 onPickIndex={(ref) => pickModule(ref.code, ref.index)}
               />
             </div>
-          </div>
-          <IndexRow
-            label="You have"
-            code={code}
-            index={held}
-            semester={semester}
-            picker={
-              <IndexPicker
-                label="Index you have"
-                code={code}
-                value={held}
-                semester={semester}
-                seasonIndexes={seasonIndexes}
-                onChange={setHeld}
-              />
-            }
-          />
-          <ol className={CARD_ROWS}>
-            {wants.map((row, i) => (
-              <IndexRow
-                as="li"
-                key={row.key}
-                label={wants.length > 1 ? `${ORDINALS[i]} choice` : "You want"}
-                code={code}
-                index={row.index}
-                semester={semester}
-                picker={
-                  <IndexPicker
-                    label={`Choice ${i + 1}`}
-                    code={code}
-                    value={row.index}
-                    semester={semester}
-                    seasonIndexes={seasonIndexes}
-                    onChange={(index) =>
-                      setWants((all) =>
-                        all.map((w) =>
-                          w.key === row.key ? { ...w, index } : w
-                        )
-                      )
-                    }
-                  />
-                }
-                note={
-                  row.index && (
-                    <OpenNow
-                      want={{ code, index: row.index }}
-                      semester={semester}
+          </Field>
+          <Field label="Index you have">
+            <Pick
+              code={code}
+              index={held}
+              semester={semester}
+              picker={
+                <IndexPicker
+                  {...picker}
+                  label="Index you have"
+                  value={held}
+                  onChange={pickHeld}
+                />
+              }
+            />
+          </Field>
+          <Field
+            label={code ? `${code} indexes you want` : "Indexes you want"}
+            hint={`Pick up to ${MAX_WANTS}, best first. You get one of them.`}>
+            <div className="space-y-3">
+              {wants.length > 0 && (
+                <ol className="space-y-3">
+                  {wants.map((index, i) => (
+                    <li key={index}>
+                      <Pick
+                        code={code}
+                        index={index}
+                        semester={semester}
+                        note={
+                          <FreeNow
+                            code={code}
+                            index={index}
+                            semester={semester}
+                          />
+                        }
+                        picker={
+                          <IndexPicker
+                            {...picker}
+                            label={`${ORDINALS[i]} choice`}
+                            prefix={ORDINALS[i]}
+                            value={index}
+                            exclude={[
+                              held,
+                              ...wants.filter((want) => want !== index)
+                            ]}
+                            onChange={(next) =>
+                              editWants((all) =>
+                                all.map((want) =>
+                                  want === index ? next : want
+                                )
+                              )
+                            }
+                          />
+                        }>
+                        {i > 0 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            className="text-muted-foreground"
+                            aria-label={`Move ${index} up`}
+                            onClick={() =>
+                              editWants((all) => {
+                                const next = [...all]
+                                next.splice(i - 1, 0, ...next.splice(i, 1))
+                                return next
+                              })
+                            }>
+                            <ArrowUp />
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          className="text-muted-foreground"
+                          aria-label={`Remove ${index}`}
+                          onClick={() =>
+                            editWants((all) =>
+                              all.filter((want) => want !== index)
+                            )
+                          }>
+                          <X />
+                        </Button>
+                      </Pick>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {wants.length < MAX_WANTS && (
+                <Pick
+                  code={code}
+                  index=""
+                  semester={semester}
+                  picker={
+                    <IndexPicker
+                      {...picker}
+                      label={
+                        wants.length ? "Add another index" : "Index you want"
+                      }
+                      placeholder={
+                        wants.length ? "Add another index" : "Choose index"
+                      }
+                      value=""
+                      exclude={[held, ...wants]}
+                      onChange={(index) => editWants((all) => [...all, index])}
                     />
-                  )
-                }>
-                {wants.length > 1 && (
-                  <>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-muted-foreground"
-                      disabled={i === 0}
-                      aria-label={`Move choice ${i + 1} up`}
-                      onClick={(e) => {
-                        // In first place this button is off, so focus moves on.
-                        if (i === 1)
-                          (
-                            e.currentTarget.nextElementSibling as HTMLElement
-                          ).focus()
-                        move(i, i - 1)
-                      }}>
-                      <ArrowUp />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-muted-foreground"
-                      aria-label={`Remove choice ${i + 1}`}
-                      onClick={() =>
-                        setWants((all) => all.filter((w) => w.key !== row.key))
-                      }>
-                      <X />
-                    </Button>
-                  </>
-                )}
-              </IndexRow>
-            ))}
-          </ol>
+                  }
+                />
+              )}
+            </div>
+          </Field>
           <div className="space-y-3 px-5 py-4">
             <FieldError error={error} />
             <div className="flex flex-wrap items-center gap-2">
@@ -258,22 +322,6 @@ const RequestForm = ({
                 Post request
               </Button>
               {cancel}
-              {wants.length < MAX_WANTS && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="ml-auto"
-                  disabled={!code}
-                  onClick={() =>
-                    setWants((all) => [
-                      ...all,
-                      { key: nextKey.current++, index: "" }
-                    ])
-                  }>
-                  <Plus />
-                  Add another choice
-                </Button>
-              )}
             </div>
           </div>
         </>

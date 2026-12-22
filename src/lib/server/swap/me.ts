@@ -58,12 +58,6 @@ interface MatchRow {
   email: string | null
   name: string | null
 }
-interface WatchRow {
-  code: string
-  index_key: string
-  created_at: number
-  notified_at: number | null
-}
 
 export async function readMe(
   db: D1Database,
@@ -101,12 +95,6 @@ export async function readMe(
            CASE WHEN mine.id = m.a_request THEN m.b_request ELSE m.a_request END
          JOIN students them ON them.id = theirs.student_id
          WHERE mine.student_id = ?1 ORDER BY m.created_at DESC, m.id`
-      )
-      .bind(student.id),
-    db
-      .prepare(
-        `SELECT code, index_key, created_at, notified_at FROM watches
-         WHERE student_id = ?1 ORDER BY created_at, code, index_key`
       )
       .bind(student.id)
   ])
@@ -159,12 +147,6 @@ export async function readMe(
       assumed: !!m.assumed,
       canUndo: isSwapOpen(phase) && canUndo(m, now),
       contact: m.email ? { email: m.email, name: m.name } : null
-    })),
-    watches: rows<WatchRow>(3).map((w) => ({
-      code: w.code,
-      index: w.index_key,
-      createdAt: w.created_at,
-      sentAt: w.notified_at
     }))
   }
   return me

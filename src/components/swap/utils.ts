@@ -1,5 +1,4 @@
 import { SWAP_PATH } from "@/lib/swap/config"
-import type { SwapPhase } from "@/lib/swap/phase"
 import type { IndexRef, SwapBoard } from "@/lib/swap/types"
 import { updatedLabel } from "@/lib/vacancy/format"
 
@@ -71,22 +70,26 @@ const TIME = new Intl.DateTimeFormat("en-GB", {
 export const sgtDay = (at: number) => DAY.format(at)
 export const sgtDayTime = (at: number) => TIME.format(at)
 
-const PHASE_STATUS: Record<SwapPhase, string> = {
-  closed: "Not open yet",
-  posting: "Open to post",
-  matching: "Matching now",
-  ended: "Ended"
-}
-export const phaseStatus = (phase: SwapPhase) => PHASE_STATUS[phase]
+export const students = (count: number) =>
+  `${count} ${count === 1 ? "student" : "students"}`
 
-/** "11 Jan to 24 Jan". closesAt is an exclusive midnight. */
-export const matchingPeriod = ({
+/** Where the semester is, in one sentence. closesAt is an exclusive midnight. */
+export function phaseText({
+  phase,
   matchingOpensAt,
   closesAt
-}: Pick<SwapBoard, "matchingOpensAt" | "closesAt">) =>
-  matchingOpensAt === null || closesAt === null
-    ? "TBC"
-    : `${sgtDay(matchingOpensAt)} to ${sgtDay(closesAt - 1)}`
+}: Pick<SwapBoard, "phase" | "matchingOpensAt" | "closesAt">) {
+  if (matchingOpensAt === null || closesAt === null)
+    return "Not open yet. You can browse until then."
+  const opens = sgtDay(matchingOpensAt)
+  const closes = sgtDay(closesAt - 1)
+  return {
+    closed: `Not open yet. Matching runs from ${opens} to ${closes}.`,
+    posting: `Open for requests now. Matching runs from ${opens} to ${closes}.`,
+    matching: `Matching now, until ${closes}.`,
+    ended: `Matching ended on ${closes}.`
+  }[phase]
+}
 
 /** "Taken 5 min ago", on the same steps as "Updated 5 min ago". */
 export const agoLabel = (prefix: string, at: number, now: number) =>

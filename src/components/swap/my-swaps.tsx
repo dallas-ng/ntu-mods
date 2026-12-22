@@ -31,12 +31,15 @@ const MySwaps = ({
   board,
   boardFailed,
   prefill,
-  prefillNonce
+  prefillNonce,
+  asked
 }: {
   board: SwapBoard | null
   boardFailed: boolean
   prefill: Prefill
   prefillNonce: number
+  /** Goes up each time a new request is asked for. */
+  asked: number
 }) => {
   const { me, failed, refresh } = useSwapMe()
   const step = !me
@@ -100,6 +103,7 @@ const MySwaps = ({
       open={board ? isSwapOpen(board.phase) : true}
       prefill={prefill}
       prefillNonce={prefillNonce}
+      asked={asked}
       focus={movedRef.current}
     />
   )

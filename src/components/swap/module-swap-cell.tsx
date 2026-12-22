@@ -1,22 +1,13 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Bell } from "lucide-react"
-
 import { useSwapBoard } from "@/hooks/use-swap-board"
-import { hasSignedInBefore, useSwapMe } from "@/hooks/use-swap-me"
-import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TextLink } from "@/components/ui/text-link"
 
-import { WatchButton } from "./form-parts"
 import { useNow } from "./use-now"
 import { agoLabel, swapHref } from "./utils"
 
-/**
- * One index's swaps on the module page. The student's own state is only asked
- * for when this browser has signed in before; otherwise the bell is a link.
- */
+/** One index's swaps on the module page. */
 const ModuleSwapCell = ({
   code,
   index,
@@ -27,9 +18,6 @@ const ModuleSwapCell = ({
   semester: string
 }) => {
   const { board, failed } = useSwapBoard()
-  const [known, setKnown] = useState(false)
-  useEffect(() => setKnown(hasSignedInBefore()), [])
-  const { me } = useSwapMe(known)
   const now = useNow()
 
   if (!board && !failed)
@@ -54,7 +42,6 @@ const ModuleSwapCell = ({
           takenAt ? agoLabel("Last taken", takenAt, now) : null
         ].filter((d): d is string => d !== null)
       : []
-  const want = { code, index }
 
   return (
     <div>
@@ -64,17 +51,7 @@ const ModuleSwapCell = ({
             ? `${offering} offering · ${wanted} want it`
             : "None yet"}
         </span>
-        <TextLink href={swapHref({ want })}>Swap</TextLink>
-        {me?.signedIn && me.onboarded ? (
-          <WatchButton target={want} watches={me.watches} />
-        ) : (
-          <a
-            href={swapHref({ want })}
-            aria-label={`Vacancy email for ${code} ${index}`}
-            className={buttonVariants({ variant: "ghost", size: "icon-xs" })}>
-            <Bell className="text-muted-foreground" />
-          </a>
-        )}
+        <TextLink href={swapHref({ want: { code, index } })}>Swap</TextLink>
       </div>
       <p className="text-muted-foreground min-h-4 text-xs">
         {details.map((detail, i) => (

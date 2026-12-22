@@ -4,9 +4,9 @@ import { useMemo } from "react"
 
 import { useAllModules } from "@/hooks/use-all-modules"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
+import { useCourseVacancies } from "@/hooks/use-vacancies"
 import { ownSessions } from "@/lib/common-lecture"
 import type { IndexRef } from "@/lib/swap/types"
-import { cn } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ClassSlots } from "@/components/mods/class-slots"
@@ -58,6 +58,21 @@ export const IndexClasses = ({
   )
 }
 
+/** Says when a wanted index can be had in STARS without anyone's help. */
+export const FreeNow = ({
+  code,
+  index,
+  semester
+}: IndexRef & { semester: string }) => {
+  const counts = useCourseVacancies(code, semester)?.indexes[index]
+  if (!counts || counts[0] <= 0) return null
+  return (
+    <p className="text-success">
+      Has a vacancy: change to it in STARS now, no swap needed.
+    </p>
+  )
+}
+
 /**
  * One index in a card: what it is to the student, its number, its classes and
  * an action. Classes drop under the number on phones.
@@ -68,42 +83,26 @@ export const IndexRow = ({
   code,
   index,
   semester,
-  picker,
   note,
   children
 }: {
   as?: "div" | "li"
   label: string
-  /** Empty until chosen. */
   code: string
   index: string
   semester: string
-  /** Stands in for the number while it is being chosen. */
-  picker?: React.ReactNode
   /** A line under the classes. */
   note?: React.ReactNode
   children?: React.ReactNode
 }) => (
-  <Tag className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-3 text-sm md:grid-cols-[16rem_minmax(0,1fr)_auto]">
+  <Tag className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-3 text-sm md:grid-cols-[13rem_minmax(0,1fr)_auto]">
     <div className="flex min-w-0 items-center gap-2">
       <span className="text-muted-foreground w-20 shrink-0">{label}</span>
-      {picker ? (
-        <div className="min-w-0 flex-1">{picker}</div>
-      ) : (
-        <>
-          <span className="font-semibold tabular-nums">{index}</span>
-          <IndexVacancy code={code} index={index} semester={semester} />
-        </>
-      )}
+      <span className="font-semibold tabular-nums">{index}</span>
+      <IndexVacancy code={code} index={index} semester={semester} />
     </div>
-    <div
-      className={cn(
-        "min-w-0 space-y-1 max-md:order-last max-md:col-span-2",
-        !index && "max-md:hidden"
-      )}>
-      {code && index && (
-        <IndexClasses code={code} index={index} semester={semester} />
-      )}
+    <div className="min-w-0 space-y-1 max-md:order-last max-md:col-span-2">
+      <IndexClasses code={code} index={index} semester={semester} />
       {note}
     </div>
     <div className="flex items-center gap-1">{children}</div>

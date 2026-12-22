@@ -13,7 +13,6 @@ CREATE TABLE students (
   created_at      INTEGER NOT NULL,
   expires_at      INTEGER NOT NULL,          -- the purge deletes the row after this
   blocked_at      INTEGER,
-  last_emailed_at INTEGER,
   active_at       INTEGER,                   -- last change, sign-in or email answer
   -- A match said they never replied: auto accept waits until they do something.
   auto_hold       INTEGER NOT NULL DEFAULT 0
@@ -102,19 +101,6 @@ CREATE TABLE reports (
 );
 CREATE INDEX idx_reports_reported ON reports(reported_id);
 
--- Indexes a student wants a vacancy email for.
-CREATE TABLE watches (
-  student_id     TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
-  sem            TEXT NOT NULL,
-  code           TEXT NOT NULL,
-  index_key      TEXT NOT NULL,
-  created_at     INTEGER NOT NULL,
-  last_vacancies INTEGER,                    -- NULL until first compared
-  notified_at    INTEGER,                    -- its one email was queued: off since
-  PRIMARY KEY (student_id, sem, code, index_key)
-) WITHOUT ROWID;
-CREATE INDEX idx_watches_index ON watches(sem, code, index_key);
-
 -- Email waiting to go. Everything due for one student goes out as one email.
 CREATE TABLE outbox (
   id         INTEGER PRIMARY KEY,
@@ -155,7 +141,7 @@ CREATE TABLE taken_swaps (
 );
 CREATE INDEX idx_taken_sem ON taken_swaps(sem, at);
 
--- Small key/value state: the job lease, the vacancy cursor, daily email counts.
+-- Small key/value state: the job lease, daily email counts.
 CREATE TABLE swap_state (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL

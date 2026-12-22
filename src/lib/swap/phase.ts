@@ -53,6 +53,6 @@ export function swapPhase(window: SwapWindow | null, now: number): SwapPhase {
   return "ended"
 }
 
-/** Students can sign in, post, change requests and watch indexes. */
+/** Students can sign in, post and change requests. */
 export const isSwapOpen = (phase: SwapPhase) =>
   phase === "posting" || phase === "matching"
