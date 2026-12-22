@@ -2,10 +2,10 @@
 
 import type { IndexRef, MyMatch, OutcomeAction } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
-import { controlOnCard } from "@/components/ui/card"
 import { SectionHeading } from "@/components/header"
 
 import { Deadline } from "./deadline"
+import { ON_CARD } from "./index-row"
 import { MatchContact } from "./match-contact"
 import { swapLabel } from "./utils"
 
@@ -70,7 +70,7 @@ const OutcomeQuestion = ({
         <Button
           key={action}
           variant={action === primary ? "default" : "outline"}
-          className={action === primary ? undefined : controlOnCard}
+          className={action === primary ? undefined : ON_CARD}
           disabled={busy}
           onClick={() => onAnswer(action)}>
           {label}

@@ -15,7 +15,7 @@ import type { MyMatch, MyRequest, SwapMe } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { cardVariants, controlOnCard } from "@/components/ui/card"
+import { cardVariants } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ModalOption } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
@@ -23,7 +23,7 @@ import { SectionHeading } from "@/components/header"
 
 import AnswerFirst from "./answer-first"
 import { FieldError, useAction } from "./form-parts"
-import { CARD_ROWS, FreeNow, ModuleTitle } from "./index-row"
+import { CARD_ROWS, FreeNow, ModuleTitle, ON_CARD } from "./index-row"
 import MatchCard, { ClosedMatchRow } from "./match-card"
 import NextSwap from "./next-swap"
 import OutcomeQuestion from "./outcome-question"
@@ -79,7 +79,7 @@ const RequestCard = ({
 
   return (
     <li className={cn(cardVariants(), CARD_ROWS)}>
-      <div className="flex items-center justify-between gap-4 px-5 py-4">
+      <div className="flex items-center justify-between gap-4 py-4">
         <div className="min-w-0 space-y-0.5">
           <h3 className="text-base font-semibold">
             {have.code} <ModuleTitle code={have.code} />
@@ -101,7 +101,7 @@ const RequestCard = ({
           <Button
             variant="outline"
             size="sm"
-            className={controlOnCard}
+            className={ON_CARD}
             disabled={busy}
             aria-label="Cancel request"
             onClick={() => setConfirming(true)}>
@@ -109,7 +109,7 @@ const RequestCard = ({
           </Button>
         </div>
       </div>
-      <div className="space-y-1 px-5 py-4 text-sm">
+      <div className="space-y-1 py-4 text-sm">
         <IndexLine label="You have">{have.index}</IndexLine>
         <IndexLine label="You want">
           {wants.map((want) => want.index).join(", ")}

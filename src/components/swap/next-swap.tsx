@@ -6,10 +6,11 @@ import { postRequest } from "@/hooks/use-swap-me"
 import type { MyMatch } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { cardVariants, controlOnCard } from "@/components/ui/card"
+import { cardVariants } from "@/components/ui/card"
 
 import AnswerFirst from "./answer-first"
 import { FieldError, useAction } from "./form-parts"
+import { ON_CARD } from "./index-row"
 import { orList } from "./utils"
 
 const KEY = "swap-next-dismissed"
@@ -83,7 +84,7 @@ const NextSwap = ({
         <Button
           variant="outline"
           size="sm"
-          className={controlOnCard}
+          className={ON_CARD}
           disabled={busy}
           onClick={dismiss}>
           No thanks

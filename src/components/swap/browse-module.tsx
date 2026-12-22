@@ -6,7 +6,6 @@ import { heldWant, holds, type Group } from "@/lib/swap/board-view"
 import type { BoardOffer, IndexRef } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { controlOnCard } from "@/components/ui/card"
 import { textLinkVariants } from "@/components/ui/text-link"
 import ShowMore from "@/components/mods/show-more"
 
@@ -20,9 +19,6 @@ const IndexesDialog = lazy(() => import("./indexes-dialog"))
 const OFFERS_SHOWN = 5
 const OFFERS_MORE = 10
 const WANTS_SHOWN = 8
-
-/** On dark, only an outline: a row of near-black boxes is all you would see. */
-const ON_CARD = cn(controlOnCard, "dark:hover:bg-accent dark:bg-transparent")
 
 /** Thin lines that stop short of the card's edges: one table, not strips. */
 const LINES = "divide-border border-border mx-5 divide-y border-t"
@@ -111,9 +107,9 @@ const SwapButton = ({
   return (
     <Button
       // One width, so they line up. Asked for already is a status, not a choice.
-      variant={asked ? "ghost" : "outline"}
+      variant={asked ? "ghost" : "default"}
       size="sm"
-      className={cn("w-24", asked ? "text-muted-foreground" : ON_CARD)}
+      className={cn("w-24", asked && "text-muted-foreground")}
       aria-label={
         asked
           ? `Requested ${offer.code} ${offer.index}: see My swaps`
@@ -222,11 +218,7 @@ const BrowseModule = ({
         <div className="flex flex-wrap items-center gap-4">
           {seeAll}
           {context.onSwap && (
-            <Button
-              variant="outline"
-              size="sm"
-              className={ON_CARD}
-              onClick={() => context.onStart(group.code)}>
+            <Button size="sm" onClick={() => context.onStart(group.code)}>
               New swap request
             </Button>
           )}

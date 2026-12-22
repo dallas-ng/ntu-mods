@@ -8,7 +8,7 @@ import { HOUR_MS, SWAP_TIMING } from "@/lib/swap/config"
 import type { MyMatch, ReportReason } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { cardVariants, controlOnCard } from "@/components/ui/card"
+import { cardVariants } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ModalFooter } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
@@ -17,7 +17,7 @@ import { SectionHeading } from "@/components/header"
 
 import { Deadline } from "./deadline"
 import { FieldError, useAction } from "./form-parts"
-import { CARD_ROWS, IndexRow, ModuleTitle } from "./index-row"
+import { CARD_ROWS, IndexRow, ModuleTitle, ON_CARD } from "./index-row"
 import { MatchContact } from "./match-contact"
 import { sgtDay, swapLabel } from "./utils"
 
@@ -107,7 +107,7 @@ export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
   const [reporting, setReporting] = useState(false)
   const [undoing, setUndoing] = useState(false)
   return (
-    <li className="space-y-1 px-5 py-3">
+    <li className="space-y-1 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
           {swapLabel(match.give, match.get)}:{" "}
@@ -177,7 +177,7 @@ const MatchCard = ({
 
   return (
     <li className={cn(cardVariants(), CARD_ROWS)}>
-      <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <SectionHeading as="h3">
             {accepted ? "Match accepted" : "You have a match"}
@@ -201,7 +201,7 @@ const MatchCard = ({
       </div>
       <IndexRow label="You give" {...give} semester={semester} />
       <IndexRow label="You get" {...get} semester={semester} />
-      <div className="space-y-3 px-5 py-4">
+      <div className="space-y-3 py-4">
         <p className="text-muted-foreground text-sm">
           {accepted
             ? `Email them to arrange the swap${starsOpensAt === null ? "" : ` in STARS from ${sgtDay(starsOpensAt)}`}, then tell us how it went. If neither of you does in time, we assume you swapped and close both requests.`
@@ -211,7 +211,13 @@ const MatchCard = ({
         </p>
 
         {accepted && contact && (
-          <MatchContact contact={contact} give={give} get={get} />
+          <MatchContact
+            contact={contact}
+            give={give}
+            get={get}
+            // Until they can swap, writing to each other is the next step.
+            primary={starsOpensAt !== null}
+          />
         )}
 
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -229,14 +235,14 @@ const MatchCard = ({
               </button>
               <Button
                 variant="outline"
-                className={controlOnCard}
+                className={ON_CARD}
                 disabled={busy}
                 onClick={() => setConfirm("no_reply")}>
                 They never replied
               </Button>
               <Button
                 variant="outline"
-                className={controlOnCard}
+                className={ON_CARD}
                 disabled={busy}
                 onClick={() => setConfirm("failed")}>
                 We did not swap
@@ -251,7 +257,7 @@ const MatchCard = ({
             <>
               <Button
                 variant="outline"
-                className={controlOnCard}
+                className={ON_CARD}
                 disabled={busy}
                 onClick={() => setConfirm("decline")}>
                 Decline

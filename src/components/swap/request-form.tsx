@@ -7,7 +7,6 @@ import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import { addWants, postRequest } from "@/hooks/use-swap-me"
 import { MAX_LIVE_REQUESTS, MAX_WANTS } from "@/lib/swap/config"
 import type { MyRequest } from "@/lib/swap/types"
-import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
@@ -15,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 import { FieldError, useAction } from "./form-parts"
 import IndexPicker from "./index-picker"
-import { CARD_ROWS, FreeNow, IndexClasses } from "./index-row"
+import { FreeNow, IndexClasses } from "./index-row"
 import { IndexVacancy } from "./index-vacancy"
 import ModulePicker from "./module-picker"
 import type { Posted } from "./request-posted"
@@ -207,7 +206,10 @@ const RequestForm = ({
             label={code ? `${code} indexes you want` : "Indexes you want"}
             hint={`Pick up to ${MAX_WANTS}, best first. You get one of them.${held && wants.length ? " Only classes that differ from yours are shown." : ""}`}>
             {wants.length > 0 && (
-              <ol className={cn(CARD_ROWS, "bg-muted rounded-lg text-sm")}>
+              <ol
+                className={
+                  "bg-muted divide-border divide-y rounded-lg text-sm"
+                }>
                 {wants.map((index, i) => (
                   <li
                     key={index}

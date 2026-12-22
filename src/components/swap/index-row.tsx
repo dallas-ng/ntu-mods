@@ -8,6 +8,8 @@ import { useStarsOpensAt } from "@/hooks/use-swap-board"
 import { useCourseVacancies } from "@/hooks/use-vacancies"
 import { ownSessions } from "@/lib/common-lecture"
 import type { IndexRef } from "@/lib/swap/types"
+import { cn } from "@/lib/utils"
+import { controlOnCard } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ClassSlots } from "@/components/mods/class-slots"
@@ -15,8 +17,14 @@ import { ClassSlots } from "@/components/mods/class-slots"
 import { IndexVacancy } from "./index-vacancy"
 import { sgtDay, sgtDayTime } from "./utils"
 
-/** Rows in a card, split as on the exam list. */
-export const CARD_ROWS = "divide-background divide-y-2"
+/** Rows in a card, split by thin lines that stop short of its edges. */
+export const CARD_ROWS = "divide-border divide-y *:mx-5"
+
+/**
+ * The lesser buttons on a card. In the dark a page-coloured button is a black
+ * hole there, so it gets a lighter fill than the card instead.
+ */
+export const ON_CARD = cn(controlOnCard, "dark:bg-accent dark:hover:bg-input")
 
 export const ModuleTitle = ({ code }: { code: string }) => {
   const { modules } = useAllModules()
@@ -124,7 +132,7 @@ export const IndexRow = ({
   index: string
   semester: string
 }) => (
-  <div className="grid items-center gap-x-4 gap-y-2 px-5 py-3 text-sm md:grid-cols-[13rem_minmax(0,1fr)]">
+  <div className="grid items-center gap-x-4 gap-y-2 py-3 text-sm md:grid-cols-[13rem_minmax(0,1fr)]">
     <div className="flex min-w-0 items-center gap-2">
       <span className="text-muted-foreground w-20 shrink-0">{label}</span>
       <span className="font-semibold tabular-nums">{index}</span>
