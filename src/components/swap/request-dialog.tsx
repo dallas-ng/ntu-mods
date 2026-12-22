@@ -35,8 +35,8 @@ const RequestDialog = ({
   prefill: Prefill
   board: SwapBoard | null
   boardFailed: boolean
-  /** Left out on My swaps. */
-  onMine?: () => void
+  /** Opens My swaps at the request for a module. Left out on My swaps. */
+  onMine?: (code: string) => void
   /** `done` when a request was posted, so the next open starts empty. */
   onClose: (done: boolean) => void
 }) => {
@@ -57,7 +57,7 @@ const RequestDialog = ({
         posted={posted}
         board={board}
         me={ready}
-        onMine={onMine}
+        onMine={onMine && (() => onMine(posted.code))}
         onClose={close}
       />
     )

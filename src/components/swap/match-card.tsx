@@ -199,10 +199,12 @@ const MatchCard = ({
   const tellUsBy = match.expiresAt + SWAP_TIMING.answerHours * HOUR_MS
 
   return (
-    <li className={cn(cardVariants(), CARD_ROWS)}>
+    <li
+      data-module={give.code}
+      className={cn(cardVariants(), CARD_ROWS, "scroll-mt-36")}>
       <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <SectionHeading as="h3">
+          <SectionHeading as="h3" tabIndex={-1} className="outline-none">
             {accepted ? "You have both accepted" : "You have a match"}
           </SectionHeading>
           <p className="text-sm">

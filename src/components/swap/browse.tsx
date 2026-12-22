@@ -112,7 +112,8 @@ const Browse = ({
   onForm: (have: IndexRef | null, want: IndexRef) => void
   /** Opens it for a module, with the index they hold if known. */
   onStart: (code: string, have: IndexRef | null) => void
-  onMine: () => void
+  /** Opens My swaps at their request for a module. */
+  onMine: (code: string) => void
 }) => {
   const [picked, setPicked] = useState<Picked | null>(null)
   const { me } = useSwapMe(hasSignedInBefore())
@@ -428,7 +429,7 @@ const Browse = ({
           }}
           onMine={() => {
             setPicked(null)
-            onMine()
+            onMine(picked.want.code)
           }}
         />
       )}

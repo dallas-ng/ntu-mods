@@ -118,7 +118,10 @@ const SwapPage = () => {
 
   // From far down the board, My swaps would open scrolled past its start.
   const rootRef = useRef<HTMLDivElement>(null)
-  const goToMine = () => {
+  // The module whose request My swaps opens at, until it has.
+  const [target, setTarget] = useState<string | null>(null)
+  const goToMine = (code: string) => {
+    setTarget(code)
     go("mine")
     rootRef.current?.scrollIntoView({ block: "start" })
   }
@@ -163,7 +166,13 @@ const SwapPage = () => {
         className="data-[state=inactive]:hidden">
         {visitedMine && (
           <Suspense fallback={<Skeleton className="h-40 w-full rounded-2xl" />}>
-            <MySwaps board={board} boardFailed={failed} requesting={formOpen} />
+            <MySwaps
+              board={board}
+              boardFailed={failed}
+              requesting={formOpen}
+              target={tab === "mine" ? target : null}
+              onTargetShown={() => setTarget(null)}
+            />
           </Suspense>
         )}
       </TabsContent>
@@ -178,9 +187,9 @@ const SwapPage = () => {
             onMine={
               tab === "mine"
                 ? undefined
-                : () => {
+                : (code) => {
                     closeForm(true)
-                    goToMine()
+                    goToMine(code)
                   }
             }
             onClose={closeForm}

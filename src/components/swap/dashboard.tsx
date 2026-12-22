@@ -82,10 +82,13 @@ const RequestRow = ({
   const paused = statusText(status, phase)
 
   return (
-    <li className="space-y-3 py-4 text-sm">
+    <li
+      data-module={have.code}
+      // Clear of the navbar, and the first with its section heading in view.
+      className="scroll-mt-24 space-y-3 py-4 text-sm first:scroll-mt-48">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <h3 className="font-semibold">
+          <h3 tabIndex={-1} className="font-semibold outline-none">
             {have.code} <ModuleTitle code={have.code} />
           </h3>
           {paused && <p className="text-muted-foreground">{paused}</p>}
@@ -321,7 +324,9 @@ const Dashboard = ({
   phase,
   open,
   closedNote,
-  focus
+  focus,
+  target,
+  onTargetShown
 }: {
   me: SignedIn
   semester: string
@@ -331,6 +336,9 @@ const Dashboard = ({
   /** When requests are open, for when they are not. */
   closedNote: string
   focus: boolean
+  /** The module whose request to scroll to, and what to call once done. */
+  target?: string | null
+  onTargetShown?: () => void
 }) => {
   const rootRef = useRef<HTMLDivElement>(null)
   const waiting = me.requests.filter(isWaiting)
@@ -341,6 +349,15 @@ const Dashboard = ({
     const first = root?.querySelector<HTMLElement>("h2, h3")
     ;(first ?? root)?.focus()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Waiting or matched, a module has one live request, so one place to land.
+  useEffect(() => {
+    if (!target) return
+    const row = rootRef.current?.querySelector(`[data-module="${target}"]`)
+    row?.scrollIntoView({ block: "start" })
+    row?.querySelector("h3")?.focus({ preventScroll: true })
+    onTargetShown?.()
+  }, [target, onTargetShown])
 
   // Matches waiting on this student come first, then the rest.
   const matches = me.matches

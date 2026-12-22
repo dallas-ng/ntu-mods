@@ -35,7 +35,8 @@ export interface ModuleContext {
   requested: Set<string>
   /** Null when posting is not open. */
   onSwap: ((picked: Picked) => void) | null
-  onMine: () => void
+  /** Opens My swaps at their request for a module. */
+  onMine: (code: string) => void
   /** Opens the full form for a module. */
   onStart: (code: string) => void
   /** Opens it with an index they want, and the one they hold if known. */
@@ -117,7 +118,7 @@ const SwapButton = ({
       }
       onClick={() =>
         asked
-          ? onMine()
+          ? onMine(offer.code)
           : onSwap({
               want,
               have: heldWant(offer, plan),

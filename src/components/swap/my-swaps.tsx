@@ -30,12 +30,17 @@ export const MySwapsSkeleton = () => (
 const MySwaps = ({
   board,
   boardFailed,
-  requesting
+  requesting,
+  target,
+  onTargetShown
 }: {
   board: SwapBoard | null
   boardFailed: boolean
   /** The new request dialog is open, and signs them in itself. */
   requesting: boolean
+  /** The module whose request to scroll to, and what to call once done. */
+  target?: string | null
+  onTargetShown?: () => void
 }) => {
   const { me, failed, refresh } = useSwapMe()
   const step = !me
@@ -102,6 +107,8 @@ const MySwaps = ({
       open={board ? isSwapOpen(board.phase) : true}
       closedNote={board ? phaseText(board).detail : ""}
       focus={movedRef.current}
+      target={target}
+      onTargetShown={onTargetShown}
     />
   )
 }
