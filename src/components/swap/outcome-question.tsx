@@ -10,10 +10,19 @@ import { MatchContact } from "./match-contact"
 import { swapLabel } from "./utils"
 
 const OUTCOMES: [OutcomeAction, string][] = [
-  ["completed", "Yes, we swapped"],
-  ["waiting", "Still arranging"],
+  ["no_reply", "They never replied"],
   ["failed", "It fell through"],
-  ["no_reply", "They never replied"]
+  ["waiting", "Still arranging"],
+  ["completed", "Yes, we swapped"]
+]
+
+/** The preferred answer sits at the right end, as in a dialog footer. */
+const primaryLast = (
+  options: [OutcomeAction, string][],
+  primary: OutcomeAction
+) => [
+  ...options.filter(([action]) => action !== primary),
+  ...options.filter(([action]) => action === primary)
 ]
 
 /** "Did you swap?" for one match. One tap answers it. */
@@ -50,8 +59,15 @@ const OutcomeQuestion = ({
       {deadline !== undefined && <Deadline at={deadline} label="Answer by" />}
     </div>
     {contact && <MatchContact contact={contact} give={give} get={get} />}
-    <div className="flex flex-wrap gap-2">
-      {options.map(([action, label]) => (
+    {options === OUTCOMES && (
+      <p className="text-muted-foreground text-sm">
+        If you swapped, both requests come off the board. If not, both go back
+        and we look for someone else. If neither of you answers, we take it that
+        you swapped.
+      </p>
+    )}
+    <div className="flex flex-wrap justify-end gap-2">
+      {primaryLast(options, primary).map(([action, label]) => (
         <Button
           key={action}
           variant={action === primary ? "default" : "outline"}
@@ -62,13 +78,6 @@ const OutcomeQuestion = ({
         </Button>
       ))}
     </div>
-    {options === OUTCOMES && (
-      <p className="text-muted-foreground text-sm">
-        If you swapped, both requests come off the board. If not, both go back
-        and we look for someone else. If neither of you answers, we take it that
-        you swapped.
-      </p>
-    )}
   </div>
 )
 

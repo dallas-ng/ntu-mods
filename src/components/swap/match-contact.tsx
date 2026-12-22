@@ -18,14 +18,14 @@ export const MatchContact = ({
 }) => {
   const subject = `Index swap: ${swapLabel(give, get)}`
   return (
-    <div className="bg-background space-y-2 rounded-lg p-3">
+    <div className="bg-background flex flex-wrap items-center justify-between gap-3 rounded-lg p-3">
       <p className="text-sm break-all">
         {contact.name && (
           <span className="block font-medium">{contact.name}</span>
         )}
         {contact.email}
       </p>
-      <div className="flex flex-wrap gap-2">
+      <div className="ml-auto flex gap-2">
         <CopyButton label value={contact.email} variant="outline" />
         <a
           className={buttonVariants({ variant: "outline", size: "xs" })}

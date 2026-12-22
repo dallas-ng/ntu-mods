@@ -209,11 +209,25 @@ const MatchCard = ({
           <MatchContact contact={contact} give={give} get={get} />
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {accepted ? (
             <>
-              <Button disabled={busy} onClick={() => setConfirm("completed")}>
-                Swap done
+              <button
+                type="button"
+                className={cn(
+                  textLinkVariants({ variant: "action" }),
+                  "mr-auto text-sm"
+                )}
+                disabled={busy}
+                onClick={() => setReporting(true)}>
+                Report
+              </button>
+              <Button
+                variant="outline"
+                className={controlOnCard}
+                disabled={busy}
+                onClick={() => setConfirm("no_reply")}>
+                They never replied
               </Button>
               <Button
                 variant="outline"
@@ -222,26 +236,19 @@ const MatchCard = ({
                 onClick={() => setConfirm("failed")}>
                 It fell through
               </Button>
+              <Button disabled={busy} onClick={() => setConfirm("completed")}>
+                Swap done
+              </Button>
+            </>
+          ) : (
+            <>
               <Button
                 variant="outline"
                 className={controlOnCard}
                 disabled={busy}
-                onClick={() => setConfirm("no_reply")}>
-                They never replied
+                onClick={() => setConfirm("decline")}>
+                Decline
               </Button>
-              <button
-                type="button"
-                className={cn(
-                  textLinkVariants({ variant: "action" }),
-                  "ml-2 text-sm"
-                )}
-                disabled={busy}
-                onClick={() => setReporting(true)}>
-                Report
-              </button>
-            </>
-          ) : (
-            <>
               {!match.iAccepted && (
                 <Button
                   disabled={busy}
@@ -251,13 +258,6 @@ const MatchCard = ({
                   Accept
                 </Button>
               )}
-              <Button
-                variant="outline"
-                className={controlOnCard}
-                disabled={busy}
-                onClick={() => setConfirm("decline")}>
-                Decline
-              </Button>
             </>
           )}
         </div>
