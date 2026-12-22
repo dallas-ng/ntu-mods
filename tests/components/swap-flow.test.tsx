@@ -302,8 +302,9 @@ describe("My swaps", () => {
   })
 
   it("saves each setting by itself in the settings modal", async () => {
-    routes["GET /api/swaps/me"] = () => reply(signedIn())
-    routes["POST /api/swaps/me"] = () => reply(signedIn({ autoAccept: true }))
+    routes["GET /api/swaps/me"] = () => reply(signedIn({ requests: [request] }))
+    routes["POST /api/swaps/me"] = () =>
+      reply(signedIn({ autoAccept: true, requests: [request] }))
     const { click, type } = await mySwaps()
 
     await click("Settings")
@@ -315,7 +316,7 @@ describe("My swaps", () => {
       autoAccept: true,
       consent: true
     })
-    expect(text()).toContain("We accept matches for you.")
+    expect(text()).toContain("a match and accept it for you.")
     await click("Save")
     expect(sent("POST /api/swaps/me")[1].body).toEqual({
       name: "Sam",

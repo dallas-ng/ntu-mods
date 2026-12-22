@@ -307,6 +307,8 @@ const AskedMatch = ({ match }: { match: MyMatch }) => {
   )
 }
 
+const HEADING_ROW = "flex items-center justify-between gap-3"
+
 const Dashboard = ({
   me,
   semester,
@@ -379,25 +381,17 @@ const Dashboard = ({
     wasAsked.current = asked.length > 0
   }, [asked.length])
 
-  const account = (
-    <div className="flex items-center justify-between gap-3">
-      <p className="text-muted-foreground min-w-0 text-sm">
-        {me.autoAcceptPaused
-          ? "You accept each match yourself for now."
-          : me.autoAccept
-            ? "We accept matches for you."
-            : "You accept each match yourself."}
-      </p>
-      <Settings me={me} />
-    </div>
-  )
+  // Beside the first heading.
+  const settings = <Settings me={me} />
 
   if (asked.length)
     return (
       <div ref={rootRef} tabIndex={-1} className="space-y-8 outline-none">
-        {account}
         <section className="space-y-3">
-          <p className="text-sm">Answer this to get back to your swaps.</p>
+          <div className={HEADING_ROW}>
+            <p className="text-sm">Answer this to get back to your swaps.</p>
+            {settings}
+          </div>
           <ul className="space-y-3">
             {asked.map((match) => (
               <AskedMatch key={match.id} match={match} />
@@ -414,7 +408,6 @@ const Dashboard = ({
           ? `You have ${matches.length} ${matches.length === 1 ? "match" : "matches"}`
           : ""}
       </p>
-      {account}
 
       {me.autoAcceptPaused && (
         <Alert role="note">
@@ -441,9 +434,12 @@ const Dashboard = ({
 
       {matches.length > 0 && (
         <section className="space-y-3">
-          <SectionHeading tabIndex={-1} className="outline-none">
-            My matches
-          </SectionHeading>
+          <div className={HEADING_ROW}>
+            <SectionHeading tabIndex={-1} className="outline-none">
+              My matches
+            </SectionHeading>
+            {settings}
+          </div>
           <ul className="space-y-3">
             {matches.map((match) => (
               <MatchCard key={match.id} match={match} semester={semester} />
@@ -466,9 +462,12 @@ const Dashboard = ({
       {(waiting.length > 0 || !matches.length || !open) && (
         <section className="space-y-3">
           <div>
-            <SectionHeading tabIndex={-1} className="outline-none">
-              My requests
-            </SectionHeading>
+            <div className={HEADING_ROW}>
+              <SectionHeading tabIndex={-1} className="outline-none">
+                My requests
+              </SectionHeading>
+              {!matches.length && settings}
+            </div>
             <p className="text-muted-foreground text-sm">
               {!open
                 ? `New requests are not open right now. ${closedNote}`
@@ -477,7 +476,7 @@ const Dashboard = ({
                   : me.contactLimit
                     ? `You have been matched with as many students as we allow${me.contactLimit.until === null ? " this semester, so we are not looking for more." : ` in a day. We look for more from ${sgtDayTime(me.contactLimit.until)}.`}`
                     : waiting.some(({ status }) => status === "open") &&
-                      "We are looking for a match. We email you when there is one, or when an index you want gets a vacancy."}
+                      `We are looking for a match${me.autoAccept && !me.autoAcceptPaused ? " and accept it for you" : ""}. We email you when there is one, or when an index you want gets a vacancy.`}
             </p>
           </div>
           {waiting.length > 0 && (
