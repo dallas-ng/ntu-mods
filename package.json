@@ -11,6 +11,7 @@
     "db:load": "node scripts/db/load-semester.mjs",
     "db:pull": "node scripts/db/sync-db.mjs --from d1",
     "db:seed-local": "pnpm db:build && rm -rf .wrangler/state/v3/d1 && node scripts/db/reseed-d1.mjs --max-stmt-bytes 60000 && wrangler d1 migrations apply DB --local && wrangler d1 execute DB --local --file db/out/full.sql && wrangler d1 migrations apply SWAPS_DB --local",
+    "db:seed-swaps": "node scripts/db/seed-swaps.mjs",
     "db:seed-walks": "npx tsx scripts/db/seed-walks.mts",
     "db:verify": "node scripts/db/verify-parity.mjs && npx tsx scripts/db/verify-readers.mts",
     "deploy": "node scripts/deploy.mjs",

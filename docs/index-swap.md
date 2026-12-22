@@ -31,7 +31,7 @@ The job runs every minute. Each student gets at most one email per run, holding 
 - 1000 emails a Singapore day, sign-in codes included. Vacancy-only emails stop at 60% and other non-urgent ones at 80%.
 - A failed send is retried after 5 minutes, 3 attempts in all.
 
-In dev, codes and emails are printed in the server log and no Turnstile is needed. To run the job at a chosen time (epoch milliseconds):
+In dev, codes and emails are printed in the server log and no Turnstile is needed. `pnpm db:seed-swaps` fills the local board with fake requests that accept any match. To run the job at a chosen time (epoch milliseconds):
 
 ```bash
 curl "http://localhost:4321/cdn-cgi/handler/scheduled?cron=*+0,14-23+*+*+*&time=1799632800000"
