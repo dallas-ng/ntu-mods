@@ -135,7 +135,7 @@ export function phaseText({
     },
     early: {
       title: `Open from ${opens} to ${closes}`,
-      detail: `We are matching students now, and you have ${earlyAcceptHours} hours to accept. From ${addDrop} you can swap in STARS and have ${acceptHours} hours to accept.`
+      detail: `You have ${earlyAcceptHours} hours to accept a match, or ${acceptHours} from ${addDrop}, when STARS swaps start.`
     },
     add_drop: {
       title: `Open until ${closes}`,

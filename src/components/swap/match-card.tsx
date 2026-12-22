@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { cardVariants } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { ModalFooter } from "@/components/ui/modal-parts"
+import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { textLinkVariants } from "@/components/ui/text-link"
 import { SectionHeading } from "@/components/header"
@@ -64,42 +64,65 @@ const CONFIRMS = {
   }
 }
 
-const ReportModal = ({
+/** What went wrong with a match, or just what to report once it has closed. */
+const ProblemModal = ({
   onClose,
-  onReport
+  onReport,
+  onOutcome
 }: {
   onClose: () => void
   onReport: (reason: ReportReason) => void
-}) => (
-  <ResponsiveModal
-    open
-    onOpenChange={(open) => !open && onClose()}
-    nested={false}
-    title="Report this student"
-    description="Pick what happened."
-    showDescription
-    className="sm:max-w-sm">
-    <div className="space-y-2">
-      {REASONS.map(([reason, label]) => (
-        <Button
-          key={reason}
-          variant="secondary"
-          className="w-full justify-start"
-          onClick={() => {
-            onClose()
-            onReport(reason)
-          }}>
-          {label}
-        </Button>
-      ))}
-    </div>
-    <ModalFooter>
-      <Button variant="outline" onClick={onClose}>
-        Cancel
-      </Button>
-    </ModalFooter>
-  </ResponsiveModal>
-)
+  /** Offers the ways a match can fail too, while it is still on. */
+  onOutcome?: (outcome: "no_reply" | "failed") => void
+}) => {
+  const option = (label: string, onPick: () => void) => (
+    <Button
+      key={label}
+      variant="secondary"
+      className="w-full justify-start"
+      onClick={() => {
+        onClose()
+        onPick()
+      }}>
+      {label}
+    </Button>
+  )
+  const reports = REASONS.map(([reason, label]) =>
+    option(label, () => onReport(reason))
+  )
+  return (
+    <ResponsiveModal
+      open
+      onOpenChange={(open) => !open && onClose()}
+      nested={false}
+      title={onOutcome ? "What went wrong?" : "Report this student"}
+      description="Pick what happened."
+      showDescription
+      className="sm:max-w-sm">
+      <div className="space-y-4">
+        {onOutcome ? (
+          <>
+            <div className="space-y-2">
+              {(["no_reply", "failed"] as const).map((outcome) =>
+                option(CONFIRMS[outcome].label, () => onOutcome(outcome))
+              )}
+            </div>
+            <ModalSection title="Report them">
+              <div className="space-y-2">{reports}</div>
+            </ModalSection>
+          </>
+        ) : (
+          <div className="space-y-2">{reports}</div>
+        )}
+        <ModalFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+        </ModalFooter>
+      </div>
+    </ResponsiveModal>
+  )
+}
 
 /** A match that has closed, which can still be reported for a week. */
 export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
@@ -121,7 +144,7 @@ export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
           {match.canUndo && (
             <button
               type="button"
-              className={textLinkVariants({ variant: "action" })}
+              className={textLinkVariants({ variant: "muted" })}
               disabled={busy}
               onClick={() => setUndoing(true)}>
               It did not happen
@@ -129,7 +152,7 @@ export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
           )}
           <button
             type="button"
-            className={textLinkVariants({ variant: "action" })}
+            className={textLinkVariants({ variant: "muted" })}
             disabled={busy}
             onClick={() => setReporting(true)}>
             Report
@@ -150,7 +173,7 @@ export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
         />
       )}
       {reporting && (
-        <ReportModal
+        <ProblemModal
           onClose={() => setReporting(false)}
           onReport={(reason) =>
             void run(() => reportMatch(match.id, reason), "Report sent")
@@ -204,10 +227,10 @@ const MatchCard = ({
       <div className="space-y-3 py-4">
         <p className="text-muted-foreground text-sm">
           {accepted
-            ? `Email them to arrange the swap${starsOpensAt === null ? "" : ` in STARS from ${sgtDay(starsOpensAt)}`}, then tell us how it went. If neither of you does in time, we assume you swapped and close both requests.`
+            ? `Email them and swap in STARS${starsOpensAt === null ? "" : ` from ${sgtDay(starsOpensAt)}`}. If neither of you tells us how it went, we assume you swapped and close both requests.`
             : match.iAccepted
-              ? "You accepted. If the other student does not in time, your request opens again. Decline if you do not want to wait."
-              : `${match.theyAccepted ? "The other student has accepted. " : ""}If you do not answer in time, it counts as not accepted and your request is paused.${starsOpensAt === null ? "" : ` You have ${SWAP_TIMING.earlyAcceptHours} hours to accept before add/drop, and ${SWAP_TIMING.acceptHours} from ${sgtDay(starsOpensAt)}.`}`}
+              ? "You accepted. If they do not in time, your request opens again."
+              : `${match.theyAccepted ? "The other student has accepted. " : ""}If you do not answer in time, your request is paused.`}
         </p>
 
         {accepted && contact && (
@@ -223,29 +246,12 @@ const MatchCard = ({
         <div className="flex flex-wrap items-center justify-end gap-2">
           {accepted ? (
             <>
-              <button
-                type="button"
-                className={cn(
-                  textLinkVariants({ variant: "action" }),
-                  "mr-auto text-sm"
-                )}
+              <Button
+                variant="outline"
+                className={ON_CARD}
                 disabled={busy}
                 onClick={() => setReporting(true)}>
-                Report
-              </button>
-              <Button
-                variant="outline"
-                className={ON_CARD}
-                disabled={busy}
-                onClick={() => setConfirm("no_reply")}>
-                They never replied
-              </Button>
-              <Button
-                variant="outline"
-                className={ON_CARD}
-                disabled={busy}
-                onClick={() => setConfirm("failed")}>
-                We did not swap
+                Something went wrong
               </Button>
               {starsOpensAt === null && (
                 <Button disabled={busy} onClick={() => setConfirm("completed")}>
@@ -290,7 +296,8 @@ const MatchCard = ({
         />
       )}
       {reporting && (
-        <ReportModal
+        <ProblemModal
+          onOutcome={setConfirm}
           onClose={() => setReporting(false)}
           onReport={(reason) =>
             void run(() => reportMatch(match.id, reason), "Report sent")

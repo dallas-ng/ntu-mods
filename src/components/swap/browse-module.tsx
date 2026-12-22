@@ -25,7 +25,7 @@ const LINES = "divide-border border-border mx-5 divide-y border-t"
 
 /** Shared by the column headings and the rows, so they line up. */
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 md:grid-cols-[12rem_minmax(0,1fr)_11rem_6rem]"
+  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 md:gap-x-4 md:grid-cols-[12rem_minmax(0,1fr)_5.5rem_6rem]"
 
 export interface ModuleContext {
   semester: string
@@ -136,30 +136,31 @@ const SwapButton = ({
 const OfferRow = ({
   offer,
   semester,
-  now,
   plan,
   requested,
   onSwap,
   onMine
-}: ModuleContext & { offer: BoardOffer }) => {
+}: Omit<ModuleContext, "now"> & { offer: BoardOffer }) => {
   const has = { code: offer.code, index: offer.index }
 
   return (
     <li className={cn(COLUMNS, "items-center gap-y-2 py-3")}>
-      <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
+      <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm">
         <span className="font-semibold tabular-nums">
           <PhoneLabel>They have</PhoneLabel>
           <IndexPeek {...has} semester={semester} mine={plan[offer.code]} />
         </span>
         <IndexVacancy {...has} semester={semester} />
+        <span className="text-muted-foreground text-xs md:hidden">
+          {students(offer.count)}
+        </span>
       </p>
-      <div className="min-w-0 max-md:order-2 max-md:col-span-2">
+      <div className="min-w-0 max-md:order-1 max-md:col-span-2">
         <Wants offer={offer} plan={plan} semester={semester} />
       </div>
       {/* Beside the indexes, not under one, so both sides share a line. */}
-      <p className="text-muted-foreground text-xs max-md:order-1 max-md:col-span-2 max-md:-mt-2 md:text-right">
+      <p className="text-muted-foreground text-right text-xs max-md:hidden">
         {students(offer.count)}
-        {now !== null && ` · ${agoLabel("posted", offer.updatedAt, now)}`}
       </p>
       <div className="flex justify-end">
         {onSwap && (
@@ -233,24 +234,13 @@ const BrowseModule = ({
   return (
     <div className={LINES}>
       <div
+        aria-hidden
         className={cn(
           COLUMNS,
-          "text-muted-foreground items-center py-2 text-xs md:grid-cols-[12rem_minmax(0,1fr)_auto]"
+          "text-muted-foreground py-2 text-xs max-md:hidden"
         )}>
-        <span aria-hidden className="max-md:hidden">
-          They have
-        </span>
-        <span aria-hidden className="max-md:hidden">
-          They want
-        </span>
-        <div className="flex items-center justify-between gap-4 max-md:col-span-2 md:justify-self-end">
-          <span>
-            <span className="pointer-coarse:hidden">Hover over</span>
-            <span className="pointer-fine:hidden">Tap</span> an index to see its
-            classes
-          </span>
-          {seeAll}
-        </div>
+        <span>They have</span>
+        <span>They want</span>
       </div>
       <ul className="divide-border divide-y">
         {offers.map((offer) => (
@@ -265,13 +255,16 @@ const BrowseModule = ({
           className="py-4"
         />
       )}
-      {taken && (
-        <p data-taken className="text-muted-foreground py-3 text-xs">
-          Last swap: {taken.a.index} for {taken.b.index}
-          {context.now !== null &&
-            `, ${agoLabel("", taken.at, context.now).trim()}`}
-        </p>
-      )}
+      <div className="text-muted-foreground flex items-center justify-between gap-4 py-3 text-xs">
+        {taken && (
+          <p data-taken>
+            Last swap: {taken.a.index} for {taken.b.index}
+            {context.now !== null &&
+              `, ${agoLabel("", taken.at, context.now).trim()}`}
+          </p>
+        )}
+        <span className="ml-auto">{seeAll}</span>
+      </div>
     </div>
   )
 }

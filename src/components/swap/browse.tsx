@@ -308,7 +308,8 @@ const Browse = ({
                   </span>
                 </span>
                 <span className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-xs font-normal tabular-nums">
-                  {group.wanted && (
+                  {/* Open, its rows say so themselves. */}
+                  {group.wanted && !open.includes(group.code) && (
                     <span
                       className={cn(
                         chipBase,

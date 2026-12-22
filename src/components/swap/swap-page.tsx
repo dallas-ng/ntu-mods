@@ -1,6 +1,13 @@
 "use client"
 
-import { lazy, Suspense, useEffect, useRef, useState } from "react"
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from "react"
 
 import {
   pushSearchParams,
@@ -8,6 +15,7 @@ import {
   useSearchParams
 } from "@/hooks/use-search-params"
 import { useSwapBoard } from "@/hooks/use-swap-board"
+import { hasSignedInBefore } from "@/hooks/use-swap-me"
 import { setPageViewProperties } from "@/lib/analytics"
 import { SWAP_PATH } from "@/lib/swap/config"
 import { isSwapOpen } from "@/lib/swap/phase"
@@ -41,6 +49,8 @@ const STEPS = [
   }
 ]
 
+const neverChanges = () => () => {}
+
 type Tab = "browse" | "mine"
 
 const tabOf = (params: URLSearchParams): Tab => {
@@ -52,6 +62,12 @@ const SwapPage = () => {
   const params = useSearchParams()
   const { board, failed, refresh } = useSwapBoard()
   const tab = tabOf(params)
+  // Someone who has signed in knows how it works.
+  const returning = useSyncExternalStore(
+    neverChanges,
+    hasSignedInBefore,
+    () => false
+  )
   // Mounted on first visit and then kept.
   const [visitedMine, setVisitedMine] = useState(false)
   if (tab === "mine" && !visitedMine) setVisitedMine(true)
@@ -129,7 +145,7 @@ const SwapPage = () => {
         forceMount
         className="space-y-6 data-[state=inactive]:hidden">
         <SwapStatus board={board} failed={failed}>
-          <ToolSteps steps={STEPS} compact />
+          {!returning && <ToolSteps steps={STEPS} compact />}
         </SwapStatus>
         <Browse
           board={board}

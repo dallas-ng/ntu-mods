@@ -18,7 +18,8 @@ const SwapStatus = ({
 }: {
   board: SwapBoard | null
   failed: boolean
-  children: React.ReactNode
+  /** How it works, for someone new. */
+  children?: React.ReactNode
 }) => {
   const text = board && phaseText(board)
   const open = !!board && isSwapOpen(board.phase)

@@ -23,6 +23,7 @@ import { SectionHeading } from "@/components/header"
 
 import AnswerFirst from "./answer-first"
 import { FieldError, useAction } from "./form-parts"
+import IndexPeek from "./index-peek"
 import { CARD_ROWS, FreeNow, ModuleTitle, ON_CARD } from "./index-row"
 import MatchCard, { ClosedMatchRow } from "./match-card"
 import NextSwap from "./next-swap"
@@ -36,27 +37,28 @@ const statusText = (status: MyRequest["status"], phase: SwapPhase | null) => {
   if (phase === "ended") return "Not matched. Add/drop is over."
   if (status === "stale")
     return "Paused, as you did not answer a match in time."
-  return "Looking for a match."
+  return null
 }
 
-const IndexLine = ({
+/** "You have" and its indexes, as the chips Browse shows them. */
+const IndexChips = ({
   label,
   children
 }: {
   label: string
   children: React.ReactNode
 }) => (
-  <p className="flex gap-2">
-    <span className="text-muted-foreground w-20 shrink-0">{label}</span>
-    <span className="font-medium tabular-nums">{children}</span>
-  </p>
+  <div className="flex flex-wrap items-baseline gap-1.5">
+    <span className="text-muted-foreground mr-1">{label}</span>
+    {children}
+  </div>
 )
 
-/** Has a card. A matched or finished one is told by its match. */
+/** Has a row. A matched or finished one is told by its match. */
 const isWaiting = ({ status }: MyRequest) =>
   status === "open" || status === "stale"
 
-const RequestCard = ({
+const RequestRow = ({
   request,
   phase,
   semester,
@@ -77,16 +79,16 @@ const RequestCard = ({
   const [confirming, setConfirming] = useState(false)
   const { have, wants, status, id } = request
 
+  const paused = statusText(status, phase)
+
   return (
-    <li className={cn(cardVariants(), CARD_ROWS)}>
-      <div className="flex items-center justify-between gap-4 py-4">
-        <div className="min-w-0 space-y-0.5">
-          <h3 className="text-base font-semibold">
+    <li className="space-y-3 py-4 text-sm">
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h3 className="font-semibold">
             {have.code} <ModuleTitle code={have.code} />
           </h3>
-          <p className="text-muted-foreground text-sm">
-            {statusText(status, phase)}
-          </p>
+          {paused && <p className="text-muted-foreground">{paused}</p>}
           <FieldError error={error} />
         </div>
         <div className="flex shrink-0 gap-2">
@@ -109,23 +111,31 @@ const RequestCard = ({
           </Button>
         </div>
       </div>
-      <div className="space-y-1 py-4 text-sm">
-        <IndexLine label="You have">{have.index}</IndexLine>
-        <IndexLine label="You want">
-          {wants.map((want) => want.index).join(", ")}
-        </IndexLine>
-        {open &&
-          status === "open" &&
-          wants.map((want) => (
-            <FreeNow
-              key={want.index}
-              code={want.code}
-              index={want.index}
-              semester={semester}
-              emailedAt={want.vacancyEmailedAt}
+      <div className="flex flex-wrap gap-x-8 gap-y-2">
+        <IndexChips label="You have">
+          <IndexPeek {...have} semester={semester} />
+        </IndexChips>
+        <IndexChips label="You want">
+          {wants.map(({ code, index }) => (
+            <IndexPeek
+              key={index}
+              {...{ code, index, semester }}
+              mine={have.index}
             />
           ))}
+        </IndexChips>
       </div>
+      {open &&
+        status === "open" &&
+        wants.map((want) => (
+          <FreeNow
+            key={want.index}
+            code={want.code}
+            index={want.index}
+            semester={semester}
+            emailedAt={want.vacancyEmailedAt}
+          />
+        ))}
       {answering && owed && (
         <AnswerFirst
           match={owed}
@@ -344,7 +354,6 @@ const Dashboard = ({
   const closed = me.matches.filter(
     (m) => m.closedAt !== null && m.closedAt > now - 7 * 86_400_000
   )
-  const hasRequests = waiting.length > 0 || matches.length > 0
   const next = open
     ? closed
         .map((match) => ({ match, better: betterChoices(match, me.requests) }))
@@ -365,17 +374,12 @@ const Dashboard = ({
 
   const account = (
     <div className="flex items-center justify-between gap-3">
-      <p className="min-w-0 text-sm break-words">
-        <span className="sr-only">Signed in as </span>
-        {me.email}
-        <span className="text-muted-foreground max-sm:block">
-          <span className="max-sm:hidden"> · </span>
-          {me.autoAcceptPaused
-            ? "You accept each match yourself for now."
-            : me.autoAccept
-              ? "We accept matches for you."
-              : "You accept each match yourself."}
-        </span>
+      <p className="text-muted-foreground min-w-0 text-sm">
+        {me.autoAcceptPaused
+          ? "You accept each match yourself for now."
+          : me.autoAccept
+            ? "We accept matches for you."
+            : "You accept each match yourself."}
       </p>
       <Settings me={me} />
     </div>
@@ -451,43 +455,38 @@ const Dashboard = ({
         />
       ))}
 
-      <section className="space-y-3">
-        <SectionHeading tabIndex={-1} className="outline-none">
-          My requests
-        </SectionHeading>
-        {open && waiting.some(({ status }) => status === "open") && (
-          <p className="text-muted-foreground text-sm">
-            We email you when you have a match, or when an index you want gets a
-            vacancy.
-          </p>
-        )}
-        {waiting.length > 0 && (
-          <ul className="space-y-3">
-            {waiting.map((request) => (
-              <RequestCard
-                key={request.id}
-                request={request}
-                phase={phase}
-                semester={semester}
-                open={open}
-                owed={owed}
-              />
-            ))}
-          </ul>
-        )}
-        {open && !waiting.length && (
-          <p className="text-muted-foreground text-sm">
-            {hasRequests
-              ? "No other requests are waiting for a match."
-              : "You have no requests yet. Browse to find an index you want, or start a new swap request."}
-          </p>
-        )}
-        {!open && (
-          <p className="text-muted-foreground text-sm">
-            New requests are not open right now. {closedNote}
-          </p>
-        )}
-      </section>
+      {/* Nothing to say once every request has its match above. */}
+      {(waiting.length > 0 || !matches.length || !open) && (
+        <section className="space-y-3">
+          <div>
+            <SectionHeading tabIndex={-1} className="outline-none">
+              My requests
+            </SectionHeading>
+            <p className="text-muted-foreground text-sm">
+              {!open
+                ? `New requests are not open right now. ${closedNote}`
+                : !waiting.length
+                  ? "You have no requests yet. Browse to find an index you want, or start a new swap request."
+                  : waiting.some(({ status }) => status === "open") &&
+                    "We are looking for a match. We email you when there is one, or when an index you want gets a vacancy."}
+            </p>
+          </div>
+          {waiting.length > 0 && (
+            <ul className={cn(cardVariants(), CARD_ROWS)}>
+              {waiting.map((request) => (
+                <RequestRow
+                  key={request.id}
+                  request={request}
+                  phase={phase}
+                  semester={semester}
+                  open={open}
+                  owed={owed}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {closed.length > 0 && (
         <section className="space-y-3">

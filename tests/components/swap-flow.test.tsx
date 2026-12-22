@@ -463,6 +463,21 @@ describe("Outcomes", () => {
   const contact = { email: "them@e.ntu.edu.sg", name: "Sam" }
   const asked = { ...match(contact), asking: true }
 
+  it("asks what went wrong, then confirms before closing the match", async () => {
+    routes["GET /api/swaps/me"] = () =>
+      reply(
+        signedIn({
+          matches: [match({ email: "them@e.ntu.edu.sg", name: null })]
+        })
+      )
+    const { click } = await mySwaps()
+    await click("Something went wrong")
+    expect(document.body.textContent).toContain("Abuse or harassment")
+    await click("They never replied")
+    expect(document.body.textContent).toContain("Did they never reply?")
+    expect(calls.some(({ key }) => key.startsWith("POST"))).toBe(false)
+  })
+
   it("shows only the question until it is answered", async () => {
     routes["GET /api/swaps/me"] = () =>
       reply(signedIn({ requests: [request], matches: [asked] }))
