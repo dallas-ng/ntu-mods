@@ -32,12 +32,25 @@ export const ModuleTitle = ({ code }: { code: string }) => {
 export const IndexClasses = ({
   code,
   index,
-  semester
-}: IndexRef & { semester: string }) => {
+  semester,
+  unlike
+}: IndexRef & {
+  semester: string
+  /** Leaves out the classes this index has too, so only changes show. */
+  unlike?: string
+}) => {
   const [year, term] = semester.split("_")
   const { indexes, isLoading } = useSeasonIndexes(year, term)
   const all = indexes[code]
-  const own = useMemo(() => ownSessions(all ?? {})[index] ?? [], [all, index])
+  const own = useMemo(() => {
+    const same = (all && unlike && all[unlike]) || []
+    return (ownSessions(all ?? {})[index] ?? []).filter(
+      (a) =>
+        !same.some(
+          (b) => a.type === b.type && a.day === b.day && a.time === b.time
+        )
+    )
+  }, [all, index, unlike])
   if (isLoading)
     return (
       <div className="flex h-6 items-center">
@@ -47,9 +60,11 @@ export const IndexClasses = ({
   if (!own.length)
     return (
       <p className="text-muted-foreground">
-        {all?.[index]?.length
-          ? "Same times as every index"
-          : "No classes listed"}
+        {!all?.[index]?.length
+          ? "No classes listed"
+          : unlike
+            ? "Same times as yours"
+            : "Same times as every index"}
       </p>
     )
   return (

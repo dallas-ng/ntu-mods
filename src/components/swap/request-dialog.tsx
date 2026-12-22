@@ -6,6 +6,7 @@ import { useSwapMe } from "@/hooks/use-swap-me"
 import { latestSemester, latestYear } from "@/lib/semesters"
 import { isSwapOpen } from "@/lib/swap/phase"
 import type { SwapBoard } from "@/lib/swap/types"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -148,7 +149,10 @@ const RequestDialog = ({
       title="New swap request"
       description="Say which index you have and which you want."
       showDescription={!!ready && !closed}
-      className="max-h-[calc(100dvh-4rem)] overflow-y-auto">
+      className={cn(
+        "max-h-[calc(100dvh-4rem)] overflow-y-auto",
+        ready && !closed && "sm:max-w-2xl"
+      )}>
       {step()}
     </ResponsiveModal>
   )

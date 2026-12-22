@@ -406,8 +406,8 @@ describe("My swaps", () => {
       wants: request.wants
     })
 
-    expect(text()).toContain("Index you have10234LABTue1030-1220")
-    expect(text()).toContain("1st10235LABWed1030-1220")
+    expect(text()).toContain("LABTue1030-1220")
+    expect(text()).toContain("LABWed1030-1220")
     expect(text()).not.toContain("0830-0930")
   })
 

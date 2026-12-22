@@ -104,7 +104,6 @@ const IndexPicker = ({
   seasonIndexes,
   label,
   placeholder = "Choose index",
-  prefix,
   exclude = [],
   onChange
 }: {
@@ -114,8 +113,6 @@ const IndexPicker = ({
   seasonIndexes: SeasonIndexes
   label: string
   placeholder?: string
-  /** Before the number, such as its rank. */
-  prefix?: string
   /** Indexes already used elsewhere in the form. */
   exclude?: string[]
   onChange: (index: string) => void
@@ -132,11 +129,6 @@ const IndexPicker = ({
           disabled={!code}
           aria-label={value ? `${label}: ${value}` : label}>
           <span className="flex min-w-0 items-center gap-2">
-            {prefix && (
-              <span className="text-muted-foreground font-normal">
-                {prefix}
-              </span>
-            )}
             <span className="truncate">{value || placeholder}</span>
             {value && (
               <IndexVacancy code={code} index={value} semester={semester} />
@@ -145,7 +137,9 @@ const IndexPicker = ({
           <ChevronDown className="text-muted-foreground" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-96 max-w-[90vw] p-0">
+      <PopoverContent
+        align="start"
+        className="w-[var(--radix-popover-trigger-width)] min-w-72 p-0">
         <Results
           code={code}
           value={value}

@@ -7,6 +7,7 @@ import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import { addWants, postRequest } from "@/hooks/use-swap-me"
 import { MAX_LIVE_REQUESTS, MAX_WANTS } from "@/lib/swap/config"
 import type { MyRequest } from "@/lib/swap/types"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
@@ -14,7 +15,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 import { FieldError, useAction } from "./form-parts"
 import IndexPicker from "./index-picker"
-import { FreeNow, IndexClasses } from "./index-row"
+import { CARD_ROWS, FreeNow, IndexClasses } from "./index-row"
+import { IndexVacancy } from "./index-vacancy"
 import ModulePicker from "./module-picker"
 import type { Posted } from "./request-posted"
 import { ORDINALS, type Prefill } from "./utils"
@@ -33,36 +35,6 @@ const Field = ({
     <ModalSection title={label} hint={hint}>
       {children}
     </ModalSection>
-  </div>
-)
-
-/** A picker, the classes of what it holds, and its buttons. */
-const Pick = ({
-  code,
-  index,
-  semester,
-  picker,
-  note,
-  children
-}: {
-  code: string
-  index: string
-  semester: string
-  picker: React.ReactNode
-  note?: React.ReactNode
-  children?: React.ReactNode
-}) => (
-  <div className="space-y-2 text-sm">
-    <div className="flex items-center gap-1">
-      <div className="min-w-0 flex-1">{picker}</div>
-      {children}
-    </div>
-    {index && (
-      <div className="space-y-1">
-        <IndexClasses code={code} index={index} semester={semester} />
-        {note}
-      </div>
-    )}
   </div>
 )
 
@@ -208,125 +180,113 @@ const RequestForm = ({
         </div>
       ) : (
         <>
-          <Field label="Module">
-            <ModulePicker
-              label="Module"
-              value={code}
-              seasonIndexes={seasonIndexes}
-              onChange={(next) => pickModule(next)}
-              onPickIndex={(ref) => pickModule(ref.code, ref.index)}
-            />
-          </Field>
-          <Field label="Index you have">
-            <Pick
-              code={code}
-              index={held}
-              semester={semester}
-              picker={
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+              <Field label="Module">
+                <ModulePicker
+                  label="Module"
+                  value={code}
+                  seasonIndexes={seasonIndexes}
+                  onChange={(next) => pickModule(next)}
+                  onPickIndex={(ref) => pickModule(ref.code, ref.index)}
+                />
+              </Field>
+              <Field label="Index you have">
                 <IndexPicker
                   {...picker}
                   label="Index you have"
                   value={held}
                   onChange={pickHeld}
                 />
-              }
-            />
-          </Field>
+              </Field>
+            </div>
+            {held && (
+              <div className="text-sm">
+                <IndexClasses code={code} index={held} semester={semester} />
+              </div>
+            )}
+          </div>
           <Field
             label={code ? `${code} indexes you want` : "Indexes you want"}
-            hint={`Pick up to ${MAX_WANTS}, best first. You get one of them.`}>
-            <div className="space-y-3">
-              {wants.length > 0 && (
-                <ol className="space-y-3">
-                  {wants.map((index, i) => (
-                    <li key={index}>
-                      <Pick
+            hint={`Pick up to ${MAX_WANTS}, best first. You get one of them.${held && wants.length ? " Only classes that differ from yours are shown." : ""}`}>
+            {wants.length > 0 && (
+              <ol className={cn(CARD_ROWS, "bg-muted rounded-lg text-sm")}>
+                {wants.map((index, i) => (
+                  <li
+                    key={index}
+                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 pr-1 pl-3 sm:grid-cols-[7.5rem_minmax(0,1fr)_auto]">
+                    <div>
+                      <p className="flex gap-2 tabular-nums">
+                        <span className="text-muted-foreground w-7">
+                          {ORDINALS[i]}
+                        </span>
+                        <span className="font-medium">{index}</span>
+                      </p>
+                      <p className="pl-9 text-xs empty:hidden">
+                        <IndexVacancy
+                          code={code}
+                          index={index}
+                          semester={semester}
+                        />
+                      </p>
+                    </div>
+                    <div className="min-w-0 max-sm:order-last max-sm:col-span-2">
+                      <IndexClasses
                         code={code}
                         index={index}
                         semester={semester}
-                        note={
-                          <FreeNow
-                            code={code}
-                            index={index}
-                            semester={semester}
-                          />
-                        }
-                        picker={
-                          <IndexPicker
-                            {...picker}
-                            label={`${ORDINALS[i]} choice`}
-                            prefix={ORDINALS[i]}
-                            value={index}
-                            exclude={[
-                              held,
-                              ...wants.filter((want) => want !== index)
-                            ]}
-                            onChange={(next) =>
-                              editWants((all) =>
-                                all.map((want) =>
-                                  want === index ? next : want
-                                )
-                              )
-                            }
-                          />
-                        }>
-                        {i > 0 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            className="text-muted-foreground"
-                            aria-label={`Move ${index} up`}
-                            onClick={() =>
-                              editWants((all) => {
-                                const next = [...all]
-                                next.splice(i - 1, 0, ...next.splice(i, 1))
-                                return next
-                              })
-                            }>
-                            <ArrowUp />
-                          </Button>
-                        )}
+                        unlike={held}
+                      />
+                      <FreeNow code={code} index={index} semester={semester} />
+                    </div>
+                    <div className="flex justify-end sm:w-16">
+                      {i > 0 && (
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon-sm"
                           className="text-muted-foreground"
-                          aria-label={`Remove ${index}`}
+                          aria-label={`Move ${index} up`}
                           onClick={() =>
-                            editWants((all) =>
-                              all.filter((want) => want !== index)
-                            )
+                            editWants((all) => {
+                              const next = [...all]
+                              next.splice(i - 1, 0, ...next.splice(i, 1))
+                              return next
+                            })
                           }>
-                          <X />
+                          <ArrowUp />
                         </Button>
-                      </Pick>
-                    </li>
-                  ))}
-                </ol>
-              )}
-              {wants.length < MAX_WANTS && (
-                <Pick
-                  code={code}
-                  index=""
-                  semester={semester}
-                  picker={
-                    <IndexPicker
-                      {...picker}
-                      label={
-                        wants.length ? "Add another index" : "Index you want"
-                      }
-                      placeholder={
-                        wants.length ? "Add another index" : "Choose index"
-                      }
-                      value=""
-                      exclude={[held, ...wants]}
-                      onChange={(index) => editWants((all) => [...all, index])}
-                    />
-                  }
-                />
-              )}
-            </div>
+                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="text-muted-foreground"
+                        aria-label={`Remove ${index}`}
+                        onClick={() =>
+                          editWants((all) =>
+                            all.filter((want) => want !== index)
+                          )
+                        }>
+                        <X />
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {wants.length < MAX_WANTS && (
+              <IndexPicker
+                {...picker}
+                label={wants.length ? "Add another index" : "Index you want"}
+                placeholder={
+                  wants.length ? "Add another index" : "Choose index"
+                }
+                value=""
+                exclude={[held, ...wants]}
+                onChange={(index) => editWants((all) => [...all, index])}
+              />
+            )}
           </Field>
           <p className="text-muted-foreground text-xs">
             We email you when you have a match, or when an index you want gets a

@@ -42,6 +42,13 @@ const Results = ({
     ([code, index]) => seasonIndexes[code]?.[index]
   )
 
+  // The rest of what Browse lists under "Swaps for you".
+  const favourites = useBoundState((s) => s.favouriteModules)
+  const watched = useBoundState((s) => s.watchedModules)
+  const saved = [...new Set([...favourites, ...watched])].filter(
+    (code) => seasonIndexes[code] && !planned.some(([other]) => other === code)
+  )
+
   const { modules: all } = useAllModules()
   const titleOf = (code: string) => all.find((m) => m.code === code)?.title
 
@@ -73,6 +80,21 @@ const Results = ({
                 </span>
                 <span className="text-muted-foreground tabular-nums">
                   {index}
+                </span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+        {!query && saved.length > 0 && (
+          <CommandGroup heading="Favourites and watched">
+            {saved.map((code) => (
+              <CommandItem
+                key={code}
+                value={code}
+                onSelect={() => onPick(code)}>
+                <span className="w-16 shrink-0 font-medium">{code}</span>
+                <span className="text-muted-foreground min-w-0 flex-1 truncate">
+                  {titleOf(code)}
                 </span>
               </CommandItem>
             ))}
