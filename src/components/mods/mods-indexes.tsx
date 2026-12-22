@@ -6,6 +6,7 @@ import { CalendarDays, Table2 } from "lucide-react"
 import { useVacancyHistory } from "@/hooks/use-vacancy-history"
 import { fetchVacancies, useCourseVacancies } from "@/hooks/use-vacancies"
 import { INDEX_SWAP_LIVE } from "@/lib/swap/config"
+import { ownSessions } from "@/lib/common-lecture"
 import { cn } from "@/lib/utils"
 
 import { cardVariants } from "@/components/ui/card"
@@ -18,7 +19,6 @@ import {
   filterIndexes,
   IndexFilterRow,
   NoMatchingIndexes,
-  ownSessions,
   type IndexFilters
 } from "./mods-index-filters"
 import ModsIndexesTable from "./mods-vacancies"

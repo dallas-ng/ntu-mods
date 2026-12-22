@@ -335,21 +335,85 @@ describe("My swaps", () => {
 })
 
 describe("Browse", () => {
-  it("lists a taken swap with no action", async () => {
+  const onHave = vi.fn()
+
+  const browse = async (board: SwapBoard = BOARD) => {
     routes["GET /data/api/modules.json"] = () => reply({ modules: [] })
-    const { render } = await load()
+    const tools = await load()
     const { default: Browse } = await import("@/components/swap/browse")
-    await render(
+    const { useBoundState } = await import("@/state/bound.state")
+    useBoundState.setState({
+      timetables: [{ SC2002: "10235" }],
+      timetableIndex: 0,
+      planSemesters: []
+    })
+    await tools.render(
       <Browse
-        board={BOARD}
+        board={board}
         failed={false}
         onRetry={() => {}}
-        onHave={() => {}}
+        onHave={onHave}
         onPost={() => {}}
       />
     )
+    return tools
+  }
+
+  const offer = (code: string) => ({
+    code,
+    index: "10234",
+    count: 1,
+    updatedAt: Date.now(),
+    wants: ["10235", "11", "12", "13", "14", "19"].map(
+      (index): [string, string, number] => [code, index, 1]
+    )
+  })
+  const many: SwapBoard = {
+    ...BOARD,
+    offers: ["SC1001", "SC2002", "SC3003", "SC4004"].map(offer),
+    recentlyTaken: []
+  }
+  const rows = () => document.querySelectorAll("h3 button")
+
+  afterEach(async () => {
+    onHave.mockReset()
+    const { useBoundState } = await import("@/state/bound.state")
+    useBoundState.setState({ timetables: [{}] })
+  })
+
+  it("lists a taken swap with no action", async () => {
+    await browse()
     const row = document.querySelector("[data-taken]")!
-    expect(row.textContent).toBe("10234 and 10235Taken 5 min ago")
+    expect(row.textContent).toBe("10234 swapped with 10235Taken 5 min ago")
     expect(row.querySelector("button")).toBeNull()
+  })
+
+  it("starts collapsed and offers my index from an opened row", async () => {
+    const { click } = await browse(many)
+    expect(rows()).toHaveLength(4)
+    expect(text()).toContain("4 modules · 4 offering")
+    expect(document.querySelector("li")).toBeNull()
+
+    await click(rows()[1])
+    expect(text()).not.toContain("19 (1)")
+    await click("+2 more")
+    expect(text()).toContain("19 (1)")
+
+    await click("Swap mine")
+    expect(onHave).toHaveBeenCalledWith(
+      { code: "SC2002", index: "10235" },
+      { code: "SC2002", index: "10234" }
+    )
+  })
+
+  it("filters from the URL and clears it all", async () => {
+    window.history.replaceState(null, "", "/?tab=browse&show=modules")
+    const { click } = await browse(many)
+    expect(rows()).toHaveLength(1)
+    expect(document.querySelector("li")).not.toBeNull()
+
+    await click("Clear all")
+    expect(rows()).toHaveLength(4)
+    expect(window.location.search).toBe("?tab=browse")
   })
 })

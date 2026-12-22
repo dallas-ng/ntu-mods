@@ -54,7 +54,7 @@ export function useSeasonIndexes(
   const [indexes, setIndexes] = useState<SeasonIndexes>(
     () => cache.get(key) ?? {}
   )
-  const [isLoading, setIsLoading] = useState(enabled && !cache.has(key))
+  const [isLoading, setIsLoading] = useState(() => !cache.has(key))
 
   useEffect(() => {
     if (!enabled) return
@@ -82,5 +82,5 @@ export function useSeasonIndexes(
     }
   }, [key, year, semester, enabled])
 
-  return { indexes, isLoading }
+  return { indexes, isLoading: enabled && isLoading }
 }

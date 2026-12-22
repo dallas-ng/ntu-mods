@@ -24,6 +24,23 @@ const lists = MODULES.filter(
 if (lists.length < 2)
   throw new Error(`Not enough modules with indexes in ${sem}`)
 
+// One module per code prefix in turn, so the board spans levels and schools.
+const prefixes = Object.groupBy(
+  Object.keys(indexes)
+    .filter(
+      (code) =>
+        !MODULES.includes(code) && Object.keys(indexes[code]).length >= 4
+    )
+    .sort(),
+  (code) => code.slice(0, 2)
+)
+const extra = []
+for (let round = 0; extra.length < 35; round++) {
+  const codes = Object.values(prefixes).flatMap((all) => all[round] ?? [])
+  if (!codes.length) break
+  extra.push(...codes.slice(0, 35 - extra.length))
+}
+
 const stat = (code, index, at, takenAt) =>
   sql.push(
     `INSERT INTO index_stats (sem, code, index_key, offered, wanted, taken, updated_at, taken_at)
@@ -80,6 +97,32 @@ lists.forEach(([code, [a, b, c, d]], i) => {
   stat(code, a, takenAt, takenAt)
   stat(code, c, takenAt, takenAt)
 })
+
+extra.forEach((code, i) => {
+  const list = Object.keys(indexes[code]).sort()
+  for (let j = 0; j <= i % 3; j++)
+    post(code, list[j + 1], [[code, list[0]]], 20 + i * 37 + j * 90)
+})
+
+// A high demand module: many offered indexes, one of them many times over.
+const busy = lists.find(([code]) => code === "SC2001")
+if (busy) {
+  const [code, list] = busy
+  const hot = list[4] ?? list[0]
+  const others = list.filter((index) => index !== hot)
+  for (let j = 0; j < 6; j++) {
+    const wants = [0, 1, 2].map((k) => others[(j * 2 + k) % others.length])
+    post(
+      code,
+      hot,
+      [...new Set(wants)].map((want) => [code, want]),
+      2 + j * 7
+    )
+  }
+  list.slice(5, 11).forEach((index, j) => {
+    post(code, index, [[code, list[0]]], 30 + j * 45)
+  })
+}
 
 mkdirSync("db/out", { recursive: true })
 writeFileSync("db/out/fake-swaps.sql", sql.join("\n"))
