@@ -76,6 +76,12 @@ export async function postRequest(
   )
     throw new SwapHttpError(400, `Choose 1 to ${MAX_WANTS} indexes you want.`)
   const wants = body.wants.map(parseRef)
+  // STARS only swaps two indexes of one module.
+  if (wants.some((want) => want.code !== have.code))
+    throw new SwapHttpError(
+      400,
+      "You can only swap for another index of the same module."
+    )
   const keys = new Set(wants.map((w) => `${w.code} ${w.index}`))
   if (keys.size !== wants.length || keys.has(`${have.code} ${have.index}`))
     throw new SwapHttpError(

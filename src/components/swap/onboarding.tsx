@@ -48,7 +48,7 @@ export const ProfileFields = ({
             they get your email and name. Pauses if you do nothing here for 3
             days, or a match says you never replied.
           </span>
-          <span className="block">
+          <span className="mt-2 block">
             Off: we email you first. If you do not accept within 24 hours, your
             request is paused.
           </span>

@@ -27,7 +27,7 @@ const board: Pick<SwapBoard, "offers" | "recentlyTaken"> = {
     offer("MH1810", "1", [["MH1810", "2"]], 1, 30),
     offer("SC2001", "10", [["SC2001", "11"]], 4, 10),
     offer("SC2001", "12", [["SC2001", "13"]], 1, 20),
-    offer("CC0001", "5", [["SC2001", "11"]], 1, 5)
+    offer("CC0001", "5", [["CC0001", "6"]], 1, 5)
   ],
   recentlyTaken: [
     {
@@ -96,14 +96,14 @@ describe("groupBoard", () => {
   })
 
   it("searches code, title and index in offers and wants", () => {
-    expect(codes({ query: "algorithm" })).toEqual(["SC2001", "CC0001"])
+    expect(codes({ query: "algorithm" })).toEqual(["SC2001"])
     expect(rows({ query: "sc2001 13" })).toEqual(["SC2001 12"])
     expect(codes({ query: "mh1810" })).toEqual(["MH1810"])
   })
 
   it("filters by each preset", () => {
     const plan = { SC2001: "11" }
-    expect(rows({ show: "mine" }, { plan })).toEqual(["SC2001 10", "CC0001 5"])
+    expect(rows({ show: "mine" }, { plan })).toEqual(["SC2001 10"])
     expect(codes({ show: "modules" }, { plan })).toEqual(["SC2001"])
     expect(
       rows(
@@ -114,7 +114,6 @@ describe("groupBoard", () => {
         }
       )
     ).toEqual(["MH1810 1", "SC2001 12"])
-    expect(rows({ show: "cross" })).toEqual(["CC0001 5"])
     expect(codes({ show: "taken" })).toEqual(["MH1810"])
   })
 

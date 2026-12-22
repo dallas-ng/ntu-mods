@@ -258,7 +258,7 @@ describe("My swaps", () => {
     routes["POST /api/swaps/me"] = () => reply(signedIn({ autoAccept: true }))
     const { click } = await mySwaps()
 
-    await click("Swap settings")
+    await click("Settings")
     await click("#swap-auto")
     await click("Save")
     expect(sent("POST /api/swaps/me")[0].body).toEqual({
@@ -356,7 +356,7 @@ describe("Outcomes", () => {
     routes["POST /api/swaps/matches/m1"] = () => reply(signedIn())
     const { click } = await mySwaps({ have: request.have, wants: [] })
     expect(text()).toContain("Answer this to get back to your swaps.")
-    expect(text()).toContain("Swap settings")
+    expect(text()).toContain("Settings")
     expect(text()).toContain("them@e.ntu.edu.sg")
     expect(text()).not.toContain("My requests")
     expect(text()).not.toContain("New swap request")
@@ -445,7 +445,7 @@ describe("Answer page", () => {
   it("sends no answer until a button is pressed", async () => {
     routes["POST /api/swaps/answer"] = () => reply(info)
     const { click } = await answerPage("no.m1.a.sig")
-    expect(text()).toContain("SC2001 10243 for SC2001 10244")
+    expect(text()).toContain("SC2001 10243 for 10244")
     expect(calls.map((c) => c.body)).toEqual([{ token: "m1.a.sig" }])
     expect(events()).toEqual([])
 

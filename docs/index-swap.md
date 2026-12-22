@@ -1,6 +1,6 @@
 # Index swap
 
-Part of [NTUMods](../README.md). A student posts "I hold index A, I would take B, C or D"; a cron job matches two students who each hold what the other wants; both accept, then each sees the other's email. The swap itself happens in STARS. Indexes may be in different modules: the server allows it and the page warns.
+Part of [NTUMods](../README.md). A student posts "I hold index A, I would take B, C or D"; a cron job matches two students who each hold what the other wants; both accept, then each sees the other's email. The swap itself happens in STARS. A request stays within one module, since STARS only swaps indexes of the same module; the server refuses anything else.
 
 The page is `/index-swap`, hidden until `INDEX_SWAP_LIVE` in [config.ts](../src/lib/swap/config.ts). API routes are in `src/astro/pages/api/swaps/`, logic in `src/lib/server/swap/`, shapes in [types.ts](../src/lib/swap/types.ts). The Browse tab groups the board by module ([board-view.ts](../src/lib/swap/board-view.ts)) and keeps its preset (`show`), facets (`level`, `school`, `day`) and `sort` in the URL; the search text is not kept there. Data is in its own D1 database (`SWAPS_DB`, [db/swaps-migrations](../db/swaps-migrations/0001_init.sql)) so that `db:pull`, the data publish and previews never see it.
 

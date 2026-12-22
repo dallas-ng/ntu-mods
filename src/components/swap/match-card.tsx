@@ -16,7 +16,7 @@ import { SectionHeading } from "@/components/header"
 
 import { FieldError, useAction } from "./form-parts"
 import { MatchContact } from "./match-contact"
-import { sgtDayTime } from "./utils"
+import { sgtDayTime, swapLabel } from "./utils"
 
 const REASONS: [ReportReason, string][] = [
   ["not_holding", "They do not hold that index"],
@@ -107,8 +107,7 @@ export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
     <li className="space-y-1 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
-          {match.give.code} {match.give.index} for {match.get.code}{" "}
-          {match.get.index}:{" "}
+          {swapLabel(match.give, match.get)}:{" "}
           <span className="text-muted-foreground">
             {match.assumed
               ? "probably swapped"
@@ -172,15 +171,8 @@ const MatchCard = ({ match }: { match: MyMatch }) => {
         {accepted ? "Match accepted" : "You have a match"}
       </SectionHeading>
       <p className="text-sm">
-        You give{" "}
-        <strong>
-          {give.code} {give.index}
-        </strong>{" "}
-        and get{" "}
-        <strong>
-          {get.code} {get.index}
-        </strong>
-        .
+        {give.code}: you give <strong>{give.index}</strong> and get{" "}
+        <strong>{get.index}</strong>.
       </p>
       <p className="text-muted-foreground text-sm">
         {accepted

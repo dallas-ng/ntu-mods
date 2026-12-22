@@ -7,7 +7,6 @@ import { useSwapBoard } from "@/hooks/use-swap-board"
 import { setPageViewProperties } from "@/lib/analytics"
 import { SWAP_PATH } from "@/lib/swap/config"
 import type { IndexRef } from "@/lib/swap/types"
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
@@ -61,49 +60,52 @@ const SwapPage = () => {
   }
 
   return (
-    <div className="space-y-4">
-      {board ? (
-        <Alert role="status">
-          <AlertDescription>{phaseCopy(board.phase, board)}</AlertDescription>
-        </Alert>
-      ) : (
-        !failed && <Skeleton className="h-11 w-full rounded-lg" />
-      )}
-      <Tabs
-        value={tab}
-        onValueChange={(value) => go(value as Tab)}
-        className="gap-4">
+    <Tabs
+      value={tab}
+      onValueChange={(value) => go(value as Tab)}
+      className="gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <TabsList className="grid w-full grid-cols-2 sm:w-64">
           <TabsTrigger value="browse">Browse</TabsTrigger>
           <TabsTrigger value="mine">My swaps</TabsTrigger>
         </TabsList>
-        <TabsContent value="browse">
-          <Browse
-            board={board}
-            failed={failed}
-            onRetry={() => void refresh()}
-            onHave={(haveRef, want) => go("mine", { have: haveRef, want })}
-            onPost={() => go("mine")}
-          />
-        </TabsContent>
-        <TabsContent
-          value="mine"
-          forceMount
-          className="data-[state=inactive]:hidden">
-          {visitedMine && (
-            <Suspense
-              fallback={<Skeleton className="h-40 w-full rounded-2xl" />}>
-              <MySwaps
-                board={board}
-                boardFailed={failed}
-                prefill={prefill}
-                prefillNonce={nonce}
-              />
-            </Suspense>
-          )}
-        </TabsContent>
-      </Tabs>
-    </div>
+        {board ? (
+          <p role="status" className="text-sm">
+            {phaseCopy(board.phase, board)}
+          </p>
+        ) : (
+          !failed && (
+            <div className="flex h-5 items-center">
+              <Skeleton className="h-4 w-60" />
+            </div>
+          )
+        )}
+      </div>
+      <TabsContent value="browse">
+        <Browse
+          board={board}
+          failed={failed}
+          onRetry={() => void refresh()}
+          onHave={(haveRef, want) => go("mine", { have: haveRef, want })}
+          onPost={() => go("mine")}
+        />
+      </TabsContent>
+      <TabsContent
+        value="mine"
+        forceMount
+        className="data-[state=inactive]:hidden">
+        {visitedMine && (
+          <Suspense fallback={<Skeleton className="h-40 w-full rounded-2xl" />}>
+            <MySwaps
+              board={board}
+              boardFailed={failed}
+              prefill={prefill}
+              prefillNonce={nonce}
+            />
+          </Suspense>
+        )}
+      </TabsContent>
+    </Tabs>
   )
 }
 

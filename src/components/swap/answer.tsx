@@ -13,6 +13,7 @@ import { TextLink } from "@/components/ui/text-link"
 
 import { FieldError } from "./form-parts"
 import OutcomeQuestion from "./outcome-question"
+import { swapLabel } from "./utils"
 
 /** Where the page's head script puts the fragment; see answer.astro. */
 const STORE = "swap-answer"
@@ -86,9 +87,7 @@ const Question = ({
     )
   return (
     <div className="space-y-3 text-sm">
-      <p className="font-medium">
-        {give.code} {give.index} for {get.code} {get.index}
-      </p>
+      <p className="font-medium">{swapLabel(give, get)}</p>
       <p>
         {status === "completed"
           ? "This swap is marked as done."

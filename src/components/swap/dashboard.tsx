@@ -46,6 +46,10 @@ const statusText = (
   return "Looking for a match"
 }
 
+/** Its wants and buttons show on its card. */
+const isWaiting = ({ status }: MyRequest) =>
+  status === "open" || status === "stale"
+
 const RequestRow = ({
   request,
   phase,
@@ -65,7 +69,8 @@ const RequestRow = ({
   const { busy, error, run } = useAction()
   const [confirming, setConfirming] = useState(false)
   const { have, wants, status, id } = request
-  const live = status === "open" || status === "matched" || status === "stale"
+  // A matched request is told by its match, and a closed one is over.
+  const waiting = isWaiting(request)
 
   return (
     <li className={cn(cardVariants(), "space-y-3 p-4 text-sm")}>
@@ -77,43 +82,41 @@ const RequestRow = ({
           {statusText(status, phase, assumed)}
         </p>
       </div>
-      <p className="font-medium">You want</p>
-      <ol className="-mt-2 divide-y">
-        {wants.map((want) => (
-          <li
-            key={`${want.code}:${want.index}`}
-            className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 py-2">
-            <span>
-              {want.code} {want.index}{" "}
-              {live && <IndexVacancy {...want} semester={semester} />}
-            </span>
-            {live && open && (
-              <span className="flex items-center gap-2">
-                <WatchButton
-                  target={want}
-                  watches={watches}
-                  source="swap_page"
-                  label
-                />
-              </span>
+      {waiting && (
+        <>
+          <p className="font-medium">You want</p>
+          <ol className="-mt-2 divide-y">
+            {wants.map((want) => (
+              <li
+                key={`${want.code}:${want.index}`}
+                className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 py-2">
+                <span>
+                  {want.index} <IndexVacancy {...want} semester={semester} />
+                </span>
+                {open && (
+                  <span className="flex items-center gap-2">
+                    <WatchButton
+                      target={want}
+                      watches={watches}
+                      source="swap_page"
+                      label
+                    />
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+          <div className="flex gap-2">
+            {status === "stale" && open && (
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() =>
+                  run(() => changeRequest(id, "reopen"), "Request reopened")
+                }>
+                Reopen
+              </Button>
             )}
-          </li>
-        ))}
-      </ol>
-      {live && (
-        <div className="flex gap-2">
-          {status === "stale" && open && (
-            <Button
-              size="sm"
-              disabled={busy}
-              onClick={() =>
-                run(() => changeRequest(id, "reopen"), "Request reopened")
-              }>
-              Reopen
-            </Button>
-          )}
-          {/* A matched request is answered from its match instead. */}
-          {status !== "matched" && (
             <Button
               variant="outline"
               size="sm"
@@ -122,8 +125,8 @@ const RequestRow = ({
               onClick={() => setConfirming(true)}>
               Cancel request
             </Button>
-          )}
-        </div>
+          </div>
+        </>
       )}
       <FieldError error={error} />
       {confirming && (
@@ -197,9 +200,9 @@ const Settings = ({ me }: { me: SignedIn }) => {
   const buttonRef = useRef<HTMLButtonElement>(null)
 
   return (
-    <div>
+    <div className="shrink-0">
       <Button ref={buttonRef} variant="outline" onClick={() => setOpen(true)}>
-        Swap settings
+        Settings
       </Button>
       {!open && <FieldError error={leave.error} />}
       <ResponsiveModal
@@ -346,18 +349,19 @@ const Dashboard = ({
 
   // An index with its own alert button on a request card is not listed twice.
   const onCards = open
-    ? me.requests
-        .filter((r) => r.status !== "done" && r.status !== "cancelled")
-        .flatMap((r) => r.wants)
+    ? me.requests.filter(isWaiting).flatMap((r) => r.wants)
     : []
   const watched = me.watches.filter(
     (watch) => !onCards.some((want) => sameIndex(want, watch))
   )
 
   const account = (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex items-center justify-between gap-3">
       <div className="min-w-0 text-sm">
-        <p className="break-words">Signed in as {me.email}</p>
+        <p className="break-words">
+          <span className="sr-only">Signed in as </span>
+          {me.email}
+        </p>
         <p className="text-muted-foreground">
           {me.autoAcceptPaused
             ? "You accept each match yourself for now."
@@ -453,7 +457,7 @@ const Dashboard = ({
                 <Button onClick={() => setFormOpen(true)}>New request</Button>
               )}
             </div>
-            <ul className="grid gap-3 md:grid-cols-2">
+            <ul className="grid items-start gap-3 md:grid-cols-2">
               {me.requests.map((request) => (
                 <RequestRow
                   key={request.id}

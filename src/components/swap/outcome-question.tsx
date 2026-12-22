@@ -6,6 +6,7 @@ import { controlOnCard } from "@/components/ui/card"
 import { SectionHeading } from "@/components/header"
 
 import { MatchContact } from "./match-contact"
+import { swapLabel } from "./utils"
 
 const OUTCOMES: [OutcomeAction, string][] = [
   ["completed", "Yes, we swapped"],
@@ -38,9 +39,7 @@ const OutcomeQuestion = ({
 }) => (
   <div className="space-y-3">
     {heading && <SectionHeading as="h3">Did you swap?</SectionHeading>}
-    <p className="text-sm font-medium">
-      {give.code} {give.index} for {get.code} {get.index}
-    </p>
+    <p className="text-sm font-medium">{swapLabel(give, get)}</p>
     {contact && <MatchContact contact={contact} give={give} get={get} />}
     <div className="flex flex-wrap gap-2">
       {options.map(([action, label]) => (

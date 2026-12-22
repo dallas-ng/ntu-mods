@@ -21,8 +21,7 @@ const sql = [
 const lists = MODULES.filter(
   (code) => Object.keys(indexes[code] ?? {}).length >= 4
 ).map((code) => [code, Object.keys(indexes[code]).sort()])
-if (lists.length < 2)
-  throw new Error(`Not enough modules with indexes in ${sem}`)
+if (!lists.length) throw new Error(`Not enough modules with indexes in ${sem}`)
 
 // One module per code prefix in turn, so the board spans levels and schools.
 const prefixes = Object.groupBy(
@@ -87,9 +86,7 @@ lists.forEach(([code, [a, b, c, d]], i) => {
     ],
     150 + i * 60
   )
-  // Another module, as with BDEs.
-  const [otherCode, [other]] = lists[(i + 1) % lists.length]
-  if (i % 2 === 0) post(code, d, [[otherCode, other]], 1500 + i * 300)
+  if (i % 2 === 0) post(code, d, [[code, b]], 1500 + i * 300)
   const takenAt = now - (8 + i * 95) * MIN
   sql.push(
     `INSERT INTO taken_swaps VALUES (${900000 + i}, ${q(sem)}, ${q(code)}, ${q(a)}, ${q(code)}, ${q(c)}, ${takenAt});`

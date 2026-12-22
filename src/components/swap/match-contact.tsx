@@ -4,6 +4,8 @@ import type { IndexRef, MyMatch } from "@/lib/swap/types"
 import { buttonVariants } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
 
+import { swapLabel } from "./utils"
+
 /** The other student's details, while both have accepted. */
 export const MatchContact = ({
   contact,
@@ -14,7 +16,7 @@ export const MatchContact = ({
   give: IndexRef
   get: IndexRef
 }) => {
-  const subject = `Index swap: ${give.code} ${give.index} for ${get.code} ${get.index}`
+  const subject = `Index swap: ${swapLabel(give, get)}`
   return (
     <div className="bg-background space-y-2 rounded-lg p-3">
       <p className="text-sm break-all">

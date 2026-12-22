@@ -4,13 +4,7 @@ import { MODULE_FACULTY } from "@/lib/module-constants"
 
 import type { BoardOffer, IndexRef, SwapBoard, TakenSwap } from "./types"
 
-export const PRESETS = [
-  "mine",
-  "modules",
-  "watching",
-  "cross",
-  "taken"
-] as const
+export const PRESETS = ["mine", "modules", "watching", "taken"] as const
 export type Preset = (typeof PRESETS)[number]
 
 export const SORTS = ["active", "latest", "code"] as const
@@ -127,8 +121,6 @@ export function groupBoard(
 
   const offerShown = (offer: BoardOffer) => {
     if (show === "mine" && !heldWant(offer, plan)) return false
-    if (show === "cross" && offer.wants.every(([code]) => code === offer.code))
-      return false
     if (show === "watching" && !favourites.includes(offer.code))
       if (!watched(offer)) return false
     if (days.length > 0 && !onDays(offer)) return false
@@ -139,7 +131,7 @@ export function groupBoard(
 
   // A completed swap offers nothing, so filters about offers leave it out.
   const takenShown = ({ a, b }: TakenSwap) => {
-    if (show === "mine" || show === "cross" || days.length > 0) return false
+    if (show === "mine" || days.length > 0) return false
     if (show === "watching" && !favourites.includes(a.code))
       if (!watched(a) && !watched(b)) return false
     return hit(a) || hit(b)

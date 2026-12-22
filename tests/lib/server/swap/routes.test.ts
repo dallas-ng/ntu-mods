@@ -273,8 +273,13 @@ describe("requests and watches", () => {
     expect((await ask(ref("10001"), [ref("99999")])).status).toBe(400)
     expect((await ask(ref("10001"), [])).status).toBe(400)
     expect(
-      (await ask(ref("10001"), [ref("10002"), ref("10003", "SC2002")])).status
-    ).toBe(200)
+      (await ask(ref("10001"), [ref("10002"), ref("10003", "SC2002")])).body
+    ).toEqual({
+      error: "You can only swap for another index of the same module."
+    })
+    expect((await ask(ref("10001"), [ref("10002"), ref("10003")])).status).toBe(
+      200
+    )
     expect((await ask(ref("10001"), [ref("10002")])).status).toBe(409)
     for (let i = 2; i <= 8; i++)
       expect((await ask(ref(`1000${i}`), [ref("10010")])).status).toBe(200)

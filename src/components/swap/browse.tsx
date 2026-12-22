@@ -347,7 +347,12 @@ const Browse = ({
       />
       <p
         aria-live="polite"
-        className="text-muted-foreground min-h-4 text-xs tabular-nums">
+        className={
+          // Nothing found has its own line below.
+          !pending && groups.length === 0
+            ? "sr-only"
+            : "text-muted-foreground min-h-4 text-xs tabular-nums"
+        }>
         {!pending &&
           `${formatCount(groups.length)} ${
             groups.length === 1 ? "module" : "modules"

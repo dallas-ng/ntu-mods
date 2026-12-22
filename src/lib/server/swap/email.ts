@@ -41,12 +41,6 @@ const swapLines = (item: { give: IndexRef; get: IndexRef }) => [
   `You give: ${ref(item.give)}`,
   `You get: ${ref(item.get)}`
 ]
-const crossModule = (item: { give: IndexRef; get: IndexRef }) =>
-  item.give.code === item.get.code
-    ? []
-    : [
-        "These are different modules, so STARS cannot swap them for you: you would each drop your index and add the other, and someone else could take the place in between."
-      ]
 
 /** The answer page reads the fragment, which is never sent to a server. */
 const answerLink = (
@@ -81,8 +75,7 @@ const TEMPLATES: Templates = {
         `Your match: ${item.contact.name ? `${item.contact.name}, ` : ""}${item.contact.email}`
       ],
       [
-        "Nothing has changed in STARS yet. Agree a time with them and do the swap there.",
-        ...crossModule(item)
+        "Nothing has changed in STARS yet. Agree a time with them and do the swap there."
       ],
       [
         "Then tell us how it went:",
@@ -126,8 +119,7 @@ const TEMPLATES: Templates = {
     blocks: (item) => [
       [
         `We found a swap for you.${item.theyAccepted ? " The other student has already accepted." : ""}`,
-        ...swapLines(item),
-        ...crossModule(item)
+        ...swapLines(item)
       ],
       [
         {

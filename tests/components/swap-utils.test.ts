@@ -18,6 +18,15 @@ describe("parsePrefill", () => {
     })
   })
 
+  it("keeps a swap within one module", () => {
+    expect(
+      parse("have=SC2002:10234&want=SC2005:10301&want=SC2002:10235").wants
+    ).toEqual([{ code: "SC2002", index: "10235" }])
+    expect(parse("want=SC2005:10301&want=SC2002:10235").wants).toEqual([
+      { code: "SC2005", index: "10301" }
+    ])
+  })
+
   it("takes repeated wants once each and drops malformed ones", () => {
     const { have, wants } = parse(
       "have=nope&want=sc2002:10235&want=SC2002:10235&want=a:b:c&want=<x>:1"

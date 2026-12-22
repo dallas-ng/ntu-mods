@@ -18,7 +18,6 @@ const PRESET_LABELS: Record<Preset, string> = {
   mine: "Wants my index",
   modules: "My modules",
   watching: "Watching",
-  cross: "Different modules",
   taken: "Recently swapped"
 }
 

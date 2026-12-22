@@ -19,19 +19,28 @@ export function parseIndexRef(value: string | null): IndexRef | null {
 export const sameIndex = (a: IndexRef, b: IndexRef) =>
   a.code === b.code && a.index === b.index
 
+/** "SC2002 10234 for 10235": a swap stays in one module, so it is named once. */
+export const swapLabel = (give: IndexRef, get: IndexRef) =>
+  `${give.code} ${give.index} for ${get.index}`
+
 export interface Prefill {
   have: IndexRef | null
   wants: IndexRef[]
 }
 
-/** `?have=SC2002:10234&want=SC2002:10235`; `want` may repeat. */
+/**
+ * `?have=SC2002:10234&want=SC2002:10235`; `want` may repeat. A swap stays in
+ * one module, so a wanted index of another one is dropped.
+ */
 export function parsePrefill(params: URLSearchParams): Prefill {
   const wants: IndexRef[] = []
   for (const value of params.getAll("want")) {
     const ref = parseIndexRef(value)
     if (ref && !wants.some((w) => sameIndex(w, ref))) wants.push(ref)
   }
-  return { have: parseIndexRef(params.get("have")), wants }
+  const have = parseIndexRef(params.get("have"))
+  const code = have?.code ?? wants[0]?.code
+  return { have, wants: wants.filter((want) => want.code === code) }
 }
 
 /** The swap page with the form filled in. */

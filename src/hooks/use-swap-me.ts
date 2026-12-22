@@ -146,7 +146,6 @@ export function postRequest(
     track("index_swap_request_posted", {
       have_code: have.code,
       want_count: wants.length,
-      cross_module: wants.some((want) => want.code !== have.code),
       matching_open: matchingOpen
     })
   )

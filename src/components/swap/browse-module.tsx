@@ -103,7 +103,6 @@ const Wants = ({
               "inline-flex items-center gap-1",
               held(want) ? "bg-primary-subtle text-primary" : "bg-background"
             )}>
-            {code !== offer.code && `${code} `}
             {index} ({count})
             <IndexVacancy
               code={code}
@@ -168,7 +167,7 @@ const HaveButton = ({
           <DropdownMenuItem
             key={`${code}:${index}`}
             onSelect={() => onHave({ code, index }, want)}>
-            I have {code} {index}
+            I have {index}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -268,9 +267,7 @@ const BrowseModule = ({
             data-taken
             className="text-muted-foreground flex flex-wrap items-baseline justify-between gap-x-3 py-3">
             <span>
-              {taken.a.index} swapped with{" "}
-              {taken.b.code !== taken.a.code && `${taken.b.code} `}
-              {taken.b.index}
+              {taken.a.index} swapped with {taken.b.index}
             </span>
             {context.now !== null && (
               <span className="text-xs">

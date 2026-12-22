@@ -42,7 +42,7 @@ describe("swap changes", () => {
     response = () => new Response(JSON.stringify(ME))
     const error = await swap.postRequest(
       { code: "SC2002", index: "10234" },
-      [{ code: "SC2005", index: "10301" }],
+      [{ code: "SC2002", index: "10301" }],
       false
     )
     expect(error).toBeNull()
@@ -52,7 +52,6 @@ describe("swap changes", () => {
         {
           have_code: "SC2002",
           want_count: 1,
-          cross_module: true,
           matching_open: false
         }
       ]
