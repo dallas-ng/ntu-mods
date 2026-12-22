@@ -4,21 +4,21 @@ import { useEffect, useRef, useState } from "react"
 
 import { requestCode, verifyCode } from "@/hooks/use-swap-me"
 import { parseStudentEmail } from "@/lib/swap/config"
-import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ModalFooter } from "@/components/ui/modal-parts"
 import { textLinkVariants } from "@/components/ui/text-link"
 import { SectionHeading } from "@/components/header"
 
 import { FieldError } from "./form-parts"
-import { ON_CARD } from "./index-row"
 import Turnstile from "./turnstile"
 
 export const SIGN_IN_TITLE = "Sign in with your NTU email"
 
 const RESEND_SECONDS = 60
+
+/** The field with its button beside it, or under it on a phone. */
+const FIELD_ROW = "flex gap-2 max-sm:flex-col"
 
 interface Challenge {
   email: string
@@ -133,7 +133,7 @@ const SignIn = ({
     return (
       <form
         noValidate
-        className="space-y-3"
+        className="space-y-5"
         onSubmit={(event) => {
           event.preventDefault()
           const address = parseStudentEmail(email)
@@ -144,56 +144,71 @@ const SignIn = ({
           }
           void send(address)
         }}>
-        {!bare && <SectionHeading as="h3">{SIGN_IN_TITLE}</SectionHeading>}
-        <p className="text-muted-foreground text-sm">
-          We email you a 6-digit code. There is no password. {purpose}
-        </p>
+        <div className="space-y-1">
+          {!bare && <SectionHeading as="h3">{SIGN_IN_TITLE}</SectionHeading>}
+          <p className="text-muted-foreground text-sm">
+            We email you a 6-digit code. There is no password. {purpose}
+          </p>
+        </div>
         <div className="space-y-2">
           <Label htmlFor="swap-email">NTU email</Label>
-          <Input
-            ref={emailRef}
-            id="swap-email"
-            type="email"
-            autoComplete="email"
-            placeholder="name@e.ntu.edu.sg"
-            className="bg-background"
-            value={email}
-            aria-invalid={error !== null}
-            aria-describedby={error ? "swap-email-error" : undefined}
-            onChange={(e) => setEmail(e.target.value)}
-          />
+          <div className={FIELD_ROW}>
+            <Input
+              ref={emailRef}
+              id="swap-email"
+              type="email"
+              autoComplete="email"
+              placeholder="name@e.ntu.edu.sg"
+              className="bg-background"
+              value={email}
+              aria-invalid={error !== null}
+              aria-describedby={error ? "swap-email-error" : undefined}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <Button type="submit" disabled={busy}>
+              {busy ? "Sending" : "Email me a code"}
+            </Button>
+          </div>
+          <FieldError id="swap-email-error" error={error} />
         </div>
         {bot}
-        <FieldError id="swap-email-error" error={error} />
-        <ModalFooter>
-          <Button type="submit" disabled={busy}>
-            {busy ? "Sending" : "Email me a code"}
-          </Button>
-        </ModalFooter>
       </form>
     )
 
   return (
     <form
-      className="space-y-3"
+      className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault()
         if (code.length === 6) void verify(code)
         else setError("Enter all 6 digits.")
       }}>
-      {!bare && <SectionHeading as="h3">Enter your code</SectionHeading>}
-      <p className="text-muted-foreground text-sm" aria-live="polite">
-        We sent a 6-digit code to {challenge.email}. It may land in Junk.
-      </p>
+      <div className="space-y-1">
+        {!bare && <SectionHeading as="h3">Enter your code</SectionHeading>}
+        <p
+          className="text-muted-foreground text-sm break-words"
+          aria-live="polite">
+          We sent a 6-digit code to {challenge.email}.{" "}
+          <button
+            type="button"
+            className={textLinkVariants({ variant: "action" })}
+            onClick={() => {
+              setError(null)
+              setChallenge(null)
+            }}>
+            Change email
+          </button>
+        </p>
+      </div>
       <div className="space-y-2">
         <Label htmlFor="swap-code">Code</Label>
-        <div className="flex items-center gap-4">
+        <div className={FIELD_ROW}>
           <Input
             ref={codeRef}
             id="swap-code"
             inputMode="numeric"
             autoComplete="one-time-code"
-            className="bg-background max-w-40 tabular-nums"
+            className="bg-background tabular-nums"
             value={code}
             readOnly={busy}
             aria-invalid={error !== null}
@@ -204,38 +219,31 @@ const SignIn = ({
               if (digits.length === 6 && digits !== code) void verify(digits)
             }}
           />
-          {wait > 0 ? (
-            <span className="text-muted-foreground text-sm tabular-nums">
-              Resend in {wait}s
-            </span>
-          ) : (
-            <button
-              type="button"
-              className={cn(textLinkVariants({ variant: "action" }), "text-sm")}
-              disabled={busy}
-              onClick={() => void send(challenge.email)}>
-              Resend code
-            </button>
-          )}
+          <Button type="submit" disabled={busy}>
+            {busy ? "Checking" : "Sign in"}
+          </Button>
         </div>
+        <FieldError id="swap-code-error" error={error} />
+        <p className="text-muted-foreground text-sm tabular-nums">
+          No email? Check Junk{" "}
+          {wait > 0 ? (
+            `or resend in ${wait}s.`
+          ) : (
+            <>
+              or{" "}
+              <button
+                type="button"
+                className={textLinkVariants({ variant: "action" })}
+                disabled={busy}
+                onClick={() => void send(challenge.email)}>
+                resend the code
+              </button>
+              .
+            </>
+          )}
+        </p>
       </div>
       {wait === 0 && bot}
-      <FieldError id="swap-code-error" error={error} />
-      <ModalFooter>
-        <Button
-          type="button"
-          variant="outline"
-          className={bare ? undefined : ON_CARD}
-          onClick={() => {
-            setError(null)
-            setChallenge(null)
-          }}>
-          Change email
-        </Button>
-        <Button type="submit" disabled={busy}>
-          {busy ? "Checking" : "Sign in"}
-        </Button>
-      </ModalFooter>
     </form>
   )
 }
