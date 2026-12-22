@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useRef, useState } from "react"
 
 import { saveProfile, signOut } from "@/hooks/use-swap-me"
 import { NAME_MAX, parseName, SWAP_TIMING } from "@/lib/swap/config"
@@ -11,19 +11,15 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ModalFooter, ModalOption } from "@/components/ui/modal-parts"
 import { Switch } from "@/components/ui/switch"
-import { TextLink } from "@/components/ui/text-link"
+import { TextLink, textLinkVariants } from "@/components/ui/text-link"
 import { SectionHeading } from "@/components/header"
 
-import { FieldError, useAction } from "./form-parts"
-import { ON_CARD } from "./index-row"
+import { FieldError, SETTING_ROW, useAction } from "./form-parts"
 import TelegramField from "./telegram-field"
 
 export const SET_UP_TITLE = "Set up Index Marketplace"
 
 const NAME_ERROR = `Use letters only, up to ${NAME_MAX} characters.`
-
-/** A setting with its control on the right, without a box of its own. */
-export const SETTING_ROW = "gap-6 bg-transparent p-0"
 
 export const AutoAcceptField = ({
   checked,
@@ -40,7 +36,7 @@ export const AutoAcceptField = ({
     // Only what the switch is set to now, so there is one thing to read.
     hint={
       checked
-        ? "Your side is accepted straight away. Once the other student accepts, you get each other's contact. Pauses if you do nothing here for a day or a match says you never replied."
+        ? "You accept every match in advance, so you get each other's contact once they accept. Pauses if you do nothing here for a day or a match says you never replied."
         : "We email you each match. If you do not accept in time, your request is paused."
     }>
     <Switch
@@ -83,6 +79,24 @@ export const NameField = ({
   </div>
 )
 
+/** What ticking the box agrees to. */
+const DATA_USE = [
+  ["We store", "Your NTU email, name, Telegram username and requests."],
+  ["We email you", "About matches, vacancies and whether you swapped."],
+  [
+    "A match gets",
+    "Your name and Telegram username once you both accept, or your NTU email if you have not connected Telegram."
+  ],
+  [
+    "We delete",
+    `Your account ${SWAP_TIMING.retentionDays} days after add/drop, or when you choose.`
+  ],
+  [
+    "We keep",
+    "A permanent log of what you do here, to see how it is used. It has a coded id, not your email, name or Telegram username."
+  ]
+]
+
 const Onboarding = ({
   me,
   purpose,
@@ -123,40 +137,42 @@ const Onboarding = ({
       <div ref={introRef} tabIndex={-1} className="space-y-1 outline-none">
         {!bare && <SectionHeading as="h3">{SET_UP_TITLE}</SectionHeading>}
         <p className="text-muted-foreground text-sm break-words">
-          Signed in as {me.email}. {purpose}
+          Signed in as {me.email}.{" "}
+          <button
+            type="button"
+            className={textLinkVariants({ variant: "action" })}
+            disabled={busy}
+            onClick={() => void run(signOut)}>
+            Sign out
+          </button>
+          {purpose && <span className="block">{purpose}</span>}
         </p>
       </div>
-      <TelegramField className={bare ? undefined : "bg-background"} />
-      <AutoAcceptField checked={autoAccept} onChange={setAutoAccept} />
-      <NameField value={name} invalid={nameError} onChange={setName} />
-      <div className="space-y-2">
-        <p className="text-sm font-medium">What happens to your data</p>
-        <ul id="swap-consent-list" className="list-disc space-y-1 pl-5 text-sm">
-          <li>
-            NTUMods stores your NTU email, your Telegram username if you connect
-            it, and your swap requests. We email you about matches, vacancies in
-            indexes you want and whether you swapped.
-          </li>
-          <li>
-            Once you both accept, a student you match with gets your name and
-            your Telegram username, or your NTU email if you have not connected
-            Telegram. &quot;Accept matches for me&quot; counts as accepting
-            every match in advance.
-          </li>
-          <li>
-            Your account is deleted {SWAP_TIMING.retentionDays} days after
-            add/drop, or whenever you delete it. We permanently keep a log of
-            what you did here, such as sign-ins, requests and matches, to see
-            how it is used. It has a coded id, not your email, name or Telegram
-            username.
-          </li>
-        </ul>
+      <div className="divide-y border-y *:py-4">
+        <TelegramField onCard={!bare} />
+        <AutoAcceptField checked={autoAccept} onChange={setAutoAccept} />
+        <NameField value={name} invalid={nameError} onChange={setName} />
       </div>
+      <section className="space-y-3">
+        <SectionHeading as="h3" className="text-sm">
+          What happens to your data
+        </SectionHeading>
+        <dl
+          id="swap-consent-list"
+          className="grid gap-x-4 text-sm sm:grid-cols-[6rem_1fr] sm:gap-y-2">
+          {DATA_USE.map(([label, text]) => (
+            <Fragment key={label}>
+              <dt className="font-medium">{label}</dt>
+              <dd className="text-muted-foreground max-sm:mb-2">{text}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      </section>
       <div className="space-y-2">
         <div className="flex items-start gap-3">
           <Checkbox
             id="swap-consent"
-            className="bg-background mt-0.5"
+            className="bg-background border-muted-foreground mt-0.5"
             checked={consent}
             aria-invalid={consentError}
             aria-describedby={
@@ -169,14 +185,16 @@ const Onboarding = ({
               setConsentError(false)
             }}
           />
-          <Label htmlFor="swap-consent" className="leading-normal font-normal">
-            I agree to this
-          </Label>
+          <p className="text-muted-foreground text-sm">
+            <Label
+              htmlFor="swap-consent"
+              className="text-foreground inline leading-normal">
+              I agree to this.
+            </Label>{" "}
+            Read the <TextLink href="/privacy">Privacy Policy</TextLink> and{" "}
+            <TextLink href="/terms">Terms of Use</TextLink>.
+          </p>
         </div>
-        <p className="text-muted-foreground pl-7 text-sm">
-          Read the <TextLink href="/privacy">Privacy Policy</TextLink> and{" "}
-          <TextLink href="/terms">Terms of Use</TextLink>.
-        </p>
         <FieldError
           id="swap-consent-error"
           error={consentError ? "Tick the box to continue." : null}
@@ -184,14 +202,6 @@ const Onboarding = ({
       </div>
       <FieldError error={error} />
       <ModalFooter>
-        <Button
-          type="button"
-          variant="outline"
-          className={bare ? undefined : ON_CARD}
-          disabled={busy}
-          onClick={() => void run(signOut)}>
-          Sign out
-        </Button>
         <Button type="submit" disabled={busy}>
           Continue
         </Button>

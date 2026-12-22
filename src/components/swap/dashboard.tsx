@@ -22,13 +22,13 @@ import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { SectionHeading } from "@/components/header"
 
 import { useAnswerFirst } from "./answer-first"
-import { FieldError, useAction } from "./form-parts"
+import { FieldError, SETTING_ROW, useAction } from "./form-parts"
 import IndexPeek from "./index-peek"
 import { CARD_ROWS, FreeNow, ModuleTitle, ON_CARD } from "./index-row"
 import MatchCard, { ClosedMatchRow } from "./match-card"
 import NextSwap from "./next-swap"
 import OutcomeQuestion from "./outcome-question"
-import { AutoAcceptField, NameField, SETTING_ROW } from "./onboarding"
+import { AutoAcceptField, NameField } from "./onboarding"
 import TelegramField from "./telegram-field"
 import { betterChoices, owesAnswer, sgtDay, sgtDayTime } from "./utils"
 
@@ -242,7 +242,7 @@ const Settings = ({ me }: { me: SignedIn }) => {
           {/* Mounted with the modal, so it reads `me` afresh on each open. */}
           <ProfileSettings me={me} />
           <div className="space-y-4 border-t pt-4">
-            <TelegramField className={SETTING_ROW} />
+            <TelegramField />
             <ModalOption
               title="Signed in"
               hint={me.email}

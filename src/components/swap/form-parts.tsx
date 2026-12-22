@@ -53,6 +53,9 @@ export const FieldError = ({
     </p>
   ) : null
 
+/** A `ModalOption` without a box of its own, for a list of settings. */
+export const SETTING_ROW = "gap-6 rounded-none bg-transparent p-0"
+
 /** The first load failed, with nothing to show instead. */
 export const LoadError = ({
   what,

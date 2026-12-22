@@ -7,14 +7,16 @@ import {
   disconnectTelegram,
   useSwapMe
 } from "@/hooks/use-swap-me"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ModalOption } from "@/components/ui/modal-parts"
 
-import { FieldError, useAction } from "./form-parts"
+import { FieldError, SETTING_ROW, useAction } from "./form-parts"
+import { ON_CARD } from "./index-row"
 
 /** Lets a match reach them on Telegram, so it never gets their NTU email. */
-const TelegramField = ({ className }: { className?: string }) => {
+const TelegramField = ({ onCard = false }: { onCard?: boolean }) => {
   const { me } = useSwapMe()
   const { busy, error, run } = useAction()
   const [removing, setRemoving] = useState(false)
@@ -29,14 +31,14 @@ const TelegramField = ({ className }: { className?: string }) => {
         hint={
           me.telegram
             ? `A match sees @${me.telegram} on Telegram, not your NTU email.`
-            : "Connect Telegram and a match sees your Telegram username instead of your NTU email. Without it, they see your email."
+            : "With Telegram, a match sees your username, not your NTU email."
         }
-        className={className}>
+        className={SETTING_ROW}>
         <Button
           type="button"
           variant={me.telegram ? "outline" : "default"}
           size="sm"
-          className="w-24"
+          className={cn("w-24", onCard && me.telegram && ON_CARD)}
           disabled={busy}
           onClick={() =>
             me.telegram ? setRemoving(true) : void run(connectTelegram)
