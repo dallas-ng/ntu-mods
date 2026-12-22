@@ -746,13 +746,19 @@ describe("Browse", () => {
   })
 
   it("lists every index, and asks for one nobody offers", async () => {
-    const lab = { type: "LAB", time: "1030-1220" }
+    const lab = {
+      type: "LAB",
+      time: "1030-1220",
+      venue: "HWLAB3",
+      remarks: "",
+      duration: 4
+    }
     routes["GET /data/api/indexes/2026_2.json"] = () =>
       reply({
         SC2002: {
-          "10234": [{ ...lab, day: 2, group: "A1" }],
-          "10235": [{ ...lab, day: 3, group: "A2" }],
-          "10236": [{ ...lab, day: 4, group: "A3" }]
+          "10234": [{ ...lab, key: "10234", day: 2, group: "A1" }],
+          "10235": [{ ...lab, key: "10235", day: 3, group: "A2" }],
+          "10236": [{ ...lab, key: "10236", day: 4, group: "A3" }]
         }
       })
     const { click } = await browse(many)
@@ -766,6 +772,25 @@ describe("Browse", () => {
     const cells = [...document.querySelectorAll("[role=dialog] tbody tr")]
     expect(cells[1].textContent).toContain("Yours")
     expect(cells[1].textContent).not.toContain("Swap")
+
+    const pick = async (view: string) => {
+      const tab = [...document.querySelectorAll("[role=tab]")].find(
+        (el) => el.textContent === view
+      )!
+      const { act } = await import("react")
+      await act(async () => {
+        tab.dispatchEvent(
+          new MouseEvent("mousedown", { bubbles: true, button: 0 })
+        )
+      })
+    }
+    await pick("Timetable")
+    expect(localStorage.getItem("mods-index-view")).toBe("timetable")
+    expect(
+      document.querySelector("[aria-label=Timetable] table")
+    ).not.toBeNull()
+    await pick("Table")
+
     await click('[aria-label="Swap for SC2002 10236"]')
     expect(onForm).toHaveBeenCalledWith(
       { code: "SC2002", index: "10235" },

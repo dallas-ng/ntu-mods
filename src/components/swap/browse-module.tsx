@@ -25,7 +25,7 @@ const WANTS_SHOWN = 8
 
 /** Shared by the column headings and the rows, so they line up. */
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 px-5 md:grid-cols-[14rem_minmax(0,1fr)_6rem]"
+  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 px-5 md:grid-cols-[13rem_minmax(0,1fr)_11rem_6rem]"
 
 export interface ModuleContext {
   semester: string
@@ -141,22 +141,21 @@ const OfferRow = ({
 
   return (
     <li className={cn(COLUMNS, "items-center gap-y-2 py-3")}>
-      <div className="min-w-0">
-        <p className="flex flex-wrap items-baseline gap-x-2">
-          <span className="font-semibold tabular-nums">
-            <PhoneLabel>They have</PhoneLabel>
-            <IndexPeek {...has} semester={semester} mine={plan[offer.code]} />
-          </span>
-          <IndexVacancy {...has} semester={semester} />
-        </p>
-        <p className="text-muted-foreground text-xs">
-          {students(offer.count)}
-          {now !== null && ` · ${agoLabel("posted", offer.updatedAt, now)}`}
-        </p>
-      </div>
-      <div className="min-w-0 max-md:order-1 max-md:col-span-2">
+      <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
+        <span className="font-semibold tabular-nums">
+          <PhoneLabel>They have</PhoneLabel>
+          <IndexPeek {...has} semester={semester} mine={plan[offer.code]} />
+        </span>
+        <IndexVacancy {...has} semester={semester} />
+      </p>
+      <div className="min-w-0 max-md:order-2 max-md:col-span-2">
         <Wants offer={offer} plan={plan} semester={semester} />
       </div>
+      {/* Beside the indexes, not under one, so both sides share a line. */}
+      <p className="text-muted-foreground text-xs max-md:order-1 max-md:col-span-2 max-md:-mt-2 md:text-right">
+        {students(offer.count)}
+        {now !== null && ` · ${agoLabel("posted", offer.updatedAt, now)}`}
+      </p>
       <div className="flex justify-end">
         {onSwap && (
           <SwapButton {...{ offer, plan, requested, onSwap, onMine }} />
@@ -237,7 +236,7 @@ const BrowseModule = ({
       <div
         className={cn(
           COLUMNS,
-          "text-muted-foreground items-center py-2 text-xs md:grid-cols-[14rem_minmax(0,1fr)_auto]"
+          "text-muted-foreground items-center py-2 text-xs md:grid-cols-[13rem_minmax(0,1fr)_auto]"
         )}>
         <span aria-hidden className="max-md:hidden">
           They have

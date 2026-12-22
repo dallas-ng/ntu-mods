@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useId, useMemo, useState } from "react"
 
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import { useCourseVacancies } from "@/hooks/use-vacancies"
@@ -13,8 +13,14 @@ import {
   EMPTY_INDEX_FILTERS,
   filterIndexes,
   IndexFilterRow,
+  NoMatchingIndexes,
   type IndexFilters
 } from "@/components/mods/mods-index-filters"
+import ModsIndexTable from "@/components/mods/mods-index-table"
+import {
+  IndexViewTabs,
+  savedIndexView
+} from "@/components/mods/mods-index-view"
 import ModsIndexesTable, {
   type SwapColumn
 } from "@/components/mods/mods-vacancies"
@@ -29,6 +35,8 @@ const IndexesDialog = ({
 }) => {
   const { code, semester, mine } = swaps
   const [filters, setFilters] = useState<IndexFilters>(EMPTY_INDEX_FILTERS)
+  const [view, setView] = useState(savedIndexView)
+  const panelId = useId()
   const [year, term] = semester.split("_")
   const { indexes: all, isLoading } = useSeasonIndexes(year, term)
   const indexes = useMemo(() => all[code] ?? {}, [all, code])
@@ -36,6 +44,10 @@ const IndexesDialog = ({
   // The column and its filter only show when NTU lists the module.
   const course = useCourseVacancies(code, semester)
   const fillTimes = useVacancyHistory(code, semester)
+  const filtered = useMemo(
+    () => filterIndexes(indexes, own, filters, course),
+    [indexes, own, filters, course]
+  )
 
   return (
     <ResponsiveModal
@@ -44,14 +56,18 @@ const IndexesDialog = ({
       nested={false}
       focusPanel
       title={`All ${code} indexes`}
-      description={
-        mine
-          ? `You have ${mine}. Pick the index you want instead.`
-          : "Pick the index you want."
-      }
+      description={[
+        mine && `You have ${mine}.`,
+        // Only the table has Swap beside each index.
+        view === "table"
+          ? "Pick the index you want."
+          : "Switch to Table to pick an index."
+      ]
+        .filter(Boolean)
+        .join(" ")}
       showDescription
       // Held at the top, so filtering rows out does not move the filters.
-      className="top-[8vh] max-h-[84vh] translate-y-0 sm:max-w-4xl"
+      className="top-[8vh] max-h-[84vh] translate-y-0 sm:max-w-5xl"
       footer={
         <p className="text-sm">
           <TextLink href={`/mods/${code}`}>Open the {code} page</TextLink>
@@ -68,24 +84,49 @@ const IndexesDialog = ({
         </p>
       ) : (
         <div className="space-y-4 max-sm:min-h-[60svh]">
-          <IndexFilterRow
-            filters={filters}
-            onChange={setFilters}
-            hasVacancies={!!course}
-            showVacancies={!!course}
-            vacanciesLoading={false}
-            updatedAt={course?.at ?? null}
-          />
-          <ModsIndexesTable
-            indexes={filterIndexes(indexes, own, filters, course)}
-            own={own}
-            course={course}
-            fillTimes={fillTimes}
-            showVacancies={!!course}
-            vacanciesLoading={false}
-            swaps={swaps}
-            showAll
-          />
+          <div className="flex flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between">
+            <IndexViewTabs view={view} onChange={setView} panelId={panelId} />
+            <IndexFilterRow
+              filters={filters}
+              onChange={setFilters}
+              hasVacancies={!!course}
+              showVacancies={!!course}
+              vacanciesLoading={false}
+              updatedAt={course?.at ?? null}
+            />
+          </div>
+          <div
+            id={`${panelId}-table`}
+            role="tabpanel"
+            aria-label="Table"
+            hidden={view !== "table"}>
+            <ModsIndexesTable
+              indexes={filtered}
+              own={own}
+              course={course}
+              fillTimes={fillTimes}
+              showVacancies={!!course}
+              vacanciesLoading={false}
+              swaps={swaps}
+              showAll
+            />
+          </div>
+          <div
+            id={`${panelId}-timetable`}
+            role="tabpanel"
+            aria-label="Timetable"
+            hidden={view !== "timetable"}>
+            {view === "timetable" &&
+              (Object.keys(filtered).length > 0 ? (
+                <ModsIndexTable
+                  indexes={filtered}
+                  vacancySemester={semester}
+                  course={code}
+                />
+              ) : (
+                <NoMatchingIndexes hasVacancies={!!course} />
+              ))}
+          </div>
         </div>
       )}
     </ResponsiveModal>
