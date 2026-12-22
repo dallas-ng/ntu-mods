@@ -45,14 +45,14 @@ describe("swap emails", () => {
     for (const [answer, label] of [
       ["yes", "We swapped"],
       ["waiting", "Still arranging"],
-      ["no", "It fell through"],
+      ["no", "We did not swap"],
       ["noreply", "They never replied"]
     ])
       expect(html).toContain(
         `<a href="${URL}/answer#${answer}.m.a.sig">${label}</a>: `
       )
     expect(text).toContain("Sam, a@e.ntu.edu.sg")
-    expect(text).toContain("after 48 hours we take it that you swapped")
+    expect(text).toContain("after 48 hours we assume you swapped")
     expect(renderDigest([{ ...item, token: null }]).html).not.toContain(
       "/answer"
     )

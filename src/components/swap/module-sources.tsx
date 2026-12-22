@@ -60,7 +60,7 @@ const IconTip = ({
   )
 }
 
-/** Why a module is under "Your modules", and the button that puts it there. */
+/** Why a module is under "Swaps for you", and the button that puts it there. */
 const ModuleSources = ({
   code,
   planned
@@ -116,7 +116,7 @@ const ModuleSources = ({
             toast.success(
               watching
                 ? `Stopped watching ${code}`
-                : `Watching ${code}. It's now in Your modules.`
+                : `Watching ${code}. It's now in Swaps for you.`
             )
             // The row may have moved to the other list, with its button.
             if (byKeyboard)

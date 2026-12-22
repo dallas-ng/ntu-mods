@@ -79,12 +79,7 @@ const TEMPLATES: Templates = {
       ],
       [
         "Then tell us how it went:",
-        answerLink(
-          "We swapped",
-          "yes",
-          item.token,
-          "both requests come off the board."
-        ),
+        answerLink("We swapped", "yes", item.token, "we close both requests."),
         answerLink(
           "Still arranging",
           "waiting",
@@ -92,23 +87,23 @@ const TEMPLATES: Templates = {
           "you both get another 48 hours."
         ),
         answerLink(
-          "It fell through",
+          "We did not swap",
           "no",
           item.token,
-          "you both go back on the board and we look for someone else."
+          "both requests open again and we look for someone else."
         ),
         answerLink(
           "They never replied",
           "noreply",
           item.token,
-          "you both go back on the board, and they have to accept their next match themselves."
+          "both requests open again, and they have to accept their next match themselves."
         )
       ],
       [
         {
           label: "If neither of you answers",
           result:
-            "after 48 hours we take it that you swapped, and both requests come off the board. If that is wrong, you can put yours back on the page within 7 days, while add/drop is open."
+            "after 48 hours we assume you swapped and close both requests. If that is wrong, you can reopen yours on the page within 7 days, while add/drop is open."
         },
         "From tomorrow, you cannot post or be matched again until you answer."
       ]
@@ -133,12 +128,12 @@ const TEMPLATES: Templates = {
           label: "If you accept",
           result: item.theyAccepted
             ? "you see each other's name and email straight away, and arrange the swap yourselves."
-            : "once the other student accepts too, you see each other's name and email and arrange the swap yourselves. If they do not, your request goes back on the board by itself."
+            : "once the other student accepts too, you see each other's name and email and arrange the swap yourselves. If they do not, your request opens again by itself."
         },
         {
           label: "If you decline",
           result:
-            "you both go back on the board, and we will not match you two on these indexes again."
+            "both requests open again, and we will not match you two on these indexes again."
         },
         {
           label: "If you do nothing",

@@ -269,7 +269,7 @@ describe("My swaps", () => {
       consent: true
     })
     expect(document.querySelector("#swap-auto")).toBeNull()
-    expect(text()).toContain("Matches are accepted for you.")
+    expect(text()).toContain("We accept matches for you.")
   })
 
   it("opens the form from the button when a request exists", async () => {
@@ -525,7 +525,7 @@ describe("Answer page", () => {
     expect(calls.map((c) => c.body)).toEqual([{ token: "m1.a.sig" }])
     expect(events()).toEqual([])
 
-    await click("It fell through")
+    await click("We did not swap")
     expect(calls.at(-1)!.body).toEqual({ token: "m1.a.sig", action: "failed" })
     expect(text()).toContain("Both requests are open again.")
     expect(track.mock.calls).toEqual([
@@ -603,14 +603,14 @@ describe("Browse", () => {
     const { click } = await browse({ ...BOARD, offers: [offer("SC2002")] })
     await click(rows()[0])
     const row = document.querySelector("[data-taken]")!
-    expect(row.textContent).toBe("Last swap: 10234 with 10235, 5 min ago")
+    expect(row.textContent).toBe("Last swap: 10234 for 10235, 5 min ago")
   })
 
   it("lists my module first and offers my index from its row", async () => {
     const { click } = await browse(many)
     expect(rows()).toHaveLength(4)
     expect(rows()[0].textContent).toContain("SC2002")
-    expect(rows()[0].textContent).toContain("Your 10235 is wanted")
+    expect(rows()[0].textContent).toContain("Someone wants your 10235")
     expect(document.querySelector("li")).toBeNull()
 
     await click(rows()[0])
@@ -779,7 +779,7 @@ describe("Browse", () => {
     expect(document.querySelector("li")).toBeNull()
 
     await type("input", "nothing")
-    await click("Clear filters")
+    await click("Show all swaps")
     expect(rows()).toHaveLength(4)
     expect(window.location.search).toBe("?tab=browse")
   })

@@ -223,7 +223,7 @@ const Browse = ({
           cardVariants(),
           "text-muted-foreground p-5 text-center text-sm"
         )}>
-        No swaps posted yet.
+        No swap requests yet.
       </p>
     )
 
@@ -294,13 +294,13 @@ const Browse = ({
                         chipBase,
                         "bg-primary-subtle text-primary font-medium"
                       )}>
-                      Your {group.wanted} is wanted
+                      Someone wants your {group.wanted}
                     </span>
                   )}
                   <span>
                     {students(group.requests)}
                     {now !== null &&
-                      ` · ${agoLabel("", group.latest, now).trim()}`}
+                      ` · ${agoLabel("posted", group.latest, now)}`}
                   </span>
                 </span>
               </span>
@@ -341,12 +341,12 @@ const Browse = ({
         <ListSkeleton />
       ) : groups.length === 0 ? (
         <p className="text-muted-foreground text-sm">
-          Nobody has posted a swap for this yet.{" "}
+          No swap requests match your search.{" "}
           <button
             type="button"
             className={textLinkVariants({ variant: "action" })}
             onClick={clearAll}>
-            Clear filters
+            Show all swaps
           </button>
         </p>
       ) : (
@@ -354,13 +354,14 @@ const Browse = ({
           {mine.length > 0 && (
             <section className="space-y-3">
               <div>
-                <SectionHeading>Your modules</SectionHeading>
+                <SectionHeading>Swaps for you</SectionHeading>
                 <p className="text-muted-foreground text-sm">
-                  From your <TextLink href="/timetable">timetable</TextLink>,{" "}
+                  Modules from your{" "}
+                  <TextLink href="/timetable">timetable</TextLink>,{" "}
                   <TextLink href="/mods?favouritesOnly=true">
                     favourites
                   </TextLink>{" "}
-                  and the modules you watch.
+                  and the ones you watch.
                 </p>
               </div>
               {list(mine)}
@@ -369,7 +370,7 @@ const Browse = ({
           {others.length > 0 && (
             <section className="space-y-3">
               <SectionHeading>
-                {mine.length > 0 ? "Other modules" : "Open swaps"}
+                {mine.length > 0 ? "More swaps" : "All swaps"}
               </SectionHeading>
               {list(shown)}
               {others.length > shown.length && (

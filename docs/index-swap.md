@@ -27,7 +27,7 @@ Students tend to swap and not come back, so silence means "probably swapped". 24
 | ------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------- |
 | `completed` (yes, we swapped)   | accepted, or assumed                    | counted as taken once                                                              |
 | `waiting` (still arranging)     | accepted                                | another 48 hours                                                                   |
-| `failed` (it fell through)      | accepted                                | both requests reopen                                                               |
+| `failed` (they did not swap)    | accepted                                | both requests reopen                                                               |
 | `no_reply` (they never replied) | accepted                                | the same, and their auto accept is held (`auto_hold`) until they next do something |
 | `undo` (it did not happen)      | completed or failed, 7 days, swaps open | only my request reopens; a confirmed swap is uncounted once, whoever says it first |
 
@@ -39,7 +39,7 @@ Matching takes the lowest sum of the two sides' ranks, then the oldest request. 
 
 The job runs every minute. Each student gets at most one email per run, holding everything due.
 
-A student is emailed only when they have to act, get their partner's contact or can take a wanted index without a swap. Everything else (declined, expired, paused, fell through, done) is on the page.
+A student is emailed only when they have to act, get their partner's contact or can take a wanted index without a swap. Everything else (declined, expired, paused, did not swap, done) is on the page.
 
 | Email            | To                                                               | Says                                                                   |
 | ---------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |

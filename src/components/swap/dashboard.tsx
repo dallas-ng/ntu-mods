@@ -153,7 +153,7 @@ const RequestCard = ({
           open
           onOpenChange={setConfirming}
           title="Cancel this request?"
-          description="It comes off the board. We stop looking for a match and stop emailing you about vacancies in the indexes it wants."
+          description="Other students can no longer match with it, and we stop emailing you about vacancies in the indexes you want."
           confirmLabel="Cancel request"
           destructive
           onConfirm={() =>
@@ -412,7 +412,7 @@ const Dashboard = ({
           {me.autoAcceptPaused
             ? "You accept each match yourself for now."
             : me.autoAccept
-              ? "Matches are accepted for you."
+              ? "We accept matches for you."
               : "You accept each match yourself."}
         </span>
       </p>
@@ -448,8 +448,8 @@ const Dashboard = ({
         <Alert role="note">
           <AlertDescription>
             <p>
-              Matches are not accepted for you right now, because you did
-              nothing here for a day or a match said you never replied.
+              We stopped accepting matches for you, because you did nothing here
+              for a day or a match said you never replied.
             </p>
             <Button
               size="sm"
@@ -470,7 +470,7 @@ const Dashboard = ({
       {matches.length > 0 && (
         <section className="space-y-3">
           <SectionHeading tabIndex={-1} className="outline-none">
-            Matches
+            My matches
           </SectionHeading>
           <ul className="space-y-3">
             {matches.map((match) => (
@@ -531,7 +531,7 @@ const Dashboard = ({
         )}
         {hasRequests && !waiting.length && !showForm && (
           <p className="text-muted-foreground text-sm">
-            Nothing else is waiting for a match.
+            No other requests are waiting for a match.
           </p>
         )}
         {open && formOpen && owed && active && (

@@ -29,35 +29,35 @@ const CLOSED_STATUS = {
   completed: "swap done",
   declined: "declined",
   expired: "not answered in time",
-  failed: "fell through"
+  failed: "did not swap"
 }
 
 const CONFIRMS = {
   decline: {
     title: "Decline this match?",
     description:
-      "You both go back on the board, and you two are not matched on these indexes again.",
+      "Both requests open again, and we will not match you two on these indexes again.",
     label: "Decline",
     done: "Match declined"
   },
   completed: {
     title: "Is the swap done?",
     description:
-      "Both requests come off the board. Only confirm once you hold your new index in STARS.",
+      "This closes both requests. Only confirm once you hold your new index in STARS.",
     label: "Swap done",
     done: "Swap marked as done"
   },
   failed: {
-    title: "Did it fall through?",
+    title: "Did the swap not happen?",
     description:
-      "You both go back on the board and we look for someone else. The contact details go.",
-    label: "It fell through",
+      "Both requests open again and we look for someone else. You can no longer see each other's email here.",
+    label: "We did not swap",
     done: "Match closed"
   },
   no_reply: {
     title: "Did they never reply?",
     description:
-      "Your request goes back on the board and we look for someone else. They have to accept their next match themselves.",
+      "Your request opens again and we look for someone else. They have to accept their next match themselves.",
     label: "They never replied",
     done: "Match closed"
   }
@@ -141,7 +141,7 @@ export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
           open
           onOpenChange={setUndoing}
           title="Reopen your request?"
-          description="It goes back on the board and can be matched again."
+          description="We look for a match for it again."
           confirmLabel="Reopen request"
           onConfirm={() =>
             run(() => answerMatch(match.id, "undo"), "Request reopened")
@@ -199,9 +199,9 @@ const MatchCard = ({
       <div className="space-y-3 px-5 py-4">
         <p className="text-muted-foreground text-sm">
           {accepted
-            ? "Email them to arrange the swap, then tell us how it went. If neither of you does in time, we take it that you swapped and both requests come off the board."
+            ? "Email them to arrange the swap, then tell us how it went. If neither of you does in time, we assume you swapped and close both requests."
             : match.iAccepted
-              ? "You accepted. If the other student does not in time, your request goes back on the board."
+              ? "You accepted. If the other student does not in time, your request opens again."
               : `${match.theyAccepted ? "The other student has accepted. " : ""}If you do not answer in time, it counts as not accepted and your request is paused.`}
         </p>
 
@@ -234,7 +234,7 @@ const MatchCard = ({
                 className={controlOnCard}
                 disabled={busy}
                 onClick={() => setConfirm("failed")}>
-                It fell through
+                We did not swap
               </Button>
               <Button disabled={busy} onClick={() => setConfirm("completed")}>
                 Swap done

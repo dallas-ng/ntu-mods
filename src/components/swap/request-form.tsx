@@ -142,7 +142,7 @@ const RequestForm = ({
     if (!wants.length) return setError("Choose at least one index you want.")
     if (existing?.status === "matched")
       return setError(
-        `Your ${code} request already has a match. Answer or finish it under Matches first.`
+        `Your ${code} request already has a match. Answer or finish it under My matches first.`
       )
     if (joins && !extra.length)
       return setError(`Your ${code} request already wants ${wants.join(", ")}.`)
@@ -202,8 +202,8 @@ const RequestForm = ({
       {live.length >= MAX_LIVE_REQUESTS ? (
         <div className="space-y-3 px-5 py-4">
           <p className="text-muted-foreground text-sm">
-            You have {MAX_LIVE_REQUESTS} live requests, the most allowed. Cancel
-            one to post another.
+            You already have {MAX_LIVE_REQUESTS} requests, the most allowed.
+            Cancel one to post another.
           </p>
           {cancel}
         </div>

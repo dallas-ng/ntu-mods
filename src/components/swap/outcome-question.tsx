@@ -11,7 +11,7 @@ import { swapLabel } from "./utils"
 
 const OUTCOMES: [OutcomeAction, string][] = [
   ["no_reply", "They never replied"],
-  ["failed", "It fell through"],
+  ["failed", "We did not swap"],
   ["waiting", "Still arranging"],
   ["completed", "Yes, we swapped"]
 ]
@@ -61,9 +61,8 @@ const OutcomeQuestion = ({
     {contact && <MatchContact contact={contact} give={give} get={get} />}
     {options === OUTCOMES && (
       <p className="text-muted-foreground text-sm">
-        If you swapped, both requests come off the board. If not, both go back
-        and we look for someone else. If neither of you answers, we take it that
-        you swapped.
+        If you swapped, we close both requests. If not, both open again and we
+        look for someone else. If neither of you answers, we assume you swapped.
       </p>
     )}
     <div className="flex flex-wrap justify-end gap-2">

@@ -27,7 +27,7 @@ const LINKS: Record<string, OutcomeAction> = {
 }
 
 const RESULTS: Record<OutcomeAction, string> = {
-  completed: "Thanks. We took both requests off the board.",
+  completed: "Thanks. We closed both requests.",
   waiting: "OK. You both have another 48 hours.",
   failed: "Both requests are open again. We will look for someone else.",
   no_reply:

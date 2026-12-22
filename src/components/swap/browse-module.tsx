@@ -21,7 +21,7 @@ const WANTS_SHOWN = 4
 
 /** Shared by the column headings and the rows, so they line up. */
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 px-5 md:grid-cols-[10rem_minmax(0,1fr)_minmax(0,14rem)_6rem]"
+  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 px-5 md:grid-cols-[12rem_minmax(0,1fr)_minmax(0,14rem)_6rem]"
 
 export interface ModuleContext {
   semester: string
@@ -139,7 +139,7 @@ const OfferRow = ({
         </p>
         <p className="text-muted-foreground text-xs">
           {students(offer.count)}
-          {now !== null && ` · ${agoLabel("", offer.updatedAt, now).trim()}`}
+          {now !== null && ` · ${agoLabel("posted", offer.updatedAt, now)}`}
         </p>
       </div>
       <div className="min-w-0 max-md:order-1 max-md:col-span-2">
@@ -196,7 +196,7 @@ const BrowseModule = ({
       <div className="text-muted-foreground flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-3 text-xs">
         {taken && (
           <span data-taken>
-            Last swap: {taken.a.index} with {taken.b.index}
+            Last swap: {taken.a.index} for {taken.b.index}
             {context.now !== null &&
               `, ${agoLabel("", taken.at, context.now).trim()}`}
           </span>
