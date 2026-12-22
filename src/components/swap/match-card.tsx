@@ -176,7 +176,7 @@ const MatchCard = ({
   return (
     <li className={cn(cardVariants(), CARD_ROWS)}>
       <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-0.5">
+        <div className="space-y-1">
           <SectionHeading as="h3">
             {accepted ? "Match accepted" : "You have a match"}
           </SectionHeading>
