@@ -287,7 +287,7 @@ describe("My swaps", () => {
     expect(text()).not.toContain("My requests")
   })
 
-  it("shows only the classes that differ for the same module", async () => {
+  it("shows each index's own classes, not the shared lecture", async () => {
     const lecture = {
       type: "LEC",
       group: "L1",
@@ -300,8 +300,8 @@ describe("My swaps", () => {
     routes["GET /data/api/indexes/2026_2.json"] = () =>
       reply({
         SC2002: {
-          "10234": [lecture, { ...lab, group: "A1", venue: "HWLAB1" }],
-          "10235": [lecture, { ...lab, group: "A2", venue: "HWLAB2" }]
+          "10234": [lecture, { ...lab, group: "A1" }],
+          "10235": [lecture, { ...lab, day: 3, group: "A2" }]
         }
       })
     await mySwaps({
@@ -309,11 +309,9 @@ describe("My swaps", () => {
       wants: request.wants
     })
 
-    const [held, wanted] = Array.from(document.querySelectorAll("fieldset"))
-    expect(held.textContent).toContain("LT1A")
-    expect(wanted.textContent).toContain("What changes")
-    expect(wanted.textContent).toContain("HWLAB2")
-    expect(wanted.textContent).not.toContain("LT1A")
+    expect(text()).toContain("You have10234LABTue1030-1220")
+    expect(text()).toContain("You want10235LABWed1030-1220")
+    expect(text()).not.toContain("0830-0930")
   })
 
   it("shows no contact before both accept", async () => {
@@ -522,7 +520,7 @@ describe("Browse", () => {
   it("lists a taken swap with no action", async () => {
     await browse()
     const row = document.querySelector("[data-taken]")!
-    expect(row.textContent).toBe("10234 swapped with 10235Taken 5 min ago")
+    expect(row.textContent).toBe("10234 swapped with 10235, 5 min ago")
     expect(row.querySelector("button")).toBeNull()
   })
 
@@ -533,9 +531,9 @@ describe("Browse", () => {
     expect(document.querySelector("li")).toBeNull()
 
     await click(rows()[1])
-    expect(text()).not.toContain("19 (1)")
+    expect(text()).not.toContain("1419")
     await click("+2 more")
-    expect(text()).toContain("19 (1)")
+    expect(text()).toContain("1419")
 
     await click("Swap")
     expect(onHave).toHaveBeenCalledWith(

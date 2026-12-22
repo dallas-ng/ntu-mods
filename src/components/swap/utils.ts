@@ -7,7 +7,7 @@ const CODE = /^[A-Z0-9]{2,10}$/
 const INDEX = /^[A-Z0-9]{1,10}$/i
 
 /** "SC2002:10234" -> its parts, or null. */
-export function parseIndexRef(value: string | null): IndexRef | null {
+function parseIndexRef(value: string | null): IndexRef | null {
   if (!value) return null
   const [code, index, extra] = value.trim().split(":")
   const upper = code?.toUpperCase() ?? ""
@@ -18,6 +18,8 @@ export function parseIndexRef(value: string | null): IndexRef | null {
 
 export const sameIndex = (a: IndexRef, b: IndexRef) =>
   a.code === b.code && a.index === b.index
+
+export const ORDINALS = ["1st", "2nd", "3rd", "4th", "5th"]
 
 /** "SC2002 10234 for 10235": a swap stays in one module, so it is named once. */
 export const swapLabel = (give: IndexRef, get: IndexRef) =>
@@ -69,22 +71,22 @@ const TIME = new Intl.DateTimeFormat("en-GB", {
 export const sgtDay = (at: number) => DAY.format(at)
 export const sgtDayTime = (at: number) => TIME.format(at)
 
-export function phaseCopy(
-  phase: SwapPhase,
-  { matchingOpensAt, closesAt }: Pick<SwapBoard, "matchingOpensAt" | "closesAt">
-): string {
-  if (phase === "closed") return "Opens when registration does. You can browse."
-  if (phase === "posting")
-    return matchingOpensAt === null
-      ? "Post now. Matching starts with add/drop."
-      : `Post now. Matching starts on ${sgtDay(matchingOpensAt)}.`
-  if (phase === "matching")
-    // closesAt is an exclusive midnight, so the last day is the one before.
-    return closesAt === null
-      ? "Matching now"
-      : `Matching now, until ${sgtDay(closesAt - 1)}`
-  return "Add/drop has ended. Browse only."
+const PHASE_STATUS: Record<SwapPhase, string> = {
+  closed: "Not open yet",
+  posting: "Open to post",
+  matching: "Matching now",
+  ended: "Ended"
 }
+export const phaseStatus = (phase: SwapPhase) => PHASE_STATUS[phase]
+
+/** "11 Jan to 24 Jan". closesAt is an exclusive midnight. */
+export const matchingPeriod = ({
+  matchingOpensAt,
+  closesAt
+}: Pick<SwapBoard, "matchingOpensAt" | "closesAt">) =>
+  matchingOpensAt === null || closesAt === null
+    ? "TBC"
+    : `${sgtDay(matchingOpensAt)} to ${sgtDay(closesAt - 1)}`
 
 /** "Taken 5 min ago", on the same steps as "Updated 5 min ago". */
 export const agoLabel = (prefix: string, at: number, now: number) =>

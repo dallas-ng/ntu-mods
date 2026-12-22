@@ -1,32 +1,25 @@
 "use client"
 
 import { useState } from "react"
-import { Bell } from "lucide-react"
 
-import { useSeasonIndexes } from "@/hooks/use-season-indexes"
-import { mergeVenues } from "@/lib/common-lecture"
+import { replaceSearchParams } from "@/hooks/use-search-params"
 import { heldWant, holds, type Group } from "@/lib/swap/board-view"
+import { SWAP_PATH } from "@/lib/swap/config"
 import type { BoardOffer, IndexRef, MyWatch, SwapBoard } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
-import { Button, buttonVariants } from "@/components/ui/button"
-import { chipBase, controlOnCard } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { controlOnCard } from "@/components/ui/card"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger
-} from "@/components/ui/popover"
-import { Skeleton } from "@/components/ui/skeleton"
 import { TextLink, textLinkVariants } from "@/components/ui/text-link"
 import ShowMore from "@/components/mods/show-more"
-import { IndexCommandItem } from "@/components/timetable/index-option"
 
-import { WatchButton } from "./form-parts"
+import { WatchSwitch } from "./form-parts"
+import { CARD_ROWS, IndexClasses } from "./index-row"
 import { IndexVacancy } from "./index-vacancy"
 import { agoLabel, swapHref } from "./utils"
 
@@ -46,39 +39,11 @@ export interface ModuleContext {
   onHave: ((have: IndexRef, want: IndexRef) => void) | null
 }
 
-/** Mounted only while its popover is open, which is when the file is fetched. */
-const IndexClasses = ({
-  code,
-  index,
-  semester
-}: IndexRef & { semester: string }) => {
-  const [year, term] = semester.split("_")
-  const { indexes, isLoading } = useSeasonIndexes(year, term)
-  const classes = mergeVenues(indexes[code]?.[index] ?? [])
-
-  return (
-    <div className="space-y-3 text-sm">
-      {isLoading ? (
-        <Skeleton className="h-10 w-full" />
-      ) : classes.length ? (
-        classes.map((c, i) => <IndexCommandItem key={i} index={c} />)
-      ) : (
-        <p className="text-muted-foreground">No classes listed.</p>
-      )}
-      <TextLink href={`/mods/${code}`} className="inline-block">
-        View module
-      </TextLink>
-    </div>
-  )
-}
-
 const Wants = ({
   offer,
-  semester,
   plan
 }: {
   offer: BoardOffer
-  semester: string
   plan: Record<string, string>
 }) => {
   const [all, setAll] = useState(false)
@@ -91,32 +56,30 @@ const Wants = ({
   const hidden = all ? 0 : Math.max(0, wants.length - WANTS_SHOWN)
 
   return (
-    <p className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-muted-foreground">Wants</span>
-      {wants.slice(0, wants.length - hidden).map((want) => {
-        const [code, index, count] = want
-        return (
-          <span
-            key={`${code}:${index}`}
-            className={cn(
-              chipBase,
-              "inline-flex items-center gap-1",
-              held(want) ? "bg-primary-subtle text-primary" : "bg-background"
-            )}>
-            {index} ({count})
-            <IndexVacancy
-              code={code}
-              index={index}
-              semester={semester}
-              prefix="· "
-            />
-          </span>
-        )
-      })}
+    <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs tabular-nums">
+      <span className="text-muted-foreground mr-0.5">Wants</span>
+      {wants.slice(0, wants.length - hidden).map((want) => (
+        <span
+          key={want[1]}
+          className={cn(
+            "rounded-md px-1.5 py-0.5",
+            held(want) ? "bg-primary-subtle text-primary" : "bg-background"
+          )}>
+          {want[1]}
+          {want[2] > 1 && (
+            <>
+              {" "}
+              <span className="sr-only">wanted by</span>
+              <span aria-hidden>×</span>
+              {want[2]}
+            </>
+          )}
+        </span>
+      ))}
       {hidden > 0 && (
         <button
           type="button"
-          className={cn(chipBase, "bg-background hover:text-primary")}
+          className={textLinkVariants({ variant: "action" })}
           onClick={() => setAll(true)}>
           +{hidden} more
         </button>
@@ -138,20 +101,18 @@ const HaveButton = ({
   const mine = heldWant(offer, plan)
   const [first] = offer.wants
 
-  if (mine)
-    return (
-      <Button size="sm" onClick={() => onHave(mine, want)}>
-        Swap
-      </Button>
-    )
   if (!first) return null
-  if (offer.wants.length === 1)
+  // The index they hold, or the only one wanted, needs no picking.
+  const have =
+    mine ??
+    (offer.wants.length === 1 ? { code: first[0], index: first[1] } : null)
+  if (have)
     return (
       <Button
         variant="outline"
         size="sm"
         className={controlOnCard}
-        onClick={() => onHave({ code: first[0], index: first[1] }, want)}>
+        onClick={() => onHave(have, want)}>
         Swap
       </Button>
     )
@@ -188,57 +149,36 @@ const OfferRow = ({
   const takenAt = stats[offer.code]?.[offer.index]?.[4] ?? null
 
   return (
-    <li className="grid gap-x-3 gap-y-2 py-3 md:grid-cols-[1fr_auto] md:items-center">
-      <div className="min-w-0 space-y-1.5">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-3 md:grid-cols-[10rem_minmax(0,1fr)_minmax(0,13rem)_auto]">
+      <div className="min-w-0">
         <p className="flex flex-wrap items-baseline gap-x-2">
-          <Popover>
-            <PopoverTrigger
-              aria-label={`Classes for ${offer.code} ${offer.index}`}
-              className={cn(
-                textLinkVariants({ variant: "subtle" }),
-                "font-medium tabular-nums"
-              )}>
-              {offer.index}
-            </PopoverTrigger>
-            <PopoverContent align="start" className="p-3">
-              <IndexClasses {...want} semester={semester} />
-            </PopoverContent>
-          </Popover>
+          <span className="font-semibold tabular-nums">{offer.index}</span>
           <IndexVacancy {...want} semester={semester} />
-          <span className="text-muted-foreground text-xs">
-            {[
-              `${offer.count} offering`,
-              now !== null && agoLabel("Updated", offer.updatedAt, now),
-              now !== null &&
-                takenAt !== null &&
-                agoLabel("Last taken", takenAt, now)
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
         </p>
-        <Wants offer={offer} semester={semester} plan={plan} />
-      </div>
-      <div className="flex items-center gap-2">
-        {watches ? (
-          <WatchButton
-            target={want}
-            watches={watches}
-            source="swap_page"
-            label
-          />
-        ) : (
-          <a
-            href={swapHref({ want })}
-            aria-label={`Vacancy alert for ${offer.code} ${offer.index}`}
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              controlOnCard
-            )}>
-            <Bell />
-            Vacancy alert
-          </a>
+        <p className="text-muted-foreground text-xs">
+          {offer.count} offering
+          {now !== null && ` · ${agoLabel("", offer.updatedAt, now).trim()}`}
+        </p>
+        {now !== null && takenAt !== null && (
+          <p className="text-muted-foreground text-xs">
+            {agoLabel("Last taken", takenAt, now)}
+          </p>
         )}
+      </div>
+      <div className="min-w-0 max-md:order-1 max-md:col-span-2">
+        <IndexClasses {...want} semester={semester} />
+      </div>
+      <div className="min-w-0 max-md:order-2 max-md:col-span-2">
+        <Wants offer={offer} plan={plan} />
+      </div>
+      <div className="flex items-center justify-end gap-4">
+        <WatchSwitch
+          target={want}
+          watches={watches}
+          onSignIn={() =>
+            replaceSearchParams(SWAP_PATH, swapHref({ want }).split("?")[1])
+          }
+        />
         {onHave && <HaveButton offer={offer} plan={plan} onHave={onHave} />}
       </div>
     </li>
@@ -257,32 +197,33 @@ const BrowseModule = ({
 
   return (
     <>
-      <ul className="divide-y">
+      <ul className={cn(CARD_ROWS, "border-background border-t-2")}>
         {offers.map((offer) => (
           <OfferRow key={offer.index} offer={offer} {...context} />
         ))}
-        {group.taken.slice(0, TAKEN_SHOWN).map((taken) => (
-          <li
-            key={`${taken.at}:${taken.a.index}:${taken.b.index}`}
-            data-taken
-            className="text-muted-foreground flex flex-wrap items-baseline justify-between gap-x-3 py-3">
-            <span>
-              {taken.a.index} swapped with {taken.b.index}
-            </span>
-            {context.now !== null && (
-              <span className="text-xs">
-                {agoLabel("Taken", taken.at, context.now)}
+        <li className="text-muted-foreground flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-3 text-xs">
+          <span className="flex flex-col gap-1">
+            {group.taken.slice(0, TAKEN_SHOWN).map((taken) => (
+              <span
+                key={`${taken.at}:${taken.a.index}:${taken.b.index}`}
+                data-taken>
+                {taken.a.index} swapped with {taken.b.index}
+                {context.now !== null &&
+                  `, ${agoLabel("", taken.at, context.now).trim()}`}
               </span>
-            )}
-          </li>
-        ))}
+            ))}
+          </span>
+          <TextLink href={`/mods/${group.code}`} variant="muted">
+            All {group.code} indexes
+          </TextLink>
+        </li>
       </ul>
       {group.offers.length > offers.length && (
         <ShowMore
           shown={offers.length}
           total={group.offers.length}
           onClick={() => setLimit((n) => n + OFFERS_MORE)}
-          className="pt-3"
+          className="px-5 pb-4"
         />
       )}
     </>

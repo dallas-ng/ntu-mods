@@ -73,10 +73,10 @@ const ListSkeleton = () => (
         key={i}
         className={cn(
           cardVariants(),
-          "flex items-center gap-4 py-3 pr-13 pl-4"
+          "flex items-center gap-4 py-3 pr-14 pl-5"
         )}>
         <div className="min-w-0 flex-1">
-          <div className="flex h-6 items-center">
+          <div className="flex h-5 items-center">
             <Skeleton className="h-4 w-48 max-w-full" />
           </div>
           <div className="flex h-4 items-center sm:hidden">
@@ -391,15 +391,15 @@ const Browse = ({
             <AccordionItem
               key={group.code}
               value={group.code}
-              className={cn(cardVariants(), "border-b-0 px-4")}>
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1">
+              className={cn(cardVariants(), "overflow-hidden border-b-0")}>
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 px-5">
                 <AccordionTrigger className="min-w-0 items-center py-3 hover:no-underline">
                   <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
-                    <span className="flex min-w-0 items-baseline gap-2">
-                      <span className="text-base font-semibold">
+                    <span className="flex min-w-0 items-baseline gap-2 sm:gap-4">
+                      <span className="shrink-0 font-semibold sm:w-16">
                         {group.code}
                       </span>
-                      <span className="text-muted-foreground truncate font-normal">
+                      <span className="truncate font-normal">
                         {titles.get(group.code)}
                       </span>
                     </span>
@@ -416,7 +416,7 @@ const Browse = ({
                   className="-mr-2.5 size-9"
                 />
               </div>
-              <AccordionContent className="pb-3">
+              <AccordionContent className="pb-0">
                 <BrowseModule
                   key={filterKey}
                   group={group}

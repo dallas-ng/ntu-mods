@@ -66,11 +66,7 @@ const ModuleSwapCell = ({
         </span>
         <TextLink href={swapHref({ want })}>Swap</TextLink>
         {me?.signedIn && me.onboarded ? (
-          <WatchButton
-            target={want}
-            watches={me.watches}
-            source="module_page"
-          />
+          <WatchButton target={want} watches={me.watches} />
         ) : (
           <a
             href={swapHref({ want })}

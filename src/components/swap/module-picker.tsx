@@ -4,6 +4,7 @@ import { useState } from "react"
 import { ChevronDown } from "lucide-react"
 import { useBoundState } from "@/state/bound.state"
 
+import { useAllModules } from "@/hooks/use-all-modules"
 import { useModuleSearchApi } from "@/hooks/use-module-search-api"
 import type { SeasonIndexes } from "@/hooks/use-season-indexes"
 import type { IndexRef } from "@/lib/swap/types"
@@ -22,6 +23,8 @@ import {
   PopoverTrigger
 } from "@/components/ui/popover"
 
+import { ModuleTitle } from "./index-row"
+
 const Results = ({
   seasonIndexes,
   onPick,
@@ -38,6 +41,9 @@ const Results = ({
   const planned = Object.entries(timetable ?? {}).filter(
     ([code, index]) => seasonIndexes[code]?.[index]
   )
+
+  const { modules: all } = useAllModules()
+  const titleOf = (code: string) => all.find((m) => m.code === code)?.title
 
   return (
     <Command shouldFilter={false}>
@@ -61,7 +67,10 @@ const Results = ({
                 key={code}
                 value={`${code}:${index}`}
                 onSelect={() => onPickIndex({ code, index })}>
-                <span className="font-medium">{code}</span>
+                <span className="w-16 shrink-0 font-medium">{code}</span>
+                <span className="text-muted-foreground min-w-0 flex-1 truncate">
+                  {titleOf(code)}
+                </span>
                 <span className="text-muted-foreground tabular-nums">
                   {index}
                 </span>
@@ -74,7 +83,7 @@ const Results = ({
             key={module.code}
             value={module.code}
             onSelect={() => onPick(module.code)}>
-            <span className="font-medium">{module.code}</span>
+            <span className="w-16 shrink-0 font-medium">{module.code}</span>
             <span className="text-muted-foreground truncate">
               {module.title}
             </span>
@@ -109,11 +118,21 @@ const ModulePicker = ({
           variant="outline"
           className="w-full min-w-0 justify-between"
           aria-label={value ? `${label}: ${value}` : label}>
-          <span className="truncate">{value || "Choose module"}</span>
+          <span className="truncate">
+            {value ? (
+              <>
+                {value} <ModuleTitle code={value} />
+              </>
+            ) : (
+              "Choose module"
+            )}
+          </span>
           <ChevronDown className="text-muted-foreground" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 max-w-[90vw] p-0">
+      <PopoverContent
+        align="start"
+        className="w-[var(--radix-popover-trigger-width)] min-w-72 p-0">
         <Results
           seasonIndexes={seasonIndexes}
           onPick={(code) => {

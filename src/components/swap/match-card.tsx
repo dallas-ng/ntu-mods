@@ -15,6 +15,7 @@ import { textLinkVariants } from "@/components/ui/text-link"
 import { SectionHeading } from "@/components/header"
 
 import { FieldError, useAction } from "./form-parts"
+import { CARD_ROWS, IndexRow, ModuleTitle } from "./index-row"
 import { MatchContact } from "./match-contact"
 import { sgtDayTime, swapLabel } from "./utils"
 
@@ -104,7 +105,7 @@ export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
   const [reporting, setReporting] = useState(false)
   const [undoing, setUndoing] = useState(false)
   return (
-    <li className="space-y-1 py-3">
+    <li className="space-y-1 px-5 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
           {swapLabel(match.give, match.get)}:{" "}
@@ -158,7 +159,13 @@ export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
   )
 }
 
-const MatchCard = ({ match }: { match: MyMatch }) => {
+const MatchCard = ({
+  match,
+  semester
+}: {
+  match: MyMatch
+  semester: string
+}) => {
   const { busy, error, run } = useAction()
   const [confirm, setConfirm] = useState<keyof typeof CONFIRMS | null>(null)
   const [reporting, setReporting] = useState(false)
@@ -166,79 +173,84 @@ const MatchCard = ({ match }: { match: MyMatch }) => {
   const accepted = match.status === "accepted"
 
   return (
-    <li className={cn(cardVariants(), "space-y-3 p-5")}>
-      <SectionHeading as="h3">
-        {accepted ? "Match accepted" : "You have a match"}
-      </SectionHeading>
-      <p className="text-sm">
-        {give.code}: you give <strong>{give.index}</strong> and get{" "}
-        <strong>{get.index}</strong>.
-      </p>
-      <p className="text-muted-foreground text-sm">
-        {accepted
-          ? `Tell us how it goes. If neither of you does by ${sgtDayTime(match.expiresAt + MATCH_TTL_MS)}, we take it that you swapped and both requests come off the board.`
-          : match.iAccepted
-            ? `You accepted. Waiting for the other student until ${sgtDayTime(match.expiresAt)}.`
-            : `${match.theyAccepted ? "The other student has accepted. " : ""}Answer by ${sgtDayTime(match.expiresAt)}. If you do not, it counts as not accepted and your request is paused.`}
-      </p>
-
-      {accepted && contact && (
-        <MatchContact contact={contact} give={give} get={get} />
-      )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        {accepted ? (
-          <>
-            <Button disabled={busy} onClick={() => setConfirm("completed")}>
-              Swap done
-            </Button>
-            <Button
-              variant="outline"
-              className={controlOnCard}
-              disabled={busy}
-              onClick={() => setConfirm("failed")}>
-              It fell through
-            </Button>
-            <Button
-              variant="outline"
-              className={controlOnCard}
-              disabled={busy}
-              onClick={() => setConfirm("no_reply")}>
-              They never replied
-            </Button>
-            <button
-              type="button"
-              className={cn(
-                textLinkVariants({ variant: "action" }),
-                "ml-2 text-sm"
-              )}
-              disabled={busy}
-              onClick={() => setReporting(true)}>
-              Report
-            </button>
-          </>
-        ) : (
-          <>
-            {!match.iAccepted && (
-              <Button
-                disabled={busy}
-                onClick={() =>
-                  run(() => answerMatch(match.id, "accept"), "Match accepted")
-                }>
-                Accept
-              </Button>
-            )}
-            <Button
-              variant="outline"
-              className={controlOnCard}
-              disabled={busy}
-              onClick={() => setConfirm("decline")}>
-              Decline
-            </Button>
-          </>
-        )}
+    <li className={cn(cardVariants(), CARD_ROWS)}>
+      <div className="space-y-0.5 px-5 py-4">
+        <SectionHeading as="h3">
+          {accepted ? "Match accepted" : "You have a match"}
+        </SectionHeading>
+        <p className="text-sm">
+          {give.code} <ModuleTitle code={give.code} />
+        </p>
       </div>
-      <FieldError error={error} />
+      <IndexRow label="You give" {...give} semester={semester} />
+      <IndexRow label="You get" {...get} semester={semester} />
+      <div className="space-y-3 px-5 py-4">
+        <p className="text-muted-foreground text-sm">
+          {accepted
+            ? `Tell us how it goes. If neither of you does by ${sgtDayTime(match.expiresAt + MATCH_TTL_MS)}, we take it that you swapped and both requests come off the board.`
+            : match.iAccepted
+              ? `You accepted. Waiting for the other student until ${sgtDayTime(match.expiresAt)}.`
+              : `${match.theyAccepted ? "The other student has accepted. " : ""}Answer by ${sgtDayTime(match.expiresAt)}. If you do not, it counts as not accepted and your request is paused.`}
+        </p>
+
+        {accepted && contact && (
+          <MatchContact contact={contact} give={give} get={get} />
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          {accepted ? (
+            <>
+              <Button disabled={busy} onClick={() => setConfirm("completed")}>
+                Swap done
+              </Button>
+              <Button
+                variant="outline"
+                className={controlOnCard}
+                disabled={busy}
+                onClick={() => setConfirm("failed")}>
+                It fell through
+              </Button>
+              <Button
+                variant="outline"
+                className={controlOnCard}
+                disabled={busy}
+                onClick={() => setConfirm("no_reply")}>
+                They never replied
+              </Button>
+              <button
+                type="button"
+                className={cn(
+                  textLinkVariants({ variant: "action" }),
+                  "ml-2 text-sm"
+                )}
+                disabled={busy}
+                onClick={() => setReporting(true)}>
+                Report
+              </button>
+            </>
+          ) : (
+            <>
+              {!match.iAccepted && (
+                <Button
+                  disabled={busy}
+                  onClick={() =>
+                    run(() => answerMatch(match.id, "accept"), "Match accepted")
+                  }>
+                  Accept
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                className={controlOnCard}
+                disabled={busy}
+                onClick={() => setConfirm("decline")}>
+                Decline
+              </Button>
+            </>
+          )}
+        </div>
+        <FieldError error={error} />
+      </div>
 
       {confirm && (
         <ConfirmDialog
