@@ -39,10 +39,10 @@ interface RateLimiter {
 interface SendEmailBinding {
   send(message: {
     to: string
-    from: { email: string; name: string }
+    from: { email: string; name?: string }
     subject: string
     text: string
-    html: string
+    html?: string
   }): Promise<{ messageId: string }>
 }
 
@@ -77,8 +77,8 @@ interface WorkerEnv {
   SWAPS_DB?: D1Database
   // Signs sign-in codes. Sign-in is off without it.
   SWAP_SECRET?: string
-  // Not bound in wrangler.jsonc yet; sign-in is not ready without it.
-  SWAP_EMAIL?: SendEmailBinding
+  // Not bound in wrangler.jsonc yet; index swap sign-in is not ready without it.
+  EMAIL?: SendEmailBinding
   TURNSTILE_SECRET_KEY?: string
   TURNSTILE_SITE_KEY?: string
   // Any value stops the swap job and every swap change. A secret.

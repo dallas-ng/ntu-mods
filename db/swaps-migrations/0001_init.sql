@@ -13,7 +13,10 @@ CREATE TABLE students (
   created_at      INTEGER NOT NULL,
   expires_at      INTEGER NOT NULL,          -- the purge deletes the row after this
   blocked_at      INTEGER,
-  last_emailed_at INTEGER
+  last_emailed_at INTEGER,
+  active_at       INTEGER,                   -- last change, sign-in or email answer
+  -- A match said they never replied: auto accept waits until they do something.
+  auto_hold       INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX idx_students_expires ON students(expires_at);
 
@@ -76,6 +79,8 @@ CREATE TABLE matches (
   created_at  INTEGER NOT NULL,
   expires_at  INTEGER NOT NULL,
   closed_at   INTEGER,
+  asked_at    INTEGER,                       -- "did you swap?", NULL when not asking
+  assumed     INTEGER NOT NULL DEFAULT 0,    -- completed on silence
   -- The same two requests are never proposed twice. a_request < b_request.
   UNIQUE (a_request, b_request),
   CHECK (a_request < b_request)
@@ -91,7 +96,7 @@ CREATE TABLE reports (
   match_id    TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
   reporter_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
   reported_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
-  reason      TEXT NOT NULL CHECK (reason IN ('no_reply','not_holding','abuse')),
+  reason      TEXT NOT NULL CHECK (reason IN ('not_holding','abuse')),
   created_at  INTEGER NOT NULL,
   PRIMARY KEY (match_id, reporter_id)
 );
@@ -105,7 +110,7 @@ CREATE TABLE watches (
   index_key      TEXT NOT NULL,
   created_at     INTEGER NOT NULL,
   last_vacancies INTEGER,                    -- NULL until first compared
-  notified_at    INTEGER,
+  notified_at    INTEGER,                    -- its one email was queued: off since
   PRIMARY KEY (student_id, sem, code, index_key)
 ) WITHOUT ROWID;
 CREATE INDEX idx_watches_index ON watches(sem, code, index_key);

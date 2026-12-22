@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import type { EmailMessage } from "@/lib/server/email/send"
 import { markActive } from "@/lib/server/swap/auth"
 import { emailCountKey } from "@/lib/server/swap/cap"
 import { pickMatches, runSwapJob } from "@/lib/server/swap/job"
@@ -23,7 +24,7 @@ import {
 
 const MIN = 60_000
 let dbs: Dbs
-let sent: { to: string; subject: string; text: string; html: string }[]
+let sent: EmailMessage[]
 const send = async (message: (typeof sent)[number]) => {
   sent.push(message)
 }

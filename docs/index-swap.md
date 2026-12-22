@@ -45,7 +45,7 @@ A student is emailed only when they have to act or get their partner's contact. 
 | `match_accepted` | both, or on a manual accept only the one who did not just accept | the contact, a link per outcome with its result, and what silence does |
 | `vacancy_open`   | the watcher, once: the alert is then off until turned on         | the vacancies                                                          |
 
-- Keep every email clear on what each choice, and no choice, leads to.
+- Wording is in [swap/email.ts](../src/lib/server/swap/email.ts): one entry in `TEMPLATES` per kind. Keep every email clear on what each choice, and no choice, leads to. Senders, providers and the layout are shared with the feedback form in [server/email](../src/lib/server/email/send.ts).
 - The outcome links go to `/index-swap/answer#<answer>.<token>` and answer without signing in. The token is an HMAC (`SWAP_SECRET`) over the match and side, so rotating the secret breaks sent links. The page takes the fragment off the address bar before analytics loads and sends nothing until a button is pressed (`POST /api/swaps/answer`; no GET, mail scanners open links).
 - Match emails go on the next run and take a pending vacancy alert with them. Vacancy-only email waits until 15 minutes after the last one, and stays on if unsent after 2 hours.
 - 1000 emails a Singapore day, sign-in codes included. Vacancy-only emails stop at 60%.
@@ -71,7 +71,7 @@ The `INDEX_SWAP_DISABLED` secret (any value): the job does nothing and every cha
 2. `npx wrangler d1 migrations apply SWAPS_DB --remote`.
 3. Create a Turnstile widget for ntumods.com. Set the secrets `SWAP_SECRET` (`openssl rand -base64 32`), `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`.
 4. Enable Cloudflare Email Sending for ntumods.com (`swap@`), and check SPF, DKIM and DMARC still pass alongside Resend's records.
-5. Add `"send_email": [{ "name": "SWAP_EMAIL" }]` to `wrangler.jsonc`, deploy, and send a code to a real NTU inbox (check spam).
+5. Add `"send_email": [{ "name": "EMAIL" }]` to `wrangler.jsonc`, deploy, and send a code to a real NTU inbox (check spam).
 6. Set `INDEX_SWAP_LIVE` and add a changelog entry.
 
 Until then the deployed site has an empty board and sign-in "not ready".

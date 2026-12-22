@@ -3,6 +3,7 @@ import { env, waitUntil } from "cloudflare:workers"
 
 import type { AnalyticsEvent } from "@/lib/analytics-events"
 import { createPostHogClient, reportServerError } from "@/lib/posthog-server"
+import { EmailError, getSender } from "@/lib/server/email/send"
 import {
   bodyTooLarge,
   isCrossSite,
@@ -38,7 +39,7 @@ export const POST: APIRoute = async ({ request, url: requestUrl }) => {
   // nodejs_compat's process shim, which this worker deliberately runs an older
   // version of (see disable_nodejs_process_v2 in wrangler.jsonc). Astro v6
   // removed Astro.locals.runtime.env, so cloudflare:workers is the way in.
-  const { RESEND_KEY, PUBLIC_POSTHOG_TOKEN } = env
+  const { PUBLIC_POSTHOG_TOKEN } = env
 
   const raw = await readTextLimited(request, MAX_BODY_BYTES)
   if (raw === null) {
@@ -75,7 +76,8 @@ export const POST: APIRoute = async ({ request, url: requestUrl }) => {
       ? localData.slice(0, MAX_LOCAL_DATA_LENGTH)
       : ""
 
-  if (!RESEND_KEY) {
+  const send = getSender(env, "feedback")
+  if (!send) {
     reportServerError(
       PUBLIC_POSTHOG_TOKEN,
       waitUntil,
@@ -96,34 +98,23 @@ export const POST: APIRoute = async ({ request, url: requestUrl }) => {
     emailLines.push("", "--- Local data ---", localDataLine)
   }
 
-  let res: Response
   try {
-    res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${RESEND_KEY}`
-      },
-      body: JSON.stringify({
-        from: "feedback@ntumods.com",
-        to: "ngdallas1@gmail.com",
-        subject: "New Feedback on NTUMods",
-        text: emailLines.join("\n")
-      }),
-      signal: AbortSignal.timeout(15_000)
+    await send({
+      to: "ngdallas1@gmail.com",
+      subject: "New Feedback on NTUMods",
+      text: emailLines.join("\n")
     })
   } catch (error) {
-    reportServerError(PUBLIC_POSTHOG_TOKEN, waitUntil, "feedback", error)
-    return json({ success: false, error: "Failed to send feedback" }, 502)
-  }
-
-  if (!res.ok) {
-    const error = await res.text()
+    if (!(error instanceof EmailError)) {
+      reportServerError(PUBLIC_POSTHOG_TOKEN, waitUntil, "feedback", error)
+      return json({ success: false, error: "Failed to send feedback" }, 502)
+    }
+    const { code, message } = error
     reportServerError(
       PUBLIC_POSTHOG_TOKEN,
       waitUntil,
       "feedback",
-      new Error(`Resend ${res.status}: ${error.slice(0, 500)}`)
+      new Error(`${code}: ${message.slice(0, 500)}`)
     )
     // Production visitors get a plain message. Previews are behind Cloudflare
     // Access, so Resend's own words are only read by us, and they are the
@@ -131,9 +122,7 @@ export const POST: APIRoute = async ({ request, url: requestUrl }) => {
     const isProduction =
       requestUrl.hostname === "ntumods.com" ||
       requestUrl.hostname === "www.ntumods.com"
-    const reason = isProduction
-      ? `Resend ${res.status}`
-      : `Resend ${res.status}: ${error.slice(0, 300)}`
+    const reason = isProduction ? code : `${code}: ${message.slice(0, 300)}`
     return json(
       { success: false, error: `Failed to send feedback (${reason})` },
       500

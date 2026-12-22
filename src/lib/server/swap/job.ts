@@ -2,6 +2,11 @@ import type { AnalyticsEvent } from "@/lib/analytics-events"
 import { createPostHogClient } from "@/lib/posthog-server"
 import { CONSENT_VERSION, MATCH_TTL_MS } from "@/lib/swap/config"
 import { isSwapOpen } from "@/lib/swap/phase"
+import {
+  emailErrorCode,
+  getSender,
+  type SendEmail
+} from "@/lib/server/email/send"
 
 import {
   addEmails,
@@ -11,8 +16,7 @@ import {
 } from "./cap"
 import { makeAnswerToken } from "./answer"
 import { swapSecret } from "./auth"
-import { getSender, renderDigest, type DigestItem } from "./email"
-import type { SendEmail } from "./email"
+import { renderDigest, type DigestItem } from "./email"
 import {
   MY_ACCEPT,
   queueMatch,
@@ -729,9 +733,7 @@ async function sendOutbox(
         await send({ to: email.to, ...renderDigest(email.items) })
       } catch (error) {
         result.emails_failed++
-        // The code only: a provider's message can quote the address.
-        const { code, name } = error as { code?: string; name?: string }
-        result.errors.push(`send: ${code ?? name ?? "unknown"}`)
+        result.errors.push(`send: ${emailErrorCode(error)}`)
         continue
       }
       result.emails_sent++
@@ -801,7 +803,7 @@ export async function scheduledSwapJob(env: WorkerEnv, now: number) {
     {
       db: env.SWAPS_DB,
       data: env.DB,
-      send: getSender(env),
+      send: getSender(env, "swap"),
       secret: swapSecret(env)
     },
     now

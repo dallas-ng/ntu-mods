@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro"
 import { env } from "cloudflare:workers"
 
+import { emailErrorCode, getSender } from "@/lib/server/email/send"
 import {
   createChallenge,
   deleteChallenge,
@@ -8,7 +9,7 @@ import {
   verifyTurnstile
 } from "@/lib/server/swap/auth"
 import { takeEmail } from "@/lib/server/swap/cap"
-import { getSender, renderCode } from "@/lib/server/swap/email"
+import { renderCode } from "@/lib/server/swap/email"
 import { SwapHttpError } from "@/lib/server/swap/errors"
 import { mutation, reply } from "@/lib/server/swap/http"
 import { signInReady } from "@/lib/server/swap/me"
@@ -22,7 +23,7 @@ export const POST: APIRoute = ({ request }) =>
     { limiter: "SWAP_AUTH_LIMITER" },
     async ({ db, body, swap, now }) => {
       const secret = swapSecret(env)
-      const send = getSender(env)
+      const send = getSender(env, "swap")
       if (!signInReady(env, swap) || !secret || !send)
         throw new SwapHttpError(503, "Sign-in is not ready yet.")
       const email = parseStudentEmail(body.email)
@@ -40,11 +41,7 @@ export const POST: APIRoute = ({ request }) =>
       } catch (error) {
         await deleteChallenge(db, id)
         if (error instanceof SwapHttpError) throw error
-        const { code: reason, name } = error as {
-          code?: string
-          name?: string
-        }
-        console.error(`[swaps] code email failed: ${reason ?? name}`)
+        console.error(`[swaps] code email failed: ${emailErrorCode(error)}`)
         throw new SwapHttpError(502, "We could not send the code. Try again.")
       }
       return reply({ challengeId: id })

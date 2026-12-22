@@ -21,11 +21,7 @@ export function signInReady(env: WorkerEnv, swap: CurrentSwap): boolean {
   if (!env.SWAPS_DB || !swapSecret(env) || env.INDEX_SWAP_DISABLED) return false
   if (!isSwapOpen(swap.phase) && swap.phase !== "ended") return false
   if (import.meta.env.DEV) return true
-  return !!(
-    env.SWAP_EMAIL &&
-    env.TURNSTILE_SECRET_KEY &&
-    env.TURNSTILE_SITE_KEY
-  )
+  return !!(env.EMAIL && env.TURNSTILE_SECRET_KEY && env.TURNSTILE_SITE_KEY)
 }
 
 export const signedOut = (env: WorkerEnv, swap: CurrentSwap): SwapMe => ({
