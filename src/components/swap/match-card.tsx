@@ -207,7 +207,7 @@ const MatchCard = ({
             ? `Email them to arrange the swap${starsOpensAt === null ? "" : ` in STARS from ${sgtDay(starsOpensAt)}`}, then tell us how it went. If neither of you does in time, we assume you swapped and close both requests.`
             : match.iAccepted
               ? "You accepted. If the other student does not in time, your request opens again. Decline if you do not want to wait."
-              : `${match.theyAccepted ? "The other student has accepted. " : ""}If you do not answer in time, it counts as not accepted and your request is paused.`}
+              : `${match.theyAccepted ? "The other student has accepted. " : ""}If you do not answer in time, it counts as not accepted and your request is paused.${starsOpensAt === null ? "" : ` You have ${SWAP_TIMING.earlyAcceptHours} hours to accept before add/drop, and ${SWAP_TIMING.acceptHours} from ${sgtDay(starsOpensAt)}.`}`}
         </p>
 
         {accepted && contact && (

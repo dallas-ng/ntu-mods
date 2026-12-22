@@ -40,8 +40,6 @@ export interface SwapBoard {
   phase: SwapPhase
   opensAt: number | null
   addDropAt: number | null
-  /** The last minute for matches made before add/drop. */
-  earlyUntil: number | null
   closesAt: number | null
   offers: BoardOffer[]
   /** Newest first, last 7 days, at most 50. */

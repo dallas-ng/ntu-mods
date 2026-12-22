@@ -27,7 +27,7 @@ export type SwapPhase = "closed" | "early" | "add_drop" | "ended"
 export interface SwapWindow {
   opensAt: number
   addDropAt: number
-  /** The last minute for matches made before add/drop. */
+  /** The last minute for swaps accepted before add/drop. */
   earlyUntil: number
   /** Midnight after the last day. */
   closesAt: number
@@ -44,11 +44,11 @@ const sgt = (date: string, days = 0) =>
 function defaultDates(sem: string): SwapDates | null {
   const week1 = getSemesterCalendar(sem.replace("_", ";"))?.teachingWeeks["1"]
   if (!week1) return null
-  const { opensBefore, earlyMatches, addDrop } = SWAP_DEFAULT_DAYS
+  const { opensBefore, earlySwaps, addDrop } = SWAP_DEFAULT_DAYS
   return {
     opens: plusDays(week1, -opensBefore),
     addDropStarts: week1,
-    earlyMatchesUntil: plusDays(week1, earlyMatches - 1),
+    earlySwapsUntil: plusDays(week1, earlySwaps - 1),
     closes: plusDays(week1, addDrop - 1)
   }
 }
@@ -60,7 +60,7 @@ export function swapWindow(sem: string): SwapWindow | null {
   return {
     opensAt: sgt(dates.opens),
     addDropAt: sgt(dates.addDropStarts),
-    earlyUntil: sgt(dates.earlyMatchesUntil, 1) - 60_000,
+    earlyUntil: sgt(dates.earlySwapsUntil, 1) - 60_000,
     closesAt: sgt(dates.closes, 1),
     purgeAt: sgt(dates.closes, 1 + SWAP_TIMING.retentionDays)
   }
@@ -81,11 +81,9 @@ type Deadlines = Pick<SwapWindow, "addDropAt" | "earlyUntil" | "closesAt">
 
 /** When a match made now has to be accepted by. Never after add/drop. */
 export function acceptBy(window: Deadlines, now: number) {
-  const at = now + SWAP_TIMING.acceptHours * HOUR_MS
-  return Math.min(
-    now < window.addDropAt ? Math.max(at, window.earlyUntil) : at,
-    window.closesAt
-  )
+  const { acceptHours, earlyAcceptHours } = SWAP_TIMING
+  const hours = now < window.addDropAt ? earlyAcceptHours : acceptHours
+  return Math.min(now + hours * HOUR_MS, window.closesAt)
 }
 
 /**

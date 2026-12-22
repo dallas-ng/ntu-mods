@@ -40,9 +40,9 @@ describe("swap phases", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order)
   })
 
-  it("gives a day to accept from add/drop on, never past its end", () => {
+  it("gives two days to accept before add/drop and one from then on, never past its end", () => {
     const start = at("2027-01-11T00:00:00")
-    expect(acceptBy(window, start - 1)).toBe(at("2027-01-13T23:59:00"))
+    expect(acceptBy(window, start - 1)).toBe(at("2027-01-13T00:00:00") - 1)
     expect(acceptBy(window, start)).toBe(at("2027-01-12T00:00:00"))
     expect(acceptBy(window, at("2027-01-24T12:00:00"))).toBe(window.closesAt)
   })

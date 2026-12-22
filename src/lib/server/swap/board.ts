@@ -77,7 +77,6 @@ export async function readBoard(
       phase: currentPhase(window, now),
       opensAt: window?.opensAt ?? null,
       addDropAt: window?.addDropAt ?? null,
-      earlyUntil: window?.earlyUntil ?? null,
       closesAt: window?.closesAt ?? null,
       offers: [],
       recentlyTaken: [],

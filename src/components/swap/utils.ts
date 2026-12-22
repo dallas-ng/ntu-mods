@@ -1,4 +1,4 @@
-import { SWAP_PATH } from "@/lib/swap/config"
+import { SWAP_PATH, SWAP_TIMING } from "@/lib/swap/config"
 import type { IndexRef, MyMatch, MyRequest, SwapBoard } from "@/lib/swap/types"
 import { updatedLabel } from "@/lib/vacancy/format"
 
@@ -124,6 +124,7 @@ export function phaseText({
 }: Pick<SwapBoard, "phase" | "opensAt" | "addDropAt" | "closesAt">) {
   if (opensAt === null || addDropAt === null || closesAt === null)
     return { title: "Not open yet", detail: "You can browse until then." }
+  const { acceptHours, earlyAcceptHours } = SWAP_TIMING
   const opens = sgtDay(opensAt)
   const addDrop = sgtDay(addDropAt)
   const closes = sgtDay(closesAt - 1)
@@ -134,7 +135,7 @@ export function phaseText({
     },
     early: {
       title: `Open from ${opens} to ${closes}`,
-      detail: `We are matching students now. You can swap in STARS from ${addDrop}.`
+      detail: `We are matching students now, and you have ${earlyAcceptHours} hours to accept. From ${addDrop} you can swap in STARS and have ${acceptHours} hours to accept.`
     },
     add_drop: {
       title: `Open until ${closes}`,

@@ -89,7 +89,8 @@ describe("labels", () => {
     // midnight after the last day.
     expect(phaseText({ phase: "early", ...swapWindow("2026_2")! })).toEqual({
       title: "Open from 4 Jan to 24 Jan",
-      detail: "We are matching students now. You can swap in STARS from 11 Jan."
+      detail:
+        "We are matching students now, and you have 48 hours to accept. From 11 Jan you can swap in STARS and have 24 hours to accept."
     })
     expect(
       phaseText({

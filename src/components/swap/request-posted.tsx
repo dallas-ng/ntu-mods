@@ -56,8 +56,8 @@ const RequestPosted = ({
                 We email {me?.email ?? "you"} when we find one.{" "}
                 {me?.autoAccept && !me.autoAcceptPaused
                   ? "It is accepted for you."
-                  : early?.addDropAt && early.earlyUntil
-                    ? `You have until ${sgtDay(early.earlyUntil)} to accept, or ${SWAP_TIMING.acceptHours} hours if we find it from ${sgtDay(early.addDropAt)}.`
+                  : early?.addDropAt
+                    ? `You then have ${SWAP_TIMING.earlyAcceptHours} hours to accept, or ${SWAP_TIMING.acceptHours} if we find it from ${sgtDay(early.addDropAt)}.`
                     : `You then have ${SWAP_TIMING.acceptHours} hours to accept.`}
               </li>
             )}

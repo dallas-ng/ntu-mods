@@ -50,7 +50,6 @@ const BOARD: SwapBoard = {
   phase: "add_drop",
   opensAt: 0,
   addDropAt: 0,
-  earlyUntil: 0,
   closesAt: 0,
   offers: [],
   recentlyTaken: [

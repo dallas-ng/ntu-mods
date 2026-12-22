@@ -15,11 +15,11 @@ Dates are per semester in `SWAP_DATES`, durations in `SWAP_TIMING` ([config.ts](
 | `add_drop` | 11 to 24 Jan | the same, and swapping in STARS, so `completed` is accepted |
 | `ended`    | after 24 Jan | sign-in, cancel, answer or report a match, delete           |
 
-A match made in `early` can be accepted until the end of `earlyMatchesUntil` (13 Jan). Once both accept, we ask whether they swapped at the end of 12 Jan rather than a day later, since nobody can swap before add/drop. From the first day of add/drop the times below apply ([phase.ts](../src/lib/swap/phase.ts), `acceptBy` and `askAt`).
+A match made in `early` has 48 hours to be accepted instead of 24, as fewer students check their email before term; the Browse banner, the match card and the posted dialog say so. Once both accept, we ask whether they swapped at the end of 12 Jan rather than a day later, since nobody can swap before add/drop, and silence counts as a yes at the end of 13 Jan (`earlySwapsUntil`). From the first day of add/drop the times below apply ([phase.ts](../src/lib/swap/phase.ts), `acceptBy` and `askAt`).
 
 ## Match lifecycle
 
-`proposed` (24 hours, never past the end of add/drop) becomes `accepted` when both accept; `autoAccept` accepts a side at match time. A proposed match can be `declined`. When its time runs out it is `expired`: a side that did not answer becomes `stale` until reopened, the other side reopens. The same two requests are never proposed twice. Three different reporters block an account.
+`proposed` (24 hours, 48 before add/drop, never past the end of add/drop) becomes `accepted` when both accept; `autoAccept` accepts a side at match time. A proposed match can be `declined`. When its time runs out it is `expired`: a side that did not answer becomes `stale` until reopened, the other side reopens. The same two requests are never proposed twice. Three different reporters block an account.
 
 After a swap that either side confirmed (not one assumed from silence), My swaps offers to go on from the new index to the choices ranked above it ([next-swap.tsx](../src/components/swap/next-swap.tsx)). It is an ordinary new request and sends no email; `undo` is refused until that request is cancelled.
 

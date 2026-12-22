@@ -25,8 +25,8 @@ export interface SwapDates {
   opens: string
   /** Students can swap in STARS from here. */
   addDropStarts: string
-  /** Matches made before add/drop can be accepted, then carried out, until. */
-  earlyMatchesUntil: string
+  /** Students who both accept before add/drop have until then to swap. */
+  earlySwapsUntil: string
   /** Last day of add/drop. */
   closes: string
 }
@@ -39,7 +39,7 @@ export const SWAP_DATES: Record<string, SwapDates> = {
   "2026_2": {
     opens: "2027-01-04",
     addDropStarts: "2027-01-11",
-    earlyMatchesUntil: "2027-01-13",
+    earlySwapsUntil: "2027-01-13",
     closes: "2027-01-24"
   }
 }
@@ -47,16 +47,20 @@ export const SWAP_DATES: Record<string, SwapDates> = {
 /** Counted from the Monday of teaching week 1, when add/drop starts. */
 export const SWAP_DEFAULT_DAYS = {
   opensBefore: 7,
-  /** Days of add/drop that early matches get. */
-  earlyMatches: 3,
+  /** Days of add/drop that students matched early get to swap. */
+  earlySwaps: 3,
   addDrop: 14
 }
 
-/** During add/drop. Early matches wait for `earlyMatchesUntil` if later. */
 export const SWAP_TIMING = {
-  /** To accept a match. */
+  /** To accept a match found during add/drop. */
   acceptHours: 24,
-  /** From both accepting until we ask whether they swapped. */
+  /** To accept one found before it, when fewer students check their email. */
+  earlyAcceptHours: 48,
+  /**
+   * From both accepting until we ask whether they swapped, or later before
+   * add/drop.
+   */
   askAfterHours: 24,
   /** To answer that, before we assume they did. */
   answerHours: 24,

@@ -310,17 +310,18 @@ describe("matches made before add/drop", () => {
     expect((await run(EARLY - 2 * DAY_MS)).matched).toBe(0)
   })
 
-  it("keeps them open to accept until the early date", async () => {
+  it("gives two days to accept", async () => {
     addPair(dbs.swaps)
     expect((await run(EARLY)).matched).toBe(1)
-    expect(match().expires_at).toBe(EARLY_UNTIL)
-    expect(sent[0].text).toContain("answer by 13 Jan, 11:59 pm")
+    const due = EARLY + 2 * DAY_MS
+    expect(match().expires_at).toBe(due)
+    expect(sent[0].text).toContain("answer by 7 Jan, 10:00 am")
     expect(sent[0].text).toContain("swap in STARS together from 11 Jan")
-    expect((await run(EARLY_UNTIL - MIN)).expired).toBe(0)
-    expect((await run(EARLY_UNTIL)).expired).toBe(1)
+    expect((await run(due - MIN)).expired).toBe(0)
+    expect((await run(due)).expired).toBe(1)
   })
 
-  it("asks a day before that, and says so in the contact email", async () => {
+  it("asks at the end of 12 Jan, and says so in the contact email", async () => {
     addPair(dbs.swaps, { aAuto: true, bAuto: true })
     expect((await run(EARLY)).auto_released).toBe(1)
     expect(sent[0].text).toContain("From 12 Jan, 11:59 pm, you need to answer")
@@ -334,7 +335,7 @@ describe("matches made before add/drop", () => {
 
   it("gives one accepted once add/drop has started the usual times", async () => {
     addPair(dbs.swaps, { aAuto: true })
-    await run(EARLY)
+    await run(ADD_DROP - DAY_MS)
     await act("b", "accept", ADD_DROP)
     expect(match()).toMatchObject({
       status: "accepted",
