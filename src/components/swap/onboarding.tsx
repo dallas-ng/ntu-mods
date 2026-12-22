@@ -4,9 +4,8 @@ import { useEffect, useRef, useState } from "react"
 
 import { saveProfile, signOut } from "@/hooks/use-swap-me"
 import { NAME_MAX, parseName, SWAP_TIMING } from "@/lib/swap/config"
-import { cn } from "@/lib/utils"
+import type { SignedIn } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
-import { cardVariants } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -85,24 +84,20 @@ export const NameField = ({
 )
 
 const Onboarding = ({
-  email,
+  me,
   purpose,
-  initialName,
-  initialAutoAccept,
   focus,
   bare = false
 }: {
-  email: string
+  me: SignedIn
   /** What this leads to, when they came to do one thing. */
   purpose?: string
-  initialName: string | null
-  initialAutoAccept: boolean
   focus: boolean
   /** Without its card and heading, for inside a dialog that has both. */
   bare?: boolean
 }) => {
-  const [name, setName] = useState(initialName ?? "")
-  const [autoAccept, setAutoAccept] = useState(initialAutoAccept)
+  const [name, setName] = useState(me.name ?? "")
+  const [autoAccept, setAutoAccept] = useState(me.autoAccept)
   const [consent, setConsent] = useState(false)
   const [nameError, setNameError] = useState(false)
   const [consentError, setConsentError] = useState(false)
@@ -116,11 +111,7 @@ const Onboarding = ({
   return (
     <form
       noValidate
-      className={
-        bare
-          ? "space-y-5"
-          : cn(cardVariants(), "mx-auto w-full max-w-xl space-y-5 p-5")
-      }
+      className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault()
         const parsed = parseName(name)
@@ -132,7 +123,7 @@ const Onboarding = ({
       <div ref={introRef} tabIndex={-1} className="space-y-1 outline-none">
         {!bare && <SectionHeading as="h3">{SET_UP_TITLE}</SectionHeading>}
         <p className="text-muted-foreground text-sm break-words">
-          Signed in as {email}. {purpose}
+          Signed in as {me.email}. {purpose}
         </p>
       </div>
       <TelegramField className={bare ? undefined : "bg-background"} />

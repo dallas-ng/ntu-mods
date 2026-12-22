@@ -3,15 +3,12 @@
 import { useEffect, useState } from "react"
 
 import { answerByLink } from "@/hooks/use-swap-me"
-import { SWAP_PATH, SWAP_TIMING } from "@/lib/swap/config"
+import { SWAP_TIMING } from "@/lib/swap/config"
 import type { OutcomeAction, SwapAnswer } from "@/lib/swap/types"
-import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { cardVariants } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import { TextLink } from "@/components/ui/text-link"
 
-import { FieldError } from "./form-parts"
+import { LinkResult } from "./form-parts"
 import OutcomeQuestion from "./outcome-question"
 import { swapLabel } from "./utils"
 
@@ -145,7 +142,7 @@ const Answer = () => {
   if (!answer && !error) return <Skeleton className="h-32 w-full rounded-2xl" />
 
   return (
-    <div className={cn(cardVariants(), "space-y-3 p-5")}>
+    <LinkResult error={error}>
       {result ? (
         <p role="status" className="text-sm">
           {result}
@@ -160,11 +157,7 @@ const Answer = () => {
           />
         )
       )}
-      <FieldError error={error} />
-      <p className="text-sm">
-        <TextLink href={`${SWAP_PATH}?tab=mine`}>Go to My swaps</TextLink>
-      </p>
-    </div>
+    </LinkResult>
   )
 }
 

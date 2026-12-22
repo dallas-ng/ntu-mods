@@ -1,5 +1,7 @@
 "use client"
 
+import { useState } from "react"
+
 import { answerMatch } from "@/hooks/use-swap-me"
 import type { MatchAction, MyMatch } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
@@ -110,6 +112,34 @@ const AnswerFirst = ({
       )}
     </ResponsiveModal>
   )
+}
+
+/**
+ * `start` does `action`, once the match they owe an answer on is answered.
+ * `dialog` asks for that.
+ */
+export function useAnswerFirst(
+  owed: MyMatch | undefined,
+  action: () => void,
+  next: string,
+  semester: string
+) {
+  const [asking, setAsking] = useState(false)
+  return {
+    start: () => (owed ? setAsking(true) : action()),
+    dialog: asking && owed && (
+      <AnswerFirst
+        match={owed}
+        then={next}
+        semester={semester}
+        onAnswered={() => {
+          setAsking(false)
+          action()
+        }}
+        onClose={() => setAsking(false)}
+      />
+    )
+  }
 }
 
 export default AnswerFirst

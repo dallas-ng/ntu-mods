@@ -180,7 +180,6 @@ const RequestForm = ({
             <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
               <Field label="Module">
                 <ModulePicker
-                  label="Module"
                   value={code}
                   seasonIndexes={seasonIndexes}
                   onChange={(next) => pickModule(next)}
@@ -206,10 +205,7 @@ const RequestForm = ({
             label={code ? `${code} indexes you want` : "Indexes you want"}
             hint={`Pick up to ${MAX_WANTS}, best first. You get one of them.${held && wants.length ? " Only classes that differ from yours are shown." : ""}`}>
             {wants.length > 0 && (
-              <ol
-                className={
-                  "bg-muted divide-border divide-y rounded-lg text-sm"
-                }>
+              <ol className="bg-muted divide-border divide-y rounded-lg text-sm">
                 {wants.map((index, i) => (
                   <li
                     key={index}

@@ -1,9 +1,20 @@
 "use client"
 
 import { useState } from "react"
+import { ChevronDown } from "lucide-react"
 
 import { toast } from "@/lib/toast"
+import { SWAP_PATH } from "@/lib/swap/config"
 import { cn } from "@/lib/utils"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { cardVariants } from "@/components/ui/card"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger
+} from "@/components/ui/popover"
+import { TextLink } from "@/components/ui/text-link"
 
 /**
  * One change at a time: `busy` disables its buttons and `error` is shown beside
@@ -41,3 +52,77 @@ export const FieldError = ({
       {error}
     </p>
   ) : null
+
+/** The first load failed, with nothing to show instead. */
+export const LoadError = ({
+  what,
+  onRetry
+}: {
+  what: string
+  onRetry: () => Promise<void>
+}) => (
+  <Alert variant="destructive">
+    <AlertDescription>
+      Could not load {what}.
+      <Button variant="outline" size="sm" onClick={() => void onRetry()}>
+        Try again
+      </Button>
+    </AlertDescription>
+  </Alert>
+)
+
+/** What a page opened from an email or by Telegram says, and the way on. */
+export const LinkResult = ({
+  error,
+  children
+}: {
+  error: string | null
+  children: React.ReactNode
+}) => (
+  <div className={cn(cardVariants(), "space-y-3 p-5")}>
+    {children}
+    <FieldError error={error} />
+    <p className="text-sm">
+      <TextLink href={`${SWAP_PATH}?tab=mine`}>Go to My swaps</TextLink>
+    </p>
+  </div>
+)
+
+/** A field that opens a searchable list. */
+export const Picker = ({
+  label,
+  value,
+  shown,
+  disabled,
+  children
+}: {
+  label: string
+  value: string
+  /** The value as the button shows it, or what to choose. */
+  shown: React.ReactNode
+  disabled?: boolean
+  children: (close: () => void) => React.ReactNode
+}) => {
+  const [open, setOpen] = useState(false)
+  return (
+    // Modal, so its list scrolls inside the dialog.
+    <Popover modal open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full min-w-0 justify-between"
+          disabled={disabled}
+          aria-label={value ? `${label}: ${value}` : label}>
+          <span className="flex min-w-0 items-center gap-2">{shown}</span>
+          <ChevronDown className="text-muted-foreground" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-[var(--radix-popover-trigger-width)] min-w-72 p-0">
+        {children(() => setOpen(false))}
+      </PopoverContent>
+    </Popover>
+  )
+}

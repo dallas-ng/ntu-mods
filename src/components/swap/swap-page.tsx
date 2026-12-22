@@ -1,30 +1,21 @@
 "use client"
 
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore
-} from "react"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
 
 import {
   pushSearchParams,
-  replaceSearchParams,
+  updateSearchParams,
   useSearchParams
 } from "@/hooks/use-search-params"
 import { useSwapBoard } from "@/hooks/use-swap-board"
-import { hasSignedInBefore } from "@/hooks/use-swap-me"
 import { setPageViewProperties } from "@/lib/analytics"
-import { SWAP_PATH } from "@/lib/swap/config"
 import { isSwapOpen } from "@/lib/swap/phase"
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToolSteps } from "@/components/tools/tool-steps"
 
 import Browse from "./browse"
+import { MySwapsSkeleton } from "./my-swaps-skeleton"
 import SwapStatus from "./swap-status"
 import { parsePrefill, type Prefill } from "./utils"
 
@@ -49,8 +40,6 @@ const STEPS = [
   }
 ]
 
-const neverChanges = () => () => {}
-
 type Tab = "browse" | "mine"
 
 const tabOf = (params: URLSearchParams): Tab => {
@@ -62,12 +51,6 @@ const SwapPage = () => {
   const params = useSearchParams()
   const { board, failed, refresh } = useSwapBoard()
   const tab = tabOf(params)
-  // Someone who has signed in knows how it works.
-  const returning = useSyncExternalStore(
-    neverChanges,
-    hasSignedInBefore,
-    () => false
-  )
   // Mounted on first visit and then kept.
   const [visitedMine, setVisitedMine] = useState(false)
   if (tab === "mine" && !visitedMine) setVisitedMine(true)
@@ -96,25 +79,24 @@ const SwapPage = () => {
     setFormOpen(false)
     if (done) setForm(null)
     if (!link) return
-    const query = new URLSearchParams(window.location.search)
-    query.delete("have")
-    query.delete("want")
-    replaceSearchParams(SWAP_PATH, query.toString())
+    updateSearchParams((query) => {
+      query.delete("have")
+      query.delete("want")
+    })
   }
 
   useEffect(() => {
     if (board) setPageViewProperties({ swap_tab: tab, swap_phase: board.phase })
   }, [tab, board])
 
+  // index.astro showed My swaps by itself until this caught up with the URL.
+  useEffect(() => {
+    if (tab === "mine") delete document.documentElement.dataset.swapTab
+  }, [tab])
+
   // A history entry each, so the browser's back button returns to the last tab.
-  const go = (next: Tab) => {
-    const query = new URLSearchParams(window.location.search)
-    query.set("tab", next)
-    pushSearchParams(
-      SWAP_PATH,
-      query.toString().replace(/%3A/g, ":").replace(/%2C/g, ",")
-    )
-  }
+  const go = (next: Tab) =>
+    updateSearchParams((query) => query.set("tab", next), pushSearchParams)
 
   // From far down the board, My swaps would open scrolled past its start.
   const rootRef = useRef<HTMLDivElement>(null)
@@ -146,15 +128,19 @@ const SwapPage = () => {
       <TabsContent
         value="browse"
         forceMount
-        className="space-y-6 data-[state=inactive]:hidden">
+        className="space-y-6 data-[state=inactive]:hidden [[data-swap-tab=mine]_&]:hidden">
         <SwapStatus board={board} failed={failed}>
-          {!returning && <ToolSteps steps={STEPS} compact />}
+          {/* Someone who has signed in knows; index.astro marks them before
+              the first paint, so nothing jumps. */}
+          <div className="[[data-swap-returning]_&]:hidden">
+            <ToolSteps steps={STEPS} compact />
+          </div>
         </SwapStatus>
         <Browse
           board={board}
           failed={failed}
           active={tab === "browse"}
-          onRetry={() => void refresh()}
+          onRetry={refresh}
           onForm={(have, want) => openForm({ have, wants: [want] })}
           onStart={(code, have) => openForm({ code, have, wants: [] })}
           onMine={goToMine}
@@ -163,9 +149,9 @@ const SwapPage = () => {
       <TabsContent
         value="mine"
         forceMount
-        className="data-[state=inactive]:hidden">
-        {visitedMine && (
-          <Suspense fallback={<Skeleton className="h-40 w-full rounded-2xl" />}>
+        className="data-[state=inactive]:hidden [[data-swap-tab=mine]_&]:block!">
+        {visitedMine ? (
+          <Suspense fallback={<MySwapsSkeleton />}>
             <MySwaps
               board={board}
               boardFailed={failed}
@@ -174,6 +160,8 @@ const SwapPage = () => {
               onTargetShown={() => setTarget(null)}
             />
           </Suspense>
+        ) : (
+          <MySwapsSkeleton />
         )}
       </TabsContent>
       {form && (

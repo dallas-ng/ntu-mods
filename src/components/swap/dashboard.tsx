@@ -11,7 +11,7 @@ import {
 } from "@/hooks/use-swap-me"
 import { parseName } from "@/lib/swap/config"
 import type { SwapPhase } from "@/lib/swap/phase"
-import type { MyMatch, MyRequest, SwapMe } from "@/lib/swap/types"
+import type { MyMatch, MyRequest, SignedIn } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -21,7 +21,7 @@ import { ModalOption } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { SectionHeading } from "@/components/header"
 
-import AnswerFirst from "./answer-first"
+import { useAnswerFirst } from "./answer-first"
 import { FieldError, useAction } from "./form-parts"
 import IndexPeek from "./index-peek"
 import { CARD_ROWS, FreeNow, ModuleTitle, ON_CARD } from "./index-row"
@@ -31,8 +31,6 @@ import OutcomeQuestion from "./outcome-question"
 import { AutoAcceptField, NameField, SETTING_ROW } from "./onboarding"
 import TelegramField from "./telegram-field"
 import { betterChoices, owesAnswer, sgtDay, sgtDayTime } from "./utils"
-
-type SignedIn = Extract<SwapMe, { signedIn: true }>
 
 const statusText = (status: MyRequest["status"], phase: SwapPhase | null) => {
   if (phase === "ended") return "Not matched. Add/drop is over."
@@ -74,11 +72,14 @@ const RequestRow = ({
   owed: MyMatch | undefined
 }) => {
   const { busy, error, run } = useAction()
-  const [answering, setAnswering] = useState(false)
-  const reopen = () =>
-    void run(() => changeRequest(id, "reopen"), "Request reopened")
   const [confirming, setConfirming] = useState(false)
   const { have, wants, status, id } = request
+  const { start: reopen, dialog } = useAnswerFirst(
+    owed,
+    () => void run(() => changeRequest(id, "reopen"), "Request reopened"),
+    `we reopen your request for ${have.code}`,
+    semester
+  )
 
   const paused = statusText(status, phase)
 
@@ -97,10 +98,7 @@ const RequestRow = ({
         </div>
         <div className="flex shrink-0 gap-2">
           {status === "stale" && open && (
-            <Button
-              size="sm"
-              disabled={busy}
-              onClick={() => (owed ? setAnswering(true) : reopen())}>
+            <Button size="sm" disabled={busy} onClick={reopen}>
               Reopen
             </Button>
           )}
@@ -140,18 +138,7 @@ const RequestRow = ({
             emailedAt={want.vacancyEmailedAt}
           />
         ))}
-      {answering && owed && (
-        <AnswerFirst
-          match={owed}
-          then={`we reopen your request for ${have.code}`}
-          semester={semester}
-          onAnswered={() => {
-            setAnswering(false)
-            reopen()
-          }}
-          onClose={() => setAnswering(false)}
-        />
-      )}
+      {dialog}
       {confirming && (
         <ConfirmDialog
           open

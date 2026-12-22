@@ -1,10 +1,9 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 
 import { useAllModules } from "@/hooks/use-all-modules"
-import { usePathname } from "@/hooks/use-pathname"
-import { replaceSearchParams, useSearchParams } from "@/hooks/use-search-params"
+import { updateSearchParams, useSearchParams } from "@/hooks/use-search-params"
 import { hasSignedInBefore, useSwapMe } from "@/hooks/use-swap-me"
 import { track } from "@/lib/analytics"
 import { formatCount } from "@/lib/format"
@@ -28,8 +27,6 @@ import {
   AccordionItem,
   AccordionTrigger
 } from "@/components/ui/accordion"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
 import { cardVariants, chipBase } from "@/components/ui/card"
 import { SearchField } from "@/components/ui/search-field"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -39,11 +36,14 @@ import type { FacetKey } from "@/components/mods/mods-filter-shared"
 import ShowMore from "@/components/mods/show-more"
 
 import BrowseFilters from "./browse-filters"
+import { LoadError } from "./form-parts"
 import BrowseModule, { type ModuleContext } from "./browse-module"
-import SwapDialog, { type Picked } from "./swap-dialog"
+import type { Picked } from "./swap-dialog"
 import { useNow } from "./use-now"
 import { agoLabel, isLive, students } from "./utils"
 import WatchButton, { PlannedTitle } from "./watch-button"
+
+const SwapDialog = lazy(() => import("./swap-dialog"))
 
 const MODULES_SHOWN = 20
 const MINE_SHOWN = 10
@@ -54,6 +54,9 @@ const CLICK_SETTLE_MS = 800
 const TOOLBAR = "flex flex-wrap items-center gap-2"
 
 type Filter = "level" | "school"
+
+const NO_PLAN: BoardContext["plan"] = {}
+const NO_FILTERS: BoardFilters = { query: "", levels: [], schools: [] }
 
 const ListSkeleton = () => (
   <div className="space-y-2">
@@ -78,7 +81,7 @@ const ListSkeleton = () => (
   </div>
 )
 
-export const BrowseSkeleton = () => (
+const BrowseSkeleton = () => (
   <div className="space-y-6" aria-label="Loading swaps">
     <div className={TOOLBAR}>
       <Skeleton className="h-9 w-full sm:w-auto sm:flex-1" />
@@ -107,7 +110,7 @@ const Browse = ({
   failed: boolean
   /** Its tab is showing. It stays mounted, so coming back finds it as it was. */
   active: boolean
-  onRetry: () => void
+  onRetry: () => Promise<void>
   /** Opens the full request form, filled in. */
   onForm: (have: IndexRef | null, want: IndexRef) => void
   /** Opens it for a module, with the index they hold if known. */
@@ -118,9 +121,11 @@ const Browse = ({
   const [picked, setPicked] = useState<Picked | null>(null)
   const { me } = useSwapMe(hasSignedInBefore())
   const [query, setQuery] = useState("")
-  const pathname = usePathname()
   const params = useSearchParams()
-  const filters: BoardFilters = { query, ...parseBoardParams(params) }
+  const filters = useMemo(
+    (): BoardFilters => ({ query, ...parseBoardParams(params) }),
+    [query, params]
+  )
   const { levels, schools } = filters
 
   const semester = board?.semester ?? `${latestYear}_${latestSemester}`
@@ -133,19 +138,25 @@ const Browse = ({
   // A plan built for another semester holds none of this board's indexes.
   const plan =
     !planSemester || planSemester === CURRENT_SEMESTER_CODE
-      ? (timetable ?? {})
-      : {}
-  const titles = useMemo(
-    () => new Map(modules.map((m) => [m.code, m.title])),
-    [modules]
+      ? (timetable ?? NO_PLAN)
+      : NO_PLAN
+  const context = useMemo(
+    (): BoardContext => ({
+      titles: new Map(modules.map((m) => [m.code, m.title])),
+      schools: new Map(modules.map((m) => [m.code, m.faculty ?? ""])),
+      plan,
+      watched
+    }),
+    [modules, plan, watched]
   )
-  const context: BoardContext = {
-    titles,
-    schools: new Map(modules.map((m) => [m.code, m.faculty ?? ""])),
-    plan,
-    watched
-  }
-  const groups = board ? groupBoard(board, filters, context) : []
+  const everything = useMemo(
+    () => (board ? groupBoard(board, NO_FILTERS, context) : []),
+    [board, context]
+  )
+  const groups = useMemo(
+    () => (board ? groupBoard(board, filters, context) : []),
+    [board, filters, context]
+  )
 
   // Only a click opens or closes a row: searching and filtering leave it alone.
   const [open, setOpen] = useState<string[]>([])
@@ -181,16 +192,8 @@ const Browse = ({
     return () => clearTimeout(id)
   }, [query])
 
-  const writeParams = (change: (next: URLSearchParams) => void) => {
-    const next = new URLSearchParams(window.location.search)
-    change(next)
-    replaceSearchParams(
-      pathname,
-      next.toString().replace(/%3A/g, ":").replace(/%2C/g, ",")
-    )
-  }
   const setFilter = (filter: Filter, value: string) => {
-    writeParams((next) =>
+    updateSearchParams((next) =>
       value ? next.set(filter, value) : next.delete(filter)
     )
     clearTimeout(timers.current[filter])
@@ -202,28 +205,18 @@ const Browse = ({
   }
   const clearAll = () => {
     setQuery("")
-    writeParams((next) => ["level", "school"].forEach((p) => next.delete(p)))
+    updateSearchParams((next) =>
+      ["level", "school"].forEach((p) => next.delete(p))
+    )
   }
 
   if (!board)
     return failed ? (
-      <Alert variant="destructive">
-        <AlertDescription>
-          Could not load swaps.
-          <Button variant="outline" size="sm" onClick={onRetry}>
-            Try again
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <LoadError what="swaps" onRetry={onRetry} />
     ) : (
       <BrowseSkeleton />
     )
 
-  const everything = groupBoard(
-    board,
-    { query: "", levels: [], schools: [] },
-    context
-  )
   if (everything.length === 0)
     return (
       <p
@@ -235,11 +228,10 @@ const Browse = ({
       </p>
     )
 
-  const boardCodes = new Set(everything.map((g) => g.code))
   const present = {
-    moduleLevel: new Set([...boardCodes].map(levelOf)),
+    moduleLevel: new Set(everything.map(({ code }) => levelOf(code))),
     moduleFaculty: new Set(
-      [...boardCodes].map((code) => context.schools.get(code) ?? "")
+      everything.map(({ code }) => context.schools.get(code) ?? "")
     )
   }
   const countOption = (key: FacetKey, value: string) =>
@@ -302,9 +294,11 @@ const Browse = ({
                   </span>
                   <span className="font-normal">
                     {group.code in plan ? (
-                      <PlannedTitle title={titles.get(group.code) ?? ""} />
+                      <PlannedTitle
+                        title={context.titles.get(group.code) ?? ""}
+                      />
                     ) : (
-                      titles.get(group.code)
+                      context.titles.get(group.code)
                     )}
                   </span>
                 </span>
@@ -418,20 +412,22 @@ const Browse = ({
         </>
       )}
       {picked && active && (
-        <SwapDialog
-          picked={picked}
-          board={board}
-          semester={semester}
-          onClose={() => setPicked(null)}
-          onForm={(...refs) => {
-            setPicked(null)
-            onForm(...refs)
-          }}
-          onMine={() => {
-            setPicked(null)
-            onMine(picked.want.code)
-          }}
-        />
+        <Suspense fallback={null}>
+          <SwapDialog
+            picked={picked}
+            board={board}
+            semester={semester}
+            onClose={() => setPicked(null)}
+            onForm={(...refs) => {
+              setPicked(null)
+              onForm(...refs)
+            }}
+            onMine={() => {
+              setPicked(null)
+              onMine(picked.want.code)
+            }}
+          />
+        </Suspense>
       )}
     </div>
   )

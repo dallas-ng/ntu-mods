@@ -1,8 +1,7 @@
 "use client"
 
-import { useSyncExternalStore } from "react"
-
 import { track } from "@/lib/analytics"
+import { createPolledStore } from "@/lib/polled-store"
 import type {
   IndexRef,
   MatchAction,
@@ -11,8 +10,6 @@ import type {
   SwapAnswer,
   SwapMe
 } from "@/lib/swap/types"
-
-import { createPolledStore } from "./use-swap-board"
 
 /** Set while signed in, so module pages know whether asking is worthwhile. */
 const SIGNED_IN_KEY = "swap-signed-in"
@@ -41,16 +38,10 @@ const store = createPolledStore<SwapMe>({
   onData: remember
 })
 
-const noSubscribe = () => () => {}
-
 /** The signed-in student's state. Every change replies with the whole of it. */
 export function useSwapMe(enabled = true) {
-  const state = useSyncExternalStore(
-    enabled ? store.subscribe : noSubscribe,
-    store.get,
-    store.getServer
-  )
-  return { me: state.data, failed: state.failed, refresh: store.refresh }
+  const { data, failed } = store.use(enabled)
+  return { me: data, failed, refresh: store.refresh }
 }
 
 type Reply<T> = { data: T; error: null } | { data: null; error: string }

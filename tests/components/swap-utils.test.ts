@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 import type { MyMatch, MyRequest } from "@/lib/swap/types"
 import {
   betterChoices,
-  agoLabel,
   parsePrefill,
   phaseText,
   timeLeft,
@@ -111,9 +110,5 @@ describe("labels", () => {
       "30 min left",
       "Time is up"
     ])
-  })
-
-  it("labels how long ago a swap was taken", () => {
-    expect(agoLabel("Taken", 0, 5 * 60_000)).toBe("Taken 5 min ago")
   })
 })

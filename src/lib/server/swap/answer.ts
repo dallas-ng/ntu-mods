@@ -38,7 +38,7 @@ export async function readAnswer(
   const row = await db
     .prepare(
       `SELECT s.id AS student_id, s.blocked_at, mine.status AS request_status,
-         m.status, m.assumed, m.asked_at, m.closed_at,
+         m.status, m.assumed, m.closed_at,
          mine.have_code AS give_code, mine.have_index AS give_index,
          theirs.have_code AS get_code, theirs.have_index AS get_index
        FROM matches m
@@ -56,7 +56,6 @@ export async function readAnswer(
       request_status: RequestStatus
       status: MatchStatus
       assumed: number
-      asked_at: number | null
       closed_at: number | null
       give_code: string
       give_index: string
@@ -69,7 +68,6 @@ export async function readAnswer(
     get: { code: row.get_code, index: row.get_index },
     status: row.status,
     assumed: !!row.assumed,
-    asking: row.status === "accepted" && row.asked_at !== null,
     canUndo: open && canUndo(row, now)
   }
   return { studentId: row.student_id, blockedAt: row.blocked_at, answer }

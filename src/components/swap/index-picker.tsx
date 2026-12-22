@@ -1,13 +1,11 @@
 "use client"
 
 import { useState } from "react"
-import { ChevronDown } from "lucide-react"
 
 import type { SeasonIndexes } from "@/hooks/use-season-indexes"
 import { useCourseVacancies } from "@/hooks/use-vacancies"
 import { commonLectures, mergeVenues } from "@/lib/common-lecture"
 import { DAY_MAP } from "@/lib/module-constants"
-import { Button } from "@/components/ui/button"
 import {
   Command,
   CommandEmpty,
@@ -15,13 +13,9 @@ import {
   CommandItem,
   CommandList
 } from "@/components/ui/command"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger
-} from "@/components/ui/popover"
 import { IndexOption } from "@/components/timetable/index-option"
 
+import { Picker } from "./form-parts"
 import { IndexVacancy } from "./index-vacancy"
 
 const matches = (index: string, classes: Index[], query: string) =>
@@ -117,42 +111,29 @@ const IndexPicker = ({
   exclude?: string[]
   onChange: (index: string) => void
 }) => {
-  const [open, setOpen] = useState(false)
   return (
-    // Modal, so its list scrolls inside the dialog.
-    <Popover modal open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full min-w-0 justify-between"
-          disabled={!code}
-          aria-label={value ? `${label}: ${value}` : label}>
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate">{value || placeholder}</span>
-            {value && (
-              <IndexVacancy code={code} index={value} semester={semester} />
-            )}
-          </span>
-          <ChevronDown className="text-muted-foreground" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        className="w-[var(--radix-popover-trigger-width)] min-w-72 p-0">
+    <Picker
+      label={label}
+      value={value}
+      disabled={!code}
+      shown={
+        <>
+          <span className="truncate">{value || placeholder}</span>
+          {value && (
+            <IndexVacancy code={code} index={value} semester={semester} />
+          )}
+        </>
+      }>
+      {(close) => (
         <Results
-          code={code}
-          value={value}
-          semester={semester}
-          seasonIndexes={seasonIndexes}
-          exclude={exclude}
+          {...{ code, value, semester, seasonIndexes, exclude }}
           onPick={(index) => {
             onChange(index)
-            setOpen(false)
+            close()
           }}
         />
-      </PopoverContent>
-    </Popover>
+      )}
+    </Picker>
   )
 }
 

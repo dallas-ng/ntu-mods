@@ -29,10 +29,4 @@ describe("getSender", () => {
     const error = await send(message).catch((e: unknown) => e)
     expect(emailErrorCode(error)).toBe("Resend 422")
   })
-
-  it("prints in dev when a provider is not set up", async () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => {})
-    await getSender({} as never, "swap")!(message)
-    expect(log).toHaveBeenCalledWith("[swap email] to a@example.com: Hi\nHello")
-  })
 })

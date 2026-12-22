@@ -753,7 +753,6 @@ describe("answering from an email", () => {
       get: ref("10002"),
       status: "accepted",
       assumed: false,
-      asking: true,
       canUndo: false
     })
     expect(seen.headers.get("cache-control")).toBe("private, no-store")

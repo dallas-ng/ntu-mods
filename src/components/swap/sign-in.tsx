@@ -6,7 +6,6 @@ import { requestCode, verifyCode } from "@/hooks/use-swap-me"
 import { parseStudentEmail } from "@/lib/swap/config"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { cardVariants } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ModalFooter } from "@/components/ui/modal-parts"
@@ -50,9 +49,6 @@ const SignIn = ({
     pending = next
     keepChallenge(next)
   }
-  const box = bare
-    ? "space-y-3"
-    : cn(cardVariants(), "mx-auto w-full max-w-xl space-y-3 p-5")
   const [email, setEmail] = useState("")
   const [code, setCode] = useState("")
   const [token, setToken] = useState<string | null>(null)
@@ -137,7 +133,7 @@ const SignIn = ({
     return (
       <form
         noValidate
-        className={box}
+        className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault()
           const address = parseStudentEmail(email)
@@ -179,7 +175,7 @@ const SignIn = ({
 
   return (
     <form
-      className={box}
+      className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault()
         if (code.length === 6) void verify(code)

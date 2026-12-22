@@ -19,10 +19,6 @@ describe("swap phases", () => {
     expect(swapPhase(window, at(time))).toBe(phase)
   })
 
-  it("purges 30 days after add/drop", () => {
-    expect(window.purgeAt).toBe(at("2027-02-24T00:00:00"))
-  })
-
   it("takes a semester with no dates of its own from the calendar", () => {
     const listed = SWAP_DATES["2026_2"]
     delete SWAP_DATES["2026_2"]

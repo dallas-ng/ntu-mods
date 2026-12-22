@@ -64,7 +64,6 @@ export interface MyRequest {
   wants: MyWant[]
   status: RequestStatus
   createdAt: number
-  updatedAt: number
 }
 
 /** How to reach a match: their Telegram username if connected, else email. */
@@ -81,7 +80,6 @@ export interface MyMatch {
   /** Whether each side has accepted. */
   iAccepted: boolean
   theyAccepted: boolean
-  createdAt: number
   /** Proposed: answer by then. Accepted: we ask, or stop asking, then. */
   expiresAt: number
   closedAt: number | null
@@ -127,6 +125,8 @@ export type SwapMe =
       matches: MyMatch[]
     }
 
+export type SignedIn = Extract<SwapMe, { signedIn: true }>
+
 export type MatchAction =
   | "accept"
   | "decline"
@@ -145,12 +145,7 @@ export interface SwapAnswer {
   get: IndexRef
   status: MatchStatus
   assumed: boolean
-  asking: boolean
   canUndo: boolean
 }
-export type ReportReason = "not_holding" | "abuse"
 
-/** Every failed call: a sentence that can be shown as is. */
-export interface SwapError {
-  error: string
-}
+export type ReportReason = "not_holding" | "abuse"

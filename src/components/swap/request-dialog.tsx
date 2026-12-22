@@ -7,15 +7,16 @@ import { latestSemester, latestYear } from "@/lib/semesters"
 import { isSwapOpen } from "@/lib/swap/phase"
 import type { SwapBoard } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import AnswerFirst from "./answer-first"
-import Onboarding, { SET_UP_TITLE } from "./onboarding"
+import { LoadError } from "./form-parts"
+import GetStarted from "./get-started"
+import { SET_UP_TITLE } from "./onboarding"
 import RequestForm, { draftOf } from "./request-form"
 import RequestPosted, { type Posted } from "./request-posted"
-import SignIn, { SIGN_IN_TITLE } from "./sign-in"
+import { SIGN_IN_TITLE } from "./sign-in"
 import { isLive, owesAnswer, phaseText, type Prefill } from "./utils"
 
 /**
@@ -92,15 +93,7 @@ const RequestDialog = ({
           New requests are not open right now. {phaseText(board).detail}
         </p>
       )
-    if (!me && failed)
-      return (
-        <div className="space-y-3 text-sm">
-          <p>Could not load your swaps.</p>
-          <Button variant="outline" size="sm" onClick={() => void refresh()}>
-            Try again
-          </Button>
-        </div>
-      )
+    if (!me && failed) return <LoadError what="your swaps" onRetry={refresh} />
     if (!me || (!board && !boardFailed))
       return (
         <div className="space-y-3" aria-label="Loading">
@@ -108,31 +101,13 @@ const RequestDialog = ({
           <Skeleton className="h-9 w-full" />
         </div>
       )
-    if (!me.signedIn)
-      return me.signInReady ? (
-        <SignIn bare siteKey={me.turnstileSiteKey} purpose={purpose} />
-      ) : (
-        <p className="text-sm">
-          Sign-in is not open yet. You can still browse swaps.
-        </p>
-      )
-    if (!me.onboarded)
-      return (
-        <Onboarding
-          bare
-          email={me.email}
-          purpose={purpose}
-          initialName={me.name}
-          initialAutoAccept={me.autoAccept}
-          focus
-        />
-      )
+    if (!ready) return <GetStarted bare me={me} purpose={purpose} focus />
     return (
       <RequestForm
         semester={semester}
         draft={draft}
         onDraft={setDraft}
-        live={me.requests.filter(isLive)}
+        live={ready.requests.filter(isLive)}
         onPosted={setPosted}
         onCancel={close}
       />

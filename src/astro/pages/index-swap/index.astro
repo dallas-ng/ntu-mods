@@ -24,6 +24,28 @@ const NOTES = [
   noindex={!INDEX_SWAP_LIVE}
   size="md"
   containerClassName="space-y-8">
+  <Fragment slot="head">
+    {/* The page needs it as soon as it runs. */}
+    <link
+      rel="preload"
+      href="/api/swaps/board"
+      as="fetch"
+      crossorigin="anonymous"
+    />
+    {
+      /* What SwapPage only learns once it runs: the tab in the address, and
+        whether they have signed in before. Marked now, so nothing jumps. */
+    }
+    <script is:inline>
+      ;(function () {
+        var marks = document.documentElement.dataset
+        if (/[?&]tab=mine(&|$)/.test(location.search)) marks.swapTab = "mine"
+        try {
+          if (localStorage.getItem("swap-signed-in")) marks.swapReturning = ""
+        } catch (e) {}
+      })()
+    </script>
+  </Fragment>
   <JsonLd
     data={webPageJsonLd({ name: title, description: desc, path: SWAP_PATH })}
   />

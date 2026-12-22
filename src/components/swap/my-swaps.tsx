@@ -6,26 +6,12 @@ import { useSwapMe } from "@/hooks/use-swap-me"
 import { latestSemester, latestYear } from "@/lib/semesters"
 import { isSwapOpen } from "@/lib/swap/phase"
 import type { SwapBoard } from "@/lib/swap/types"
-import { cn } from "@/lib/utils"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
-import { cardVariants } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
 
 import Dashboard from "./dashboard"
-import Onboarding from "./onboarding"
-import SignIn from "./sign-in"
+import { LoadError } from "./form-parts"
+import GetStarted from "./get-started"
+import { MySwapsSkeleton } from "./my-swaps-skeleton"
 import { phaseText } from "./utils"
-
-export const MySwapsSkeleton = () => (
-  <div
-    className={cn(cardVariants(), "space-y-3 p-5")}
-    aria-label="Loading your swaps">
-    <Skeleton className="h-5 w-48" />
-    <Skeleton className="h-5 w-64 max-w-full" />
-    <Skeleton className="h-9 w-full" />
-  </div>
-)
 
 const MySwaps = ({
   board,
@@ -61,39 +47,13 @@ const MySwaps = ({
 
   if (!me)
     return failed ? (
-      <Alert variant="destructive">
-        <AlertDescription>
-          Could not load your swaps.
-          <Button variant="outline" size="sm" onClick={() => void refresh()}>
-            Try again
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <LoadError what="your swaps" onRetry={refresh} />
     ) : (
       <MySwapsSkeleton />
     )
 
-  if (requesting && !(me.signedIn && me.onboarded)) return null
-
-  if (!me.signedIn)
-    return me.signInReady ? (
-      <SignIn siteKey={me.turnstileSiteKey} />
-    ) : (
-      <p className={cn(cardVariants(), "mx-auto w-full max-w-xl p-5 text-sm")}>
-        Sign-in is not open yet. You can still browse swaps.
-      </p>
-    )
-
-  if (!me.onboarded)
-    return (
-      <Onboarding
-        email={me.email}
-
-        initialName={me.name}
-        initialAutoAccept={me.autoAccept}
-        focus={movedRef.current}
-      />
-    )
+  if (!me.signedIn || !me.onboarded)
+    return requesting ? null : <GetStarted me={me} focus={movedRef.current} />
 
   // The semester decides which indexes the form offers.
   if (!board && !boardFailed) return <MySwapsSkeleton />

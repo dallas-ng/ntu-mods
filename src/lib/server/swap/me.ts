@@ -8,6 +8,7 @@ import type {
   MyRequest,
   MyWant,
   RequestStatus,
+  SignedIn,
   SwapMe
 } from "@/lib/swap/types"
 
@@ -17,7 +18,7 @@ import { idleCutoff, type CurrentSwap } from "./semester"
 import { MY_ACCEPT, rowsOf, SIDES, THEIR_ACCEPT } from "./sql"
 import { contactOf, telegramReady } from "./telegram"
 
-type ContactLimit = Extract<SwapMe, { signedIn: true }>["contactLimit"]
+type ContactLimit = SignedIn["contactLimit"]
 
 /**
  * Whether a code can be sent and used. Once add/drop ends sign-in stays, so
@@ -50,7 +51,6 @@ interface RequestRow {
   have_index: string
   status: RequestStatus
   created_at: number
-  updated_at: number
 }
 interface MatchRow {
   id: string
@@ -58,7 +58,6 @@ interface MatchRow {
   request_id: string
   my_accept: number | null
   their_accept: number | null
-  created_at: number
   expires_at: number
   closed_at: number | null
   asked_at: number | null
@@ -82,7 +81,7 @@ export async function readMe(
   const results = await db.batch([
     db
       .prepare(
-        `SELECT id, have_code, have_index, status, created_at, updated_at
+        `SELECT id, have_code, have_index, status, created_at
          FROM requests WHERE student_id = ?1 ORDER BY created_at DESC, id`
       )
       .bind(student.id),
@@ -97,7 +96,7 @@ export async function readMe(
     db
       .prepare(
         `SELECT m.id, m.status, mine.id AS request_id,
-           ${MY_ACCEPT} AS my_accept, ${THEIR_ACCEPT} AS their_accept, m.created_at, m.expires_at, m.closed_at,
+           ${MY_ACCEPT} AS my_accept, ${THEIR_ACCEPT} AS their_accept, m.expires_at, m.closed_at,
            m.asked_at, m.assumed, mine.status AS request_status,
            mine.have_code AS give_code, mine.have_index AS give_index,
            theirs.have_code AS get_code, theirs.have_index AS get_index,
@@ -157,8 +156,7 @@ export async function readMe(
       have: { code: r.have_code, index: r.have_index },
       wants: wants.get(r.id) ?? [],
       status: r.status,
-      createdAt: r.created_at,
-      updatedAt: r.updated_at
+      createdAt: r.created_at
     })),
     matches: rows<MatchRow>(2).map((m): MyMatch => ({
       id: m.id,
@@ -168,7 +166,6 @@ export async function readMe(
       get: { code: m.get_code, index: m.get_index },
       iAccepted: m.my_accept !== null,
       theyAccepted: m.their_accept !== null,
-      createdAt: m.created_at,
       expiresAt: m.expires_at,
       closedAt: m.closed_at,
       asking: m.status === "accepted" && m.asked_at !== null,

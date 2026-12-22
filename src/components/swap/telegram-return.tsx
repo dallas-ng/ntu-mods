@@ -3,13 +3,9 @@
 import { useEffect, useRef, useState } from "react"
 
 import { finishTelegram } from "@/hooks/use-swap-me"
-import { SWAP_PATH } from "@/lib/swap/config"
-import { cn } from "@/lib/utils"
-import { cardVariants } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import { TextLink } from "@/components/ui/text-link"
 
-import { FieldError } from "./form-parts"
+import { LinkResult } from "./form-parts"
 
 /** Where Telegram sends the student back, usually in a small window. */
 const TelegramReturn = () => {
@@ -44,17 +40,13 @@ const TelegramReturn = () => {
   if (!done && !error) return <Skeleton className="h-24 w-full rounded-2xl" />
 
   return (
-    <div className={cn(cardVariants(), "space-y-3 p-5")}>
+    <LinkResult error={error}>
       {done && (
         <p role="status" className="text-sm">
           Telegram is connected. You can close this window.
         </p>
       )}
-      <FieldError error={error} />
-      <p className="text-sm">
-        <TextLink href={`${SWAP_PATH}?tab=mine`}>Go to My swaps</TextLink>
-      </p>
-    </div>
+    </LinkResult>
   )
 }
 

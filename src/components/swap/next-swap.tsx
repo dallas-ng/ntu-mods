@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { cardVariants } from "@/components/ui/card"
 
-import AnswerFirst from "./answer-first"
+import { useAnswerFirst } from "./answer-first"
 import { FieldError, useAction } from "./form-parts"
 import { ON_CARD } from "./index-row"
 import { orList } from "./utils"
@@ -39,9 +39,6 @@ const NextSwap = ({
 }) => {
   const { busy, error, run } = useAction()
   const [hidden, setHidden] = useState(() => dismissed().includes(match.id))
-  const [answering, setAnswering] = useState(false)
-  if (hidden) return null
-
   const { code, index } = match.get
   const post = () =>
     void run(
@@ -52,6 +49,14 @@ const NextSwap = ({
         ),
       "Request posted"
     )
+  const { start, dialog } = useAnswerFirst(
+    owed,
+    post,
+    `we keep looking for ${orList(better)}`,
+    semester
+  )
+  if (hidden) return null
+
   const dismiss = () => {
     setHidden(true)
     try {
@@ -89,25 +94,11 @@ const NextSwap = ({
           onClick={dismiss}>
           No thanks
         </Button>
-        <Button
-          size="sm"
-          disabled={busy}
-          onClick={() => (owed ? setAnswering(true) : post())}>
+        <Button size="sm" disabled={busy} onClick={start}>
           Keep looking
         </Button>
       </div>
-      {answering && owed && (
-        <AnswerFirst
-          match={owed}
-          then={`we keep looking for ${orList(better)}`}
-          semester={semester}
-          onAnswered={() => {
-            setAnswering(false)
-            post()
-          }}
-          onClose={() => setAnswering(false)}
-        />
-      )}
+      {dialog}
     </section>
   )
 }

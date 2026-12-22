@@ -1,7 +1,7 @@
 "use client"
 
 import { SWAP_TIMING } from "@/lib/swap/config"
-import type { SwapBoard, SwapMe } from "@/lib/swap/types"
+import type { SignedIn, SwapBoard } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
 import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
@@ -28,7 +28,7 @@ const RequestPosted = ({
 }: {
   posted: Posted
   board: SwapBoard | null
-  me: Extract<SwapMe, { signedIn: true }> | null
+  me: SignedIn | null
   /** Left out when My swaps is already behind this. */
   onMine?: () => void
   onClose: () => void

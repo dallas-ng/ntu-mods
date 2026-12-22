@@ -13,14 +13,12 @@ import {
 export const IndexVacancy = ({
   code,
   index,
-  semester,
-  prefix
-}: IndexRef & { semester: string; prefix?: string }) => {
+  semester
+}: IndexRef & { semester: string }) => {
   const counts = useCourseVacancies(code, semester)?.indexes[index]
   if (!counts) return null
   return (
     <span className={cn("text-xs", VACANCY_TONE_CLASS[vacancyTone(counts)])}>
-      {prefix}
       {vacancyLabel(counts)}
     </span>
   )

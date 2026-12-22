@@ -39,7 +39,6 @@ const match = (contact: MatchContact | null) => ({
   get: { code: "SC2002", index: "10235" },
   iAccepted: !!contact,
   theyAccepted: !!contact,
-  createdAt: 0,
   expiresAt: Date.now() + 3_600_000,
   closedAt: null,
   asking: false,
@@ -47,6 +46,20 @@ const match = (contact: MatchContact | null) => ({
   canUndo: false,
   contact
 })
+
+const requestFor = (have: string, wants: string[], status = "open") => ({
+  id: "r1",
+  status,
+  have: { code: "SC2002", index: have },
+  wants: wants.map((index) => ({
+    code: "SC2002",
+    index,
+    vacancyEmailedAt: null
+  })),
+  createdAt: 0
+})
+
+const SAM = { email: "them@e.ntu.edu.sg", telegram: null, name: "Sam" }
 
 const BOARD: SwapBoard = {
   semester: "2026_2",
@@ -204,6 +217,8 @@ afterEach(async () => {
 })
 
 describe("My swaps", () => {
+  const request = requestFor("10234", ["10235"])
+
   it("steps from email to code to consent to the dashboard", async () => {
     let attempt = 0
     routes["GET /api/swaps/me"] = () => reply(SIGNED_OUT)
@@ -281,14 +296,6 @@ describe("My swaps", () => {
     expect(onClose).toHaveBeenCalledWith(true)
     expect(events()).toEqual(["index_swap_request_posted"])
   })
-
-  const request = {
-    id: "r1",
-    status: "open",
-    have: { code: "SC2002", index: "10234" },
-    wants: [{ code: "SC2002", index: "10235", vacancyEmailedAt: null }],
-    createdAt: 0
-  }
 
   it("saves each setting by itself in the settings modal", async () => {
     routes["GET /api/swaps/me"] = () => reply(signedIn())
@@ -398,13 +405,6 @@ describe("My swaps", () => {
     expect(text()).toContain("stop emailing you about vacancies")
   })
 
-  it("says what to do with no requests", async () => {
-    routes["GET /api/swaps/me"] = () => reply(signedIn())
-    await mySwaps()
-    expect(text()).toContain("You have no requests yet.")
-    expect(document.querySelector("form")).toBeNull()
-  })
-
   it("shows each index's own classes, not the shared lecture", async () => {
     const lecture = {
       type: "LEC",
@@ -440,71 +440,49 @@ describe("My swaps", () => {
     expect(document.querySelector('a[href^="mailto:"]')).toBeNull()
   })
 
-  it("shows the contact once it is sent", async () => {
+  it.each([
+    {
+      name: "their email",
+      contact: SAM,
+      telegram: null,
+      href: "mailto:them@e.ntu.edu.sg",
+      warns: false
+    },
+    {
+      name: "their email, warning a hidden student that it shows theirs",
+      contact: SAM,
+      telegram: "me_ntu",
+      href: "mailto:them@e.ntu.edu.sg",
+      warns: true
+    },
+    {
+      name: "only Telegram, when that is the contact",
+      contact: { ...SAM, email: null, telegram: "sam_ntu" },
+      telegram: null,
+      href: "https://t.me/sam_ntu",
+      warns: false
+    }
+  ])("links to $name", async ({ contact, telegram, href, warns }) => {
     routes["GET /api/swaps/me"] = () =>
-      reply(
-        signedIn({
-          matches: [
-            match({ email: "them@e.ntu.edu.sg", telegram: null, name: "Sam" })
-          ]
-        })
-      )
-    const { find } = await mySwaps()
-    expect(text()).toContain("Sam")
-    expect(find('a[href^="mailto:"]').getAttribute("href")).toContain(
-      "them@e.ntu.edu.sg"
-    )
-    expect(text()).not.toContain("Emailing them shows")
-  })
-
-  it("links to Telegram when that is the contact", async () => {
-    routes["GET /api/swaps/me"] = () =>
-      reply(
-        signedIn({
-          matches: [match({ email: null, telegram: "sam_ntu", name: "Sam" })]
-        })
-      )
-    const { find } = await mySwaps()
-    expect(text()).toContain("@sam_ntu")
-    expect(find('a[href^="https://t.me/sam_ntu"]').textContent).toBe(
-      "Message on Telegram"
-    )
-    expect(document.querySelector('a[href^="mailto:"]')).toBeNull()
-  })
-
-  it("warns a hidden student that emailing shows their address", async () => {
-    routes["GET /api/swaps/me"] = () =>
-      reply(
-        signedIn({
-          telegram: "me_ntu",
-          matches: [
-            match({ email: "them@e.ntu.edu.sg", telegram: null, name: "Sam" })
-          ]
-        })
-      )
+      reply(signedIn({ telegram, matches: [match(contact)] }))
     await mySwaps()
-    expect(text()).toContain("Emailing them shows it to them")
+    expect(text()).toContain("Sam")
+    const links = document.querySelectorAll(
+      'a[href^="mailto:"], a[href^="https://t.me/"]'
+    )
+    expect(links).toHaveLength(1)
+    expect(links[0].getAttribute("href")).toContain(href)
+    expect(text().includes("Emailing them shows it to them")).toBe(warns)
   })
 })
 
 describe("Outcomes", () => {
-  const request = {
-    id: "r1",
-    status: "matched",
-    have: { code: "SC2002", index: "10234" },
-    wants: [{ code: "SC2002", index: "10235", vacancyEmailedAt: null }],
-    createdAt: 0
-  }
-  const contact = {
-    email: "them@e.ntu.edu.sg",
-    telegram: null,
-    name: "Sam"
-  }
-  const asked = { ...match(contact), asking: true }
+  const request = requestFor("10234", ["10235"], "matched")
+  const asked = { ...match(SAM), asking: true }
 
   it("holds Swap done back until STARS opens, and says when", async () => {
     routes["GET /api/swaps/me"] = () =>
-      reply(signedIn({ matches: [match(contact)] }))
+      reply(signedIn({ matches: [match(SAM)] }))
     routes["GET /api/swaps/board"] = () =>
       reply({
         ...BOARD,
@@ -522,13 +500,7 @@ describe("Outcomes", () => {
 
   it("asks what went wrong, then confirms before closing the match", async () => {
     routes["GET /api/swaps/me"] = () =>
-      reply(
-        signedIn({
-          matches: [
-            match({ email: "them@e.ntu.edu.sg", telegram: null, name: null })
-          ]
-        })
-      )
+      reply(signedIn({ matches: [match(SAM)] }))
     const { click } = await mySwaps()
     await click("Something went wrong")
     expect(document.body.textContent).toContain("Abuse or harassment")
@@ -597,15 +569,11 @@ describe("Outcomes", () => {
       status: "completed",
       closedAt: Date.now() - 1000
     }
-    const from = {
-      ...request,
-      status: "done",
-      wants: ["10240", "10241", "10235", "10242"].map((index) => ({
-        code: "SC2002",
-        index,
-        vacancyEmailedAt: null
-      }))
-    }
+    const from = requestFor(
+      "10234",
+      ["10240", "10241", "10235", "10242"],
+      "done"
+    )
     routes["GET /api/swaps/me"] = () =>
       reply(signedIn({ requests: [from], matches: [done] }))
     routes["POST /api/swaps/requests"] = () =>
@@ -644,7 +612,6 @@ describe("Outcomes", () => {
     routes["POST /api/swaps/matches/m1"] = () => reply(signedIn())
     const { click } = await mySwaps()
     expect(text()).toContain("probably swapped")
-    expect(text()).toContain("probably swapped")
 
     await click("It did not happen")
     expect(sent("POST /api/swaps/matches/m1")).toHaveLength(0)
@@ -676,7 +643,6 @@ describe("Answer page", () => {
     get: { code: "SC2001", index: "10244" },
     status: "accepted",
     assumed: false,
-    asking: true,
     canUndo: false
   }
   const answerPage = async (link: string | null) => {
@@ -704,7 +670,7 @@ describe("Answer page", () => {
 
   it("says plainly when the match is closed", async () => {
     routes["POST /api/swaps/answer"] = () =>
-      reply({ ...info, status: "expired", asking: false })
+      reply({ ...info, status: "expired" })
     await answerPage("yes.m1.a.sig")
     expect(text()).toContain("This match is closed.")
     expect(document.querySelector("button")).toBeNull()
@@ -736,7 +702,7 @@ describe("Browse", () => {
         board={board}
         failed={false}
         active
-        onRetry={() => {}}
+        onRetry={async () => {}}
         onForm={onForm}
         onStart={() => {}}
         onMine={onMine}
@@ -877,22 +843,7 @@ describe("Browse", () => {
     localStorage.setItem("swap-signed-in", "1")
     routes["GET /api/swaps/me"] = () => reply(signedIn())
     routes["POST /api/swaps/requests"] = () =>
-      reply(
-        signedIn({
-          requests: [
-            {
-              id: "r1",
-              have: { code: "SC2002", index: "10235" },
-              wants: [
-                { code: "SC2002", index: "10234", vacancyEmailedAt: null }
-              ],
-              status: "open",
-              createdAt: 0,
-              updatedAt: 0
-            }
-          ]
-        })
-      )
+      reply(signedIn({ requests: [requestFor("10235", ["10234"])] }))
     const { click } = await browse(many)
     await click(rows()[0])
     await click("Swap")
@@ -916,14 +867,7 @@ describe("Browse", () => {
 
   it("adds the index to a request I already have", async () => {
     localStorage.setItem("swap-signed-in", "1")
-    const mine = {
-      id: "r1",
-      have: { code: "SC2002", index: "10235" },
-      wants: [{ code: "SC2002", index: "11", vacancyEmailedAt: null }],
-      status: "open",
-      createdAt: 0,
-      updatedAt: 0
-    }
+    const mine = requestFor("10235", ["11"])
     routes["GET /api/swaps/me"] = () => reply(signedIn({ requests: [mine] }))
     routes["POST /api/swaps/requests/r1"] = () =>
       reply(signedIn({ requests: [mine] }))
@@ -943,14 +887,7 @@ describe("Browse", () => {
 
   it("asks which index I have when my request says another", async () => {
     localStorage.setItem("swap-signed-in", "1")
-    const mine = {
-      id: "r1",
-      have: { code: "SC2002", index: "12" },
-      wants: [{ code: "SC2002", index: "11", vacancyEmailedAt: null }],
-      status: "open",
-      createdAt: 0,
-      updatedAt: 0
-    }
+    const mine = requestFor("12", ["11"])
     routes["GET /api/swaps/me"] = () => reply(signedIn({ requests: [mine] }))
     routes["POST /api/swaps/requests"] = () => reply(signedIn())
     const { click } = await browse(many)
@@ -964,14 +901,7 @@ describe("Browse", () => {
 
   it("replaces the request when I hold a new index", async () => {
     localStorage.setItem("swap-signed-in", "1")
-    const mine = {
-      id: "r1",
-      have: { code: "SC2002", index: "12" },
-      wants: [{ code: "SC2002", index: "11", vacancyEmailedAt: null }],
-      status: "open",
-      createdAt: 0,
-      updatedAt: 0
-    }
+    const mine = requestFor("12", ["11"])
     routes["GET /api/swaps/me"] = () => reply(signedIn({ requests: [mine] }))
     routes["POST /api/swaps/requests"] = () => reply(signedIn())
     const { click } = await browse(many)
@@ -1021,14 +951,7 @@ describe("Browse", () => {
     localStorage.setItem("swap-signed-in", "1")
     const ref = (index: string) => ({ code: "SC2002", index })
     const waiting = { ...match(null), give: ref("10235"), get: ref("11") }
-    const mine = {
-      id: "r1",
-      have: ref("10235"),
-      wants: [{ ...ref("11"), vacancyEmailedAt: null }],
-      status: "matched",
-      createdAt: 0,
-      updatedAt: 0
-    }
+    const mine = requestFor("10235", ["11"], "matched")
     const accepted = signedIn({
       requests: [mine],
       matches: [{ ...waiting, iAccepted: true }]
