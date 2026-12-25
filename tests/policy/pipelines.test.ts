@@ -1,0 +1,220 @@
+import { execFileSync } from "node:child_process"
+import { readFileSync } from "node:fs"
+import path from "node:path"
+import { describe, expect, it } from "vitest"
+
+import { PIPELINES, type Pipeline } from "@/lib/pipelines"
+
+/**
+ * No data pipeline exists outside pipelines/registry.json: every workflow,
+ * schedule, outside source, data file and database table has an owner there, or
+ * is listed here with the reason it is not data. Failing? Add the pipeline to
+ * the registry, after asking the maintainer.
+ */
+
+const ROOT = path.resolve(__dirname, "../..")
+const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8")
+
+const files = execFileSync(
+  "git",
+  ["ls-files", "--cached", "--others", "--exclude-standard"],
+  { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 }
+)
+  .split("\n")
+  .filter(Boolean)
+
+const WORKFLOWS = ".github/workflows/"
+/** Tests and releases: neither fetches or publishes data. */
+const OTHER_WORKFLOWS = ["ci.yml", "mcp-publish.yml"]
+
+/** Services and links that are not a source of data. */
+const OTHER_HOSTS = [
+  "api.cloudflare.com",
+  "api.github.com",
+  "api.indexnow.org",
+  "api.resend.com",
+  "chatgpt.com",
+  "claude.ai",
+  "developers.cloudflare.com",
+  "github.com",
+  "packages.microsoft.com",
+  "posthog.com",
+  "schema.org",
+  "us.posthog.com",
+  "www.google.com",
+  "www.sitemaps.org",
+  "www.w3.org"
+]
+
+/** Built from other data files by `pnpm data`, and committed with them. */
+const DERIVED_FILES = ["src/data/api/semesters.json"]
+
+/** What visitors and the maintainer do on the site. */
+const OTHER_TABLES = [
+  "article_view_baselines",
+  "article_views",
+  "pipeline_events"
+]
+
+const WRITERS = [
+  "scripts/db/lib/rows.mjs",
+  "scripts/db/load-semester.mjs",
+  "scripts/db/seed-walks.mts",
+  "src/astro/pages/api/article-views.ts",
+  "src/astro/pages/api/walk.ts",
+  "src/lib/server/pipelines/switches.ts",
+  "src/lib/server/pipelines/watchdog.ts",
+  "src/lib/server/vacancy/sweep.ts"
+]
+
+const crons = (source: string) =>
+  [...source.matchAll(/^\s*- cron: "([^"]+)"/gm)].map((match) => match[1])
+const isCode = (file: string) => /\.(astro|mjs|mts|py|sh|ts|tsx)$/.test(file)
+/** Without comment lines, which mention tables and pages nobody calls. */
+const code = (file: string) =>
+  read(file)
+    .split("\n")
+    .filter((line) => !/^\s*(\/\/|\/?\*|#)/.test(line))
+    .join("\n")
+const owned = (key: "hosts" | "tables" | "writes") =>
+  PIPELINES.flatMap((pipeline) => pipeline[key])
+
+describe("the pipeline registry", () => {
+  it("has complete entries", () => {
+    const ids = PIPELINES.map((p) => p.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    const problems = PIPELINES.flatMap((p) => [
+      ...((p.runsOn === "github") === Boolean(p.workflow)
+        ? []
+        : [`${p.id}: a GitHub pipeline has a workflow, others have none`]),
+      ...(!p.schedule || p.maxAgeHours !== null
+        ? []
+        : [
+            `${p.id}: a schedule needs maxAgeHours, or nobody hears it stopped`
+          ]),
+      ...(p.approval !== "pull-request" || p.writes.length
+        ? []
+        : [`${p.id}: a pull request needs the files it writes`])
+    ])
+    expect(problems).toEqual([])
+  })
+
+  it("lists every workflow", () => {
+    const workflows = files
+      .filter((file) => file.startsWith(WORKFLOWS))
+      .map((file) => file.slice(WORKFLOWS.length))
+    const listed = PIPELINES.flatMap((p) => p.workflow ?? [])
+    expect(workflows.sort()).toEqual([...listed, ...OTHER_WORKFLOWS].sort())
+    for (const file of OTHER_WORKFLOWS)
+      expect(crons(read(WORKFLOWS + file)), `${file} has a schedule`).toEqual(
+        []
+      )
+  })
+
+  it.each(
+    PIPELINES.filter(
+      (p): p is Pipeline & { workflow: string } => p.workflow !== null
+    )
+  )("$id: its workflow follows the registry and its switch", (p) => {
+    const source = read(WORKFLOWS + p.workflow)
+    expect(crons(source)).toEqual(p.schedule ? [p.schedule] : [])
+    // The watchdog reads these step names to tell that it is off.
+    if (source.includes(`scripts/pipeline.mjs gate ${p.id}\n`))
+      expect(source).toContain("name: Check that this pipeline is on\n")
+    else {
+      expect(source).toContain(`scripts/pipeline.mjs run ${p.id}`)
+      expect(source).toContain("name: Switched off, nothing ran\n")
+    }
+  })
+
+  it("lists the site's own schedules", () => {
+    const [, list] = /"crons": (\[[^\]]*\])/.exec(read("wrangler.jsonc")) ?? []
+    const listed = PIPELINES.filter((p) => p.runsOn === "worker").flatMap(
+      (p) => p.schedule ?? []
+    )
+    expect(JSON.parse(list ?? "[]")).toEqual(listed)
+    expect(read("archive/wrangler.jsonc")).not.toContain('"crons"')
+  })
+
+  it("lists every outside source", () => {
+    const allowed = new Set([...owned("hosts"), ...OTHER_HOSTS])
+    const seen = new Set<string>()
+    const server =
+      /^(scraper\/(?!blood\/|tests\/|test_)|scripts\/|archive\/|\.github\/workflows\/|src\/worker\.ts|src\/lib\/|src\/astro\/pages\/api\/)/
+    const host = "https?:\\/\\/([a-z0-9-]+(?:\\.[a-z0-9-]+)+)"
+    const unlisted = files.flatMap((file) => {
+      if (!isCode(file) && !file.endsWith(".yml")) return []
+      // Pages may link anywhere, but not fetch.
+      const pattern = server.test(file)
+        ? host
+        : file.startsWith("src/")
+          ? `fetch\\(\\s*["'\`]${host}`
+          : null
+      if (!pattern) return []
+      return [...code(file).matchAll(new RegExp(pattern, "gi"))]
+        .map((match) => match[1])
+        .filter((name) => {
+          seen.add(name)
+          return !allowed.has(name)
+        })
+        .map((name) => `${file}: ${name}`)
+    })
+    expect([...new Set(unlisted)]).toEqual([])
+    expect(owned("hosts").filter((name) => !seen.has(name))).toEqual([])
+  })
+
+  it("lists every data file", () => {
+    const writes = owned("writes")
+    const covers = (entry: string, file: string) =>
+      entry.endsWith("/") ? file.startsWith(entry) : file === entry
+    const data = files.filter((file) =>
+      /^(src|scraper)\/data\/.*(?<!\.gitignore)$/.test(file)
+    )
+    expect(
+      data.filter(
+        (file) =>
+          !DERIVED_FILES.includes(file) &&
+          !writes.some((entry) => covers(entry, file))
+      )
+    ).toEqual([])
+    expect(
+      writes.filter((entry) => !files.some((file) => covers(entry, file)))
+    ).toEqual([])
+  })
+
+  it("lists every table, and every file that writes to one", () => {
+    const listed = [...owned("tables"), ...OTHER_TABLES].sort()
+    const tables = files
+      .filter((file) => file.startsWith("db/migrations/"))
+      .flatMap((file) => [...read(file).matchAll(/^CREATE TABLE (\w+)/gm)])
+      .map((match) => match[1])
+    expect(tables.sort()).toEqual(listed)
+
+    const write =
+      /\b(?:INSERT(?: OR \w+)? INTO|REPLACE INTO|DELETE FROM|UPDATE)\s+"?([a-z_]+)"?\s*(?:\(|SET\b|WHERE\b|["'`;])/g
+    const writers = files.filter(
+      (file) =>
+        /^(src|scripts|archive)\//.test(file) &&
+        isCode(file) &&
+        [...code(file).matchAll(write)].length > 0
+    )
+    expect(writers.sort()).toEqual(WRITERS)
+  })
+
+  it("loads the live database in one place, on GitHub only", () => {
+    const loaders = files.filter(
+      (file) =>
+        /^(src|scripts|scraper)\//.test(file) &&
+        isCode(file) &&
+        code(file).includes('"--remote"') &&
+        code(file).includes('"--file"')
+    )
+    expect(loaders).toEqual(["scripts/db/load-semester.mjs"])
+    expect(read(loaders[0])).toContain('process.env.GITHUB_ACTIONS !== "true"')
+    const callers = files.filter(
+      (file) =>
+        file.startsWith(WORKFLOWS) && read(file).includes("load-semester.mjs")
+    )
+    expect(callers).toEqual([`${WORKFLOWS}data-publish.yml`])
+  })
+})

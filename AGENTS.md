@@ -3,6 +3,7 @@
 Astro + Cloudflare Workers site for NTU course data. Package manager: **pnpm**.
 
 - `pnpm dev` seeds the local D1 on first run, adopts an existing unmarked database, and re-applies migrations when they change (`scripts/db/ensure-local.mjs`); `pnpm db:seed-local` rebuilds from scratch, resetting local-only tables such as walks.
-- Ask before writing to production D1 (`main.py --load --upsync`) or deploying; never pass `--force` without explicit approval.
+- Every data source, schedule, data file and database write belongs to a pipeline in `pipelines/registry.json`, run with `pnpm pipeline run <id>`; `tests/policy/pipelines.test.ts` fails on anything else. Ask before adding a pipeline.
+- `src/data/api` on `main` is the master copy, and only `data-publish.yml` loads it into production D1. Never write to production D1, change Cloudflare settings or use the maintainer's Cloudflare login; ask before deploying or passing `--force`.
 - Verify changes with `pnpm lint`, `pnpm test`, and `pnpm format:check`; policy rules live in `tests/policy/` and `.oxlintrc.json`.
 - Cloudflare dashboard settings that are not in the repo: [docs/deployment.md](docs/deployment.md).
