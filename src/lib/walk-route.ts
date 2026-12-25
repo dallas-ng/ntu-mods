@@ -1,4 +1,5 @@
 import type { WalkResult } from "@/lib/venue-map"
+import routes from "../data/venues/routes.json" with { type: "json" }
 
 /**
  * MazeMap's pedestrian router, and how its answer becomes a WalkResult. Shared
@@ -8,11 +9,11 @@ import type { WalkResult } from "@/lib/venue-map"
 export const UPSTREAM = "https://routing.mazemap.com/routing/path/"
 
 /**
- * Routes only change when the map does. To purge them, bump this when the venue
- * data is rebuilt (scraper/venues.py) and run `DELETE FROM walks`; stale rows
- * and edge entries are never read again.
+ * Routes only change when the map does: scraper/venues.py writes a new version
+ * when buildings, corridors, stairs or lifts change. Routes saved under an
+ * older one are never read again, and the Worker's cron deletes them.
  */
-export const ROUTE_CACHE_VERSION = "1"
+export const ROUTE_CACHE_VERSION: string = routes.version
 
 export interface RoutePoint {
   lon: number

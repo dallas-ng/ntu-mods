@@ -134,15 +134,19 @@
       "name": "Campus maps",
       "source": "MazeMap and NTU's location list",
       "enabled": true,
-      "runsOn": "manual",
-      "workflow": null,
-      "schedule": null,
-      "maxAgeHours": null,
-      "command": ["python3", "scraper/venues.py"],
+      "runsOn": "github",
+      "workflow": "maps-refresh.yml",
+      "schedule": "15 1 * * 1",
+      "maxAgeHours": 192,
+      "command": ["python3", "scraper/venues.py", "--refresh"],
       "approval": "pull-request",
-      "branch": null,
+      "branch": "data/auto-maps",
       "hosts": ["api.mazemap.com", "wis.ntu.edu.sg"],
-      "writes": ["src/data/venues/buildings/", "src/data/venues/venues.json"],
+      "writes": [
+        "src/data/venues/buildings/",
+        "src/data/venues/routes.json",
+        "src/data/venues/venues.json"
+      ],
       "tables": []
     },
     {
