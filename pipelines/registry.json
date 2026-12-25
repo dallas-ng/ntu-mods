@@ -160,6 +160,22 @@
       "hosts": ["overpass-api.de", "overpass.kumi.systems", "overpass.private.coffee"],
       "writes": ["src/data/venues/terrain.json"],
       "tables": []
+    },
+    {
+      "id": "blood-parity",
+      "name": "Blood parser comparison",
+      "source": "The same NTU pages as courses, read by a second parser",
+      "enabled": false,
+      "runsOn": "github",
+      "workflow": "blood-parity.yml",
+      "schedule": null,
+      "maxAgeHours": null,
+      "command": ["python3", "scraper/main.py", "--refetch", "--workers", "2"],
+      "approval": "none",
+      "branch": null,
+      "hosts": ["wish.wis.ntu.edu.sg", "wis.ntu.edu.sg"],
+      "writes": [],
+      "tables": []
     }
   ]
 }

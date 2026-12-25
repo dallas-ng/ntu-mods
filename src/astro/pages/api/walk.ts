@@ -4,6 +4,7 @@ import { env, waitUntil } from "cloudflare:workers"
 import { rateLimit } from "@/lib/server/guard"
 import { json, jsonError, NOINDEX_HEADER } from "@/lib/server/json"
 import { type MetricContext, withApiMetric } from "@/lib/server/metrics"
+import { isPipelineOn } from "@/lib/server/pipelines/switches"
 import { pointWalk, reverseWalk, type WalkResult } from "@/lib/venue-map"
 import {
   buildWalk,
@@ -76,6 +77,16 @@ async function serve(url: URL, request: Request, metric: MetricContext) {
       // Malformed cached copy: fall through and recompute from upstream.
     }
   }
+
+  // Switched off on /cmd: only routes already saved are served.
+  if (
+    env.DB &&
+    !(await isPipelineOn(env.DB, "walks").catch(() => {
+      // Same as the saved copy above: no table just means no switch.
+      return true
+    }))
+  )
+    return jsonError("Walking routes are paused", 503, NOINDEX_HEADER)
 
   const limited = await rateLimit("WALK_LIMITER", request)
   if (limited) return limited

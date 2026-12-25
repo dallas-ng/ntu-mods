@@ -1,9 +1,18 @@
 import { env } from "cloudflare:workers"
 
+import { PIPELINES, type Pipeline } from "@/lib/pipelines"
 import { sendEmail } from "@/lib/server/email"
+import {
+  isOn,
+  readSwitches,
+  recentEvents,
+  type PipelineEvent,
+  type Switches
+} from "@/lib/server/pipelines/switches"
 import {
   readWatchdogState,
   saveWatchdogState,
+  type Health,
   type WatchdogState
 } from "@/lib/server/pipelines/watchdog"
 
@@ -44,18 +53,35 @@ export async function sendTestAlert(db: D1Database): Promise<boolean> {
 export interface PipelineStatus {
   /** Null until the watchdog has run once. */
   state: WatchdogState | null
+  switches: Switches
   /** Why alert emails do not go out, or null when they do. */
   emailError: string | null
 }
 
 /** The same for /cmd, which shows an error instead of failing. */
 export async function loadPipelineStatus(): Promise<
-  PipelineStatus & { error: string | null }
+  PipelineStatus & {
+    /** What was last done on /cmd, newest first. */
+    events: PipelineEvent[]
+    /** Whether "Run now" can start a workflow. */
+    canRun: boolean
+    error: string | null
+  }
 > {
-  const none = { state: null, emailError: missingEmailSetting() }
+  const none = {
+    state: null,
+    switches: new Map(),
+    events: [],
+    canRun: Boolean(env.GITHUB_RUN_TOKEN),
+    emailError: missingEmailSetting()
+  }
   if (!env.DB) return { ...none, error: "D1 binding missing" }
   try {
-    return { ...(await getPipelineStatus(env.DB)), error: null }
+    const [status, events] = await Promise.all([
+      getPipelineStatus(env.DB),
+      recentEvents(env.DB, 10)
+    ])
+    return { ...none, ...status, events, error: null }
   } catch (error) {
     return { ...none, error: String(error) }
   }
@@ -64,9 +90,40 @@ export async function loadPipelineStatus(): Promise<
 export async function getPipelineStatus(
   db: D1Database
 ): Promise<PipelineStatus> {
-  const state = await readWatchdogState(db)
+  const [state, switches] = await Promise.all([
+    readWatchdogState(db),
+    readSwitches(db)
+  ])
   return {
     state,
+    switches,
     emailError: missingEmailSetting() ?? state?.emailError ?? null
   }
 }
+
+export interface PipelineRow extends Omit<Health, "id"> {
+  pipeline: Pipeline
+  on: boolean
+}
+
+/** Every pipeline with its switch and what the watchdog last said about it. */
+export const pipelineRows = ({
+  state,
+  switches
+}: Pick<PipelineStatus, "state" | "switches">): PipelineRow[] =>
+  PIPELINES.map((pipeline) => {
+    const on = isOn(pipeline, switches)
+    const health = state?.health.find((h) => h.id === pipeline.id)
+    const switchedAt = switches.get(pipeline.id)?.at ?? 0
+    // The watchdog has not looked since it was added or switched.
+    if (!state || !health || state.at < switchedAt)
+      return {
+        pipeline,
+        on,
+        state: on ? "waiting" : "off",
+        lastOkAt: health?.lastOkAt ?? null,
+        detail: "Not checked yet."
+      }
+    const { id: _, ...rest } = health
+    return { pipeline, on, ...rest }
+  })

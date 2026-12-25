@@ -101,10 +101,10 @@ export async function handleAdminPost(request: Request): Promise<Response> {
   const intent = form?.get("intent")
   if (intent === "logout")
     return send(303, { Location: "/cmd", "Set-Cookie": clearCookie(url) })
-  if (typeof intent === "string") {
+  if (form && typeof intent === "string") {
     if (!(await isSignedIn(request))) return send(403)
     return send(303, {
-      Location: `/cmd?notice=${await runAdminAction(intent)}`
+      Location: `/cmd?notice=${await runAdminAction(intent, form)}`
     })
   }
   const limited = await rateLimit("ADMIN_LOGIN_LIMITER", request)

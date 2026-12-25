@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { DatabaseSync } from "node:sqlite"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
@@ -7,6 +8,7 @@ import type { GithubGet } from "@/lib/server/pipelines/github"
 import { withTestCalendar } from "../../../fixtures/calendar"
 import { d1 } from "../../../fixtures/d1"
 
+const { recordEvent } = await import("@/lib/server/pipelines/switches")
 const { runWatchdog } = await withTestCalendar(
   () => import("@/lib/server/pipelines/watchdog")
 )
@@ -46,12 +48,13 @@ const vacancies = pipeline({
 interface Github {
   success?: string
   failure?: string
+  /** The step that failed, or that ran in a good run. */
   step?: string
   pulls?: { branch: string; created_at: string }[]
 }
 
-const run = (at: string | undefined) =>
-  at ? [{ id: 1, html_url: "https://run", run_started_at: at }] : []
+const run = (at: string | undefined, conclusion: string) =>
+  at ? [{ id: 1, html_url: "https://run", run_started_at: at, conclusion }] : []
 
 const github =
   ({ success, failure, step, pulls = [] }: Github): GithubGet =>
@@ -64,8 +67,20 @@ const github =
           head: { label: pr.branch }
         }))
       : path.endsWith("/jobs")
-        ? { jobs: [{ steps: [{ name: step, conclusion: "failure" }] }] }
-        : { workflow_runs: run(path.includes("failure") ? failure : success) }
+        ? {
+            jobs: [
+              {
+                steps: [
+                  { name: step, conclusion: failure ? "failure" : "success" }
+                ]
+              }
+            ]
+          }
+        : {
+            workflow_runs: path.includes("failure")
+              ? run(failure, "failure")
+              : run(success, "success")
+          }
     return answer as T
   }
 
@@ -79,7 +94,8 @@ beforeEach(() => {
   sqlite = new DatabaseSync(":memory:")
   sqlite.exec(
     `CREATE TABLE vacancy_state (key TEXT PRIMARY KEY, value TEXT);
-     CREATE TABLE vacancy_latest (at INTEGER)`
+     CREATE TABLE vacancy_latest (at INTEGER);
+     ${readFileSync("db/migrations/0007_pipeline_events.sql", "utf8")}`
   )
   emails = []
   mailWorks = true
@@ -106,6 +122,14 @@ const tick = (
     },
     now
   )
+
+const flip = (id: string, on: boolean, at: number) =>
+  recordEvent(d1(sqlite), {
+    at,
+    pipeline: id,
+    action: on ? "on" : "off",
+    detail: null
+  })
 
 const readAt = (at: number) =>
   sqlite.exec(`DELETE FROM vacancy_latest;
@@ -175,11 +199,56 @@ describe("a GitHub pipeline", () => {
     expect(emails[1]).toContain("GitHub has not answered for 4 hours")
   })
 
-  it("is left alone when switched off", async () => {
+  it("is left alone when off in the registry", async () => {
     const off = [pipeline({ enabled: false })]
     const { health } = await tick(github({ failure: iso(1) }), NOW, off)
     expect(health[0].state).toBe("off")
     expect(emails).toEqual([])
+  })
+
+  it("is confirmed off by a run that did nothing", async () => {
+    await tick(github({ success: iso(5) }))
+    await flip("courses", false, NOW + HOUR)
+    const pending = await tick(github({ success: iso(5) }), NOW + 2 * HOUR)
+    expect(pending.health[0]).toMatchObject({
+      state: "off",
+      lastOkAt: NOW - 5 * HOUR,
+      detail: expect.stringContaining("Not confirmed yet")
+    })
+    const idle = github({ success: iso(-3), step: "Switched off, nothing ran" })
+    const { health } = await tick(idle, NOW + 90 * HOUR)
+    expect(health[0]).toMatchObject({
+      state: "off",
+      lastOkAt: NOW - 5 * HOUR,
+      detail: "Confirmed. The last run did nothing."
+    })
+    expect(emails).toEqual([])
+    // On again: neither overdue nor failing until its next run has had time.
+    await flip("courses", true, NOW + 91 * HOUR)
+    const on = await tick(idle, NOW + 92 * HOUR)
+    expect(on.health[0]).toMatchObject({
+      state: "ok",
+      lastOkAt: NOW - 5 * HOUR
+    })
+    expect(emails).toEqual([])
+    await tick(idle, NOW + 128 * HOUR)
+    expect(emails[0]).toContain("No good run for")
+  })
+
+  it("is confirmed off by a publish stopped at its gate", async () => {
+    await flip("courses", false, NOW - 2 * HOUR)
+    const step = "Check that this pipeline is on"
+    const gated = github({ failure: iso(1), step })
+    expect((await tick(gated)).health[0].detail).toContain("Confirmed")
+    await flip("courses", true, NOW)
+    expect((await tick(gated, NOW + HOUR)).problems).toEqual([])
+    expect(emails).toEqual([])
+  })
+
+  it("is reported when it runs while switched off", async () => {
+    await flip("courses", false, NOW - 2 * HOUR)
+    await tick(github({ success: iso(1), step: "Open or update pull request" }))
+    expect(emails[0]).toContain("It ran after you switched it off.")
   })
 })
 
@@ -230,6 +299,21 @@ describe("the vacancy sweep", () => {
     await tick(github({}), NOW - 24 * HOUR, only)
     await tick(github({}), NOW - 2 * HOUR, only)
     expect(emails).toEqual([])
+  })
+
+  it("is confirmed off once readings stop, and reported if they do not", async () => {
+    readAt(NOW - HOUR)
+    await flip("vacancies", false, NOW - HOUR)
+    const { health } = await tick(github({}), NOW + 20 * HOUR, only)
+    expect(health[0]).toMatchObject({
+      state: "off",
+      lastOkAt: NOW - HOUR,
+      detail: "Confirmed. No readings since it was switched off."
+    })
+    expect(emails).toEqual([])
+    readAt(NOW)
+    await tick(github({}), NOW, only)
+    expect(emails[0]).toContain("It ran after you switched it off.")
   })
 
   it("is not expected outside registration and term, or when disabled", async () => {

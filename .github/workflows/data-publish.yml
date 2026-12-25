@@ -23,8 +23,8 @@ on:
   workflow_dispatch:
     inputs:
       semester:
-        description: Semester to load, like 2026;2 (both scopes)
-        required: true
+        description: Semester to load again, like 2026;2. Empty loads whatever was merged since the last publish.
+        required: false
         type: string
       force:
         description: Load even if row counts drop sharply (the drop is real)
@@ -51,6 +51,11 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v5
 
+      # Fails when switched off, so this push does not count as published and
+      # "Run now" on /cmd loads it later.
+      - name: Check that this pipeline is on
+        run: node scripts/pipeline.mjs gate publish
+
       # Decided first, so a push that needs no load skips Node setup. One
       # line per load: "<semester code> <scope|all>". A metadata or
       # indexes change loads courses; an exams change loads exams.
@@ -62,7 +67,7 @@ jobs:
           INPUT_SEMESTER: ${{ inputs.semester }}
         run: |
           set -euo pipefail
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+          if [ -n "$INPUT_SEMESTER" ]; then
             if ! [[ "$INPUT_SEMESTER" =~ ^[0-9]{4}\;[12ST]$ ]]; then
               echo "::error::'$INPUT_SEMESTER' is not a semester code like 2026;2"
               exit 1
@@ -71,8 +76,8 @@ jobs:
           else
             # Diff from the last push this workflow published, not just this
             # push's parent: a queued run that GitHub replaced with a newer one,
-            # or a run that failed, is then picked up here. Reloading a semester
-            # D1 already has is harmless.
+            # or a run that failed or was switched off, is then picked up here.
+            # Reloading a semester D1 already has is harmless.
             base=$(gh run list --workflow data-publish.yml --branch main --event push --status success \
               --limit 1 --json headSha --jq '.[0].headSha // empty' || true)
             base="${base:-$BEFORE}"

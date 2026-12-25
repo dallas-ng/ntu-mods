@@ -2,6 +2,8 @@ import {
   failedSteps,
   githubGet,
   headLabel,
+  stepsOf,
+  wasSwitchedOff,
   type Jobs,
   type PullRequest,
   type WorkflowRun,
@@ -9,7 +11,13 @@ import {
 } from "@/lib/server/pipelines/github"
 
 export type RunOutcome =
-  "changed" | "no-change" | "check-failed" | "failed" | "running" | "cancelled"
+  | "changed"
+  | "no-change"
+  | "off"
+  | "check-failed"
+  | "failed"
+  | "running"
+  | "cancelled"
 export interface ScrapeRun {
   id: number
   url: string
@@ -80,9 +88,10 @@ function classifyRun(
   if (other) return { outcome: "failed", failedStep: other.name ?? null }
   if (run.conclusion !== "success")
     return { outcome: "failed", failedStep: null }
-  const pr = (jobs?.jobs ?? [])
-    .flatMap((job) => job.steps ?? [])
-    .find((step) => step.name === "Open or update pull request")
+  if (wasSwitchedOff(jobs)) return { outcome: "off", failedStep: null }
+  const pr = stepsOf(jobs).find(
+    (step) => step.name === "Open or update pull request"
+  )
   return {
     outcome: pr?.conclusion === "success" ? "changed" : "no-change",
     failedStep: null

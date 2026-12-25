@@ -3,7 +3,9 @@ import { NOTICES } from "@/lib/server/admin/actions"
 import * as auth from "@/lib/server/admin/auth"
 import { getScrapeStatus } from "@/lib/server/admin/scrapes"
 import { getCommandCenterStats } from "@/lib/server/admin/stats"
-import { loadPipelineStatus } from "@/lib/server/pipelines/status"
+import { loadPipelineStatus, pipelineRows } from "@/lib/server/pipelines/status"
+import { hasSwitch } from "@/lib/server/pipelines/switches"
+import { PIPELINES } from "@/lib/pipelines"
 import { cn } from "@/lib/utils"
 import * as schedule from "@/lib/vacancy/schedule"
 import Header from "@/components/header"
@@ -98,11 +100,68 @@ const problemRows = (watchdog?.problems ?? []).map((problem) => [
   formatSg(problem.since),
   problem.url ? { text: "View", href: problem.url, external: true } : ""
 ])
+const STATES: Record<string, [string, string]> = {
+  ok: ["Working", "text-success"],
+  "ntu-down": ["NTU's site was down", "text-warning"],
+  failed: ["Failed", "text-destructive"],
+  stale: ["Overdue", "text-destructive"],
+  waiting: ["Waiting", "text-muted-foreground"],
+  manual: ["Run by hand", "text-muted-foreground"],
+  off: ["Off", "text-warning"],
+  unknown: ["Unknown", "text-warning"]
+}
+const canRun = pipelines?.canRun ?? false
+const pipelineTableRows = pipelines
+  ? pipelineRows(pipelines).map(({ pipeline, on, state, ...row }) => {
+      const { id, name, source, workflow } = pipeline
+      const [text, className] = STATES[state] ?? [state, ""]
+      return [
+        { text: name, sub: source, className: "whitespace-normal" },
+        {
+          text,
+          sub: row.detail,
+          className: cn(className, "whitespace-normal")
+        },
+        row.lastOkAt ? formatSg(row.lastOkAt) : "",
+        hasSwitch(pipeline)
+          ? {
+              text: on ? "Turn off" : "Turn on",
+              label: `Turn ${on ? "off" : "on"} ${name}`,
+              post: { intent: on ? "switch-off" : "switch-on", pipeline: id }
+            }
+          : "",
+        hasSwitch(pipeline) && workflow
+          ? {
+              text: "Run now",
+              label: `Run ${name} now`,
+              post: { intent: "run", pipeline: id },
+              disabled: !on || !canRun
+            }
+          : ""
+      ]
+    })
+  : []
+const canPublish =
+  canRun &&
+  pipelines !== null &&
+  pipelineRows(pipelines).some((row) => row.pipeline.id === "publish" && row.on)
+const ACTIONS = {
+  on: "Turned on",
+  off: "Turned off",
+  run: "Run now",
+  publish: "Publish again"
+}
+const eventRows = (pipelines?.events ?? []).map((event) => [
+  formatSg(event.at),
+  PIPELINES.find((p) => p.id === event.pipeline)?.name ?? event.pipeline,
+  `${ACTIONS[event.action]}${event.detail ? ` (${event.detail})` : ""}`
+])
 const TRIGGERS = { schedule: "Scheduled", workflow_dispatch: "Manual" }
 const DATASETS = { mdata: "Modules", indexes: "Indexes", exams: "Exams" }
 const outcomes: Record<string, [string, string]> = {
   changed: ["Data changed", "text-success"],
   "no-change": ["No change", "text-muted-foreground"],
+  off: ["Switched off, nothing ran", "text-warning"],
   "check-failed": ["Check failed", "text-destructive"],
   failed: ["Failed", "text-destructive"],
   running: ["Running", "text-warning"],
@@ -273,7 +332,13 @@ const semesterRows = semesters.map((semester) => [
   num(semester.indexes),
   num(semester.exams),
   semester.coursesLoadedAt ? formatSg(semester.coursesLoadedAt) : "Not loaded",
-  semester.examsLoadedAt ? formatSg(semester.examsLoadedAt) : "Not loaded"
+  semester.examsLoadedAt ? formatSg(semester.examsLoadedAt) : "Not loaded",
+  {
+    text: "Publish again",
+    label: `Publish ${semester.name} again`,
+    post: { intent: "publish", pipeline: "publish", semester: semester.sem },
+    disabled: !canPublish
+  }
 ])
 const articleRows = topArticles
   .slice(0, 5)
@@ -284,10 +349,14 @@ const articleRows = topArticles
 const cols = (text: string) => text.split(",")
 const COLS = {
   problems: cols("Pipeline,Problem,Since,Link"),
+  pipelines: cols("Pipeline,State,Last good run,Switch,Run"),
+  events: cols("When,Pipeline,Change"),
   run: cols("Started,Duration,Trigger,Result,Run"),
   diff: cols("Dataset,Live,New,Added,Removed,Changed"),
   drift: cols("Dataset,Build,Live,Status"),
-  semesters: cols("Name,Offerings,Indexes,Exams,Courses loaded,Exams loaded"),
+  semesters: cols(
+    "Name,Offerings,Indexes,Exams,Courses loaded,Exams loaded,Publish"
+  ),
   articles: cols("Slug,Views")
 }
 const listClasses = {
@@ -332,7 +401,11 @@ const recentEmpty = `No runs yet. The first scheduled run is at ${formatSg(nextR
                 as="h3"
                 title="Open problems"
                 tip="What is broken or waiting for you right now."
-                empty="None. Every pipeline is working."
+                empty={
+                  watchdog
+                    ? "None. Every pipeline is working."
+                    : "Nothing has been checked yet."
+                }
                 columns={COLS.problems}
                 tableRows={problemRows}
               />
@@ -345,8 +418,31 @@ const recentEmpty = `No runs yet. The first scheduled run is at ${formatSg(nextR
             </section>
             <section class="min-w-0 space-y-6 lg:col-span-2">
               <Section
+                title="Pipelines"
+                tip="Every way data gets into the site. Turning one off stops it fetching anything new; data you already merged still publishes unless you turn off publishing too. What a pipeline does, and its schedule and checks, change only through a pull request."
+                error={pipelines?.error}
+                columns={COLS.pipelines}
+                tableRows={pipelineTableRows}
+              />
+              {!canRun && (
+                <p class="text-muted-foreground text-sm">
+                  Run now and Publish again need GITHUB_RUN_TOKEN, which is not
+                  set.
+                </p>
+              )}
+              <Section
+                as="h3"
+                title="Changes"
+                tip="The last 10 things done with the buttons on this page."
+                empty="Nothing yet. Every pipeline is as pipelines/registry.json has it."
+                columns={COLS.events}
+                tableRows={eventRows}
+              />
+            </section>
+            <section class="min-w-0 space-y-6 lg:col-span-2">
+              <Section
                 title="Scrapers"
-                tip="The daily scrape runs on GitHub Actions at 8am Singapore time. It checks NTU's data against what is live and opens a pull request when something changed; merging that pull request publishes it to D1 automatically. Runs you start on your own machine only show up here once loaded into D1."
+                tip="The daily scrape runs on GitHub Actions at 8am Singapore time. It checks NTU's data against what is live and opens a pull request when something changed; merging that pull request publishes it to D1 automatically."
                 tiles={tiles}
               />
               <Section
@@ -451,7 +547,7 @@ const recentEmpty = `No runs yet. The first scheduled run is at ${formatSg(nextR
             <section class="min-w-0 space-y-6">
               <Section
                 title="Data freshness"
-                tip="When the course data last changed. Latest semester and last data update come from the deployed build. D1 last load is when the scraper last wrote to the database."
+                tip="When the course data last changed. Latest semester and last data update come from the deployed build. D1 last load is when merged data was last published to the database."
                 rows={freshnessRows}
               />
               <Section
@@ -483,7 +579,7 @@ const recentEmpty = `No runs yet. The first scheduled run is at ${formatSg(nextR
             <section class="min-w-0 space-y-6 lg:col-span-2">
               <Section
                 title="Semesters in D1"
-                tip="The six newest semesters in the database, with row counts and when the scraper last loaded each one."
+                tip="The six newest semesters in the database, with row counts and when each one was last published. Publish again loads the semester from main once more, for example after a failed publish."
                 error={d1Error}
                 empty="No semesters in D1 yet."
                 columns={COLS.semesters}

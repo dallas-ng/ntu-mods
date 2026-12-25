@@ -3,6 +3,7 @@ import astro from "@astrojs/cloudflare/entrypoints/server"
 import { CURRENT_SEM } from "@/lib/semester-terms"
 import { githubGet } from "@/lib/server/pipelines/github"
 import { sendAlert } from "@/lib/server/pipelines/status"
+import { isPipelineOn } from "@/lib/server/pipelines/switches"
 import { runWatchdog } from "@/lib/server/pipelines/watchdog"
 import { runVacancySweep } from "@/lib/server/vacancy/sweep"
 
@@ -84,6 +85,24 @@ async function checkPipelines(db: D1Database, env: WorkerEnv, now: number) {
     else console.log(line)
   } catch (error) {
     console.error(JSON.stringify({ watchdog: "error", error: String(error) }))
+  }
+}
+
+async function sweepVacancies(db: D1Database, now: number) {
+  try {
+    const result = (await isPipelineOn(db, "vacancies"))
+      ? await runVacancySweep({ db }, now)
+      : { status: "switched-off" as const }
+    const line = JSON.stringify({ vacancySweep: result })
+    // An alert is a standing problem, not routine: Workers Logs shows it
+    // as an error so it can be filtered and flagged.
+    if ("alert" in result && result.alert) console.error(line)
+    else if (result.status === "db-busy") console.warn(line)
+    else console.log(line)
+  } catch (error) {
+    console.error(
+      JSON.stringify({ vacancySweep: "error", error: String(error) })
+    )
   }
 }
 
@@ -176,21 +195,6 @@ export default {
     if (isWatchdogMinute(controller.scheduledTime))
       ctx.waitUntil(checkPipelines(env.DB, env, controller.scheduledTime))
     if (env.VACANCY_SWEEP_DISABLED) return
-    ctx.waitUntil(
-      runVacancySweep({ db: env.DB }, controller.scheduledTime).then(
-        (result) => {
-          const line = JSON.stringify({ vacancySweep: result })
-          // An alert is a standing problem, not routine: Workers Logs shows it
-          // as an error so it can be filtered and flagged.
-          if (result.alert) console.error(line)
-          else if (result.status === "db-busy") console.warn(line)
-          else console.log(line)
-        },
-        (error) =>
-          console.error(
-            JSON.stringify({ vacancySweep: "error", error: String(error) })
-          )
-      )
-    )
+    ctx.waitUntil(sweepVacancies(env.DB, controller.scheduledTime))
   }
 }

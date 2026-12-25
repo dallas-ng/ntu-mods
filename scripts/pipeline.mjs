@@ -4,9 +4,13 @@
 //   pnpm pipeline list             every pipeline
 //   pnpm pipeline status           how each one is doing on the live site
 //   pnpm pipeline run <id> [args]  run one, here or in GitHub Actions
+//   pnpm pipeline gate <id>        fail unless it is on, for a workflow that
+//                                  does its own work
 //
-// In GitHub Actions `run` also writes a `status` output: ok, ntu-down, failed
-// or off. Zero npm dependencies, so a workflow can call it before any install.
+// `run` and `gate` ask the live site whether the pipeline is switched on in
+// /cmd, and do nothing when that cannot be read. In GitHub Actions `run` also
+// writes a `status` output: ok, ntu-down, failed or off. Zero npm
+// dependencies, so a workflow can call it before any install.
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
@@ -36,35 +40,78 @@ export function findPipeline(id) {
 export const statusFor = (exitCode) =>
   exitCode === 0 ? "ok" : exitCode === NTU_DOWN ? "ntu-down" : "failed"
 
+/** GET /api/pipelines, tried three times: one slow answer must not stop a run. */
+async function readSite(get, pauseMs) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await get(`${SITE}/api/pipelines`, {
+        signal: AbortSignal.timeout(15_000)
+      })
+      if (res.ok) return await res.json()
+      throw new Error(`HTTP ${res.status}`)
+    } catch (error) {
+      if (attempt === 3) {
+        throw new Error(
+          `${SITE}/api/pipelines could not be read: ${error.message}`,
+          { cause: error }
+        )
+      }
+      await new Promise((resolve) => setTimeout(resolve, pauseMs))
+    }
+  }
+}
+
+/** Where it was switched off, or null when it is on. */
+async function offIn(pipeline, get, pauseMs) {
+  if (!pipeline.enabled) return "pipelines/registry.json"
+  const live = (await readSite(get, pauseMs)).pipelines.find(
+    (p) => p.id === pipeline.id
+  )
+  // A pipeline added in this commit is not on the live site until it deploys.
+  if (live && typeof live.enabled !== "boolean")
+    throw new Error(`${SITE}/api/pipelines does not say if it is on.`)
+  return live?.enabled === false ? "/cmd" : null
+}
+
 function report(status) {
   if (process.env.GITHUB_OUTPUT)
     fs.appendFileSync(process.env.GITHUB_OUTPUT, `status=${status}\n`)
 }
 
 /**
- * Runs the pipeline's command and returns its exit code.
- *
- * @param {string} id
- * @param {string[]} [args]
- * @param {(
+ * @typedef {object} Deps
+ * @property {(
  *   bin: string,
  *   args: string[],
  *   options: object
  * ) => { status: number | null; error?: Error }} [exec]
+ * @property {(url: string, init?: RequestInit) => Promise<Response>} [get]
+ * @property {number} [pauseMs] Between tries to read the site
  */
-export function run(id, args = [], exec = spawnSync) {
+
+/**
+ * Runs the pipeline's command and returns its exit code.
+ *
+ * @param {string} id
+ * @param {string[]} [args]
+ * @param {Deps} [deps]
+ */
+export async function run(
+  id,
+  args = [],
+  { exec = spawnSync, get = fetch, pauseMs = 5000 } = {}
+) {
   const pipeline = findPipeline(id)
-  if (!pipeline.enabled) {
-    console.log(
-      `${pipeline.name} is off in pipelines/registry.json. Nothing ran.`
-    )
-    report("off")
-    return 0
-  }
   if (!pipeline.command) {
     throw new Error(
       `${pipeline.name} has no command: it runs ${pipeline.runsOn === "worker" ? "inside the site" : `in ${pipeline.workflow}`}.`
     )
+  }
+  const off = await offIn(pipeline, get, pauseMs)
+  if (off) {
+    console.log(`${pipeline.name} is off in ${off}. Nothing ran.`)
+    report("off")
+    return 0
   }
   const [bin, ...rest] = pipeline.command
   const result = exec(bin, [...rest, ...args], { cwd: ROOT, stdio: "inherit" })
@@ -72,6 +119,22 @@ export function run(id, args = [], exec = spawnSync) {
   const code = result.status ?? 1
   report(statusFor(code))
   return code
+}
+
+/**
+ * Exit 1 unless the pipeline is on, so the workflow stops here.
+ *
+ * @param {string} id
+ * @param {Deps} [deps]
+ */
+export async function gate(id, { get = fetch, pauseMs = 5000 } = {}) {
+  const pipeline = findPipeline(id)
+  const off = await offIn(pipeline, get, pauseMs)
+  if (!off) return 0
+  console.error(
+    `${pipeline.name} is off in ${off}. Nothing ran. After switching it on, use "Run now" on /cmd.`
+  )
+  return 1
 }
 
 function list() {
@@ -87,16 +150,21 @@ function list() {
   }
 }
 
-/** Exit 1 when the site is not sending alerts, so GitHub's email says so. */
-export async function status(now = Date.now(), get = fetch) {
-  const res = await get(`${SITE}/api/pipelines`, {
-    signal: AbortSignal.timeout(15_000)
-  })
-  if (!res.ok) {
-    console.error(`${SITE}/api/pipelines answered HTTP ${res.status}.`)
-    return 1
-  }
-  const { watchdogAt, emailWorking, pipelines: live } = await res.json()
+/**
+ * Exit 1 when the site is not sending alerts, so GitHub's email says so.
+ *
+ * @param {number} [now]
+ * @param {Deps} [deps]
+ */
+export async function status(
+  now = Date.now(),
+  { get = fetch, pauseMs = 5000 } = {}
+) {
+  const {
+    watchdogAt,
+    emailWorking,
+    pipelines: live
+  } = await readSite(get, pauseMs)
   for (const p of live) {
     const last = p.lastOkAt ? `last good run ${p.lastOkAt}` : ""
     console.log(
@@ -108,7 +176,7 @@ export async function status(now = Date.now(), get = fetch) {
   const age = now - Date.parse(watchdogAt)
   if (!(age < WATCHDOG_MAX_AGE_MS)) {
     console.error(
-      `The watchdog last ran ${watchdogAt ?? "never"}, so no alerts are being sent.`
+      `The watchdog ${watchdogAt ? `last ran ${watchdogAt}` : "has never run"}, so no alerts are being sent.`
     )
     return 1
   }
@@ -123,9 +191,12 @@ export async function status(now = Date.now(), get = fetch) {
 async function main([command, id, ...args]) {
   if (command === "list") return list()
   if (command === "status") return status()
+  if (command === "gate" && id) return gate(id)
   if (command === "run" && id)
     return run(id, args[0] === "--" ? args.slice(1) : args)
-  console.error("Usage: pnpm pipeline list | status | run <id> [args]")
+  console.error(
+    "Usage: pnpm pipeline list | status | run <id> [args] | gate <id>"
+  )
   return 2
 }
 

@@ -2,24 +2,26 @@ import type { APIRoute } from "astro"
 import { env } from "cloudflare:workers"
 
 import { json, jsonError } from "@/lib/server/json"
-import { getPipelineStatus } from "@/lib/server/pipelines/status"
+import { getPipelineStatus, pipelineRows } from "@/lib/server/pipelines/status"
 
 export const prerender = false
 
-/** Read by `pnpm pipeline status` and the daily live site check. */
+/** Read by scripts/pipeline.mjs before every run, and by the live site check. */
 export const GET: APIRoute = async () => {
   if (!env.DB) return jsonError("Database unavailable", 503)
   try {
-    const { state, emailError } = await getPipelineStatus(env.DB)
+    const status = await getPipelineStatus(env.DB)
+    const { state, emailError } = status
     return json(
       {
         watchdogAt: state ? new Date(state.at).toISOString() : null,
         emailWorking: emailError === null,
-        pipelines: (state?.health ?? []).map((h) => ({
-          id: h.id,
-          state: h.state,
-          lastOkAt: h.lastOkAt ? new Date(h.lastOkAt).toISOString() : null,
-          detail: h.detail ?? null
+        pipelines: pipelineRows(status).map((row) => ({
+          id: row.pipeline.id,
+          enabled: row.on,
+          state: row.state,
+          lastOkAt: row.lastOkAt ? new Date(row.lastOkAt).toISOString() : null,
+          detail: row.detail ?? null
         }))
       },
       200,

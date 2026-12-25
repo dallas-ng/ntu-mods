@@ -3,11 +3,17 @@ import { ntuVacancyPageOpen, vacancyMode } from "@/lib/vacancy/schedule"
 import {
   failedSteps,
   headLabel,
+  wasSwitchedOff,
   type GithubGet,
   type Jobs,
   type PullRequest,
   type WorkflowRun
 } from "@/lib/server/pipelines/github"
+import {
+  isOn,
+  readSwitches,
+  type Switches
+} from "@/lib/server/pipelines/switches"
 import type { Breaker } from "@/lib/server/vacancy/sweep"
 
 /**
@@ -22,6 +28,8 @@ const HOUR = 3_600_000
 const PR_WAIT_MS = 24 * HOUR
 /** GitHub has short outages; only a long one is worth an email. */
 const GITHUB_DOWN_MS = 3 * HOUR
+/** A sweep already reading NTU's page when switched off still finishes. */
+const SWEEP_MS = 5 * 60_000
 /** The end of data-refresh.yml and calendar-refresh.yml names its reason. */
 const NTU_DOWN_STEP = "Scrape failed: NTU"
 const BLOCKED_STEP = "Scrape failed: new data was blocked"
@@ -83,6 +91,15 @@ interface Checked {
   problem?: { kind: string; text: string; url?: string }
 }
 
+/** What an earlier check and /cmd already say about a pipeline. */
+interface Known {
+  firstSeen: number
+  /** The last run that did its work, from the check before this one. */
+  lastOkAt: number | null
+  /** When /cmd last switched it on or off; 0 when it never did. */
+  switchedAt: number
+}
+
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error)
 
@@ -128,10 +145,10 @@ const startedAt = (run: WorkflowRun | undefined) =>
 function overdue(
   pipeline: Pipeline,
   lastOkAt: number | null,
-  firstSeen: number,
+  { firstSeen, switchedAt }: Known,
   now: number
 ): Checked | null {
-  const age = now - (lastOkAt ?? firstSeen)
+  const age = now - Math.max(lastOkAt ?? firstSeen, switchedAt)
   if (pipeline.maxAgeHours === null || age <= pipeline.maxAgeHours * HOUR)
     return null
   const text = `No good run for ${hours(age)}. The limit is ${hours(pipeline.maxAgeHours * HOUR)}.`
@@ -144,7 +161,7 @@ function overdue(
 async function checkWorkflow(
   pipeline: Pipeline & { workflow: string },
   github: GithubGet,
-  firstSeen: number,
+  known: Known,
   now: number
 ): Promise<Checked> {
   const { id, workflow } = pipeline
@@ -152,15 +169,25 @@ async function checkWorkflow(
     newestRun(github, workflow, "success"),
     newestRun(github, workflow, "failure")
   ])
-  const lastOkAt = good ? startedAt(good) : null
-  if (bad && startedAt(bad) > startedAt(good)) {
+  // Runs from before it was switched on may have passed by doing nothing.
+  const lastOkAt =
+    good && startedAt(good) > known.switchedAt
+      ? startedAt(good)
+      : known.switchedAt
+        ? known.lastOkAt
+        : null
+  if (
+    bad &&
+    startedAt(bad) > startedAt(good) &&
+    startedAt(bad) > known.switchedAt
+  ) {
     const jobs = await github<Jobs>(`/actions/runs/${bad.id}/jobs`)
     const step = failedSteps(jobs)[0]?.name
     const ntuDown = step?.startsWith(NTU_DOWN_STEP) ?? false
     const text = ntuDown
       ? "NTU's site was down, so there is no new data. It tries again at the next run."
       : step === BLOCKED_STEP
-        ? "New data failed the checks and was blocked. The site keeps the last good data."
+        ? "The last run did not pass, so its data was blocked. The site keeps the last good data."
         : `The last run failed${step ? ` at "${step}"` : ""}.`
     const kind = ntuDown ? "ntu-down" : "failed"
     return {
@@ -169,35 +196,80 @@ async function checkWorkflow(
     }
   }
   return (
-    overdue(pipeline, lastOkAt, firstSeen, now) ?? {
+    overdue(pipeline, lastOkAt, known, now) ?? {
       health: {
         id,
-        state: good ? "ok" : "waiting",
+        state: lastOkAt ? "ok" : "waiting",
         lastOkAt,
-        detail: good ? undefined : "Has not run yet.",
-        url: good?.html_url
+        detail: lastOkAt ? undefined : "Has not run yet.",
+        url: lastOkAt ? good?.html_url : undefined
       }
     }
   )
+}
+
+async function latestReading(db: D1Database): Promise<number | null> {
+  const row = await db
+    .prepare("SELECT MAX(at) AS at FROM vacancy_latest")
+    .first<{ at: number | null }>()
+  return row?.at ?? null
+}
+
+/** Whether a pipeline switched off on /cmd really stopped. */
+async function checkOff(
+  pipeline: Pipeline,
+  { db, github }: WatchdogDeps,
+  { lastOkAt, switchedAt }: Known,
+  now: number
+): Promise<Checked> {
+  const { id, workflow } = pipeline
+  const off = (detail: string, url?: string): Checked => ({
+    health: { id, state: "off", lastOkAt, detail, url }
+  })
+  const ranAnyway = (url?: string): Checked => {
+    const text = "It ran after you switched it off."
+    return { ...off(text, url), problem: { kind: "ran-while-off", text, url } }
+  }
+  if (workflow) {
+    const runs = await Promise.all([
+      newestRun(github, workflow, "success"),
+      newestRun(github, workflow, "failure")
+    ])
+    const [run] = runs
+      .filter((r) => r !== undefined)
+      .sort((a, b) => startedAt(b) - startedAt(a))
+    if (run && startedAt(run) > switchedAt) {
+      const jobs = await github<Jobs>(`/actions/runs/${run.id}/jobs`)
+      if (wasSwitchedOff(jobs))
+        return off("Confirmed. The last run did nothing.", run.html_url)
+      if (run.conclusion === "success") return ranAnyway(run.html_url)
+    }
+    return off("Not confirmed yet. The next run will show it.")
+  }
+  if (id !== "vacancies") return off("Only saved routes are served.")
+  const reading = await latestReading(db)
+  const checked = off("Confirmed. No readings since it was switched off.")
+  checked.health.lastOkAt = reading
+  if (reading !== null && reading > switchedAt + SWEEP_MS) return ranAnyway()
+  return now > switchedAt + SWEEP_MS
+    ? checked
+    : off("Not confirmed yet. The next check will show it.")
 }
 
 /** Null when it is too early or too late in the day to tell. */
 async function checkVacancies(
   pipeline: Pipeline,
   { db, sem, vacancySweepDisabled }: WatchdogDeps,
-  firstSeen: number,
+  known: Known,
   now: number
 ): Promise<Checked | null> {
   const { id } = pipeline
-  const [latest, breakerRow] = await Promise.all([
-    db
-      .prepare("SELECT MAX(at) AS at FROM vacancy_latest")
-      .first<{ at: number | null }>(),
+  const [lastOkAt, breakerRow] = await Promise.all([
+    latestReading(db),
     db
       .prepare("SELECT value FROM vacancy_state WHERE key = 'breaker'")
       .first<{ value: string }>()
   ])
-  const lastOkAt = latest?.at ?? null
   if (vacancySweepDisabled) {
     const detail = "VACANCY_SWEEP_DISABLED is set."
     return { health: { id, state: "off", lastOkAt, detail } }
@@ -213,7 +285,7 @@ async function checkVacancies(
     vacancyMode(since, sem) === "off"
   )
     return null
-  const result = overdue(pipeline, lastOkAt, firstSeen, now)
+  const result = overdue(pipeline, lastOkAt, known, now)
   if (!result?.problem) return { health: { id, state: "ok", lastOkAt } }
   const breaker = breakerRow
     ? (JSON.parse(breakerRow.value) as Partial<Breaker>)
@@ -229,14 +301,19 @@ async function checkVacancies(
 async function check(
   pipeline: Pipeline,
   deps: WatchdogDeps,
-  firstSeen: number,
+  switches: Switches,
+  known: Known,
   now: number
 ): Promise<Checked | null> {
   const { id, workflow } = pipeline
-  if (!pipeline.enabled) return { health: { id, state: "off", lastOkAt: null } }
+  if (!pipeline.enabled) {
+    const detail = "Off in pipelines/registry.json."
+    return { health: { id, state: "off", lastOkAt: known.lastOkAt, detail } }
+  }
+  if (!isOn(pipeline, switches)) return checkOff(pipeline, deps, known, now)
   if (workflow)
-    return checkWorkflow({ ...pipeline, workflow }, deps.github, firstSeen, now)
-  if (id === "vacancies") return checkVacancies(pipeline, deps, firstSeen, now)
+    return checkWorkflow({ ...pipeline, workflow }, deps.github, known, now)
+  if (id === "vacancies") return checkVacancies(pipeline, deps, known, now)
   return {
     health: {
       id,
@@ -310,7 +387,10 @@ export async function runWatchdog(
   now: number
 ): Promise<WatchdogState> {
   const pipelines = deps.pipelines ?? PIPELINES
-  const previous = await readWatchdogState(deps.db)
+  const [previous, switches] = await Promise.all([
+    readWatchdogState(deps.db),
+    readSwitches(deps.db)
+  ])
   const firstSeen = Object.fromEntries(
     pipelines.map(({ id }) => [id, previous?.firstSeen[id] ?? now])
   )
@@ -340,7 +420,12 @@ export async function runWatchdog(
         const checked = await check(
           pipeline,
           { ...deps, github },
-          firstSeen[id],
+          switches,
+          {
+            firstSeen: firstSeen[id],
+            lastOkAt: old?.lastOkAt ?? null,
+            switchedAt: switches.get(id)?.at ?? 0
+          },
           now
         )
         if (!checked) {

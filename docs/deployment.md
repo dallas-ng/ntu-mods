@@ -11,6 +11,14 @@ Only the settings that live outside this repository. Everything else is in `pack
 - Keep Cloudflare Access on for Preview URLs; it is what keeps them private.
 - Workers Paid is required: the build emits about 69k files.
 
+## Pipelines
+
+`pipelines/registry.json` lists every way data gets into the site, and `pnpm pipeline list` prints it. `/cmd` turns each one on or off, starts it, and publishes a semester again. Adding a pipeline or changing its schedule, source or checks takes a pull request.
+
+- The buttons that start a run need a Worker secret, `GITHUB_RUN_TOKEN`: a fine-grained token for this repository with read and write access to Actions, nothing else.
+- Each run first asks `ntumods.com/api/pipelines` if it is on, and does nothing when that cannot be read.
+- Turning off "Publish to the database" makes the next publish fail on purpose. After turning it on, "Run now" loads everything merged in between.
+
 ## Pipeline alerts
 
 Every half hour from 9am to 10pm the site checks each pipeline in `pipelines/registry.json` and emails what broke. It needs three Worker secrets, set with `npx wrangler secret put <NAME>`:

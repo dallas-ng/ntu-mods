@@ -39,9 +39,14 @@ jobs:
           node-version: 22
 
       - name: Verify archive proxy
+        id: verify
         env:
           URL: ${{ inputs.url || 'https://ntumods.com' }}
         run: node scripts/pipeline.mjs run live-check --url "$URL"
+
+      - name: Switched off, nothing ran
+        if: steps.verify.outputs.status == 'off'
+        run: exit 0
 
       # The site's own watchdog sends the alert emails. If it stops, this fails
       # and GitHub sends the email instead.

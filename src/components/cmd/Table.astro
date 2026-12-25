@@ -1,11 +1,18 @@
 ---
+import { Button } from "@/components/ui/button"
 import { ExternalLinkIcon, TextLink } from "@/components/ui/text-link"
 
 export interface Cell {
   text: string
+  sub?: string
   className?: string
   href?: string
   external?: boolean
+  /** Shows `text` as a button that posts these fields to /cmd. */
+  post?: Record<string, string>
+  /** What the button does, for screen readers. */
+  label?: string
+  disabled?: boolean
 }
 
 interface Props {
@@ -30,10 +37,25 @@ const cell = (value: string | Cell): Cell =>
         rows.map((row) => (
           <tr>
             {row.map((value) => {
-              const { text, className, href, external } = cell(value)
+              const { text, sub, className, href, external, ...action } =
+                cell(value)
               return (
                 <td class={className}>
-                  {href ? (
+                  {action.post ? (
+                    <form method="post" action="/cmd">
+                      {Object.entries(action.post).map(([name, field]) => (
+                        <input type="hidden" name={name} value={field} />
+                      ))}
+                      <Button
+                        type="submit"
+                        variant="outline"
+                        size="sm"
+                        aria-label={action.label}
+                        disabled={action.disabled}>
+                        {text}
+                      </Button>
+                    </form>
+                  ) : href ? (
                     <TextLink
                       href={href}
                       target={external ? "_blank" : undefined}
@@ -48,6 +70,11 @@ const cell = (value: string | Cell): Cell =>
                     </TextLink>
                   ) : (
                     text
+                  )}
+                  {sub && (
+                    <p class="text-muted-foreground text-xs font-normal">
+                      {sub}
+                    </p>
                   )}
                 </td>
               )
