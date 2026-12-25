@@ -14,8 +14,9 @@
 import fs from "fs"
 import path from "path"
 
-import { MODULE_CODE_RE } from "./lib/constants.mjs"
-import { deriveCategories, deriveFaculty, readJson } from "./lib/derive.mjs"
+import { deriveCategories, deriveFaculty } from "../../src/lib/course-rules.ts"
+import { MODULE_CODE_RE } from "../../src/lib/module-constants.ts"
+import { readJson } from "./lib/files.mjs"
 
 import {
   getAllModuleMetadata,

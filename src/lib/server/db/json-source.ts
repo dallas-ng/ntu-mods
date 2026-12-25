@@ -8,19 +8,19 @@
  * Each semester file is read and parsed once, then cached for the life of the
  * process — a full build touches every semester anyway (getStaticPaths alone
  * spans all of them), so this is a straight win over re-parsing.
- *
- * Faculty/category derivation mirrors scripts/db/lib/derive.mjs. That file
- * can't import this one — it's a plain .mjs run by `node` directly, no
- * TypeScript loader — so the two are kept in sync by hand. This side gets to
- * import src/lib/module-constants.ts normally rather than scraping it as source
- * text, which is why MODULE_FACULTY here is a real import instead of a regex.
  */
 
 import fs from "fs"
 import path from "path"
 
-import { MODULE_CODE_RE, MODULE_FACULTY } from "@/lib/module-constants"
-import { currentFirst, semesterSortKey } from "@/lib/semester-terms"
+import { deriveCategories, deriveFaculty } from "@/lib/course-rules"
+import { MODULE_CODE_RE } from "@/lib/module-constants"
+import {
+  currentFirst,
+  parseSem,
+  semesterSortKey,
+  type SemesterKey
+} from "@/lib/semester-terms"
 import type {
   DbExam,
   DbModule,
@@ -28,59 +28,6 @@ import type {
 } from "@/lib/server/db/types"
 
 const SRC = path.join(process.cwd(), "src/data/api")
-
-export interface SemesterEntry {
-  sem: string
-  year: string
-  semester: string
-  sortKey: number
-}
-
-function parseSem(sem: string): SemesterEntry {
-  const idx = sem.indexOf("_")
-  const year = sem.slice(0, idx)
-  const semester = sem.slice(idx + 1)
-  return { sem, year, semester, sortKey: semesterSortKey(year, semester) }
-}
-
-const FACULTY_KEYS = Object.keys(MODULE_FACULTY)
-
-/**
- * A module's faculty, from its programme keys. Mirrors derive.mjs's
- * deriveFaculty exactly: last matching segment across all searchKeys wins, ""
- * if nothing matches.
- */
-export function deriveFaculty(searchKeys: string[]): string {
-  let result = ""
-  for (const term of searchKeys) {
-    for (const segment of term.split(";")) {
-      for (const faculty of FACULTY_KEYS) {
-        if (segment === faculty) result = segment
-      }
-    }
-  }
-  return result
-}
-
-/**
- * A module's categories, from its programme keys. Mirrors derive.mjs's
- * deriveCategories exactly, bugs included — see that file for why.
- */
-export function deriveCategories(searchKeys: string[]): string[] {
-  const included = new Set<string>()
-
-  if (searchKeys.find((x) => x.split(";").length === 4)) included.add("CORE")
-
-  for (const key of searchKeys) {
-    if (key.includes("GLOAD")) included.add("GLOAD")
-    else if (key.includes("MLOAD")) included.add("MLOAD")
-    else if (key.includes("GERP")) included.add("GERP")
-    else if (key.includes("CNY")) included.add("CNY")
-    else if (key.includes("USP")) included.add("CNY")
-  }
-
-  return Array.from(included)
-}
 
 /**
  * One entry in metadata/{sem}.json — the raw scraped shape, before
@@ -158,12 +105,12 @@ function listAllSems(): string[] {
   return allSemsCache
 }
 
-let semestersWithOfferingsCache: SemesterEntry[] | null = null
+let semestersWithOfferingsCache: SemesterKey[] | null = null
 /**
  * Every semester that has at least one offering: the current one first, then
  * newest first.
  */
-export function semestersWithOfferings(): SemesterEntry[] {
+export function semestersWithOfferings(): SemesterKey[] {
   semestersWithOfferingsCache ??= listAllSems()
     .filter((sem) => Object.keys(readMetadata(sem)).length > 0)
     .map(parseSem)
@@ -171,9 +118,9 @@ export function semestersWithOfferings(): SemesterEntry[] {
   return semestersWithOfferingsCache
 }
 
-let semestersWithExamsCache: SemesterEntry[] | null = null
+let semestersWithExamsCache: SemesterKey[] | null = null
 /** Every semester that has at least one exam, in the same order. */
-export function semestersWithExams(): SemesterEntry[] {
+export function semestersWithExams(): SemesterKey[] {
   semestersWithExamsCache ??= listAllSems()
     .filter((sem) => Object.keys(readExams(sem)).length > 0)
     .map(parseSem)
@@ -181,15 +128,15 @@ export function semestersWithExams(): SemesterEntry[] {
   return semestersWithExamsCache
 }
 
-let moduleSemestersCache: Map<string, SemesterEntry[]> | null = null
+let moduleSemestersCache: Map<string, SemesterKey[]> | null = null
 /**
  * Every code's list of offered semesters, in semestersWithOfferings() order.
  * `list[0]` is that module's "current" offering everywhere below, matching
  * NEWEST_FIRST in queries.ts.
  */
-function moduleSemestersIndex(): Map<string, SemesterEntry[]> {
+function moduleSemestersIndex(): Map<string, SemesterKey[]> {
   if (moduleSemestersCache) return moduleSemestersCache
-  const index = new Map<string, SemesterEntry[]>()
+  const index = new Map<string, SemesterKey[]>()
   for (const s of semestersWithOfferings()) {
     for (const code of Object.keys(readMetadata(s.sem))) {
       let list = index.get(code)
@@ -201,7 +148,7 @@ function moduleSemestersIndex(): Map<string, SemesterEntry[]> {
   return index
 }
 
-export function getModuleSemesters(code: string): SemesterEntry[] {
+export function getModuleSemesters(code: string): SemesterKey[] {
   return moduleSemestersIndex().get(code) ?? []
 }
 
@@ -297,8 +244,8 @@ function shapeModule(raw: RawModule): DbModule {
     code: raw.code,
     title: raw.title,
     au: raw.au,
-    faculty: (deriveFaculty(searchKeys) || "") as DbModule["faculty"],
-    categories: deriveCategories(searchKeys) as ModuleType[]
+    faculty: deriveFaculty(searchKeys),
+    categories: deriveCategories(searchKeys)
   }
   if (raw.description !== undefined) module.description = raw.description
   if (raw.gradeType !== undefined) module.gradeType = raw.gradeType

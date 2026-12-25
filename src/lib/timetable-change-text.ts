@@ -1,4 +1,5 @@
 import { TRUN_DAY_MAP } from "@/lib/module-constants"
+import { parseTimeNumber, parseTimeRange } from "@/lib/parse-time"
 import { parseTeachingWeeks } from "@/lib/teaching-weeks"
 import {
   compareClasses,
@@ -39,17 +40,18 @@ const DAYS: Record<string, string> = {
 }
 
 /** "1330" to "1.30 pm", the way NTU writes exam times. */
-export const clock = (time: string) => {
-  const match = /^(\d{2})(\d{2})$/.exec(time)
-  if (!match) return time
-  const hour = Number(match[1])
-  return `${hour % 12 || 12}.${match[2]} ${hour < 12 ? "am" : "pm"}`
+const clock = (hhmm: number) => {
+  if (Number.isNaN(hhmm)) return ""
+  const hour = Math.floor(hhmm / 100)
+  const minute = String(hhmm % 100).padStart(2, "0")
+  return `${hour % 12 || 12}.${minute} ${hour < 12 ? "am" : "pm"}`
 }
 
 /** Splits "Mon 1330-1420". A class with no day is an online one. */
 const parseTime = (time: string) => {
-  const [, day, start, end] = /^(\w{3}) (\d{4})-(\d{4})$/.exec(time) ?? []
-  return { day: DAYS[day], start: clock(start ?? ""), end: clock(end ?? "") }
+  const [day, hours = ""] = time.split(" ")
+  const { startTime, endTime } = parseTimeNumber({ time: hours })
+  return { day: DAYS[day], start: clock(startTime), end: clock(endTime) }
 }
 
 const when = (time: string) => {
@@ -60,9 +62,7 @@ const when = (time: string) => {
 
 /** Minutes, from "Mon 1330-1420". */
 const lengthOf = (time: string) => {
-  const [start, end] = (time.match(/\d{4}/g) ?? []).map(
-    (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(2))
-  )
+  const { start, end } = parseTimeRange({ time: time.split(" ")[1] ?? "" })
   return end - start
 }
 
@@ -246,7 +246,9 @@ const byStart = (slots: Slots) => {
   for (const { day, time, remarks } of slots.toSorted(
     (a, b) => a.day - b.day || a.time.localeCompare(b.time)
   )) {
-    const [start, end = ""] = day ? time.split("-").map(clock) : ["Online"]
+    const { startTime, endTime } = parseTimeNumber({ time })
+    const start = day ? clock(startTime) : "Online"
+    const end = day ? clock(endTime) : ""
     const name = (TRUN_DAY_MAP as Record<number, string>)[day] ?? ""
     const label = day ? `${name} ${start}` : start
     const entry = classes.get(label) ?? {

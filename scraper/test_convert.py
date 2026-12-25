@@ -1,5 +1,8 @@
 """Smallest check that fails if convert.py breaks. Run: python3 test_convert.py"""
 
+import json
+from pathlib import Path
+
 import convert
 
 assert convert.parse_prerequisite("A & B OR C") == [["A", "B"], ["C"]]
@@ -11,7 +14,10 @@ assert convert.smart_title("PHYSICS LAB IIA") == "Physics Lab IIA" and convert.s
 assert convert.smart_title("ICT-BASED DESIGN OF A.I.") == "ICT-Based Design of A.I."
 assert convert.smart_title("MICRO/NANOELECTRONIC DEVICES") == "Micro/Nanoelectronic Devices"
 assert convert.clean_description("Einstein?s\ttheory") == "Einstein's theory"
-assert convert.duration_units("0830-0950") == 3 and convert.duration_units("") == 0
+# The site reads the same times: tests/lib/parse-time.test.ts.
+times = json.loads((Path(__file__).resolve().parent.parent / "tests/fixtures/times.json").read_text())
+for t in times["class"]:
+    assert convert.duration_units(t["time"]) == t["duration"], t
 assert convert.clean_description("Covers (i) foo; (ii) bar.Next") == "Covers\n(i) foo\n(ii) bar. Next"
 
 courses = {

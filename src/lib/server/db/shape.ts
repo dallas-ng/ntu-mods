@@ -94,7 +94,7 @@ export function toDbModule(
   }
 
   // Precomputed at load. Callers use these rather than re-deriving them from
-  // searchKeys — see scripts/db/derive.mjs for the (bug-compatible) rules.
+  // searchKeys — see src/lib/course-rules.ts.
   module.faculty = (row.faculty ?? "") as DbModule["faculty"]
   module.categories = parseJson<ModuleType[]>(row.categories) ?? []
 

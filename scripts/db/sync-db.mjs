@@ -22,8 +22,8 @@ import fs from "fs"
 import path from "path"
 import { DatabaseSync } from "node:sqlite"
 
-import { portalSemesterName } from "../../src/lib/semester-terms.ts"
-import { ROOT, parseSem, readJson } from "./lib/derive.mjs"
+import { parseSem, portalSemesterName } from "../../src/lib/semester-terms.ts"
+import { ROOT, readJson } from "./lib/files.mjs"
 import {
   prepareAll,
   recordLoad,

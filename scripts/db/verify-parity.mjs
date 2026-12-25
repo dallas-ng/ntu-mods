@@ -13,8 +13,9 @@ import fs from "fs"
 import path from "path"
 import { DatabaseSync } from "node:sqlite"
 
+import { deriveCategories, deriveFaculty } from "../../src/lib/course-rules.ts"
 import { d1Query } from "./lib/d1.mjs"
-import { ROOT, deriveCategories, deriveFaculty, readJson } from "./lib/derive.mjs"
+import { ROOT, readJson } from "./lib/files.mjs"
 
 const SRC = path.join(ROOT, "src/data/api")
 const DB = path.join(ROOT, "db/ntu-mods.sqlite")

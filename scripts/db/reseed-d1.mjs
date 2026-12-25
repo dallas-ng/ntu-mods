@@ -16,7 +16,7 @@ import fs from "fs"
 import path from "path"
 import { DatabaseSync } from "node:sqlite"
 
-import { ROOT } from "./lib/derive.mjs"
+import { ROOT } from "./lib/files.mjs"
 import { insertStatements } from "./lib/sql-batch.mjs"
 
 const arg = (name, fallback) => {

@@ -38,7 +38,7 @@ import path from "path"
 import { pathToFileURL } from "url"
 
 import { d1Query } from "./lib/d1.mjs"
-import { ROOT } from "./lib/derive.mjs"
+import { ROOT } from "./lib/files.mjs"
 import { hashDir } from "../hash-dir.mjs"
 
 const D1_DIR = path.join(ROOT, ".wrangler/state/v3/d1")

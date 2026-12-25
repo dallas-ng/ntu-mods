@@ -34,6 +34,7 @@ import path from "path"
 
 import { writeSiteChanges } from "./build-changes.mts"
 import { getLastDataUpdate } from "../src/lib/server/data-updates.ts"
+import { deriveCategories, deriveFaculty } from "../src/lib/course-rules.ts"
 import * as json from "../src/lib/server/db/json-source.ts"
 import { isBde } from "../src/lib/module-labels.ts"
 import { portalSemesterName } from "../src/lib/semester-terms.ts"
@@ -74,8 +75,8 @@ function buildModules(latestSem: string) {
       code: o.code,
       title: o.raw.title,
       au: o.raw.au,
-      faculty: json.deriveFaculty(searchKeys) || "",
-      categories: json.deriveCategories(searchKeys),
+      faculty: deriveFaculty(searchKeys),
+      categories: deriveCategories(searchKeys),
       latestYear: o.year,
       latestSemester: o.semester,
       isCurrentSemester: o.sem === latestSem

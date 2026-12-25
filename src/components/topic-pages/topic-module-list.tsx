@@ -7,6 +7,7 @@ import { track } from "@/lib/analytics"
 import { formatCount } from "@/lib/format"
 import { MODULE_LABELS } from "@/lib/module-labels"
 import { unpackModules } from "@/lib/packed-modules"
+import { parseTimeNumber } from "@/lib/parse-time"
 import { cn } from "@/lib/utils"
 import {
   useSeasonIndexes,
@@ -102,12 +103,10 @@ const matches = (module: AllModule, filters: FilterValues) => {
     if (mi) {
       const matchesTime = Object.values(mi).some((slots) =>
         slots.every((slot) => {
-          const [startStr, endStr] = slot.time.split("-")
-          const st = parseInt(startStr)
-          const en = parseInt(endStr)
+          const { startTime, endTime } = parseTimeNumber(slot)
           return (
-            (startNum === undefined || st >= startNum) &&
-            (endNum === undefined || en <= endNum)
+            (startNum === undefined || startTime >= startNum) &&
+            (endNum === undefined || endTime <= endNum)
           )
         })
       )

@@ -14,16 +14,14 @@
  * scrape ever run.
  */
 
-import { portalSemesterName } from "../../../src/lib/semester-terms.ts"
 import {
-  MODULE_CODE_RE,
   deriveCategories,
   deriveFaculty,
-  parseSem,
-  parseTimeRange,
-  programmeFaculty,
-  programmeIsCore,
-} from "./derive.mjs"
+  isProgrammeYear,
+} from "../../../src/lib/course-rules.ts"
+import { MODULE_CODE_RE } from "../../../src/lib/module-constants.ts"
+import { parseTimeRange } from "../../../src/lib/parse-time.ts"
+import { parseSem, portalSemesterName } from "../../../src/lib/semester-terms.ts"
 
 /** Tables each scope owns. Re-running `courses` must not delete `exams`. */
 export const SCOPE_TABLES = {
@@ -127,7 +125,7 @@ export function writeCourses(db, sem, { metadata, indexes }, { stmts, conflicts 
   const programmeId = (key) => {
     let id = programmeIds.get(key)
     if (id !== undefined) return id
-    s.programme.run(key, programmeFaculty(key), programmeIsCore(key))
+    s.programme.run(key, deriveFaculty([key]) || null, Number(isProgrammeYear(key)))
     id = s.programmeId.get(key).id
     programmeIds.set(key, id)
     return id
@@ -187,7 +185,7 @@ export function writeCourses(db, sem, { metadata, indexes }, { stmts, conflicts 
       s.classIndex.run(code, sem, indexKey)
       counts.class_indexes++
       slots.forEach((slot, slotNo) => {
-        const { startMin, endMin } = parseTimeRange(slot.time)
+        const { start, end } = parseTimeRange(slot)
         s.slot.run(
           code,
           sem,
@@ -197,8 +195,8 @@ export function writeCourses(db, sem, { metadata, indexes }, { stmts, conflicts 
           slot.group ?? null,
           slot.day ?? null,
           slot.time ?? null,
-          startMin,
-          endMin,
+          Number.isNaN(start) ? null : start,
+          Number.isNaN(end) ? null : end,
           slot.venue ?? null,
           slot.remarks ?? null,
           slot.duration ?? null

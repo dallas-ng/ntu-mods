@@ -7,6 +7,7 @@ import { VACANCY_INFO } from "@/lib/vacancy/format"
 import type { VacancyFeed } from "@/lib/vacancy/feed"
 import { getModuleLabels, isBde } from "@/lib/module-labels"
 import { getTopic, matchesTopic } from "@/lib/module-topics"
+import { parseClock } from "@/lib/parse-time"
 import { queryProgrammeAu } from "@/lib/programme-au-query"
 import { latestSemester, latestYear } from "@/lib/semesters"
 import { ToolError } from "@/lib/webmcp/core"
@@ -294,18 +295,6 @@ export function filterExams(
   return { total: matches.length, shown: shown.length, exams: shown }
 }
 
-const CLOCK_TIME = /^(\d{1,2})[.:](\d{2})\s*(am|pm)$/i // e.g. "9.00 am" -> "9", "00", "am"
-
-/** "9.00 am" -> minutes since midnight; NaN if the format is unfamiliar. */
-const examMinutes = (value: string) => {
-  const m = CLOCK_TIME.exec(value.trim())
-  if (!m) return NaN
-  return (
-    ((Number(m[1]) % 12) + (m[3].toLowerCase() === "pm" ? 12 : 0)) * 60 +
-    Number(m[2])
-  )
-}
-
 /** Pairs of modules whose exams overlap. */
 export function findExamClashes(exams: Record<string, Exam>, codes: string[]) {
   const mine = codes.flatMap((code) => (exams[code] ? [exams[code]] : []))
@@ -320,7 +309,7 @@ export function findExamClashes(exams: Record<string, Exam>, codes: string[]) {
         a.end_time,
         b.start_time,
         b.end_time
-      ].map(examMinutes)
+      ].map(parseClock)
       if (aS < bE && bS < aE)
         clashes.push({ between: [a.key, b.key], date: a.date })
     }

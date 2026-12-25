@@ -1,5 +1,9 @@
 import { isCustomCourseKey } from "@/lib/custom-course-colors"
-import { hhmmToMinutes, parseTimeNumber } from "@/lib/parse-time"
+import {
+  hhmmToMinutes,
+  parseTimeNumber,
+  parseTimeRange
+} from "@/lib/parse-time"
 
 const DEFAULT_TIME_BUDGET_MS = 300
 
@@ -15,11 +19,11 @@ export function timeslotsOverlap(a: Index, b: Index): boolean {
 }
 
 function slotStartMinutes(index: Index): number {
-  return hhmmToMinutes(parseInt(index.time.split("-")[0]))
+  return parseTimeRange(index).start
 }
 
 function slotEndMinutes(index: Index): number {
-  return hhmmToMinutes(parseInt(index.time.split("-")[1]))
+  return parseTimeRange(index).end
 }
 
 /** NTU ends a 2-hour class at :20 or :50, so round up to the half-hour slot. */
@@ -31,11 +35,10 @@ function overlapsTimeslot(
   ts: { day: number; startTime: number; endTime: number }
 ): boolean {
   if (index.day !== ts.day) return false
-  const iStart = hhmmToMinutes(parseInt(index.time.split("-")[0]))
-  const iEnd = hhmmToMinutes(parseInt(index.time.split("-")[1]))
+  const { start, end } = parseTimeRange(index)
   const tStart = hhmmToMinutes(ts.startTime)
   const tEnd = hhmmToMinutes(ts.endTime)
-  return iStart < tEnd && iEnd > tStart
+  return start < tEnd && end > tStart
 }
 
 /**

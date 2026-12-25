@@ -30,6 +30,23 @@ export const semesterSortKey = (year: string, semester: string): number =>
 export const termNameLong = (semester: string): string =>
   BY_CODE.get(semester)?.name ?? `Semester ${semester}`
 
+export interface SemesterKey {
+  /** "2026_2", as in file names and the database. */
+  sem: string
+  /** "2026;2", as NTU writes it. */
+  code: string
+  year: string
+  semester: string
+  sortKey: number
+}
+
+/** Splits "2026_2". */
+export function parseSem(sem: string): SemesterKey {
+  const [year, semester] = sem.split("_")
+  const sortKey = semesterSortKey(year, semester)
+  return { sem, code: `${year};${semester}`, year, semester, sortKey }
+}
+
 /** Name for a semester that NTU's own list does not name yet. */
 export const portalSemesterName = (year: string, semester: string): string =>
   `Acad Yr ${year} ${term(semester).portalName}`

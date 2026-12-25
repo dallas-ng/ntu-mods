@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from "react"
 
 import { formatRemarks } from "@/lib/format"
 import { COURSE_TYPE, DAY_MAP, TRUN_DAY_MAP } from "@/lib/module-constants"
-import { hhmmToMinutes } from "@/lib/parse-time"
+import { parseTimeRange } from "@/lib/parse-time"
 import { cn } from "@/lib/utils"
 import {
   VACANCY_TONE_DOT_CLASS,
@@ -34,10 +34,9 @@ type DetailsProps = Props & {
  * "50 min", "2 hr", "1 hr 50 min", from the time range, since `duration` rounds
  * up to half-hour units (a 1130-1220 tutorial stores 2, one hour).
  */
-const durationOf = ({ time, duration }: Index) => {
-  const [start, end] = time.split("-").map(Number)
-  const minutes =
-    end > start ? hhmmToMinutes(end) - hhmmToMinutes(start) : duration * 30
+const durationOf = (slot: Index) => {
+  const { start, end } = parseTimeRange(slot)
+  const minutes = end > start ? end - start : slot.duration * 30
   if (!(minutes > 0)) return ""
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60

@@ -26,8 +26,9 @@ import fs from "fs"
 import path from "path"
 import { DatabaseSync } from "node:sqlite"
 
+import { parseSem, portalSemesterName } from "../../src/lib/semester-terms.ts"
 import { d1Query } from "./lib/d1.mjs"
-import { ROOT, parseSem, readJson } from "./lib/derive.mjs"
+import { ROOT, readJson } from "./lib/files.mjs"
 import {
   SCOPE_TABLES,
   deleteScope,
@@ -163,7 +164,7 @@ function buildSql(sem, scopes, sources, semesterLabel) {
         s.code,
         s.year,
         s.semester,
-        semesterLabel ?? "",
+        semesterLabel ?? portalSemesterName(s.year, s.semester),
         s.sortKey,
       ]
         .map(sqlLiteral)

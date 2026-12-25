@@ -1,36 +1,42 @@
 /**
- * NTU timetables store a slot's time as `HHmm-HHmm` ("0830-0930"). These read
- * that string directly; no date parser is needed for four digits.
+ * The one reader of NTU's times, for the site, the build and the database
+ * scripts. The scraper's own is `duration_units` in scraper/convert.py; both
+ * are tested against tests/fixtures/times.json. Plain `node` runs this file as
+ * is, so it only uses types that can be stripped.
  */
-
-/** `0830` -> a Date at 08:30:00.000 UTC, matching the split fields. */
-const toDate = (hhmm: string) =>
-  new Date(
-    Date.UTC(
-      1970,
-      0,
-      1,
-      Number(hhmm.slice(0, 2)),
-      Number(hhmm.slice(2, 4)),
-      0,
-      0
-    )
-  )
-
-export const parseTime = (index: Index) => {
-  const split = index.time.split("-")
-  const startTime = toDate(split[0])
-  const endTime = toDate(split[1])
-  return { startTime, endTime }
-}
 
 /** 1330 -> 810 (minutes since midnight). */
 export const hhmmToMinutes = (hhmm: number) =>
   Math.floor(hhmm / 100) * 60 + (hhmm % 100)
 
-export const parseTimeNumber = (index: Index) => {
-  const split = index.time.split("-")
-  const startTime = parseInt(split[0])
-  const endTime = parseInt(split[1])
-  return { startTime, endTime }
+/** A class's "0830-0950" as 830 and 950. NaN when it has no time. */
+export const parseTimeNumber = ({ time }: Pick<Index, "time">) => {
+  const [, start, end] = /^(\d{4})-(\d{4})$/.exec(time) ?? []
+  return { startTime: Number(start), endTime: Number(end) }
+}
+
+/**
+ * A class's "0830-0950" as 510 and 590, minutes since midnight. NaN when it has
+ * no time.
+ */
+export const parseTimeRange = (slot: Pick<Index, "time">) => {
+  const { startTime, endTime } = parseTimeNumber(slot)
+  return { start: hhmmToMinutes(startTime), end: hhmmToMinutes(endTime) }
+}
+
+/** The same as Dates on 1 January 1970, UTC. */
+export const parseTime = (slot: Pick<Index, "time">) => {
+  const { start, end } = parseTimeRange(slot)
+  return {
+    startTime: new Date(start * 60_000),
+    endTime: new Date(end * 60_000)
+  }
+}
+
+/** An exam's "9.00 am" as 540, minutes since midnight. NaN for anything else. */
+export const parseClock = (time: string) => {
+  const m = /^(\d{1,2})[.:](\d{2})\s*(am|pm)$/i.exec(time.trim())
+  if (!m) return NaN
+  const hour = (Number(m[1]) % 12) + (m[3].toLowerCase() === "pm" ? 12 : 0)
+  return hour * 60 + Number(m[2])
 }

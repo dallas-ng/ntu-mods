@@ -20,6 +20,7 @@ import {
 } from "@/lib/format"
 import { EXAM_FACULTY_LABELS } from "@/lib/module-constants"
 import { getExamModuleUrl } from "@/lib/module-url"
+import { parseClock } from "@/lib/parse-time"
 import type { DbExam } from "@/lib/server/db/types"
 import { cn } from "@/lib/utils"
 import { useDebounce } from "@/hooks/use-debounce"
@@ -151,13 +152,6 @@ function toTitleCase(str: string) {
   return str.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
-function toMinutes(t: string) {
-  const m = t.match(/(\d+)[.:](\d+)\s*(am|pm)/i)
-  if (!m) return NaN
-  const h = (Number(m[1]) % 12) + (m[3].toLowerCase() === "pm" ? 12 : 0)
-  return h * 60 + Number(m[2])
-}
-
 function formatDuration(
   exam: Pick<DbExam, "start_time" | "end_time" | "duration">
 ) {
@@ -166,7 +160,7 @@ function formatDuration(
     const hours = exam.duration / 2
     return `${Number(hours.toFixed(2))} h`
   }
-  const mins = toMinutes(exam.end_time) - toMinutes(exam.start_time)
+  const mins = parseClock(exam.end_time) - parseClock(exam.start_time)
   if (!(mins > 0)) return null
   return `${Number((mins / 60).toFixed(2))} h`
 }
@@ -242,7 +236,7 @@ function getLevel(code: string) {
 }
 
 function getTimeBucket(start: string) {
-  const m = toMinutes(start)
+  const m = parseClock(start)
   if (m < 12 * 60) return "Morning"
   return m < 17 * 60 ? "Afternoon" : "Evening"
 }

@@ -2,6 +2,7 @@ import type { AllModule, ModsGroupBy } from "@/types/mods"
 import { MODULE_LABELS, isBde } from "@/lib/module-labels"
 import { MODULE_CATEGORY, MODULE_FACULTY } from "@/lib/module-constants"
 import { searchModules, type SearchMatch } from "@/lib/module-search"
+import { parseTimeNumber } from "@/lib/parse-time"
 import type { SeasonIndexes } from "@/hooks/use-season-indexes"
 
 export const CODE_QUERY_RE = /^[a-z]{2,4}\d*/i
@@ -167,12 +168,10 @@ export function filterModulesWithMatches(
       if (!mi) return true
       return Object.values(mi).some((slots) =>
         slots.every((s) => {
-          const [startStr, endStr] = s.time.split("-")
-          const st = parseInt(startStr)
-          const en = parseInt(endStr)
+          const { startTime, endTime } = parseTimeNumber(s)
           return (
-            (opts.timeStart === undefined || st >= opts.timeStart) &&
-            (opts.timeEnd === undefined || en <= opts.timeEnd)
+            (opts.timeStart === undefined || startTime >= opts.timeStart) &&
+            (opts.timeEnd === undefined || endTime <= opts.timeEnd)
           )
         })
       )
