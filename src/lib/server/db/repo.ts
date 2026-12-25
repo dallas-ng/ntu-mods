@@ -20,13 +20,7 @@ import type { DbExam, DbModule, DbPrerequisiteNode } from "./types"
 
 let latestSemesterCache: { year: string; semester: string } | null = null
 
-/**
- * The newest semester that actually has offerings loaded.
- *
- * Deliberately not `semesters.json[0]`, which is the portal's catalogue,
- * scraped independently of whether any courses were loaded for those semesters
- * — see json.semestersWithOfferings.
- */
+/** The semester the site opens on: see CURRENT_SEM in semester-terms.ts. */
 export async function getLatestSemester(): Promise<{
   year: string
   semester: string
@@ -60,7 +54,7 @@ export async function getCurrentYearExamSemesters(): Promise<
   if (!all.length) return []
   return all
     .filter((s) => s.year === all[0].year)
-    .reverse()
+    .sort((a, b) => a.sortKey - b.sortKey)
     .map(({ year, semester }) => ({ year, semester }))
 }
 

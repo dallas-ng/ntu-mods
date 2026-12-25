@@ -1,5 +1,9 @@
 import SEMESTERS_JSON from "@/data/api/semesters.json"
+import { termNameLong } from "@/lib/semester-terms"
 
+export { termNameLong }
+
+// The current semester comes first in semesters.json (build-static-data.mts).
 export const [latestYear, latestSemester] = (
   SEMESTERS_JSON[0]?.code ?? "2025;2"
 ).split(";")
@@ -7,10 +11,6 @@ export const [latestYear, latestSemester] = (
 /** Special terms are coded `S` or `T` in NTU data. */
 export const isSpecialTermCode = (semester: string): boolean =>
   semester === "S" || semester === "T"
-
-/** "1" -> "Semester 1"; "S"/"T" -> "Special Term". */
-export const termNameLong = (semester: string): string =>
-  isSpecialTermCode(semester) ? "Special Term" : `Semester ${semester}`
 
 /** "1" -> "S1"; "S"/"T" -> "Special Term". */
 export const termNameShort = (semester: string): string =>

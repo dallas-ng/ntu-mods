@@ -1,7 +1,7 @@
 /**
  * Static reference data for the scripts/db pipeline, kept apart from
- * derive.mjs's derivation logic so a data change (a new semester label) can't
- * be confused with a logic change.
+ * derive.mjs's derivation logic so a data change can't be confused with a
+ * logic change.
  */
 
 /**
@@ -12,11 +12,3 @@
  * in sync.
  */
 export const MODULE_CODE_RE = /^[A-Z]{2,6}\d{4}[A-Z]?$/
-
-/** Fallback semester-name labels, used by derive.mjs's semesterName() when the portal's own name isn't available. */
-export const SEM_LABEL = {
-  1: "Semester 1",
-  2: "Semester 2",
-  S: "Special Term",
-  T: "Teaching Term"
-}

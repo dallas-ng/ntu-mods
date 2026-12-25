@@ -13,7 +13,7 @@ import fs from "fs"
 import path from "path"
 import { fileURLToPath } from "url"
 
-import { SEM_LABEL } from "./constants.mjs"
+import { semesterSortKey } from "../../../src/lib/semester-terms.ts"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 export const ROOT = path.join(__dirname, "../../..")
@@ -131,22 +131,6 @@ export function parseTimeRange(time) {
   }
 }
 
-/**
- * Chronological ordering key. Special Term and Teaching Term run after
- * Semester 2 of the same academic year.
- *
- * Never derive ordering from the portal's list position: its own ordering is
- * inconsistent (AY2025 lists 2,1,S while AY2024 lists 1,2,S), which is what
- * makes `main.py --from` silently skip semesters.
- */
-export const SEM_ORDER = { 1: 1, 2: 2, S: 3, T: 4 }
-
-export function sortKey(year, semester) {
-  const rank = SEM_ORDER[semester]
-  if (rank === undefined) throw new Error(`Unknown semester type: ${semester}`)
-  return Number(year) * 10 + rank
-}
-
 /** "2025_2" -> { sem, code, year, semester, sortKey } */
 export function parseSem(sem) {
   const idx = sem.indexOf("_")
@@ -157,13 +141,8 @@ export function parseSem(sem) {
     code: `${year};${semester}`,
     year,
     semester,
-    sortKey: sortKey(year, semester),
+    sortKey: semesterSortKey(year, semester),
   }
-}
-
-/** Fallback name for semesters older than the portal's current catalogue. */
-export function semesterName(year, semester) {
-  return `Acad Yr ${year} ${SEM_LABEL[semester] ?? `Semester ${semester}`}`
 }
 
 export { MODULE_CODE_RE } from "./constants.mjs"

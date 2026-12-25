@@ -2,6 +2,7 @@
   "name": "ntu-mods",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "pnpm data && ASTRO_REACT_SSR_CACHE=1 astro build --silent && node scripts/build-post.mjs",
     "build:archive": "node scripts/build-archive.mjs",
@@ -96,7 +97,7 @@
   },
   "packageManager": "pnpm@12.14.0",
   "engines": {
-    "node": ">=22.5"
+    "node": ">=22.18"
   },
-  "//engines": "pnpm build/dev no longer touch node:sqlite (they read src/data/api directly via json-source.ts) - the db: scripts still need it for publishing to D1, which is why this stays >=22.5. See also .node-version, which is what Cloudflare Workers Builds reads."
+  "//engines": "the db: scripts run under plain node, which needs node:sqlite for publishing to D1 and, from 22.18, imports src/lib/*.ts files directly. See also .node-version, which is what Cloudflare Workers Builds reads."
 }

@@ -9,18 +9,18 @@
  * process — a full build touches every semester anyway (getStaticPaths alone
  * spans all of them), so this is a straight win over re-parsing.
  *
- * Faculty/category derivation and semester-name/ordering logic mirror
- * scripts/db/lib/derive.mjs. That file can't import this one — it's a plain
- * .mjs run by `node` directly, no TypeScript loader — so the two are kept in
- * sync by hand. This side gets to import src/lib/module-constants.ts normally
- * rather than scraping it as source text, which is why MODULE_FACULTY here is a
- * real import instead of a regex.
+ * Faculty/category derivation mirrors scripts/db/lib/derive.mjs. That file
+ * can't import this one — it's a plain .mjs run by `node` directly, no
+ * TypeScript loader — so the two are kept in sync by hand. This side gets to
+ * import src/lib/module-constants.ts normally rather than scraping it as source
+ * text, which is why MODULE_FACULTY here is a real import instead of a regex.
  */
 
 import fs from "fs"
 import path from "path"
 
 import { MODULE_CODE_RE, MODULE_FACULTY } from "@/lib/module-constants"
+import { currentFirst, semesterSortKey } from "@/lib/semester-terms"
 import type {
   DbExam,
   DbModule,
@@ -28,14 +28,6 @@ import type {
 } from "@/lib/server/db/types"
 
 const SRC = path.join(process.cwd(), "src/data/api")
-
-const SEM_ORDER: Record<string, number> = { "1": 1, "2": 2, S: 3, T: 4 }
-
-function sortKeyOf(year: string, semester: string): number {
-  const rank = SEM_ORDER[semester]
-  if (rank === undefined) throw new Error(`Unknown semester type: ${semester}`)
-  return Number(year) * 10 + rank
-}
 
 export interface SemesterEntry {
   sem: string
@@ -48,22 +40,7 @@ function parseSem(sem: string): SemesterEntry {
   const idx = sem.indexOf("_")
   const year = sem.slice(0, idx)
   const semester = sem.slice(idx + 1)
-  return { sem, year, semester, sortKey: sortKeyOf(year, semester) }
-}
-
-const SEM_LABEL: Record<string, string> = {
-  "1": "Semester 1",
-  "2": "Semester 2",
-  S: "Special Term",
-  T: "Teaching Term"
-}
-
-/**
- * Fallback name for a semester the committed semesters.json doesn't already
- * have a portal name for.
- */
-export function semesterName(year: string, semester: string): string {
-  return `Acad Yr ${year} ${SEM_LABEL[semester] ?? `Semester ${semester}`}`
+  return { sem, year, semester, sortKey: semesterSortKey(year, semester) }
 }
 
 const FACULTY_KEYS = Object.keys(MODULE_FACULTY)
@@ -182,30 +159,33 @@ function listAllSems(): string[] {
 }
 
 let semestersWithOfferingsCache: SemesterEntry[] | null = null
-/** Every semester that has at least one offering, newest first. */
+/**
+ * Every semester that has at least one offering: the current one first, then
+ * newest first.
+ */
 export function semestersWithOfferings(): SemesterEntry[] {
   semestersWithOfferingsCache ??= listAllSems()
     .filter((sem) => Object.keys(readMetadata(sem)).length > 0)
     .map(parseSem)
-    .sort((a, b) => b.sortKey - a.sortKey)
+    .sort(currentFirst)
   return semestersWithOfferingsCache
 }
 
 let semestersWithExamsCache: SemesterEntry[] | null = null
-/** Every semester that has at least one exam, newest first. */
+/** Every semester that has at least one exam, in the same order. */
 export function semestersWithExams(): SemesterEntry[] {
   semestersWithExamsCache ??= listAllSems()
     .filter((sem) => Object.keys(readExams(sem)).length > 0)
     .map(parseSem)
-    .sort((a, b) => b.sortKey - a.sortKey)
+    .sort(currentFirst)
   return semestersWithExamsCache
 }
 
 let moduleSemestersCache: Map<string, SemesterEntry[]> | null = null
 /**
- * Every code's list of offered semesters, newest first — built by scanning
- * semestersWithOfferings() once. `list[0]` is that module's "current" offering
- * everywhere below, matching sort_key DESC in the old SQL.
+ * Every code's list of offered semesters, in semestersWithOfferings() order.
+ * `list[0]` is that module's "current" offering everywhere below, matching
+ * NEWEST_FIRST in queries.ts.
  */
 function moduleSemestersIndex(): Map<string, SemesterEntry[]> {
   if (moduleSemestersCache) return moduleSemestersCache
@@ -303,7 +283,9 @@ export function versionedOfferings(
   }
   result.sort((a, b) => {
     if (a.code !== b.code) return a.code < b.code ? -1 : 1
-    return sortKeyOf(b.year, b.semester) - sortKeyOf(a.year, a.semester)
+    return (
+      semesterSortKey(b.year, b.semester) - semesterSortKey(a.year, a.semester)
+    )
   })
   return result
 }

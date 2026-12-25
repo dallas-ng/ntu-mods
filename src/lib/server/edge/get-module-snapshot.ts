@@ -1,6 +1,5 @@
-import { env, waitUntil } from "cloudflare:workers"
+import { env } from "cloudflare:workers"
 
-import { reportServerError } from "@/lib/posthog-server"
 import {
   LATEST_EXAM_SQL,
   LATEST_INDEX_KEYS_SQL,
@@ -11,7 +10,6 @@ import {
   LATEST_RELATED_SQL,
   LATEST_REQUIRED_BY_SQL,
   LATEST_REQUIRES_SQL,
-  LATEST_SEMESTER_SQL,
   LATEST_SLOTS_SQL,
   MODULE_LATEST_SEM_SQL,
   OFFERING_EXAM_SQL,
@@ -34,6 +32,7 @@ import type {
   DbModule,
   DbPrerequisiteNode
 } from "@/lib/server/db/types"
+import { CURRENT_SEM } from "@/lib/semester-terms"
 import { snapshotFingerprint } from "@/lib/sitemap-policy"
 
 /**
@@ -76,46 +75,6 @@ export interface ModuleSnapshot {
   isCurrentOffering: boolean
   /** This module's most recent semester; /mods/CODE shows the same data. */
   isLatestOffering: boolean
-}
-
-/**
- * The latest semester rarely changes and is the same for every request, so it
- * is memoised per isolate for ten minutes: long enough to spare D1 the same
- * query on every request, short enough that a data refresh shows up without a
- * redeploy. Everything else is per-module and indexed, so caching it would only
- * duplicate what D1 already does.
- */
-const LATEST_SEM_TTL_MS = 10 * 60_000
-let latestSem: { fetchedAt: number; promise: Promise<string | null> } | null =
-  null
-
-function getLatestSem(db: D1Database): Promise<string | null> {
-  const now = Date.now()
-  if (latestSem && now - latestSem.fetchedAt < LATEST_SEM_TTL_MS) {
-    return latestSem.promise
-  }
-  const entry: { fetchedAt: number; promise: Promise<string | null> } = {
-    fetchedAt: now,
-    promise: Promise.resolve(null)
-  }
-  const session = readSession(db)
-  entry.promise = session
-    .prepare(LATEST_SEMESTER_SQL)
-    .first<DbSemesterRow>()
-    .then((row) => row?.sem ?? null)
-    .catch((e) => {
-      reportServerError(
-        env.PUBLIC_POSTHOG_TOKEN,
-        waitUntil,
-        "latest_semester_query",
-        e
-      )
-      // A failed read is not kept, so the next call tries again.
-      if (latestSem === entry) latestSem = null
-      return null
-    })
-  latestSem = entry
-  return entry.promise
 }
 
 type LatestOfferingRow = DbSemesterRow &
@@ -172,10 +131,7 @@ export async function getModuleSnapshot(
       ? statements.push(session.prepare(MODULE_LATEST_SEM_SQL).bind(code)) - 1
       : -1
 
-  const [results, latestSem] = await Promise.all([
-    runBatch(session, statements),
-    getLatestSem(session)
-  ])
+  const results = await runBatch(session, statements)
 
   const offering =
     (results[offeringIdx]?.results?.[0] as DbOfferingRow | undefined) ?? null
@@ -206,11 +162,7 @@ export async function getModuleSnapshot(
       indexKeys.map((r) => r.index_key)
     ),
     exam: exam ? toDbExam(exam) : null,
-    // Derived from the database, not from the portal's semesters.json. The old
-    // source was scraped independently of whether any courses had been loaded,
-    // so a newly listed but unscraped semester made every module render the
-    // "historical snapshot" banner.
-    isCurrentOffering: latestSem === sem,
+    isCurrentOffering: sem === CURRENT_SEM,
     isLatestOffering,
     canonicalToLatest:
       isLatestOffering ||
@@ -298,23 +250,20 @@ export async function getLatestModuleSnapshot(
   if (!db) return null
 
   const session = readSession(db)
-  const [results, latestSem] = await Promise.all([
-    runBatch(session, [
-      session.prepare(MODULE_LATEST_SEM_SQL).bind(code),
-      session.prepare(LATEST_OFFERING_SQL).bind(code, code),
-      session.prepare(LATEST_PREREQUISITES_SQL).bind(code, code),
-      session.prepare(LATEST_INDEX_KEYS_SQL).bind(code, code),
-      session.prepare(LATEST_SLOTS_SQL).bind(code, code),
-      session.prepare(LATEST_EXAM_SQL).bind(code, code),
-      session.prepare(LATEST_OTHER_SEMESTERS_SQL).bind(code, code),
-      session.prepare(LATEST_REQUIRES_SQL).bind(code, code),
-      session.prepare(LATEST_REQUIRED_BY_SQL).bind(code),
-      session
-        .prepare(LATEST_RELATED_SQL)
-        .bind(code, `${code.slice(0, 2)}%`, code),
-      session.prepare(LATEST_NEIGHBOUR_TITLES_SQL).bind(code, code, code)
-    ]),
-    getLatestSem(session)
+  const results = await runBatch(session, [
+    session.prepare(MODULE_LATEST_SEM_SQL).bind(code),
+    session.prepare(LATEST_OFFERING_SQL).bind(code, code),
+    session.prepare(LATEST_PREREQUISITES_SQL).bind(code, code),
+    session.prepare(LATEST_INDEX_KEYS_SQL).bind(code, code),
+    session.prepare(LATEST_SLOTS_SQL).bind(code, code),
+    session.prepare(LATEST_EXAM_SQL).bind(code, code),
+    session.prepare(LATEST_OTHER_SEMESTERS_SQL).bind(code, code),
+    session.prepare(LATEST_REQUIRES_SQL).bind(code, code),
+    session.prepare(LATEST_REQUIRED_BY_SQL).bind(code),
+    session
+      .prepare(LATEST_RELATED_SQL)
+      .bind(code, `${code.slice(0, 2)}%`, code),
+    session.prepare(LATEST_NEIGHBOUR_TITLES_SQL).bind(code, code, code)
   ])
 
   const latest = (results[0]?.results?.[0] as DbSemesterRow | undefined) ?? null
@@ -355,7 +304,7 @@ export async function getLatestModuleSnapshot(
       indexKeys.map((r) => r.index_key)
     ),
     exam: exam ? toDbExam(exam) : null,
-    isCurrentOffering: latestSem === sem,
+    isCurrentOffering: sem === CURRENT_SEM,
     isLatestOffering,
     canonicalToLatest: isLatestOffering
   }

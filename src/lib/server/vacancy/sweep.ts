@@ -1,4 +1,4 @@
-import { LATEST_SEMESTER_SQL } from "@/lib/server/db/queries"
+import { CURRENT_SEM } from "@/lib/semester-terms"
 import { parseVacancyPage, type VacancyCounts } from "@/lib/vacancy/parse"
 import {
   inSlice,
@@ -116,6 +116,8 @@ export function retryAfterMs(header: string | null, now: number): number {
 
 export interface SweepDeps {
   db: D1Database
+  /** Semester to read, as "2026_2". Default: the site's current one. */
+  sem?: string
   fetch?: typeof fetch
   sleep?: (ms: number) => Promise<void>
   random?: () => number
@@ -130,7 +132,6 @@ export interface SweepResult {
     | "db-busy"
     | "off"
     | "closed"
-    | "no-semester"
     | "semester-mismatch"
     | "done"
     | "stopped"
@@ -144,7 +145,6 @@ export interface SweepResult {
 }
 
 const BREAKER_SQL = "SELECT value FROM vacancy_state WHERE key = 'breaker'"
-const START_SQL = `SELECT (${BREAKER_SQL}) AS breaker, (${LATEST_SEMESTER_SQL}) AS sem`
 const SAVE_BREAKER_SQL = `INSERT INTO vacancy_state (key, value) VALUES ('breaker', ?1)
   ON CONFLICT (key) DO UPDATE SET value = excluded.value`
 // Taken only when free or expired, in one statement, so two runs cannot both
@@ -248,25 +248,20 @@ export async function runVacancySweep(
   deps: SweepDeps,
   now: number
 ): Promise<SweepResult> {
-  const { db } = deps
+  const { db, sem = CURRENT_SEM } = deps
   const clock = deps.clock ?? Date.now
   const deadline = clock() + RUN_LIMIT_MS
 
-  // Both reads in one query, so one D1 round trip.
-  let state: { breaker: string | null; sem: string | null } | null
+  let state: { value: string } | null
   try {
-    state = await db
-      .prepare(START_SQL)
-      .first<{ breaker: string | null; sem: string | null }>()
+    state = await db.prepare(BREAKER_SQL).first<{ value: string }>()
   } catch (error) {
     if (isDbBusy(error))
       return { status: "db-busy", reason: errorMessage(error) }
     throw error
   }
-  const breaker = readBreaker(state?.breaker ?? undefined)
+  const breaker = readBreaker(state?.value)
   if (breaker.pausedUntil > now) return { status: "paused" }
-  if (!state?.sem) return { status: "no-semester" }
-  const sem = state.sem
 
   const interval = VACANCY_INTERVAL_MINUTES[vacancyMode(now, sem)]
   if (!interval) return { status: "off", sem }

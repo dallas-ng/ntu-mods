@@ -16,6 +16,7 @@
 
 import crypto from "crypto"
 
+import { portalSemesterName } from "../../../src/lib/semester-terms.ts"
 import {
   MODULE_CODE_RE,
   deriveCategories,
@@ -24,7 +25,6 @@ import {
   parseTimeRange,
   programmeFaculty,
   programmeIsCore,
-  semesterName,
 } from "./derive.mjs"
 
 /** Tables each scope owns. Re-running `courses` must not delete `exams`. */
@@ -103,7 +103,7 @@ export function upsertSemester(db, sem, name) {
     s.code,
     s.year,
     s.semester,
-    name ?? semesterName(s.year, s.semester),
+    name ?? portalSemesterName(s.year, s.semester),
     s.sortKey
   )
 }

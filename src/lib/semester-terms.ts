@@ -1,0 +1,50 @@
+/**
+ * Semester names, order and the site's current semester, for the site, the
+ * build and the database scripts. The term list is
+ * src/config/semester-terms.json, which the scraper reads too
+ * (scraper/semesters.py).
+ *
+ * Plain `node` runs this file as is, so it uses relative imports and only types
+ * that can be stripped.
+ */
+import TERMS from "../config/semester-terms.json" with { type: "json" }
+import CURRENT from "../data/api/current-semester.json" with { type: "json" }
+
+const BY_CODE = new Map(TERMS.map((term) => [term.code, term]))
+
+function term(code: string) {
+  const found = BY_CODE.get(code)
+  if (!found) throw new Error(`Unknown semester type: ${code}`)
+  return found
+}
+
+/**
+ * Chronological ordering key. Special terms run after Semester 2 of the same
+ * academic year. Never derive ordering from the portal's list position, which
+ * is not self-consistent (AY2025 lists 2,1,S while AY2024 lists 1,2,S).
+ */
+export const semesterSortKey = (year: string, semester: string): number =>
+  Number(year) * 10 + term(semester).order
+
+/** "1" -> "Semester 1"; "S"/"T" -> "Special Term". */
+export const termNameLong = (semester: string): string =>
+  BY_CODE.get(semester)?.name ?? `Semester ${semester}`
+
+/** Name for a semester that NTU's own list does not name yet. */
+export const portalSemesterName = (year: string, semester: string): string =>
+  `Acad Yr ${year} ${term(semester).portalName}`
+
+/**
+ * The semester the site opens on, as "2026_2". A committed file rather than
+ * "the newest one": a special term is published while Semester 2 is still
+ * running. The scraper updates it, so a switch arrives as a data pull request.
+ */
+export const CURRENT_SEM = CURRENT.code.replace(";", "_")
+
+/** Sorts the current semester first, then newest first. */
+export const currentFirst = (
+  a: { sem: string; sortKey: number },
+  b: { sem: string; sortKey: number }
+): number =>
+  Number(b.sem === CURRENT_SEM) - Number(a.sem === CURRENT_SEM) ||
+  b.sortKey - a.sortKey

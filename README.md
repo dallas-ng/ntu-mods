@@ -78,7 +78,7 @@
 
 ## Getting started
 
-You need Node.js 22.5+ and [pnpm](https://pnpm.io/).
+You need Node.js 22.18+ and [pnpm](https://pnpm.io/).
 
 ```bash
 git clone https://github.com/Dallas-Ng/ntu-mods.git

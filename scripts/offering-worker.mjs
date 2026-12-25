@@ -14,6 +14,7 @@ import {
   getOfferingHeadMeta,
   renderOfferingBodyHtml
 } from "../src/lib/render-offering-html.ts"
+import { termNameLong } from "../src/lib/semester-terms.ts"
 import {
   getAllModuleMetadata,
   readExams,
@@ -110,8 +111,7 @@ for (const shard of shards) {
 
     // Markdown matches scripts/markdown/module-pages.mjs byte for byte.
     const url = new URL(page, site)
-    const semName = semester === "S" ? "Special Term" : `Semester ${semester}`
-    const semLabel = `AY${year}/${parseInt(year) + 1} ${semName}`
+    const semLabel = `AY${year}/${parseInt(year) + 1} ${termNameLong(semester)}`
     const canonicalPath = canonicalToLatest
       ? getModuleUrl(code)
       : getModuleVersionUrl(code, year, semester)

@@ -56,11 +56,7 @@ let db: D1Database
 beforeEach(() => {
   sqlite = new DatabaseSync(":memory:")
   sqlite.exec(`
-    CREATE TABLE semesters (sem TEXT PRIMARY KEY, sort_key INTEGER);
-    CREATE TABLE offerings (code TEXT, sem TEXT);
     CREATE TABLE class_indexes (code TEXT, sem TEXT, index_key TEXT);
-    INSERT INTO semesters VALUES ('2030_1', 20301), ('2030_2', 20302);
-    INSERT INTO offerings VALUES ('XX1000', '2030_1'), ('XX1000', '2030_2');
   `)
   for (const code of Array.from({ length: 40 }, (_, i) => `XX${1000 + i}`))
     sqlite.exec(`INSERT INTO class_indexes VALUES ('${code}', '2030_2', '1')`)
@@ -80,6 +76,7 @@ const deps = (
   calls: string[] = []
 ) => ({
   db,
+  sem: "2030_2",
   // A fixed daytime clock, so the opening-hours check does not depend on when
   // the tests run. Tests that move time pass their own.
   clock: () => NOW,
@@ -556,7 +553,9 @@ describe("runVacancySweep", () => {
     const exporting: D1Database = {
       ...db,
       prepare: (query) =>
-        query.startsWith("SELECT (") ? busyStatement() : db.prepare(query)
+        query.startsWith("SELECT value FROM vacancy_state")
+          ? busyStatement()
+          : db.prepare(query)
     }
     const result = await runVacancySweep(
       {

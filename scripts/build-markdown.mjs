@@ -24,6 +24,7 @@ import { snapshotFingerprint } from "../src/lib/sitemap-policy.ts"
 
 import { prepareDocument, renderDocument } from "./markdown/document.mjs"
 import { MODULE_PAGE_PATH } from "../src/lib/module-url.ts"
+import { termNameLong } from "../src/lib/semester-terms.ts"
 import { renderPage } from "./markdown/pages.mjs"
 import { normaliseMarkdown } from "./markdown/normalise.mjs"
 import { markdownDocument, markdownFile, readHead } from "./markdown/output.mjs"
@@ -297,14 +298,14 @@ if (!pages)
 // Module pages, which the loop above skips, are indexed here from data.
 for (const url of sitemapUrls) {
   const { pathname } = new URL(url)
-  const module = /^\/mods\/([A-Z0-9]+)(?:\/(\d{4})\/(\d+))?$/.exec(pathname)
+  const module = MODULE_PAGE_PATH.exec(pathname)
   if (!module) continue
   const [, code, year, semester] = module
   const offering = year ? { year, semester } : latestModules.get(code)
   if (!offering) continue
   const metadata = getModuleMetadata(code, offering.year, offering.semester)
   if (!metadata?.title) continue
-  const term = year ? ` (AY${year}, Semester ${semester})` : ""
+  const term = year ? ` (AY${year}, ${termNameLong(semester)})` : ""
   indexPage({
     url,
     title: `${code} ${metadata.title}${term}`,

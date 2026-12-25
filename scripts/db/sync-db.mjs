@@ -24,7 +24,8 @@ import fs from "fs"
 import path from "path"
 import { DatabaseSync } from "node:sqlite"
 
-import { ROOT, parseSem, readJson, semesterName } from "./lib/derive.mjs"
+import { portalSemesterName } from "../../src/lib/semester-terms.ts"
+import { ROOT, parseSem, readJson } from "./lib/derive.mjs"
 import {
   hashOf,
   prepareAll,
@@ -72,7 +73,7 @@ function collectSemesters(src) {
       const parsed = parseSem(sem)
       return {
         ...parsed,
-        name: portalNames.get(sem) ?? semesterName(parsed.year, parsed.semester)
+        name: portalNames.get(sem) ?? portalSemesterName(parsed.year, parsed.semester)
       }
     })
     .sort((a, b) => a.sortKey - b.sortKey)

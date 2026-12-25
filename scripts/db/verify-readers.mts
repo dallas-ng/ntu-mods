@@ -72,32 +72,19 @@ const SAMPLE_SEMS = ["2014_1", "2017_2", "2021_1", "2025_2", "2026_1"]
 async function main() {
   console.log("getLatestSemester")
   {
-    // The newest semester with offerings, which is what the DB-backed reader
-    // now returns. The old semesters.json[0] answer is checked separately.
-    const withData = semesters.filter(
-      (s) => Object.keys(readJson(path.join(SRC, "metadata", `${s}.json`))).length > 0
+    const { code } = readJson(path.join(SRC, "current-semester.json"))
+    const [year, semester] = code.split(";")
+    eq("current semester", await getLatestSemester(), { year, semester })
+    eq(
+      "current semester has courses",
+      Object.keys(readJson(path.join(SRC, "metadata", `${year}_${semester}.json`))).length > 0,
+      true
     )
-    const rank: Record<string, number> = { "1": 1, "2": 2, S: 3, T: 4 }
-    const newest = withData
-      .map((s) => {
-        const [y, t] = [s.slice(0, s.indexOf("_")), s.slice(s.indexOf("_") + 1)]
-        return { s, y, t, k: Number(y) * 10 + rank[t] }
-      })
-      .sort((a, b) => a.k - b.k)
-      .at(-1)!
-    eq("latest semester", await getLatestSemester(), {
-      year: newest.y,
-      semester: newest.t,
-    })
-
-    const portal = readJson(path.join(SRC, "semesters.json"))[0].code.split(";")
-    const dbAnswer = await getLatestSemester()
-    if (portal[0] !== dbAnswer.year || portal[1] !== dbAnswer.semester) {
-      console.log(
-        `  note: portal catalogue says ${portal.join(";")}, database says ` +
-          `${dbAnswer.year};${dbAnswer.semester} — the database is authoritative`
-      )
-    }
+    eq(
+      "semesters.json opens on it",
+      readJson(path.join(SRC, "semesters.json"))[0].code,
+      code
+    )
   }
 
   console.log("getModuleMetadata / getAllModuleMetadata")

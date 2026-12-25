@@ -10,30 +10,18 @@
  *
  * These are plain strings with `?` placeholders, D1's binding API.
  */
+import { CURRENT_SEM } from "@/lib/semester-terms"
 
-/**
- * The latest semester means _the newest semester that actually has data_,
- * ordered by sort_key.
- *
- * Deliberately NOT `semesters.json[0]`, which is what src/lib/semesters.ts uses
- * today. That file is the portal's catalogue, scraped independently of whether
- * any courses were loaded for those semesters — so when NTU lists a new
- * semester before it is scraped, /mods defaults to an empty semester, the
- * timetable builder fetches an indexes file that 404s, and every module renders
- * the "not offered in the current semester" banner.
- *
- * Deliberately NOT ordered by insertion order or list position either: the
- * portal's own ordering is not self-consistent (AY2025 lists 2,1,S while AY2024
- * lists 1,2,S), and backfilling an old semester would make "most recently
- * inserted" wrong.
- */
-export const LATEST_SEMESTER_SQL = `
-  SELECT sem
-    FROM semesters
-   WHERE EXISTS (SELECT 1 FROM offerings o WHERE o.sem = semesters.sem)
-   ORDER BY sort_key DESC
-   LIMIT 1
-`
+// Written into the SQL rather than bound: it is a constant from a committed
+// file, and binding it would shift the `?` positions of every query below.
+if (!/^\d{4}_[12ST]$/.test(CURRENT_SEM))
+  throw new Error(
+    `current-semester.json is not a semester code: ${CURRENT_SEM}`
+  )
+
+/** The current semester, then the newest: currentFirst in semester-terms.ts. */
+const newestFirst = (semesters: string) =>
+  `(${semesters}.sem = '${CURRENT_SEM}') DESC, ${semesters}.sort_key DESC`
 
 /**
  * One offering, with its programme keys rolled up into a JSON array.
@@ -113,7 +101,7 @@ export function readSession(db: D1Database): D1Database {
  */
 export const LATEST_SEM_SUBQUERY = `
   SELECT o.sem FROM offerings o JOIN semesters s ON s.sem = o.sem
-   WHERE o.code = ? ORDER BY s.sort_key DESC LIMIT 1
+   WHERE o.code = ? ORDER BY ${newestFirst("s")} LIMIT 1
 `
 
 const atLatestSem = (sql: string) => {
@@ -135,7 +123,7 @@ export const LATEST_OTHER_SEMESTERS_SQL = `
     FROM offerings o
     JOIN semesters s ON s.sem = o.sem
    WHERE o.code = ? AND o.sem != (${LATEST_SEM_SUBQUERY})
-   ORDER BY s.sort_key DESC
+   ORDER BY ${newestFirst("s")}
 `
 
 export const LATEST_REQUIRES_SQL = `
@@ -151,7 +139,7 @@ export const LATEST_REQUIRED_BY_SQL = `
    WHERE p.requires_code = ?
      AND p.sem = (
        SELECT s.sem FROM offerings o JOIN semesters s ON s.sem = o.sem
-        WHERE o.code = p.code ORDER BY s.sort_key DESC LIMIT 1
+        WHERE o.code = p.code ORDER BY ${newestFirst("s")} LIMIT 1
      )
 `
 
@@ -171,7 +159,7 @@ export const LATEST_NEIGHBOUR_TITLES_SQL = `
   SELECT code, title FROM (
     SELECT o.code AS code, o.title AS title,
            ROW_NUMBER() OVER (
-             PARTITION BY o.code ORDER BY s.sort_key DESC
+             PARTITION BY o.code ORDER BY ${newestFirst("s")}
            ) AS rn
       FROM offerings o
       JOIN semesters s ON s.sem = o.sem
@@ -186,7 +174,7 @@ export const LATEST_NEIGHBOUR_TITLES_SQL = `
             SELECT s2.sem FROM offerings o2
               JOIN semesters s2 ON s2.sem = o2.sem
              WHERE o2.code = p.code
-             ORDER BY s2.sort_key DESC LIMIT 1
+             ORDER BY ${newestFirst("s2")} LIMIT 1
           )
      )
   )
@@ -204,6 +192,6 @@ export const MODULE_LATEST_SEM_SQL = `
     FROM offerings o
     JOIN semesters s ON s.sem = o.sem
    WHERE o.code = ?
-   ORDER BY s.sort_key DESC
+   ORDER BY ${newestFirst("s")}
    LIMIT 1
 `

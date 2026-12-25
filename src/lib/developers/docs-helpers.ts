@@ -6,7 +6,7 @@ import { formatAcademicYear, formatSemesterLong } from "@/lib/semesters"
 export const backtickToCode = (text: string) =>
   text.replace(/`([^`]+)`/g, "<code>$1</code>")
 
-// semesters.json is newest first, so the earliest term is the last entry.
+// After the current one, semesters.json is newest first, so the earliest term is the last entry.
 const [earliestYear, earliestSemester] =
   SEMESTERS[SEMESTERS.length - 1].code.split(";")
 

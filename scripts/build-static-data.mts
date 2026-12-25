@@ -36,6 +36,7 @@ import { writeSiteChanges } from "./build-changes.mts"
 import { getLastDataUpdate } from "../src/lib/server/data-updates.ts"
 import * as json from "../src/lib/server/db/json-source.ts"
 import { isBde } from "../src/lib/module-labels.ts"
+import { portalSemesterName } from "../src/lib/semester-terms.ts"
 import type { AllModule } from "../src/types/mods.ts"
 
 const ROOT = path.join(import.meta.dirname, "..")
@@ -194,7 +195,7 @@ function buildStatus(latest: json.SemesterEntry, modules: AllModule[]) {
   const withExams = json.semestersWithExams()
   const exams = withExams
     .filter((s) => s.year === withExams[0]?.year)
-    .reverse()
+    .sort((a, b) => a.sortKey - b.sortKey)
     .map((s) => ({
       year: s.year,
       semester: s.semester,
@@ -212,14 +213,14 @@ function buildStatus(latest: json.SemesterEntry, modules: AllModule[]) {
 }
 
 /**
- * The semester catalogue, newest first, restricted to semesters that
- * actually have offerings.
+ * The semester catalogue, the current semester first and then newest first,
+ * restricted to semesters that actually have offerings.
  *
  * Names are carried forward from the currently committed semesters.json
  * (itself last written by this same function) rather than re-derived, so a
  * name never changes underneath a semester once set. Anything not already
  * named — a semester this file has never listed before — falls back to
- * json.semesterName().
+ * portalSemesterName().
  */
 function buildSemesters() {
   const existing = JSON.parse(
@@ -231,7 +232,7 @@ function buildSemesters() {
 
   return json.semestersWithOfferings().map((s) => ({
     code: s.year + ";" + s.semester,
-    name: namesBySem.get(s.sem) ?? json.semesterName(s.year, s.semester)
+    name: namesBySem.get(s.sem) ?? portalSemesterName(s.year, s.semester)
   }))
 }
 
@@ -240,7 +241,7 @@ async function main() {
 
   const [latest] = json.semestersWithOfferings()
   if (!latest) throw new Error("No semester in src/data/api has any offerings")
-  console.log(`  latest semester with data: ${latest.sem}`)
+  console.log(`  current semester: ${latest.sem}`)
 
   const allSems = fsSync
     .readdirSync(path.join(SRC_DATA, "metadata"))

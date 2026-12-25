@@ -9,9 +9,13 @@ import {
   getModuleSnapshot
 } from "@/lib/server/edge/get-module-snapshot"
 
+vi.mock("@/lib/semester-terms", async (original) => ({
+  ...(await original<typeof import("@/lib/semester-terms")>()),
+  CURRENT_SEM: "2025_1"
+}))
+
 afterEach(() => {
   delete env.DB
-  vi.useRealTimers()
 })
 
 describe("historical snapshot canonical URL", () => {
@@ -59,7 +63,7 @@ describe("historical snapshot canonical URL", () => {
     }
   })
 
-  it("re-reads the latest semester after ten minutes", async () => {
+  it("treats the current semester as the latest over a later special term", async () => {
     const db = new DatabaseSync(":memory:")
     try {
       db.exec(
@@ -70,37 +74,26 @@ describe("historical snapshot canonical URL", () => {
       )
       db.exec(`
         INSERT INTO semesters (sem, code, year, semester, name, sort_key) VALUES
-          ('2025_1', '2025;1', '2025', '1', 'AY2025 Semester 1', 20251);
+          ('2025_1', '2025;1', '2025', '1', 'AY2025 Semester 1', 20251),
+          ('2025_S', '2025;S', '2025', 'S', 'AY2025 Special Term', 20253);
         INSERT INTO offerings (code, sem, title, description, au, grade_type) VALUES
-          ('SC1001', '2025_1', 'Computing & Design', NULL, '3', NULL);
+          ('SC1001', '2025_1', 'Computing & Design', NULL, '3', NULL),
+          ('SC1001', '2025_S', 'Computing over summer', NULL, '3', NULL);
       `)
-      let latestQueries = 0
-      const prepare = (sql: string) => {
-        if (sql.includes("FROM semesters")) latestQueries++
-        return {
-          first: async () => db.prepare(sql).get() ?? null,
-          bind: (...args: string[]) => ({
-            first: async () => db.prepare(sql).get(...args) ?? null,
-            all: async () => ({ results: db.prepare(sql).all(...args) })
-          })
-        }
-      }
+      const prepare = (sql: string) => ({
+        bind: (...args: string[]) => ({
+          first: async () => db.prepare(sql).get(...args) ?? null,
+          all: async () => ({ results: db.prepare(sql).all(...args) })
+        })
+      })
       env.DB = { prepare } as unknown as D1Database
 
-      const realNow = Date.now()
-      vi.useFakeTimers()
-      // Start past any entry another test left behind.
-      vi.setSystemTime(realNow + 11 * 60_000)
-      await getModuleSnapshot("SC1001", "2025", "1", false)
-      expect(latestQueries).toBe(1)
-
-      vi.setSystemTime(realNow + 16 * 60_000)
-      await getModuleSnapshot("SC1001", "2025", "1", false)
-      expect(latestQueries).toBe(1)
-
-      vi.setSystemTime(realNow + 23 * 60_000)
-      await getModuleSnapshot("SC1001", "2025", "1", false)
-      expect(latestQueries).toBe(2)
+      const current = await getModuleSnapshot("SC1001", "2025", "1", false)
+      expect(current?.isLatestOffering).toBe(true)
+      expect(current?.isCurrentOffering).toBe(true)
+      const special = await getModuleSnapshot("SC1001", "2025", "S", false)
+      expect(special?.isLatestOffering).toBe(false)
+      expect(special?.isCurrentOffering).toBe(false)
     } finally {
       db.close()
     }

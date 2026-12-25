@@ -27,7 +27,7 @@ import path from "path"
 import { DatabaseSync } from "node:sqlite"
 
 import { d1Query } from "./lib/d1.mjs"
-import { ROOT, SEM_ORDER, parseSem, readJson } from "./lib/derive.mjs"
+import { ROOT, parseSem, readJson } from "./lib/derive.mjs"
 import {
   SCOPE_TABLES,
   deleteScope,
@@ -325,12 +325,10 @@ function main() {
 
     const from = arg("from")
     if (from) {
-      const p = parseSem(semKey(from))
-      const cutoff = Number(p.year) * 10 + SEM_ORDER[p.semester]
-      semesters = semesters.filter((code) => {
-        const q = parseSem(semKey(code))
-        return Number(q.year) * 10 + SEM_ORDER[q.semester] >= cutoff
-      })
+      const cutoff = parseSem(semKey(from)).sortKey
+      semesters = semesters.filter(
+        (code) => parseSem(semKey(code)).sortKey >= cutoff
+      )
     }
     console.log(`${semesters.length} semester(s) to load`)
   } else {
