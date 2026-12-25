@@ -71,9 +71,6 @@ TEACHING_WEEKS = 13
 RECESS_AFTER_WEEK = 7
 
 
-EXIT_SITE_DOWN = 75
-
-
 class CalendarError(Exception):
     pass
 
@@ -578,18 +575,8 @@ def fetch_listed(year: int | None, allow_indicative: bool) -> tuple[int, str, bo
 
 def download(year: int | None, allow_indicative: bool) -> tuple[int, str, bool, bytes]:
     """``fetch_listed``, telling a dead link from an outage."""
-    import requests
-    try:
-        try:
-            return fetch_listed(year, allow_indicative)
-        except requests.HTTPError as e:  # 4xx: the PDF was replaced since the page was read
-            print(f"[Calendar] {e}; reading the page again")
-            return fetch_listed(year, allow_indicative)
-    except requests.HTTPError as e:
-        raise SystemExit(f"PROBLEM: NTU's calendar page or its PDF link is dead: {e}")
-    except requests.RequestException as e:  # no answer, or 5xx after portal.py's retries
-        print(f"[Calendar] NTU's site is down: {e}")
-        sys.exit(EXIT_SITE_DOWN)
+    import portal
+    return portal.download_listed(lambda: fetch_listed(year, allow_indicative), portal.CALENDAR_PAGE_URL)
 
 
 def main() -> None:

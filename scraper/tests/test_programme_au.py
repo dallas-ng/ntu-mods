@@ -318,5 +318,36 @@ class UpsyncHistoricalTests(unittest.TestCase):
         self.assertFalse(pa.COHORTS_FILE.exists())
 
 
+class DescribeChangesTests(unittest.TestCase):
+    def test_lists_added_removed_and_changed_programmes(self):
+        old = make_dataset("2026-2027", "2026-07-22", count=3)
+        new = copy.deepcopy(old)
+        self.assertEqual(
+            pa.describe_changes(old, new),
+            ["- AY2026-27: only page numbers or the PDF's address changed."],
+        )
+        new["updatedOn"] = "2026-09-01"
+        new["programmes"][0]["totals"]["core"] = {"au": 102, "noPhysicsAu": 103}
+        new["programmes"][1]["years"] = []
+        new["programmes"][2] |= {"id": "single-major/new", "name": "New"}
+        label = pa.CATEGORY_LABELS["single-major"]
+        self.assertEqual(
+            pa.describe_changes(old, new),
+            [
+                "- The PDF for AY2026-27 is dated 2026-09-01. It was 2026-07-22.",
+                f"- Added: New ({label})",
+                f"- Removed: P2 ({label})",
+                f"- P0 ({label}): Core 100 to 102/103*",
+                f"- P1 ({label}): same totals, other details changed",
+            ],
+        )
+
+    def test_a_new_intake_is_one_line(self):
+        new = make_dataset("2027-2028", "2027-07-20", count=2)
+        self.assertEqual(
+            pa.describe_changes(None, new),
+            ["- New intake AY2027-28: 2 programmes, dated 2027-07-20."],
+        )
+
 if __name__ == "__main__":
     unittest.main()

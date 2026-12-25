@@ -7,6 +7,7 @@ from unittest import mock
 import requests
 
 import academic_calendar as ac
+import portal
 
 D = dt.date
 
@@ -47,6 +48,6 @@ def downloads(*answers):
 dead, down = requests.HTTPError("404"), requests.ConnectionError("no answer")
 assert downloads(dead, "new pdf") == "new pdf"  # the page is read again
 assert "dead" in downloads(dead, dead)  # a message exits 1
-assert downloads(down) == downloads(dead, down) == ac.EXIT_SITE_DOWN
+assert downloads(down) == downloads(dead, down) == portal.EXIT_SITE_DOWN
 
 print("ok")

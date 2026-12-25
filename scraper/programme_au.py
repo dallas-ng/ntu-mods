@@ -41,9 +41,10 @@ against the rendered pages:
 
 All other mismatches are ``PROBLEM:`` and stop publishing.
 
-    python3 programme_au.py --pdf file.pdf             # parse + check, write scratch JSON
-    python3 programme_au.py --pdf file.pdf --upsync    # ...and publish to src/data/api/programme-au
-    python3 programme_au.py --url https://... --upsync # download instead of a local PDF
+    python3 programme_au.py                    # newest PDF NTU lists: parse + check, write scratch JSON
+    python3 programme_au.py --upsync           # ...and publish to src/data/api/programme-au
+    python3 programme_au.py --pdf file.pdf     # a local PDF
+    python3 programme_au.py --url https://...  # another PDF than the one NTU lists
 """
 
 from __future__ import annotations
@@ -62,8 +63,8 @@ DATA_DIR = SCRAPER_DIR / "data"
 API_DIR = SCRAPER_DIR.parent / "src" / "data" / "api" / "programme-au"
 COHORTS_FILE = API_DIR / "cohorts.json"
 
-#: Default NTU source PDF for Year 1 students admitted in 2026-2027.
-DEFAULT_URL = (
+#: Where a local copy of the AY2026-27 PDF came from.
+AY2026_URL = (
     "https://www.ntu.edu.sg/media/docs/default-source/office-of-academic-services/"
     "programme-au-requirements_ay26-27_22jul2026.pdf?sfvrsn=89a80258_1"
 )
@@ -1446,35 +1447,127 @@ def upsync(data: dict[str, Any], dry_run: bool = False, force: bool = False) -> 
 
 
 # ---------------------------------------------------------------------------
+# What changed, for the pull request
+# ---------------------------------------------------------------------------
+
+BUCKET_NAMES = {
+    "core": "Core", "majorPe": "Major PE", "uspCore": "USP Core", "uspPe": "USP PE",
+    "taispCore": "T-Core", "taispMpe": "T-MPE", "nglCore": "NGL-Core",
+    "iccCommonCore": "ICC Common Core", "iccProfessional": "ICC Professional",
+    "iccCareServeLearn": "ICC Care, Serve, Learn", "bde": "BDE", "total": "Total",
+}
+#: Long lists are cut here; the JSON has the rest.
+MAX_LISTED = 60
+
+
+def _cell_text(cell: dict[str, int] | None) -> str:
+    """An AU cell as the PDF prints it: 24, 24/25*, 24 [3]."""
+    if cell is None:
+        return "none"
+    text = str(cell.get("au", 0))
+    if "noPhysicsAu" in cell:
+        text += f"/{cell['noPhysicsAu']}*"
+    if "overlapAu" in cell:
+        text += f" [{cell['overlapAu']}]"
+    return text
+
+
+def describe_changes(old: dict[str, Any] | None, new: dict[str, Any]) -> list[str]:
+    """Markdown lines for what ``new`` changes in one intake; ``old`` is None
+    for an intake that is not on the site yet."""
+    if old is None:
+        return [f"- New intake {new['label']}: {len(new['programmes'])} programmes, dated {new['updatedOn']}."]
+    before = {p["id"]: p for p in old["programmes"]}
+    after = {p["id"]: p for p in new["programmes"]}
+
+    def full_name(p: dict[str, Any]) -> str:
+        return f"{p['name']} ({p['categoryLabel']})"
+
+    lines = [f"- Added: {full_name(p)}" for id_, p in after.items() if id_ not in before]
+    lines += [f"- Removed: {full_name(p)}" for id_, p in before.items() if id_ not in after]
+    for id_, p in after.items():
+        was = before.get(id_)
+        if was is None or {**was, "page": None} == {**p, "page": None}:
+            continue
+        a, b = was["totals"], p["totals"]
+        cells = [
+            f"{BUCKET_NAMES.get(k, k)} {_cell_text(a.get(k))} to {_cell_text(b.get(k))}"
+            for k in dict.fromkeys([*a, *b]) if a.get(k) != b.get(k)
+        ]
+        lines.append(f"- {full_name(p)}: {', '.join(cells) or 'same totals, other details changed'}")
+    if len(lines) > MAX_LISTED:
+        lines = [*lines[:MAX_LISTED], f"- and {len(lines) - MAX_LISTED} more"]
+    if old["updatedOn"] != new["updatedOn"]:
+        lines.insert(0, f"- The PDF for {new['label']} is dated {new['updatedOn']}. It was {old['updatedOn']}.")
+    if old["footnotes"] != new["footnotes"]:
+        lines.append("- The footnotes changed.")
+    return lines or [f"- {new['label']}: only page numbers or the PDF's address changed."]
+
+
+def print_changes() -> None:
+    """Every changed intake, in git's HEAD against the working tree."""
+    import subprocess
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=API_DIR, check=True, capture_output=True, text=True).stdout
+
+    for line in git("status", "--porcelain", "--untracked-files=all", "--", ".").splitlines():
+        path = API_DIR / Path(line[3:]).name
+        if path == COHORTS_FILE or not path.exists():
+            continue
+        old = None if line.startswith(("??", "A")) else json.loads(git("show", f"HEAD:./{path.name}"))
+        print("\n".join(describe_changes(old, _load_json(path))))
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
+
+def fetch_listed() -> tuple[int, str, bytes]:
+    """(year, address, content) of the newest intake's PDF NTU's page links now."""
+    import portal
+    listed = portal.fetch_au_requirements_urls()
+    year = max(listed)
+    print(f"[Programme AU] downloading {listed[year]}")
+    return year, listed[year], portal.fetch_bytes(listed[year])
+
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--pdf", help="parse this local PDF instead of downloading")
-    p.add_argument("--url", default=None, help="PDF URL to download when --pdf is not given")
+    p.add_argument("--url", default=None, help="download this PDF instead of the newest one NTU lists")
     p.add_argument("--upsync", action="store_true", help="publish into src/data/api/programme-au after checking")
     p.add_argument("--dry-run", action="store_true", help="check and show what would change; write nothing")
     p.add_argument("--force", action="store_true", help="write/publish even if checks fail")
+    p.add_argument("--changes", action="store_true", help="only list what a run with --upsync changed, for the pull request")
     a = p.parse_args()
+    if a.changes:
+        print_changes()
+        return
 
     parsed: Parsed
-    try:
-        if a.pdf:
-            pdf: bytes | str = str(Path(a.pdf).resolve())
-            source_url = a.url or ""
+    year: int | None = None
+    source_url = a.url or ""
+    pdf: bytes | str
+    if a.pdf:
+        pdf = str(Path(a.pdf).resolve())
+    else:
+        import portal
+        if a.url:
+            print(f"[Programme AU] downloading {a.url}")
+            pdf = portal.fetch_bytes(a.url)
         else:
-            import portal
-            source_url = a.url or DEFAULT_URL
-            print(f"[Programme AU] downloading {source_url}")
-            pdf = portal.fetch_bytes(source_url)
+            year, source_url, pdf = portal.download_listed(fetch_listed, portal.STRUCTURE_PAGE_URL)
+    try:
         parsed = parse_pdf(pdf, source_url=source_url)
         if a.pdf and not a.url and parsed.cohort == QUIRKS_COHORT:
-            parsed.source_url = DEFAULT_URL
+            parsed.source_url = AY2026_URL
     except ProgrammeAuError as exc:
-        parsed = Parsed(problems=[str(exc)], source_url=a.url or "")
+        parsed = Parsed(problems=[str(exc)], source_url=source_url)
 
     problems = list(parsed.problems)
+    if year and parsed.cohort and not parsed.cohort.startswith(str(year)):
+        problems.append(f"NTU lists this PDF for AY{year} but it is for {parsed.cohort}")
     warnings = list(parsed.warnings)
     dataset: dict[str, Any] | None = None
     if parsed.programmes:

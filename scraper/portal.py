@@ -2,7 +2,7 @@
 portal.py
 =========
 
-Everything that talks to NTU. Three portals, plus the academic calendar PDFs:
+Everything that talks to NTU. Three portals, plus the PDFs on www.ntu.edu.sg:
 
 - schedule portal (wish.wis.ntu.edu.sg/.../aus_schedule.*): semester list,
   programme list, per-programme class schedules
@@ -12,6 +12,8 @@ Everything that talks to NTU. Three portals, plus the academic calendar PDFs:
   timetable, including the per-semester ``p_plan_no`` it is filed under
 - academic calendars page (www.ntu.edu.sg/.../academic-calendars): links to
   the semester calendar PDF that ``academic_calendar.py`` parses
+- academic structure page (www.ntu.edu.sg/.../academic-structure): links to
+  the AU requirements PDF that ``programme_au.py`` parses
 
 HTTP goes through one ``requests.Session`` per thread with keep-alive, a
 timeout and retries on 5xx — the schedule scrape is ~700 programmes x 2
@@ -21,10 +23,13 @@ portals, so connection reuse is most of the speed.
 from __future__ import annotations
 
 import re
+import sys
 import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import TypeVar
+from urllib.parse import urljoin
 
 import requests
 from bs4 import BeautifulSoup
@@ -50,7 +55,12 @@ HEADERS = {
     "Referer": SCHEDULE_MAIN_URL,
 }
 CALENDAR_PAGE_URL = "https://www.ntu.edu.sg/admissions/matriculation/academic-calendars"
+STRUCTURE_PAGE_URL = "https://www.ntu.edu.sg/admissions/matriculation/academic-structure"
 TIMEOUT = 90
+
+#: What a scraper exits with when the site it reads is down, so the run is not
+#: reported as blocked data (scripts/pipeline.mjs).
+EXIT_SITE_DOWN = 75
 
 #: Tries for a page NTU answers with 200 but that is not the page asked for.
 PAGE_TRIES = 3
@@ -381,7 +391,7 @@ def fetch_exam_timetable(acadsem: str, plan_no: int | None = None) -> list[list[
 
 
 # ---------------------------------------------------------------------------
-# Academic calendar (www.ntu.edu.sg)
+# PDFs (www.ntu.edu.sg)
 # ---------------------------------------------------------------------------
 
 _CALENDAR_PDF = re.compile(
@@ -408,6 +418,41 @@ def fetch_calendar_pdf_urls() -> dict[int, dict[str, str | bool]]:
     if not found:
         raise ValueError("Academic calendars page lists no semester calendar PDF: layout changed or error page.")
     return found
+
+
+_AU_REQUIREMENTS_LINK = re.compile(r"AU Requirements for Year 1 Students Admitted in AY ?(\d{4})-\d{2}$", re.IGNORECASE)
+
+
+def fetch_au_requirements_urls() -> dict[int, str]:
+    """``{2026: "https://...pdf"}``: the AU requirements PDF the academic
+    structure page links for each intake. NTU removes the older ones."""
+    found: dict[int, str] = {}
+    for link in BeautifulSoup(_fetch(STRUCTURE_PAGE_URL), "html.parser").find_all("a", href=True):
+        m = _AU_REQUIREMENTS_LINK.match(" ".join(link.get_text(" ").split()))
+        if m:
+            found[int(m[1])] = urljoin(STRUCTURE_PAGE_URL, str(link["href"]))
+    if not found:
+        raise ValueError("Academic structure page lists no AU requirements PDF: layout changed or error page.")
+    return found
+
+
+T = TypeVar("T")
+
+
+def download_listed(download: Callable[[], T], page: str) -> T:
+    """``download()``, which reads ``page`` and fetches a PDF it links, telling
+    a dead link from an outage."""
+    try:
+        try:
+            return download()
+        except requests.HTTPError as e:  # 4xx: the PDF was replaced since the page was read
+            print(f"[Download] {e}; reading the page again")
+            return download()
+    except requests.HTTPError as e:
+        raise SystemExit(f"PROBLEM: {page} or the PDF it links is dead: {e}")
+    except requests.RequestException as e:  # no answer, or 5xx after the retries above
+        print(f"[Download] NTU's site is down: {e}")
+        sys.exit(EXIT_SITE_DOWN)
 
 
 def fetch_bytes(url: str) -> bytes:

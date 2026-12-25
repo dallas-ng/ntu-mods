@@ -1,0 +1,64 @@
+name: Degree requirements refresh
+
+# Re-reads the academic unit requirements PDF NTU lists for the newest intake and
+# opens a PR when it no longer matches src/data/api/programme-au.
+
+on:
+  schedule:
+    - cron: "45 0 * * 1" # Mondays 08:45 SGT
+  workflow_dispatch:
+
+permissions:
+  actions: write # dispatch CI on the bot PR
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: degree-requirements-refresh
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --disable-pip-version-check -q -r scraper/requirements.txt
+
+      # Nothing is written when NTU's site is down or a check fails; the last
+      # steps then fail the run.
+      - name: Compare with NTU
+        id: compare
+        continue-on-error: true
+        run: node scripts/pipeline.mjs run degree-requirements
+
+      - name: Switched off, nothing ran
+        if: steps.compare.outputs.status == 'off'
+        run: exit 0
+
+      - name: Open or update pull request
+        if: steps.compare.outputs.status == 'ok'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            cat <<'EOF'
+          NTU's [AU requirements PDF](https://www.ntu.edu.sg/admissions/matriculation/academic-structure) changed, and the new one passed the scraper's checks. Compare a few programmes below with it before merging.
+
+          EOF
+            python3 scraper/programme_au.py --changes
+          } > "$RUNNER_TEMP/body.md"
+          bash scripts/ci/open-data-pr.sh degree-requirements "chore(data): update the degree requirements (automated)" "$RUNNER_TEMP/body.md"
+
+      # The watchdog and /cmd read these step names.
+      - name: "Scrape failed: NTU's site is down"
+        if: steps.compare.outputs.status == 'ntu-down'
+        run: exit 1
+
+      - name: "Scrape failed: new data was blocked"
+        if: steps.compare.outcome == 'failure' && steps.compare.outputs.status != 'ntu-down'
+        run: exit 1

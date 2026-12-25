@@ -44,42 +44,13 @@ jobs:
         if: steps.compare.outputs.status == 'ok'
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: data/auto-calendar
-          FILE: src/data/api/calendar.json
-          TITLE: "chore(data): update the academic calendar (automated)"
         run: |
-          number=$(gh pr list --head "$BRANCH" --base main --json number --jq '.[0].number')
-          if git diff --quiet -- "$FILE"; then
-            if [ -n "$number" ]; then
-              gh pr close "$number" --delete-branch --comment "Closed automatically: main already matches NTU's calendar."
-            fi
-            exit 0
-          fi
-          # Leave a PR that already has these dates alone, with any commits
-          # pushed to it by hand.
-          if [ -n "$number" ] && git fetch -q --depth=1 origin "$BRANCH" && git diff --quiet FETCH_HEAD -- "$FILE"; then
-            exit 0
-          fi
+          cat > "$RUNNER_TEMP/body.md" <<'EOF'
+          NTU's [academic calendar](https://www.ntu.edu.sg/admissions/matriculation/academic-calendars) changed, and the new PDF passed the scraper's checks. Compare the dates below with it before merging. Articles that quote a moved date need updating by hand.
 
-          {
-            echo "NTU's [academic calendar](https://www.ntu.edu.sg/admissions/matriculation/academic-calendars) changed, and the new PDF passed the scraper's checks. Compare the dates below with it before merging. Articles that quote a moved date need updating by hand."
-            echo '```diff'
-            git diff -- "$FILE"
-            echo '```'
-          } > "$RUNNER_TEMP/body.md"
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$BRANCH"
-          git commit -m "$TITLE" -- "$FILE"
-          git push --force origin "$BRANCH"
-          if [ -n "$number" ]; then
-            gh pr edit "$number" --body-file "$RUNNER_TEMP/body.md"
-          else
-            gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
-          fi
-          # A scheduled push starts no usable CI run (see data-refresh.yml).
-          if [ "$GITHUB_EVENT_NAME" = schedule ]; then gh workflow run ci.yml --ref "$BRANCH"; fi
+          {diff}
+          EOF
+          bash scripts/ci/open-data-pr.sh calendar "chore(data): update the academic calendar (automated)" "$RUNNER_TEMP/body.md"
 
       # The watchdog and /cmd read these step names.
       - name: "Scrape failed: NTU's site is down"
