@@ -1,4 +1,4 @@
-name: Verify archive proxy
+name: Live site check
 
 on:
   # Workers Builds reports each deploy as a check run. Verify as soon as the
@@ -39,4 +39,12 @@ jobs:
           node-version: 22
 
       - name: Verify archive proxy
-        run: node scripts/verify-archive.mjs --url "${{ inputs.url || 'https://ntumods.com' }}"
+        env:
+          URL: ${{ inputs.url || 'https://ntumods.com' }}
+        run: node scripts/pipeline.mjs run live-check --url "$URL"
+
+      # The site's own watchdog sends the alert emails. If it stops, this fails
+      # and GitHub sends the email instead.
+      - name: Watchdog is alive
+        if: always() && github.event_name != 'check_run'
+        run: node scripts/pipeline.mjs status

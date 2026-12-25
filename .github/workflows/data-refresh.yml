@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: "0 0 * * *" # 08:00 SGT
   workflow_dispatch:
+    inputs:
+      accept_drop:
+        description: Accept a large drop in courses, indexes or exams (you checked NTU's pages and it is real)
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   actions: write # dispatch CI on the bot PR
@@ -17,7 +23,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Checkout main
         uses: actions/checkout@v5
@@ -152,20 +158,29 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "Blood parity watcher started (pid $pid)."
 
-      # One run: scrape, check, and copy into src/data/api when the check
-      # passes. A failed check exits 1 here, so nothing is synced or opened.
+      # Every semester due a refresh is scraped, checked and copied into
+      # src/data/api on its own. One that fails is left out, the others still
+      # go into the pull request, and the last steps fail the run.
       - name: Scrape, check and sync into src/data/api
         id: scrape
+        continue-on-error: true
         shell: bash
+        env:
+          ACCEPT_DROP: ${{ inputs.accept_drop && '--accept-drop' || '' }}
         run: |
           set -o pipefail
-          cd scraper
-          python3 main.py --refetch --upsync --workers 2 2>&1 | tee ../scrape-report.txt
+          node scripts/pipeline.mjs run courses $ACCEPT_DROP 2>&1 | tee scrape-report.txt
+
+      - name: Switched off, nothing ran
+        if: steps.scrape.outputs.status == 'off'
+        run: exit 0
 
       - name: Detect data changes
         id: changes
+        if: steps.scrape.outputs.status != 'off'
         env:
           GH_TOKEN: ${{ github.token }}
+          SCRAPE: ${{ steps.scrape.outcome }}
         run: |
           if [ -n "$(git status --porcelain src/data/api scraper/data/exams)" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -173,53 +188,31 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "No changes to publish."
             # main already matches NTU, so an open refresh PR is out of date.
+            # After a failed scrape nobody knows, so it stays open.
             number=$(gh pr list --head data/auto-refresh --base main --state open --json number --jq '.[0].number')
-            if [ -n "$number" ]; then
+            if [ -n "$number" ] && [ "$SCRAPE" = success ]; then
               gh pr close "$number" --delete-branch --comment "Closed automatically: main already matches NTU's data."
             fi
           fi
 
       # The data update entry for this refresh, from a fixed template filled
-      # in with what changed (scraper/changelog_entry.py). Prettier formats
-      # src/data/data-updates.json so CI's format check passes. Prettier and
-      # its plugins come from the node_modules cache CI keeps warm on main
-      # (same key as ci.yml), so no pnpm or install is needed unless the
-      # lockfile changed since CI last ran on main.
-      - name: Set up Node.js
-        if: steps.changes.outputs.changed == 'true'
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-
-      - name: Restore node_modules
-        if: steps.changes.outputs.changed == 'true'
-        id: deps
-        uses: actions/cache/restore@v5
-        with:
-          path: node_modules
-          key: node-modules-${{ runner.os }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml') }}
-
-      - name: Install dependencies (cache miss only)
-        if: steps.changes.outputs.changed == 'true' && steps.deps.outputs.cache-hit != 'true'
-        run: |
-          corepack enable pnpm
-          pnpm install --frozen-lockfile --prefer-offline --ignore-scripts
-
+      # in with what changed (scraper/changelog_entry.py). A failure here must
+      # not hold the data back: the pull request opens without the entry.
       - name: Write data update entry
+        id: changelog
         if: steps.changes.outputs.changed == 'true'
-        run: |
-          python3 scraper/changelog_entry.py --write
-          node_modules/.bin/prettier --write src/data/data-updates.json
+        continue-on-error: true
+        run: python3 scraper/changelog_entry.py --write
 
       - name: Open or update pull request
         if: steps.changes.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          CHANGELOG: ${{ steps.changelog.outcome }}
         run: |
           set -euo pipefail
-          semester=$(python3 -c 'import json; code = json.load(open("scraper/data/01_semesters.json"))[0]["code"]; year, sem = code.split(";"); print(f"AY{year} Special Term" if sem in ("S", "T") else f"AY{year} S{sem}")')
-          title="chore(data): refresh ${semester} course data (automated)"
+          title=$(python3 scraper/pr_summary.py --title)
+          if [ "$CHANGELOG" != success ]; then git checkout -- src/data/data-updates.json; fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -273,11 +266,14 @@ jobs:
 
           {
             cat <<'EOF'
-          Automated daily refresh of NTU course data. The scraper's check passed (row counts, data shape, exam dates).
-
-          ## What changed
+          Automated daily refresh of NTU course data. Everything in this pull request passed the scraper's check (row counts, data shape, exam dates).
 
           EOF
+            python3 scraper/pr_summary.py --left-out
+            if [ "$CHANGELOG" != success ]; then
+              printf '> [!WARNING]\n> The changelog entry could not be written, so this pull request has none. Add one by hand if students should hear about these changes.\n\n'
+            fi
+            printf '## What changed\n\n'
             cat summary.md
             cat <<'EOF'
 
@@ -295,7 +291,7 @@ jobs:
           ## Before merging
 
           - Skim the changes above. Large removals or many rescheduled exams are worth a look on NTU's own pages.
-          - The data update entry for this refresh is already in `src/data/data-updates.json`, written from the template in `scraper/changelog_entry.py`.
+          - The data update entry for this refresh is in `src/data/data-updates.json`, written from the template in `scraper/changelog_entry.py`.
           - This branch is rebuilt from `main` each day NTU's data changes, so a commit pushed here (a reworded changelog, say) only survives if you merge the same day. Otherwise merge first and follow up in a separate PR.
 
           ## Merging publishes
@@ -533,3 +529,13 @@ jobs:
             ${{ runner.temp }}/blood-shadow/watcher.log
           if-no-files-found: ignore
           retention-days: 7
+
+      # Last, so the semesters that passed are already in the pull request. The
+      # watchdog and /cmd read these step names.
+      - name: "Scrape failed: NTU's site is down"
+        if: steps.scrape.outputs.status == 'ntu-down'
+        run: exit 1
+
+      - name: "Scrape failed: new data was blocked"
+        if: steps.scrape.outcome == 'failure' && steps.scrape.outputs.status != 'ntu-down'
+        run: exit 1

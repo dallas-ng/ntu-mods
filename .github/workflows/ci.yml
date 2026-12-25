@@ -62,7 +62,7 @@ jobs:
               scraper=false
               while read -r f; do
                 case "$f" in
-                  scraper/*.py | scraper/requirements.txt | src/data/api/programme-au/* | .github/workflows/ci.yml) scraper=true ;;
+                  scraper/*.py | scraper/fixtures/* | scraper/requirements.txt | src/config/semester-terms.json | src/data/api/programme-au/* | .github/workflows/ci.yml) scraper=true ;;
                 esac
                 case "$f" in
                   content/*) code=true ;;
@@ -128,6 +128,8 @@ jobs:
             start format prettier --check "**/*.{ts,tsx,mdx,astro}" package.json --cache
           fi
           start test vitest run
+          # The committed course data, whoever changed it. Standard library only.
+          start data python3 scraper/check.py --committed
           if [ "$SCRAPER" = "true" ]; then
             # Same packages as data-refresh.yml: the tests need nothing else.
             start scraper bash -c '

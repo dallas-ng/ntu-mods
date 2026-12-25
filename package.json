@@ -25,6 +25,7 @@
     "lint": "oxlint && astro check && tsc",
     "lint:fix": "oxlint --fix",
     "og": "tsx scripts/og/generate.mts",
+    "pipeline": "node scripts/pipeline.mjs",
     "prepare": "git config core.hooksPath .githooks",
     "preview": "astro preview --port ${PORT:-4321}",
     "preview:build": "pnpm build && wrangler dev --local --config dist/server/wrangler.json --port ${PORT:-8787}",
