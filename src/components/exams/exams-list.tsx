@@ -81,7 +81,7 @@ export function packExams(exams: ListedExam[]): string {
       exam.day,
       exam.start_time,
       exam.end_time,
-      exam.duration ?? "",
+      exam.duration,
       semester,
       exam.hasPage ? 1 : 0
     ].join(PACK_FIELD)
@@ -96,18 +96,17 @@ export function unpackExams(packed: string): ListedExam[] {
   return rows.map((row) => {
     const [key, name, date, day, start, end, duration, semester, hasPage] =
       row.split(PACK_FIELD)
-    const exam: ListedExam = {
+    return {
       key,
       name,
       date,
       day: Number(day),
       start_time: start,
       end_time: end,
+      duration: Number(duration),
       semester: semesters[Number(semester)] ?? "",
       hasPage: hasPage === "1"
     }
-    if (duration) exam.duration = Number(duration)
-    return exam
   })
 }
 
@@ -155,7 +154,7 @@ function toTitleCase(str: string) {
 function formatDuration(
   exam: Pick<DbExam, "start_time" | "end_time" | "duration">
 ) {
-  if (exam.duration !== undefined && exam.duration > 0) {
+  if (exam.duration > 0) {
     // Stored in half-hour units.
     const hours = exam.duration / 2
     return `${Number(hours.toFixed(2))} h`

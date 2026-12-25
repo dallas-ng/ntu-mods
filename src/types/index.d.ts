@@ -56,29 +56,11 @@ type ModuleFaculty =
   | "SSM" // Sport Science And Management
   | "SSS" // Social Science
 
-interface Module {
-  code: string
-  au: string
-  title: string
-  description: string
-  searchKeys: string[]
-  maintainingDept?: string
-  notAvailableToAllProgrammeWith?: string
-  notAvailableAsPeToProgramme?: string
-  prerequisite?: string[][]
-  notAvailableToProgramme?: string
-  gradeType?: string
-  notAvailableAsBdeueToProgramme?: string
-  mutuallyExclusiveWith?: string[]
-  notAvailableAsCoreToProgramme?: string
-  notOffered?: string
-}
-
 interface Index {
   key: string
-  type: IndexType
+  type: IndexType // older semesters also have "LEC/STUDIO" and "": read with getIndexType
   group: string // e.g. tutorial group
-  day: number // 1-7 only
+  day: number // 1 is Monday, 0 is no set day; null in older semesters
   time: string // 0830 - 0930
   venue: string
   remarks: string // pre-reqs, etc
@@ -120,7 +102,7 @@ interface Exam {
   end_time: string
   key: string
   name: string
-  duration?: number
+  duration: number
 }
 
 type TimetableCreationMode = "default" | "generation" | "ai"

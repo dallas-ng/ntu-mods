@@ -61,6 +61,15 @@ describe("pipeline run", () => {
     )
   })
 
+  it("fails when what was written is in the wrong format", async () => {
+    const exec = vi.fn((bin: string, [script]: string[]) => ({
+      status: script === "scraper/formats.py" ? 1 : 0
+    }))
+    expect(await run("courses", [], { ...on, exec })).toBe(1)
+    expect(exec).toHaveBeenCalledTimes(2)
+    expect(readFileSync(output, "utf8")).toBe("status=failed\n")
+  })
+
   it("runs nothing when switched off on /cmd", async () => {
     const exec = exits(0)
     expect(await run("courses", [], { ...off, exec })).toBe(0)

@@ -90,7 +90,8 @@ function report(status) {
  */
 
 /**
- * Runs the pipeline's command and returns its exit code.
+ * Runs the pipeline's command, checks the files it wrote against
+ * pipelines/formats.json, and returns the exit code.
  *
  * @param {string} id
  * @param {string[]} [args]
@@ -114,9 +115,16 @@ export async function run(
     return 0
   }
   const [bin, ...rest] = pipeline.command
-  const result = exec(bin, [...rest, ...args], { cwd: ROOT, stdio: "inherit" })
+  const options = { cwd: ROOT, stdio: "inherit" }
+  const result = exec(bin, [...rest, ...args], options)
   if (result.error) console.error(result.error.message)
-  const code = result.status ?? 1
+  let code = result.status ?? 1
+  // The last word on what a run wrote, whichever scraper wrote it.
+  if (
+    code === 0 &&
+    pipeline.writes.some((file) => file.startsWith("src/data/"))
+  )
+    code = exec("python3", ["scraper/formats.py"], options).status ?? 1
   report(statusFor(code))
   return code
 }

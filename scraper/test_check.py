@@ -22,10 +22,10 @@ def slot(index: str) -> dict:
     }
 
 
-def exam() -> dict:
+def exam(code: str) -> dict:
     return {
         "date": "26 April 2027", "day": 1, "start_time": "9.00 am", "end_time": "11.00 am",
-        "key": "x", "name": "x", "duration": "2",
+        "key": code, "name": "x", "duration": 4,
     }
 
 
@@ -35,7 +35,7 @@ def semester(n: int = 100) -> dict[str, dict]:
     return {
         "mdata": {c: course(c, f"P{i // 10};;1;F") for i, c in enumerate(codes)},
         "indexes": {c: {f"{i:05d}": [slot(f"{i:05d}")]} for i, c in enumerate(codes)},
-        "exams": {c: exam() for c in codes},
+        "exams": {c: exam(c) for c in codes},
     }
 
 
@@ -102,15 +102,44 @@ class Check(unittest.TestCase):
         self.assertTrue(any("below 80%" in n for n in notes), notes)
 
     def test_blocks_exams_for_other_courses(self):
-        exams = {f"{c}+" if i % 4 == 0 else c: exam() for i, c in enumerate(self.live["exams"])}
+        exams = {c: exam(c) for c in (f"X{c}" if i % 4 == 0 else c for i, c in enumerate(self.live["exams"]))}
         self.assert_blocked({**self.live, "exams": exams}, "25 of 100 are for courses not in this semester")
         self.assert_blocked({"mdata": {}, "indexes": {}, "exams": exams}, "25 of 100", scope="exams")
 
     def test_a_few_exams_for_other_courses_are_a_note(self):
-        new = {**self.live, "exams": {**self.live["exams"], "ZZ9999": exam()}}
+        new = {**self.live, "exams": {**self.live["exams"], "ZZ9999": exam("ZZ9999")}}
         problems, notes = run(new, self.live)
         self.assertEqual(problems, [])
         self.assertTrue(any(n.startswith("1 exams for courses not in mdata") for n in notes), notes)
+
+    def test_blocks_a_record_in_the_wrong_format(self):
+        for kind, change, words in (
+            ("mdata", {"title": ""}, "mdata.AA0000.title: empty"),
+            ("mdata", {"au": 3}, "mdata.AA0000.au: 3 is not string"),
+            ("mdata", {"prerequisite": ["AA0001"]}, "mdata.AA0000.prerequisite[0]: 'AA0001' is not array"),
+            ("mdata", {"credits": "3.0"}, "mdata.AA0000: unknown field credits"),
+            ("mdata", {"code": "AA0001"}, "mdata AA0000: code='AA0001'"),
+            ("exams", {"start_time": "9am"}, "exams.AA0000.start_time: '9am' does not look like"),
+            ("exams", {"key": "AA0000*"}, "exams.AA0000.key: 'AA0000*' does not look like"),
+            ("exams", {"day": 2}, "exams AA0000: day=2 != 1"),
+        ):
+            with self.subTest(words):
+                new = copy.deepcopy(self.live)
+                new[kind]["AA0000"].update(change)
+                self.assert_blocked(new, words)
+
+    def test_blocks_a_class_that_does_not_add_up(self):
+        for change, words in (
+            ({"time": "0930"}, "indexes.AA0000.00000[0].time: '0930' does not look like"),
+            ({"day": 8}, "indexes.AA0000.00000[0].day: 8 is out of range"),
+            ({"key": "1"}, "indexes AA0000/00000: key='1'"),
+            ({"time": "1020-0930"}, "indexes AA0000/00000: time 1020-0930 out of range"),
+            ({"duration": 3}, "indexes AA0000/00000: duration 3 != ceil(50/30)"),
+        ):
+            with self.subTest(words):
+                new = copy.deepcopy(self.live)
+                new["indexes"]["AA0000"]["00000"][0].update(change)
+                self.assert_blocked(new, words)
 
     def test_a_day_that_is_not_a_number_is_a_problem(self):
         self.live["indexes"]["AA0000"]["00000"][0]["day"] = None
@@ -121,12 +150,18 @@ class Committed(unittest.TestCase):
     def test_the_repo_data_passes(self):
         self.assertTrue(check.check_committed())
 
-    def test_an_emptied_file_fails(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            for name, part in (("metadata", {}), ("indexes", {}), ("exams", {})):
-                (Path(tmp) / name).mkdir()
-                (Path(tmp) / name / "2026_2.json").write_text(json.dumps(part))
-            self.assertFalse(check.check_committed(Path(tmp)))
+    def test_an_emptied_or_broken_file_fails(self):
+        real = check.REPO_ROOT / "src" / "data"
+        for content in ("{}", '{"AA0000": {}}', "<html>"):
+            with self.subTest(content), tempfile.TemporaryDirectory() as tmp:
+                data = Path(tmp) / "src" / "data"
+                (data / "api" / "metadata").mkdir(parents=True)
+                (data / "api" / "metadata" / "2026_2.json").write_text(content)
+                for path in [*real.iterdir(), *(real / "api").iterdir()]:
+                    copy_at = data / path.relative_to(real)
+                    if not copy_at.exists():
+                        copy_at.symlink_to(path)
+                self.assertFalse(check.check_committed(Path(tmp)))
 
 
 if __name__ == "__main__":

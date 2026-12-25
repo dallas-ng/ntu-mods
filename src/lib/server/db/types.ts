@@ -1,11 +1,7 @@
 /** Shared return types for db/repo.ts and edge/get-module-snapshot.ts. */
 
-/**
- * Server-side module data. Structurally overlaps with the global Module type
- * but description is optional here (not all entries have it) and includes
- * additional server/API-only fields.
- */
-export interface DbModule {
+/** A course as src/data/api/metadata holds it, one record a semester. */
+export interface CourseRecord {
   code: string
   title: string
   au: string
@@ -14,8 +10,6 @@ export interface DbModule {
    * precomputed faculty/categories below instead, and never re-derives them.
    */
   searchKeys: string[]
-  faculty?: ModuleFaculty | ""
-  categories?: ModuleType[]
   prerequisite?: string[][]
   description?: string
   gradeType?: string
@@ -28,20 +22,18 @@ export interface DbModule {
   notOfferedAsBde?: string
   notOfferedAsUe?: string
   extras?: Record<string, string>
+}
+
+/** The course record with what the site works out from it. */
+export interface DbModule extends CourseRecord {
+  faculty?: ModuleFaculty | ""
+  categories?: ModuleType[]
   isCurrentSemester?: boolean
   latestYear?: string
   latestSemester?: string
 }
 
-export interface DbExam {
-  date: string
-  day: number
-  start_time: string
-  end_time: string
-  key: string
-  name: string
-  duration?: number
-}
+export type DbExam = Exam
 
 export interface DbPrerequisiteNode {
   title: string

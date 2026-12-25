@@ -28,6 +28,11 @@ export interface EarlyDismissal extends CalendarDay {
   until: string
 }
 
+export interface PublicHoliday extends DateRange {
+  name: string
+  note?: string
+}
+
 export interface CalendarEvent extends DateRange {
   name: string
   note?: string
@@ -39,11 +44,13 @@ export interface AcademicYearCalendar {
   academicYear: number
   indicative: boolean
   source?: string
+  /** As NTU prints it on the PDF, e.g. "19 May". */
+  publishedOn?: string
   semesters: Record<string, SemesterCalendar>
   /** Holidays and replacement holidays: no classes all day. */
   noClassDays: CalendarDay[]
   earlyDismissals: EarlyDismissal[]
-  publicHolidays: (DateRange & { name: string; note?: string })[]
+  publicHolidays: PublicHoliday[]
   events: CalendarEvent[]
 }
 

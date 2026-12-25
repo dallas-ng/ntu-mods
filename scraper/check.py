@@ -3,11 +3,12 @@ check.py
 ========
 
 Gate between "scraped" and "published". Validates a semester's
-03_mdata / 04_indexes / 05_exams triplet against the data invariants and diffs
-it against what is live in src/data/api. Exit 1 = do not publish.
+03_mdata / 04_indexes / 05_exams triplet against pipelines/formats.json and the
+rules between records, and diffs it against what is live in src/data/api.
+Exit 1 = do not publish.
 
     python3 check.py "2026;2"      # a scraped semester, before it is published
-    python3 check.py --committed   # the files in src/data/api, as CI runs it
+    python3 check.py --committed   # every file in src/data, as CI runs it
 
 ``main.py`` runs the first automatically before --upsync.
 """
@@ -22,14 +23,14 @@ from datetime import datetime
 from pathlib import Path
 
 import convert
+import formats
 
 SCRAPER_DIR = Path(__file__).resolve().parent
 DATA_DIR = SCRAPER_DIR / "data"
-API_DIR = SCRAPER_DIR.parent / "src" / "data" / "api"
+REPO_ROOT = SCRAPER_DIR.parent
+API_DIR = REPO_ROOT / "src" / "data" / "api"
 
-SLOT_TYPES = {"LEC", "LAB", "SEM", "TUT", "DES", "PRJ"}
-TIME_RE = re.compile(r"^(\d{2})(\d{2})-(\d{2})(\d{2})$")
-CLOCK_RE = re.compile(r"^\d{1,2}\.\d{2} [ap]m$")
+SLOT_TYPES = set(formats.FORMATS["$defs"]["Index"]["properties"]["type"]["examples"])
 #: New total below this fraction of the live total is a portal failure, not churn.
 MIN_KEEP = 0.8
 #: Below this it still publishes, with a warning to read in the pull request.
@@ -71,47 +72,36 @@ def check(
     if scope != "exams":
         problems += [f"{kind}: empty" for kind, data in (("mdata", mdata), ("indexes", indexes)) if not data]
 
-    # --- invariants -------------------------------------------------------
-    for code, m in mdata.items():
-        for k in ("code", "title", "au", "searchKeys"):
-            if not m.get(k):
-                problems.append(f"mdata {code}: missing {k}")
-        try:
-            if float(m.get("au", "x")) < 0:
-                problems.append(f"mdata {code}: au={m['au']!r} negative")
-        except ValueError:
-            problems.append(f"mdata {code}: au={m.get('au')!r} not a number")
-        p = m.get("prerequisite")
-        if p is not None and not (isinstance(p, list) and all(isinstance(g, list) and all(isinstance(x, str) for x in g) for g in p)):
-            problems.append(f"mdata {code}: prerequisite not list[list[str]]")
-        for k, v in m.items():
-            if v == "":
-                problems.append(f"mdata {code}: empty string in {k}")
+    # --- each record on its own: pipelines/formats.json -------------------
+    for kind, folder, data in (("mdata", "metadata", mdata), ("indexes", "indexes", indexes), ("exams", "exams", exams)):
+        problems += formats.problems(data, f"src/data/api/{folder}/*.json", kind)
+    if problems:
+        return problems, notes  # the checks below need well-formed records
 
+    # --- records that must agree ------------------------------------------
+    for kind, data, name in (("mdata", mdata, "code"), ("exams", exams, "key")):
+        problems += [f"{kind} {code}: {name}={r[name]!r}" for code, r in data.items() if r[name] != code]
     no_day = 0
     for code, by_index in indexes.items():
         if mdata and code not in mdata:
             problems.append(f"indexes {code}: not in mdata")
         for index, slots in by_index.items():
             for s in slots:
-                if set(s) != {"key", "type", "group", "day", "time", "venue", "remarks", "duration"} or s["key"] != index:
-                    problems.append(f"indexes {code}/{index}: bad slot shape")
-                    continue
+                if s["key"] != index:
+                    problems.append(f"indexes {code}/{index}: key={s['key']!r}")
                 if s["type"] not in SLOT_TYPES:
                     notes.append(f"indexes {code}/{index}: unknown type {s['type']!r}")
-                if s["day"] == 0:
+                if s["day"] is None:  # only in semesters from before the current converter
+                    problems.append(f"indexes {code}/{index}: day=None")
+                elif s["day"] == 0:
                     no_day += 1
-                elif s["day"] not in range(1, 8):
-                    problems.append(f"indexes {code}/{index}: day={s['day']}")
-                if m := TIME_RE.match(s["time"]):
-                    h1, m1, h2, m2 = map(int, m.groups())
+                if s["time"]:
+                    h1, m1, h2, m2 = (int(s["time"][i : i + 2]) for i in (0, 2, 5, 7))
                     start, end = h1 * 60 + m1, h2 * 60 + m2
                     if not (0 <= start < end <= 23 * 60 + 59):
                         problems.append(f"indexes {code}/{index}: time {s['time']} out of range")
                     elif s["duration"] != -(-(end - start) // 30):
                         problems.append(f"indexes {code}/{index}: duration {s['duration']} != ceil({end - start}/30)")
-                elif s["time"]:
-                    problems.append(f"indexes {code}/{index}: time {s['time']!r} not HHMM-HHMM")
     if no_day:
         notes.append(f"{no_day} slots with no scheduled day (day=0) — valid for distance learning, flag if unexpectedly high")
 
@@ -123,20 +113,15 @@ def check(
         notes.append(f"{len(orphans)} exams for courses not in mdata (normal, a dozen or so): {orphans[:10]}")
     expected_year = convert.expected_exam_year(acadsem) if acadsem else None
     for code, e in exams.items():
-        if not 1 <= e.get("day", 0) <= 7:
-            problems.append(f"exams {code}: day={e.get('day')}")
         try:
-            exam_date = datetime.strptime(e.get("date", ""), "%d %B %Y")
+            exam_date = datetime.strptime(e["date"], "%d %B %Y")
         except ValueError:
-            problems.append(f"exams {code}: date={e.get('date')!r}")
-        else:
-            if expected_year is not None and exam_date.year != expected_year:
-                problems.append(f"exams {code}: date {e['date']!r} is in {exam_date.year}, expected {expected_year}")
-            if e.get("day") != exam_date.weekday() + 1:
-                problems.append(f"exams {code}: day={e.get('day')} != {exam_date.weekday() + 1} for {e['date']!r}")
-        for k in ("start_time", "end_time"):
-            if not CLOCK_RE.match(e.get(k, "")):
-                problems.append(f"exams {code}: {k}={e.get(k)!r}")
+            problems.append(f"exams {code}: date={e['date']!r}")
+            continue
+        if expected_year is not None and exam_date.year != expected_year:
+            problems.append(f"exams {code}: date {e['date']!r} is in {exam_date.year}, expected {expected_year}")
+        if e["day"] != exam_date.weekday() + 1:
+            problems.append(f"exams {code}: day={e['day']} != {exam_date.weekday() + 1} for {e['date']!r}")
 
     empty = [c for c in mdata if not indexes.get(c)]
     if indexes and empty:
@@ -227,11 +212,13 @@ def check_semester(acadsem: str, scope: str | None = None, accept_drop: bool = F
     return problems
 
 
-def check_committed(api_dir: Path = API_DIR) -> bool:
-    """Check the files the site is built from, however they were edited."""
+def check_committed(root: Path = REPO_ROOT) -> bool:
+    """Check every data file the site is built from, however it was edited."""
+    if not formats.report(formats.check_files(root)):
+        return False
     ok = True
-    keys = sorted(p.stem for p in (api_dir / "metadata").glob("*.json"))
-    for key in keys:
+    api_dir = root / "src" / "data" / "api"
+    for key in sorted(p.stem for p in (api_dir / "metadata").glob("*.json")):
         if tuple(key.split("_")) < COMMITTED_FROM:
             continue
         mdata, indexes, exams = (_read(api_dir / d / f"{key}.json") for d in ("metadata", "indexes", "exams"))

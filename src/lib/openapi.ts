@@ -1067,10 +1067,10 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
               description: "`LEC`, `TUT`, `LAB`, `SEM` and so on."
             },
             group: { type: "string" },
-            day: {
-              type: "integer",
-              description: "Day of the week, `1` Monday to `6` Saturday."
-            },
+            day: nullable(
+              "integer",
+              "Day of the week, `1` Monday to `7` Sunday. `0`, or `null` in older semesters, when a class has no set day."
+            ),
             time: {
               type: "string",
               description: "`HHMM-HHMM`, 24 hour clock."

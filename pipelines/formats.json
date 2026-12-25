@@ -1,0 +1,759 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The format of every data file",
+  "description": "files says which definition each file in src/data follows. A definition has the same name as its TypeScript type. scraper/formats.py checks the files and tests/policy/formats.test.ts checks the types.",
+  "files": {
+    "src/data/api/metadata/*.json": {
+      "description": "Course code to course, one file for each semester.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z0-9]+$" },
+      "additionalProperties": { "$ref": "#/$defs/CourseRecord" }
+    },
+    "src/data/api/indexes/*.json": {
+      "description": "Course code to index number to classes.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z0-9]+$" },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": { "pattern": "^[0-9]+$" },
+        "additionalProperties": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Index" }
+        }
+      }
+    },
+    "src/data/api/exams/*.json": {
+      "description": "Course code to exam.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z0-9]+$" },
+      "additionalProperties": { "$ref": "#/$defs/Exam" }
+    },
+    "src/data/api/semesters.json": {
+      "description": "Every semester on the site, the current one first.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["code", "name"],
+        "additionalProperties": false,
+        "properties": {
+          "code": { "$ref": "#/$defs/SemesterCode" },
+          "name": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "src/data/api/current-semester.json": {
+      "type": "object",
+      "required": ["code"],
+      "additionalProperties": false,
+      "properties": { "code": { "$ref": "#/$defs/SemesterCode" } }
+    },
+    "src/data/api/calendar.json": {
+      "description": "Academic year to its calendar. \"2026\" is AY2026-27.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[0-9]{4}$" },
+      "additionalProperties": { "$ref": "#/$defs/AcademicYearCalendar" }
+    },
+    "src/data/api/programme-au/cohorts.json": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/ProgrammeAuCohortMeta" }
+    },
+    "src/data/api/programme-au/????-????.json": {
+      "$ref": "#/$defs/ProgrammeAuCohortFile"
+    },
+    "src/data/data-updates.json": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/DataUpdateRecord" }
+    },
+    "src/data/venues/venues.json": { "$ref": "#/$defs/VenueData" },
+    "src/data/venues/buildings/*.json": { "$ref": "#/$defs/BuildingChunk" },
+    "src/data/venues/routes.json": {
+      "type": "object",
+      "required": ["version"],
+      "additionalProperties": false,
+      "properties": { "version": { "type": "string", "minLength": 1 } }
+    },
+    "src/data/venues/terrain.json": { "$ref": "#/$defs/Terrain" }
+  },
+  "$defs": {
+    "SemesterCode": {
+      "type": "string",
+      "pattern": "^[0-9]{4};[0-9A-Z]$"
+    },
+    "IsoDate": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "CourseRecord": {
+      "type": "object",
+      "required": ["code", "title", "au", "searchKeys"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z0-9]+$" },
+        "title": { "type": "string", "minLength": 1 },
+        "au": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$" },
+        "searchKeys": {
+          "description": "Programme keys as NTU writes them, such as \"CSC;;1;F\".",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "prerequisite": {
+          "description": "Every group must be met, by any one course in it.",
+          "type": "array",
+          "items": { "type": "array", "items": { "type": "string" } }
+        },
+        "description": { "type": "string", "minLength": 1 },
+        "gradeType": { "type": "string", "minLength": 1 },
+        "mutuallyExclusiveWith": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "notAvailableToProgramme": { "type": "string", "minLength": 1 },
+        "notAvailableToAllProgrammeWith": { "type": "string", "minLength": 1 },
+        "notAvailableAsBdeueToProgramme": { "type": "string", "minLength": 1 },
+        "notAvailableAsCoreToProgramme": { "type": "string", "minLength": 1 },
+        "notAvailableAsPeToProgramme": { "type": "string", "minLength": 1 },
+        "notOfferedAsBde": { "type": "string", "minLength": 1 },
+        "notOfferedAsUe": { "type": "string", "minLength": 1 },
+        "extras": {
+          "description": "Any other line on the course's page, by its label.",
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "Index": {
+      "description": "One class of an index.",
+      "type": "object",
+      "required": [
+        "key",
+        "type",
+        "group",
+        "day",
+        "time",
+        "venue",
+        "remarks",
+        "duration"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "pattern": "^[0-9]+$" },
+        "type": {
+          "description": "A type not listed here is reported, not blocked. Older semesters have lectures as \"LEC/STUDIO\" and some classes with no type: read it with getIndexType.",
+          "type": "string",
+          "examples": ["LEC", "LAB", "SEM", "TUT", "DES", "PRJ"]
+        },
+        "group": { "type": "string" },
+        "day": {
+          "description": "1 is Monday and 0 is no set day. Up to 2025 Semester 1, no set day was null.",
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 7
+        },
+        "time": {
+          "description": "HHMM-HHMM, or empty with no set time.",
+          "type": "string",
+          "pattern": "^([0-9]{4}-[0-9]{4})?$"
+        },
+        "venue": { "type": "string" },
+        "remarks": { "type": "string" },
+        "duration": {
+          "description": "In half hours.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "Exam": {
+      "type": "object",
+      "required": [
+        "key",
+        "name",
+        "date",
+        "day",
+        "start_time",
+        "end_time",
+        "duration"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "pattern": "^[A-Z0-9]+$" },
+        "name": { "type": "string", "minLength": 1 },
+        "date": {
+          "description": "Such as \"27 April 2027\".",
+          "type": "string",
+          "pattern": "^[0-9]{1,2} [A-Z][a-z]+ [0-9]{4}$"
+        },
+        "day": {
+          "description": "1 is Monday.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 7
+        },
+        "start_time": {
+          "type": "string",
+          "pattern": "^[0-9]{1,2}\\.[0-9]{2} [ap]m$"
+        },
+        "end_time": {
+          "type": "string",
+          "pattern": "^[0-9]{1,2}\\.[0-9]{2} [ap]m$"
+        },
+        "duration": {
+          "description": "In half hours.",
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "DateRange": {
+      "type": "object",
+      "required": ["start", "end"],
+      "additionalProperties": false,
+      "properties": {
+        "start": { "$ref": "#/$defs/IsoDate" },
+        "end": { "$ref": "#/$defs/IsoDate" }
+      }
+    },
+    "SemesterCalendar": {
+      "type": "object",
+      "required": ["teachingWeeks"],
+      "additionalProperties": false,
+      "properties": {
+        "teachingWeeks": {
+          "description": "Week number to the Monday it starts.",
+          "type": "object",
+          "propertyNames": { "pattern": "^[0-9]{1,2}$" },
+          "additionalProperties": { "$ref": "#/$defs/IsoDate" }
+        },
+        "recess": { "$ref": "#/$defs/DateRange" },
+        "revisionAndExams": { "$ref": "#/$defs/DateRange" }
+      }
+    },
+    "CalendarDay": {
+      "type": "object",
+      "required": ["date", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "date": { "$ref": "#/$defs/IsoDate" },
+        "name": { "type": "string", "minLength": 1 }
+      }
+    },
+    "EarlyDismissal": {
+      "type": "object",
+      "required": ["date", "name", "until"],
+      "additionalProperties": false,
+      "properties": {
+        "date": { "$ref": "#/$defs/IsoDate" },
+        "name": { "type": "string", "minLength": 1 },
+        "until": { "$ref": "#/$defs/ClockTime" }
+      }
+    },
+    "ClockTime": {
+      "type": "string",
+      "pattern": "^[0-9]{2}:[0-9]{2}$"
+    },
+    "PublicHoliday": {
+      "type": "object",
+      "required": ["name", "start", "end"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "start": { "$ref": "#/$defs/IsoDate" },
+        "end": { "$ref": "#/$defs/IsoDate" },
+        "note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "CalendarEvent": {
+      "type": "object",
+      "required": ["name", "start", "end"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "start": { "$ref": "#/$defs/IsoDate" },
+        "end": { "$ref": "#/$defs/IsoDate" },
+        "note": { "type": "string", "minLength": 1 },
+        "noClasses": {
+          "type": "object",
+          "required": ["from", "to"],
+          "additionalProperties": false,
+          "properties": {
+            "from": { "$ref": "#/$defs/ClockTime" },
+            "to": { "$ref": "#/$defs/ClockTime" }
+          }
+        }
+      }
+    },
+    "AcademicYearCalendar": {
+      "type": "object",
+      "required": [
+        "academicYear",
+        "indicative",
+        "semesters",
+        "noClassDays",
+        "earlyDismissals",
+        "publicHolidays",
+        "events"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "academicYear": { "type": "integer" },
+        "indicative": { "type": "boolean" },
+        "source": { "type": "string", "pattern": "^https://" },
+        "publishedOn": { "type": "string", "minLength": 1 },
+        "semesters": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[0-9]{4};[0-9A-Z]$" },
+          "additionalProperties": { "$ref": "#/$defs/SemesterCalendar" }
+        },
+        "noClassDays": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CalendarDay" }
+        },
+        "earlyDismissals": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/EarlyDismissal" }
+        },
+        "publicHolidays": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PublicHoliday" }
+        },
+        "events": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CalendarEvent" }
+        }
+      }
+    },
+    "AuValue": {
+      "type": "object",
+      "required": ["au"],
+      "additionalProperties": false,
+      "properties": {
+        "au": { "type": "number", "minimum": 0 },
+        "noPhysicsAu": { "type": "number", "minimum": 0 },
+        "overlapAu": { "type": "number", "minimum": 0 }
+      }
+    },
+    "ProgrammeAuBuckets": {
+      "type": "object",
+      "required": ["total"],
+      "additionalProperties": false,
+      "properties": {
+        "core": { "$ref": "#/$defs/AuValue" },
+        "majorPe": { "$ref": "#/$defs/AuValue" },
+        "iccCommonCore": { "$ref": "#/$defs/AuValue" },
+        "iccProfessional": { "$ref": "#/$defs/AuValue" },
+        "iccCareServeLearn": { "$ref": "#/$defs/AuValue" },
+        "bde": { "$ref": "#/$defs/AuValue" },
+        "uspCore": { "$ref": "#/$defs/AuValue" },
+        "uspPe": { "$ref": "#/$defs/AuValue" },
+        "taispCore": { "$ref": "#/$defs/AuValue" },
+        "taispMpe": { "$ref": "#/$defs/AuValue" },
+        "nglCore": { "$ref": "#/$defs/AuValue" },
+        "total": { "$ref": "#/$defs/AuValue" }
+      }
+    },
+    "ProgrammeAuYear": {
+      "type": "object",
+      "required": ["year", "total"],
+      "additionalProperties": false,
+      "properties": {
+        "year": { "type": "integer", "minimum": 1 },
+        "core": { "$ref": "#/$defs/AuValue" },
+        "majorPe": { "$ref": "#/$defs/AuValue" },
+        "iccCommonCore": { "$ref": "#/$defs/AuValue" },
+        "iccProfessional": { "$ref": "#/$defs/AuValue" },
+        "iccCareServeLearn": { "$ref": "#/$defs/AuValue" },
+        "bde": { "$ref": "#/$defs/AuValue" },
+        "uspCore": { "$ref": "#/$defs/AuValue" },
+        "uspPe": { "$ref": "#/$defs/AuValue" },
+        "taispCore": { "$ref": "#/$defs/AuValue" },
+        "taispMpe": { "$ref": "#/$defs/AuValue" },
+        "nglCore": { "$ref": "#/$defs/AuValue" },
+        "total": { "$ref": "#/$defs/AuValue" }
+      }
+    },
+    "ProgrammeAuFlags": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hasPhysicsOption": { "type": "boolean" },
+        "hasOverlap": { "type": "boolean" },
+        "hasPi": { "type": "boolean" },
+        "hasPa": { "type": "boolean" },
+        "isWSDeg": { "type": "boolean" },
+        "isAccelerated": { "type": "boolean" },
+        "isTbc": { "type": "boolean" }
+      }
+    },
+    "ProgrammeAuEntry": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "category",
+        "categoryLabel",
+        "durationYears",
+        "flags",
+        "years",
+        "totals",
+        "page"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "group": { "type": "string", "minLength": 1 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "single-major",
+            "second-major",
+            "double-major",
+            "cn-yang",
+            "double-degree",
+            "integrated",
+            "usp",
+            "taisp",
+            "ngl"
+          ]
+        },
+        "categoryLabel": { "type": "string", "minLength": 1 },
+        "subCategory": { "type": "string", "minLength": 1 },
+        "durationYears": { "type": "number", "minimum": 0 },
+        "flags": { "$ref": "#/$defs/ProgrammeAuFlags" },
+        "years": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ProgrammeAuYear" }
+        },
+        "totals": { "$ref": "#/$defs/ProgrammeAuBuckets" },
+        "page": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "ProgrammeAuCohortMeta": {
+      "type": "object",
+      "required": [
+        "cohort",
+        "academicYear",
+        "label",
+        "updatedOn",
+        "sourceUrl",
+        "programmeCount",
+        "tbcCount"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "cohort": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{4}$" },
+        "academicYear": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "updatedOn": { "$ref": "#/$defs/IsoDate" },
+        "sourceUrl": { "type": "string", "pattern": "^https://" },
+        "programmeCount": { "type": "integer", "minimum": 1 },
+        "tbcCount": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "ProgrammeAuCohortFile": {
+      "type": "object",
+      "required": [
+        "cohort",
+        "academicYear",
+        "label",
+        "updatedOn",
+        "sourceUrl",
+        "footnotes",
+        "programmes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "cohort": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{4}$" },
+        "academicYear": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "updatedOn": { "$ref": "#/$defs/IsoDate" },
+        "sourceUrl": { "type": "string", "pattern": "^https://" },
+        "footnotes": { "type": "array", "items": { "type": "string" } },
+        "programmes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/ProgrammeAuEntry" }
+        }
+      }
+    },
+    "DataUpdateLink": {
+      "type": "object",
+      "required": ["label", "href"],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "href": { "type": "string", "minLength": 1 }
+      }
+    },
+    "DataUpdateItemRecord": {
+      "type": "object",
+      "required": ["kind", "text", "courses"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["courses", "timetables", "exams"]
+        },
+        "text": { "type": "string", "minLength": 1 },
+        "courses": { "type": "array", "items": { "type": "string" } },
+        "links": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/DataUpdateLink" }
+        }
+      }
+    },
+    "DataUpdateRecord": {
+      "type": "object",
+      "required": [
+        "date",
+        "displayDate",
+        "title",
+        "semesters",
+        "semesterLabels",
+        "items"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "date": { "$ref": "#/$defs/IsoDate" },
+        "displayDate": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "semesters": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SemesterCode" }
+        },
+        "semesterLabels": { "type": "array", "items": { "type": "string" } },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/DataUpdateItemRecord" }
+        }
+      }
+    },
+    "Line": {
+      "description": "Flat x,y,x,y numbers.",
+      "type": "array",
+      "items": { "type": "number" }
+    },
+    "Lines": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Line" }
+    },
+    "Shapes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Lines" }
+    },
+    "MapBuilding": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "short",
+        "rings",
+        "levels",
+        "slots",
+        "indoor",
+        "hall"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string" },
+        "short": { "type": "string" },
+        "rings": { "$ref": "#/$defs/Lines" },
+        "levels": { "type": "array", "items": { "type": "integer" } },
+        "slots": { "type": "integer", "minimum": 0 },
+        "indoor": { "type": "boolean" },
+        "hall": { "type": "boolean" }
+      }
+    },
+    "MapVenue": {
+      "type": "object",
+      "required": [
+        "poi",
+        "code",
+        "name",
+        "b",
+        "z",
+        "floor",
+        "lon",
+        "lat",
+        "x",
+        "y",
+        "how",
+        "slots"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "poi": { "type": "integer" },
+        "code": { "type": ["string", "null"] },
+        "name": { "type": "string" },
+        "b": {
+          "description": "Its building's id.",
+          "type": ["integer", "null"]
+        },
+        "z": { "type": "integer" },
+        "floor": { "type": ["string", "null"] },
+        "lon": { "type": "number", "minimum": 103, "maximum": 105 },
+        "lat": { "type": "number", "minimum": 1, "maximum": 2 },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "how": {
+          "description": "How it was matched to a room. fuzzy is a guess.",
+          "type": "string",
+          "enum": ["fbs", "exact", "override", "fuzzy"]
+        },
+        "slots": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "Landmark": {
+      "type": "object",
+      "required": ["id", "c", "n", "b", "z", "x", "y"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": ["integer", "string"] },
+        "c": {
+          "type": "string",
+          "enum": [
+            "hall",
+            "food",
+            "transport",
+            "study",
+            "sports",
+            "exam",
+            "services",
+            "parking",
+            "toilet",
+            "aed"
+          ]
+        },
+        "n": { "type": "string", "minLength": 1 },
+        "b": { "type": ["integer", "null"] },
+        "z": { "type": "integer" },
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "VenueData": {
+      "type": "object",
+      "required": [
+        "size",
+        "origin",
+        "levels",
+        "buildings",
+        "venues",
+        "landmarks"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "size": {
+          "type": "object",
+          "required": ["width", "height"],
+          "additionalProperties": false,
+          "properties": {
+            "width": { "type": "integer", "minimum": 1 },
+            "height": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "origin": {
+          "type": "object",
+          "required": ["lon0", "lat1", "mPerLon", "mPerLat"],
+          "additionalProperties": false,
+          "properties": {
+            "lon0": { "type": "number" },
+            "lat1": { "type": "number" },
+            "mPerLon": { "type": "number" },
+            "mPerLat": { "type": "number" }
+          }
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["z", "name"],
+            "additionalProperties": false,
+            "properties": {
+              "z": { "type": "integer" },
+              "name": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "buildings": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/MapBuilding" }
+        },
+        "venues": {
+          "description": "A venue as the timetable writes it, to its place.",
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/MapVenue" }
+        },
+        "landmarks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Landmark" }
+        }
+      }
+    },
+    "Room": {
+      "type": "object",
+      "required": ["i", "r"],
+      "additionalProperties": false,
+      "properties": {
+        "i": { "type": "integer" },
+        "r": { "$ref": "#/$defs/Lines" },
+        "n": { "type": "string" },
+        "c": { "type": "string" },
+        "t": { "type": "string" },
+        "v": { "type": "string" }
+      }
+    },
+    "BuildingFloor": {
+      "type": "object",
+      "required": ["name", "outline", "rooms", "halls", "stairs", "lifts"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "outline": { "$ref": "#/$defs/Lines" },
+        "rooms": { "type": "array", "items": { "$ref": "#/$defs/Room" } },
+        "halls": { "$ref": "#/$defs/Shapes" },
+        "stairs": { "$ref": "#/$defs/Shapes" },
+        "lifts": { "$ref": "#/$defs/Shapes" }
+      }
+    },
+    "BuildingChunk": {
+      "type": "object",
+      "required": ["id", "floors"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "integer" },
+        "floors": {
+          "type": "object",
+          "propertyNames": { "pattern": "^-?[0-9]+$" },
+          "additionalProperties": { "$ref": "#/$defs/BuildingFloor" }
+        }
+      }
+    },
+    "Terrain": {
+      "type": "object",
+      "required": ["green", "pitch", "water", "streams", "roads"],
+      "additionalProperties": false,
+      "properties": {
+        "green": { "$ref": "#/$defs/Lines" },
+        "pitch": { "$ref": "#/$defs/Lines" },
+        "water": { "$ref": "#/$defs/Lines" },
+        "streams": { "$ref": "#/$defs/Lines" },
+        "roads": {
+          "type": "object",
+          "required": ["major", "minor", "path"],
+          "additionalProperties": false,
+          "properties": {
+            "major": { "$ref": "#/$defs/Lines" },
+            "minor": { "$ref": "#/$defs/Lines" },
+            "path": { "$ref": "#/$defs/Lines" }
+          }
+        }
+      }
+    }
+  }
+}

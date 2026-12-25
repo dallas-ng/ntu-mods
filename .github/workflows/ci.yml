@@ -62,7 +62,7 @@ jobs:
               scraper=false
               while read -r f; do
                 case "$f" in
-                  scraper/*.py | scraper/fixtures/* | scraper/requirements.txt | src/config/semester-terms.json | tests/fixtures/times.json | src/data/api/programme-au/* | .github/workflows/ci.yml) scraper=true ;;
+                  scraper/*.py | scraper/fixtures/* | scraper/requirements.txt | src/config/semester-terms.json | tests/fixtures/times.json | pipelines/formats.json | src/data/api/programme-au/* | .github/workflows/ci.yml) scraper=true ;;
                 esac
                 case "$f" in
                   content/*) code=true ;;

@@ -22,6 +22,7 @@ import {
   type SemesterKey
 } from "@/lib/semester-terms"
 import type {
+  CourseRecord,
   DbExam,
   DbModule,
   DbPrerequisiteNode
@@ -29,19 +30,8 @@ import type {
 
 const SRC = path.join(process.cwd(), "src/data/api")
 
-/**
- * One entry in metadata/{sem}.json — the raw scraped shape, before
- * faculty/categories are derived.
- */
-type RawModule = Omit<
-  DbModule,
-  | "faculty"
-  | "categories"
-  | "isCurrentSemester"
-  | "latestYear"
-  | "latestSemester"
->
-type MetadataFile = Record<string, RawModule>
+// Their formats are in pipelines/formats.json.
+type MetadataFile = Record<string, CourseRecord>
 type IndexesFile = Record<string, Record<string, Index[]>>
 type ExamsFile = Record<string, DbExam>
 
@@ -185,7 +175,7 @@ export interface LatestOffering {
   sem: string
   year: string
   semester: string
-  raw: RawModule
+  raw: CourseRecord
 }
 
 let latestOfferingsCache: LatestOffering[] | null = null
@@ -256,7 +246,7 @@ export function versionedOfferings(
   return result
 }
 
-function shapeModule(raw: RawModule): DbModule {
+function shapeModule(raw: CourseRecord): DbModule {
   const searchKeys = [...new Set(raw.searchKeys ?? [])]
   const module: DbModule = {
     searchKeys,
