@@ -6,17 +6,19 @@ Gate between "scraped" and "published". Validates a semester's
 03_mdata / 04_indexes / 05_exams triplet against the data invariants and diffs
 it against what is live in src/data/api. Exit 1 = do not publish.
 
-    python3 check.py "2026;2"
+    python3 check.py "2026;2"      # a scraped semester, before it is published
+    python3 check.py --committed   # the files in src/data/api, as CI runs it
 
-``main.py`` runs this automatically before --load / --upsync.
+``main.py`` runs the first automatically before --upsync.
 """
 
 from __future__ import annotations
 
-from datetime import datetime
 import json
 import re
 import sys
+from collections import Counter
+from datetime import datetime
 from pathlib import Path
 
 import convert
@@ -30,6 +32,12 @@ TIME_RE = re.compile(r"^(\d{2})(\d{2})-(\d{2})(\d{2})$")
 CLOCK_RE = re.compile(r"^\d{1,2}\.\d{2} [ap]m$")
 #: New total below this fraction of the live total is a portal failure, not churn.
 MIN_KEEP = 0.8
+#: Below this it still publishes, with a warning to read in the pull request.
+WARN_KEEP = 0.95
+#: A programme with this many live courses or more never empties overnight.
+MIN_PROGRAMME = 3
+#: Committed semesters older than this predate the current converter.
+COMMITTED_FROM = ("2025", "2")
 #: More than this share of surviving courses losing a content-portal field means step 2b failed.
 MAX_FIELD_LOSS = 0.05
 
@@ -40,10 +48,21 @@ def check(
     exams: dict,
     live: dict[str, dict] | None,
     acadsem: str | None = None,
+    scope: str | None = None,
+    accept_drop: bool = False,
 ) -> tuple[list[str], list[str]]:
-    """Returns ``(problems, notes)``. Any problem means do not publish."""
+    """Returns ``(problems, notes)``. Any problem means do not publish.
+
+    ``scope`` is what the run scraped ("courses", "exams" or None for both).
+    ``accept_drop`` turns the shrink checks into warnings, for a person who has
+    confirmed that a large drop is real. Empty data is never accepted.
+    """
     problems: list[str] = []
     notes: list[str] = []
+    shrunk = notes if accept_drop else problems
+
+    if scope != "exams":
+        problems += [f"{kind}: empty" for kind, data in (("mdata", mdata), ("indexes", indexes)) if not data]
 
     # --- invariants -------------------------------------------------------
     for code, m in mdata.items():
@@ -75,7 +94,7 @@ def check(
                     notes.append(f"indexes {code}/{index}: unknown type {s['type']!r}")
                 if s["day"] == 0:
                     no_day += 1
-                elif not 1 <= s["day"] <= 7:
+                elif s["day"] not in range(1, 8):
                     problems.append(f"indexes {code}/{index}: day={s['day']}")
                 if m := TIME_RE.match(s["time"]):
                     h1, m1, h2, m2 = map(int, m.groups())
@@ -120,14 +139,23 @@ def check(
 
     for kind, new in (("mdata", mdata), ("indexes", indexes), ("exams", exams)):
         old = live[kind]
-        if not new and kind != "exams":
-            continue  # not part of this run's scope
+        if scope and (kind == "exams") != (scope == "exams"):
+            continue  # not part of this run
         common = set(new) & set(old)
         changed = sum(new[k] != old[k] for k in common)
         notes.append(f"{kind}: live {len(old)} -> new {len(new)} | +{len(set(new) - set(old))} -{len(set(old) - set(new))} ~{changed}")
         if old and len(new) < len(old) * MIN_KEEP:
-            problems.append(f"{kind}: new total {len(new)} is below {MIN_KEEP:.0%} of live {len(old)} — looks like a portal failure")
+            shrunk.append(f"{kind}: new total {len(new)} is below {MIN_KEEP:.0%} of live {len(old)} — looks like a portal failure")
+        elif old and len(new) < len(old) * WARN_KEEP:
+            notes.append(f"WARNING {kind}: {len(old) - len(new)} fewer than live ({len(old)} -> {len(new)}), check it is real")
         if kind == "mdata":
+            before, after = programme_sizes(old), programme_sizes(new)
+            gone = sorted(p for p, n in before.items() if n and not after[p])
+            large = [f"{p} ({before[p]})" for p in gone if before[p] >= MIN_PROGRAMME]
+            if large:
+                shrunk.append(f"mdata: {len(large)} programmes lost every course: {large[:10]}")
+            if small := [p for p in gone if before[p] < MIN_PROGRAMME]:
+                notes.append(f"WARNING mdata: {len(small)} small programmes lost every course: {small[:10]}")
             for f in ("description", "gradeType", "prerequisite"):
                 lost = [k for k in common if old[k].get(f) and not new[k].get(f)]
                 if lost:
@@ -135,6 +163,11 @@ def check(
                 if f != "prerequisite" and common and len(lost) > len(common) * MAX_FIELD_LOSS:
                     problems.append(f"mdata: {len(lost)}/{len(common)} surviving courses lost {f} — content scrape (step 2b) failed")
     return problems, notes
+
+
+def programme_sizes(mdata: dict) -> Counter[str]:
+    """Courses listed under each programme key."""
+    return Counter(key for m in mdata.values() for key in m.get("searchKeys") or [])
 
 
 def _contained(base: Path, path: Path) -> Path:
@@ -150,8 +183,20 @@ def _read(path: Path) -> dict:
     return json.loads(path.read_text()) if path.exists() else {}
 
 
-def check_semester(acadsem: str) -> bool:
-    """Run the check for one semester, print the report, return ok/not."""
+def _report(acadsem: str, problems: list[str], notes: list[str]) -> bool:
+    print(f"[Check] {acadsem}")
+    for n in notes:
+        print(f"  note: {n}")
+    for p in problems[:50]:
+        print(f"  PROBLEM: {p}")
+    if len(problems) > 50:
+        print(f"  ... and {len(problems) - 50} more problems")
+    print(f"  {'OK — safe to publish' if not problems else f'{len(problems)} problem(s) — do not publish'}")
+    return not problems
+
+
+def check_semester(acadsem: str, scope: str | None = None, accept_drop: bool = False) -> list[str]:
+    """Run the check for one semester, print the report, return its problems."""
     if not re.fullmatch(r"\d{4};[0-9A-Za-z]+", acadsem):
         raise SystemExit(f"'{acadsem}' is not a semester code like 2026;2")
     key = acadsem.replace(";", "_")
@@ -165,19 +210,29 @@ def check_semester(acadsem: str) -> bool:
         *(_read(_contained(DATA_DIR, DATA_DIR / f"{n}_{key}.json")) for n in ("03_mdata", "04_indexes", "05_exams")),
         live,
         acadsem,
+        scope,
+        accept_drop,
     )
-    print(f"[Check] {acadsem}")
-    for n in notes:
-        print(f"  note: {n}")
-    for p in problems[:50]:
-        print(f"  PROBLEM: {p}")
-    if len(problems) > 50:
-        print(f"  ... and {len(problems) - 50} more problems")
-    print(f"  {'OK — safe to publish' if not problems else f'{len(problems)} problem(s) — do not publish'}")
-    return not problems
+    _report(acadsem, problems, notes)
+    return problems
+
+
+def check_committed(api_dir: Path = API_DIR) -> bool:
+    """Check the files the site is built from, however they were edited."""
+    ok = True
+    keys = sorted(p.stem for p in (api_dir / "metadata").glob("*.json"))
+    for key in keys:
+        if tuple(key.split("_")) < COMMITTED_FROM:
+            continue
+        mdata, indexes, exams = (_read(api_dir / d / f"{key}.json") for d in ("metadata", "indexes", "exams"))
+        problems, notes = check(mdata, indexes, exams, None, key.replace("_", ";"))
+        ok = _report(key.replace("_", ";"), problems, [n for n in notes if not n.startswith("no live data")]) and ok
+    return ok
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        sys.exit('usage: python3 check.py "YYYY;S"')
-    sys.exit(0 if check_semester(sys.argv[1]) else 1)
+        sys.exit('usage: python3 check.py "YYYY;S" | --committed')
+    if sys.argv[1] == "--committed":
+        sys.exit(0 if check_committed() else 1)
+    sys.exit(1 if check_semester(sys.argv[1]) else 0)

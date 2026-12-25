@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import re
 import threading
+import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
@@ -50,6 +52,15 @@ HEADERS = {
 CALENDAR_PAGE_URL = "https://www.ntu.edu.sg/admissions/matriculation/academic-calendars"
 TIMEOUT = 90
 
+#: Tries for a page NTU answers with 200 but that is not the page asked for.
+PAGE_TRIES = 3
+PAGE_RETRY_SECONDS = 5
+
+
+class PortalError(RuntimeError):
+    """NTU answered, but not with the page that was asked for."""
+
+
 _local = threading.local()
 
 
@@ -74,11 +85,27 @@ def _fetch(url: str, data=None, referer: str | None = None) -> str:
     return r.text
 
 
+def _fetch_page(url: str, data, is_real: Callable[[str], bool], what: str) -> str:
+    """Fetch a page that must prove it is the real one. NTU sends some error
+    pages with status 200, and an error page parses as "no courses"."""
+    for attempt in range(PAGE_TRIES):
+        if attempt:
+            time.sleep(PAGE_RETRY_SECONDS * attempt)
+        html = _fetch(url, data)
+        if is_real(html):
+            return html
+    raise PortalError(f"{what}: NTU sent an error page {PAGE_TRIES} times")
+
+
+def _has_select(name: str) -> Callable[[str], bool]:
+    return lambda html: re.search(rf"<select[^>]*name=[\"']?{name}\b", html, re.I) is not None
+
+
 def _select_values(html: str, name: str) -> list[tuple[str, str]]:
     """(value, label) of every non-empty option in ``<select name=...>``."""
     select = BeautifulSoup(html, "html.parser").find("select", attrs={"name": name})
     if not select:
-        raise ValueError(f"Portal page has no '{name}' dropdown — layout changed or error page.")
+        raise PortalError(f"Portal page has no '{name}' dropdown — layout changed or error page.")
     return [(o["value"], o.get_text(strip=True)) for o in select.find_all("option") if o.get("value")]
 
 
@@ -88,7 +115,8 @@ def _select_values(html: str, name: str) -> list[tuple[str, str]]:
 
 def fetch_semesters() -> list[dict[str, str]]:
     """``[{"code": "2026;1", "name": "Acad Yr 2026 Semester 1"}, ...]``, newest first."""
-    return [{"code": v, "name": n} for v, n in _select_values(_fetch(SCHEDULE_MAIN_URL), "acadsem")]
+    html = _fetch_page(SCHEDULE_MAIN_URL, None, _has_select("acadsem"), "semester list")
+    return [{"code": v, "name": n} for v, n in _select_values(html, "acadsem")]
 
 
 def fetch_programmes(acadsem: str) -> list[str]:
@@ -97,8 +125,27 @@ def fetch_programmes(acadsem: str) -> list[str]:
     Must POST with the semester: the landing page only lists programmes for
     whichever semester it happens to default to (often a tiny Special Term).
     """
-    html = _fetch(SCHEDULE_PROGRAMMES_URL, {"acadsem": acadsem, "boption": "x", "staff_access": "false"})
+    form = {"acadsem": acadsem, "boption": "x", "staff_access": "false"}
+    html = _fetch_page(SCHEDULE_PROGRAMMES_URL, form, _has_select("r_course_yr"), f"programme list {acadsem}")
     return [v for v, label in _select_values(html, "r_course_yr") if "---" not in v and "---" not in label]
+
+
+def is_schedule_page(html: str, acadsem: str) -> bool:
+    """True for a real class schedule, which names its semester even when the
+    programme has no courses. An error page does not."""
+    year, sem = acadsem.split(";", 1)
+    label = f"Semester {sem}" if sem in ("1", "2") else ""
+    return re.search(rf"Class Schedule\s+{year}\s+{label}", html) is not None and "</html>" in html.lower()
+
+
+def is_content_page(html: str, acadsem: str) -> bool:
+    """True for a real course content page: a heading that names the semester,
+    or NTU's own "No Courses found" for a programme without any."""
+    year, sem = acadsem.split(";", 1)
+    if "</html>" not in html.lower():
+        return False
+    label = f"Semester {sem}" if sem in ("1", "2") else ""
+    return "No Courses found" in html or re.search(rf">\s*{year}\s+{label}", html) is not None
 
 
 def fetch_schedule(acadsem: str, programme: str) -> list[dict]:
@@ -108,7 +155,7 @@ def fetch_schedule(acadsem: str, programme: str) -> list[dict]:
         ("r_subj_code", "Enter Keywords or Course Code"), ("r_search_type", "F"),
         ("boption", "CLoad"), ("acadsem", acadsem), ("staff_access", "false"),
     ]
-    html = _fetch(SCHEDULE_DISPLAY_URL, payload)
+    html = _fetch_page(SCHEDULE_DISPLAY_URL, payload, lambda h: is_schedule_page(h, acadsem), f"schedule {programme}")
     courses = parse_schedule_html(html)
     blood_shadow.record_page("schedule", acadsem, programme, html, courses)
     return courses
@@ -122,7 +169,7 @@ def fetch_content(acadsem: str, programme: str) -> list[dict]:
         ("r_subj_code", "Enter Keywords or Course Code"), ("boption", "CLoad"),
         ("acad", year), ("semester", sem), ("acadsem", f"{year}_{sem}"),
     ]
-    html = _fetch(CONTENT_DISPLAY_URL, payload)
+    html = _fetch_page(CONTENT_DISPLAY_URL, payload, lambda h: is_content_page(h, acadsem), f"content {programme}")
     courses = parse_content_html(html)
     blood_shadow.record_page("content", acadsem, programme, html, courses)
     return courses
