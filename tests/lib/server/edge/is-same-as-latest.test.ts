@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { DatabaseSync } from "node:sqlite"
 import { env } from "cloudflare:workers"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   getLatestModuleSnapshot,
@@ -13,6 +13,12 @@ vi.mock("@/lib/semester-terms", async (original) => ({
   ...(await original<typeof import("@/lib/semester-terms")>()),
   CURRENT_SEM: "2025_1"
 }))
+
+// Test files share loaded modules, so take and leave a fresh copy.
+vi.hoisted(() => vi.resetModules())
+afterAll(() => {
+  vi.resetModules()
+})
 
 afterEach(() => {
   delete env.DB

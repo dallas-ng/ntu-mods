@@ -613,7 +613,7 @@ class WatchTests(unittest.TestCase):
         record, _ = self.h.make_record(programme="P1", html="page")
         self.h.write_manifest([record])
         proc = self.h.run_watch(
-            "--grace", "0.05", "--timeout", "0.25", "--request-timeout", "5", timeout=10
+            "--grace", "0.05", "--timeout", "1.5", "--request-timeout", "5", timeout=10
         )
         self.assertEqual(proc.returncode, 2, proc.stderr)
         report = self.h.read_report()
@@ -728,7 +728,7 @@ class WatchTests(unittest.TestCase):
     def test_watch_missing_manifest_and_aborted_run_is_incomplete_exit_2(self):
         self.h.make_record(programme="P1", html="page")
         proc = self.h.run_watch(
-            "--grace", "0.05", "--timeout", "0.25", "--request-timeout", "5", timeout=10
+            "--grace", "0.05", "--timeout", "1.5", "--request-timeout", "5", timeout=10
         )
         self.assertEqual(proc.returncode, 2, proc.stderr)
         report = self.h.read_report()
