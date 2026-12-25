@@ -271,9 +271,11 @@ describe("ensureLocal", () => {
       migrate: () => {
         calls.push("migrate")
       },
-      fullSeed: () => {
+      // Like the real one, it refuses to run without the hashes it must record.
+      fullSeed: (options?: { hashes?: Record<string, unknown> }) => {
+        if (!options?.hashes) throw new Error("runFullSeed needs hashes")
         calls.push("seed")
-        state.marker = { v: 1, at: "t", ...hashes }
+        state.marker = { v: 1, at: "t", ...options.hashes }
       },
       log: () => {},
       ...overrides

@@ -257,12 +257,12 @@ export function ensureLocal({
       if (hasLocalData() && markerIsFresh(marker, hashes)) return "fresh"
 
       if (!hasLocalData()) {
-        fullSeed()
+        fullSeed({ hashes })
         return "seeded"
       }
       if (!marker) {
         if (!isValid()) {
-          fullSeed()
+          fullSeed({ hashes })
           return "seeded"
         }
         migrate()
@@ -281,7 +281,7 @@ export function ensureLocal({
         // Migrations applied but the database still does not validate: the
         // config drift was probably a D1 identity change, and wrangler made a
         // new empty database. Rebuild it.
-        fullSeed()
+        fullSeed({ hashes })
         return "seeded"
       }
       write(markerPath, {
