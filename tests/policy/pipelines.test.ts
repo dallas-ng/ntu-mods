@@ -64,7 +64,8 @@ const WRITERS = [
   "src/astro/pages/api/walk.ts",
   "src/lib/server/pipelines/switches.ts",
   "src/lib/server/pipelines/watchdog.ts",
-  "src/lib/server/vacancy/sweep.ts"
+  "src/lib/server/vacancy/sweep.ts",
+  "src/lib/server/walks.ts"
 ]
 
 const crons = (source: string) =>
@@ -124,6 +125,11 @@ describe("the pipeline registry", () => {
     else {
       expect(source).toContain(`scripts/pipeline.mjs run ${p.id}`)
       expect(source).toContain("name: Switched off, nothing ran\n")
+    }
+    // The reasons it gives in an alert.
+    if (p.approval === "pull-request") {
+      expect(source).toMatch(/name: "Scrape failed: .+ site is down"\n/)
+      expect(source).toContain('name: "Scrape failed: new data was blocked"\n')
     }
   })
 

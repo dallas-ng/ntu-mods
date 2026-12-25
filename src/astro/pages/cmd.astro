@@ -102,9 +102,10 @@ const problemRows = (watchdog?.problems ?? []).map((problem) => [
 ])
 const STATES: Record<string, [string, string]> = {
   ok: ["Working", "text-success"],
-  "ntu-down": ["NTU's site was down", "text-warning"],
+  "ntu-down": ["Source was down", "text-warning"],
   failed: ["Failed", "text-destructive"],
   stale: ["Overdue", "text-destructive"],
+  mismatch: ["Out of step", "text-destructive"],
   waiting: ["Waiting", "text-muted-foreground"],
   manual: ["Run by hand", "text-muted-foreground"],
   off: ["Off", "text-warning"],
@@ -112,7 +113,7 @@ const STATES: Record<string, [string, string]> = {
 }
 const canRun = pipelines?.canRun ?? false
 const pipelineTableRows = pipelines
-  ? pipelineRows(pipelines).map(({ pipeline, on, state, ...row }) => {
+  ? pipelineRows(pipelines).map(({ pipeline, on, state, pull, ...row }) => {
       const { id, name, source, workflow } = pipeline
       const [text, className] = STATES[state] ?? [state, ""]
       return [
@@ -123,6 +124,14 @@ const pipelineTableRows = pipelines
           className: cn(className, "whitespace-normal")
         },
         row.lastOkAt ? formatSg(row.lastOkAt) : "",
+        row.dataAt ? formatSg(row.dataAt) : "",
+        pull
+          ? {
+              text: `#${pull.number}`,
+              href: pull.url,
+              external: true
+            }
+          : "",
         hasSwitch(pipeline)
           ? {
               text: on ? "Turn off" : "Turn on",
@@ -252,28 +261,22 @@ const freshnessRows = [
   { label: "Data version", value: versionText },
   { label: "D1 last load", value: lastLoad }
 ]
-const liveSem = build
-  ? semesters.find((semester) => semester.sem === build.sem)
-  : undefined
-const drift =
-  build && liveSem
-    ? [
-        { label: "Modules", build: build.modules, live: liveSem.offerings },
-        { label: "Indexes", build: build.indexes, live: liveSem.indexes }
-      ]
-    : []
-const driftRows = drift.map((row) => {
-  const matches = row.build === row.live
-  return [
-    row.label,
-    num(row.build),
-    num(row.live),
-    {
-      text: matches ? "Match" : "Differs",
-      className: matches ? "text-success" : "text-destructive"
+const ODD = {
+  website: "Website is behind",
+  database: "Database is behind",
+  archive: "Old pages are behind"
+}
+const copiesOf = (sem: string) => {
+  const match = watchdog?.match?.find((entry) => entry.sem === sem)
+  if (match?.state === "same")
+    return { text: "Match", className: "text-success" }
+  if (match?.state === "different")
+    return {
+      text: match.odd ? ODD[match.odd] : "All differ",
+      className: "text-destructive"
     }
-  ]
-})
+  return { text: "Not checked", className: "text-muted-foreground" }
+}
 const mode = build ? schedule.vacancyMode(now, build.sem) : null
 const paused = mode === "off"
 const stale =
@@ -333,6 +336,7 @@ const semesterRows = semesters.map((semester) => [
   num(semester.exams),
   semester.coursesLoadedAt ? formatSg(semester.coursesLoadedAt) : "Not loaded",
   semester.examsLoadedAt ? formatSg(semester.examsLoadedAt) : "Not loaded",
+  copiesOf(semester.sem),
   {
     text: "Publish again",
     label: `Publish ${semester.name} again`,
@@ -349,13 +353,14 @@ const articleRows = topArticles
 const cols = (text: string) => text.split(",")
 const COLS = {
   problems: cols("Pipeline,Problem,Since,Link"),
-  pipelines: cols("Pipeline,State,Last good run,Switch,Run"),
+  pipelines: cols(
+    "Pipeline,State,Last good run,Data changed,To merge,Switch,Run"
+  ),
   events: cols("When,Pipeline,Change"),
   run: cols("Started,Duration,Trigger,Result,Run"),
   diff: cols("Dataset,Live,New,Added,Removed,Changed"),
-  drift: cols("Dataset,Build,Live,Status"),
   semesters: cols(
-    "Name,Offerings,Indexes,Exams,Courses loaded,Exams loaded,Publish"
+    "Name,Offerings,Indexes,Exams,Courses loaded,Exams loaded,Copies,Publish"
   ),
   articles: cols("Slug,Views")
 }
@@ -419,7 +424,7 @@ const recentEmpty = `No runs yet. The first scheduled run is at ${formatSg(nextR
             <section class="min-w-0 space-y-6 lg:col-span-2">
               <Section
                 title="Pipelines"
-                tip="Every way data gets into the site. Turning one off stops it fetching anything new; data you already merged still publishes unless you turn off publishing too. What a pipeline does, and its schedule and checks, change only through a pull request."
+                tip="Every way data gets into the site. Turning one off stops it fetching anything new; data you already merged still publishes unless you turn off publishing too. Data changed is when the data on the live site last changed, and To merge is new data waiting for you. What a pipeline does, and its schedule and checks, change only through a pull request."
                 error={pipelines?.error}
                 columns={COLS.pipelines}
                 tableRows={pipelineTableRows}
@@ -550,14 +555,6 @@ const recentEmpty = `No runs yet. The first scheduled run is at ${formatSg(nextR
                 tip="When the course data last changed. Latest semester and last data update come from the deployed build. D1 last load is when merged data was last published to the database."
                 rows={freshnessRows}
               />
-              <Section
-                as="h3"
-                title="Build drift"
-                tip="Compares the module and index counts the site was built from with what D1 holds now. A difference means the deployed pages and D1 disagree, usually a load without a deploy or a deploy without a load."
-                empty="No build data to compare."
-                columns={COLS.drift}
-                tableRows={driftRows}
-              />
             </section>
             <div class="min-w-0 space-y-10">
               <section class="min-w-0 space-y-6">
@@ -579,7 +576,7 @@ const recentEmpty = `No runs yet. The first scheduled run is at ${formatSg(nextR
             <section class="min-w-0 space-y-6 lg:col-span-2">
               <Section
                 title="Semesters in D1"
-                tip="The six newest semesters in the database, with row counts and when each one was last published. Publish again loads the semester from main once more, for example after a failed publish."
+                tip="The six newest semesters in the database, with row counts and when each one was last published. Copies says whether the website, the database and the old course pages were made from the same data. Publish again loads the semester from main once more, for example after a failed publish; semesters not checked yet are compared after that."
                 error={d1Error}
                 empty="No semesters in D1 yet."
                 columns={COLS.semesters}

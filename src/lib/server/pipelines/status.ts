@@ -13,6 +13,7 @@ import {
   readWatchdogState,
   saveWatchdogState,
   type Health,
+  type WaitingData,
   type WatchdogState
 } from "@/lib/server/pipelines/watchdog"
 
@@ -104,6 +105,9 @@ export async function getPipelineStatus(
 export interface PipelineRow extends Omit<Health, "id"> {
   pipeline: Pipeline
   on: boolean
+  /** When its data last changed, where that is known. */
+  dataAt: number | null
+  pull?: WaitingData
 }
 
 /** Every pipeline with its switch and what the watchdog last said about it. */
@@ -115,15 +119,23 @@ export const pipelineRows = ({
     const on = isOn(pipeline, switches)
     const health = state?.health.find((h) => h.id === pipeline.id)
     const switchedAt = switches.get(pipeline.id)?.at ?? 0
+    const row = {
+      pipeline,
+      on,
+      dataAt:
+        pipeline.id === "vacancies"
+          ? (health?.lastOkAt ?? null)
+          : state?.data?.changed[pipeline.id] || null,
+      pull: state?.pulls?.find((pull) => pull.pipeline === pipeline.id)
+    }
     // The watchdog has not looked since it was added or switched.
     if (!state || !health || state.at < switchedAt)
       return {
-        pipeline,
-        on,
+        ...row,
         state: on ? "waiting" : "off",
         lastOkAt: health?.lastOkAt ?? null,
         detail: "Not checked yet."
       }
     const { id: _, ...rest } = health
-    return { pipeline, on, ...rest }
+    return { ...row, ...rest }
   })

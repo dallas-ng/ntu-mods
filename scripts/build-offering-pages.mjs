@@ -26,6 +26,7 @@ import {
   semestersWithOfferings
 } from "../src/lib/server/db/json-source.ts"
 import { snapshotFingerprint } from "../src/lib/sitemap-policy.ts"
+import { semesterVersions } from "./db/lib/versions.mjs"
 
 const assets = "dist/client"
 const site = new URL(process.env.SITE_URL || siteConfig.url)
@@ -303,7 +304,8 @@ if (customOutDir) {
     latestSemester: `${latestSemester.year}_${latestSemester.semester}`,
     offeringCount: offerings.length,
     samplePath: sampleOffering ? offeringPath(sampleOffering) : null,
-    cssHref
+    cssHref,
+    semesters: semesterVersions()
   }
   writeFileSync(
     join(outDir, "_archive-manifest.json"),

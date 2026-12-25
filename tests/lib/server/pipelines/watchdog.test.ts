@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import type { Pipeline } from "@/lib/pipelines"
 import type { GithubGet } from "@/lib/server/pipelines/github"
+import type { Versions } from "@/lib/server/pipelines/match"
 
 import { withTestCalendar } from "../../../fixtures/calendar"
 import { d1 } from "../../../fixtures/d1"
@@ -36,6 +37,21 @@ const pipeline = (extra: Partial<Pipeline>): Pipeline => ({
   tables: [],
   ...extra
 })
+const walks = pipeline({
+  id: "walks",
+  name: "Walking routes",
+  runsOn: "worker",
+  workflow: null,
+  maxAgeHours: null,
+  branch: null
+})
+const publish = pipeline({
+  id: "publish",
+  name: "Publish",
+  approval: "merged-data",
+  maxAgeHours: null,
+  branch: null
+})
 const vacancies = pipeline({
   id: "vacancies",
   name: "Vacancies",
@@ -51,36 +67,47 @@ interface Github {
   /** The step that failed, or that ran in a good run. */
   step?: string
   pulls?: { branch: string; created_at: string }[]
+  /** When the data on main last changed. */
+  committed?: string
 }
 
 const run = (at: string | undefined, conclusion: string) =>
   at ? [{ id: 1, html_url: "https://run", run_started_at: at, conclusion }] : []
 
 const github =
-  ({ success, failure, step, pulls = [] }: Github): GithubGet =>
+  ({
+    success,
+    failure,
+    step,
+    pulls = [],
+    committed = iso(9)
+  }: Github): GithubGet =>
   async <T>(path: string) => {
     const answer = path.startsWith("/pulls")
       ? pulls.map((pr) => ({
+          number: 7,
           html_url: "https://pr",
           title: "refresh data",
           created_at: pr.created_at,
           head: { label: pr.branch }
         }))
-      : path.endsWith("/jobs")
-        ? {
-            jobs: [
-              {
-                steps: [
-                  { name: step, conclusion: failure ? "failure" : "success" }
-                ]
-              }
-            ]
-          }
-        : {
-            workflow_runs: path.includes("failure")
-              ? run(failure, "failure")
-              : run(success, "success")
-          }
+      : path.startsWith("/commits")
+        ? [{ commit: { committer: { date: committed } } }]
+        : path.endsWith("/jobs")
+          ? {
+              jobs: [
+                {
+                  steps: [
+                    { name: step, conclusion: failure ? "failure" : "success" }
+                  ]
+                }
+              ]
+            }
+          : {
+              workflow_runs: path.includes("failure")
+                ? run(failure, "failure")
+                : run(success, "success")
+            }
     return answer as T
   }
 
@@ -89,16 +116,21 @@ const down: GithubGet = () => Promise.reject(new Error("GitHub 502"))
 let sqlite: DatabaseSync
 let emails: string[]
 let mailWorks: boolean
+let website: Versions | null
+let archive: Versions | null
+let routerError: string | null
 
 beforeEach(() => {
   sqlite = new DatabaseSync(":memory:")
   sqlite.exec(
     `CREATE TABLE vacancy_state (key TEXT PRIMARY KEY, value TEXT);
      CREATE TABLE vacancy_latest (at INTEGER);
+     CREATE TABLE loads (sem TEXT, scope TEXT, loaded_at TEXT, source_hash TEXT);
      ${readFileSync("db/migrations/0007_pipeline_events.sql", "utf8")}`
   )
   emails = []
   mailWorks = true
+  website = archive = routerError = null
 })
 afterEach(() => sqlite.close())
 
@@ -118,6 +150,10 @@ const tick = (
       },
       sem: "2030_2",
       vacancySweepDisabled: disabled,
+      versions: async () => ({ website, archive }),
+      checkRouter: async () => {
+        if (routerError) throw new Error(routerError)
+      },
       pipelines
     },
     now
@@ -270,6 +306,25 @@ describe("a data pull request", () => {
     expect(emails).toHaveLength(1)
   })
 
+  it("shows on /cmd at once, with when the live data last changed", async () => {
+    const courses = [pipeline({ writes: ["src/data/api/exams/"] })]
+    const state = await tick(waiting(2), NOW, courses)
+    expect(state.pulls).toEqual([
+      {
+        pipeline: "courses",
+        number: 7,
+        title: "refresh data",
+        url: "https://pr",
+        since: NOW - 2 * HOUR
+      }
+    ])
+    expect(state.data.changed.courses).toBe(NOW - 9 * HOUR)
+    // Neither is lost while GitHub cannot be read.
+    const later = await tick(down, NOW + 7 * HOUR, courses)
+    expect(later.pulls).toEqual(state.pulls)
+    expect(later.data).toEqual(state.data)
+  })
+
   it("is not matched by a fork's branch of the same name", async () => {
     await tick(waiting(48, "someone:data/auto-refresh"))
     expect(emails).toEqual([])
@@ -324,6 +379,93 @@ describe("the vacancy sweep", () => {
     expect(disabled.health[0].state).toBe("off")
     expect(emails).toEqual([])
   })
+})
+
+describe("the match of website, archive and database", () => {
+  const only = [publish]
+  const good = github({ success: iso(1) })
+  const holds = (courses: string): Versions => ({
+    "2030_2": { courses: `2:${courses}`, exams: "2:none" }
+  })
+  const loaded = (hash: string) =>
+    sqlite.exec(`DELETE FROM loads;
+      INSERT INTO loads VALUES ('2030_2', 'courses', '${iso(1)}', '${hash}')`)
+
+  it("is fine when all three hold the same data", async () => {
+    website = archive = holds("a")
+    loaded("2:a")
+    const state = await tick(good, NOW, only)
+    expect(state.match).toEqual([{ sem: "2030_2", state: "same" }])
+    expect(state.data.changed.publish).toBe(NOW - HOUR)
+    await tick(good, NOW + 9 * HOUR, only)
+    expect(emails).toEqual([])
+  })
+
+  it("emails about a difference that lasts an hour, and its end", async () => {
+    website = archive = holds("b")
+    loaded("2:a")
+    const { health } = await tick(good, NOW, only)
+    expect(health[0].state).toBe("ok")
+    expect(emails).toEqual([])
+    const late = await tick(good, NOW + HOUR, only)
+    expect(late.health[0].state).toBe("mismatch")
+    expect(emails[0]).toContain(
+      'The database is out of step with main for 2030;2. Use "Publish again"'
+    )
+    loaded("2:b")
+    await tick(good, NOW + 2 * HOUR, only)
+    expect(emails).toHaveLength(2)
+    expect(emails[1]).toContain("NTUMods fixed: Publish")
+  })
+
+  it.each([
+    ["b", "a", "2:a", "The website is out of step"],
+    ["a", "b", "2:a", "The old course pages are out of step"],
+    ["a", "b", "2:c", "all differ for 2030;2"]
+  ])("names the odd one out of %s, %s and %s", async (web, old, db, text) => {
+    website = holds(web)
+    archive = holds(old)
+    loaded(db)
+    await tick(good, NOW, only)
+    await tick(good, NOW + HOUR, only)
+    expect(emails[0]).toContain(text)
+  })
+
+  it("says nothing about a load or a build from before it was added", async () => {
+    website = holds("b")
+    loaded("0123456789abcdef")
+    await tick(good, NOW, only)
+    const { match } = await tick(good, NOW + 2 * HOUR, only)
+    expect(match).toEqual([{ sem: "2030_2", state: "unknown" }])
+    expect(emails).toEqual([])
+  })
+
+  it("does not alert while publishing is switched off", async () => {
+    website = archive = holds("b")
+    loaded("2:a")
+    await flip("publish", false, NOW - HOUR)
+    await tick(good, NOW, only)
+    const { match } = await tick(good, NOW + 2 * HOUR, only)
+    expect(match[0].state).toBe("different")
+    expect(emails).toEqual([])
+  })
+})
+
+it("reports walking routes after two failed checks in a row", async () => {
+  routerError = "MazeMap 503"
+  const once = await tick(github({}), NOW, [walks])
+  expect(once.health[0].state).toBe("unknown")
+  routerError = null
+  await tick(github({}), NOW + HOUR, [walks])
+  routerError = "MazeMap 503"
+  await tick(github({}), NOW + 2 * HOUR, [walks])
+  expect(emails).toEqual([])
+  const twice = await tick(github({}), NOW + 3 * HOUR, [walks])
+  expect(twice.health[0]).toMatchObject({
+    state: "failed",
+    lastOkAt: NOW + HOUR
+  })
+  expect(emails[0]).toContain("Routes already saved still show. MazeMap 503")
 })
 
 it("sends the alert again when the email did not go out", async () => {

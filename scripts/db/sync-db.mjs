@@ -25,13 +25,13 @@ import { DatabaseSync } from "node:sqlite"
 import { portalSemesterName } from "../../src/lib/semester-terms.ts"
 import { ROOT, parseSem, readJson } from "./lib/derive.mjs"
 import {
-  hashOf,
   prepareAll,
   recordLoad,
   upsertSemester,
   writeCourses,
   writeExams
 } from "./lib/rows.mjs"
+import { semesterVersions } from "./lib/versions.mjs"
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`)
@@ -103,6 +103,7 @@ function buildFromJson() {
 
   const stmts = prepareAll(db)
   const semesters = collectSemesters(src)
+  const versions = semesterVersions(src)
   const loadedAt = new Date().toISOString()
   const conflicts = []
   const totals = {}
@@ -115,7 +116,7 @@ function buildFromJson() {
     const metadata = readJson(path.join(src, "metadata", `${s.sem}.json`))
     const indexes = readJson(path.join(src, "indexes", `${s.sem}.json`))
     const counts = writeCourses(db, s.sem, { metadata, indexes }, { stmts, conflicts })
-    recordLoad(db, s.sem, "courses", counts, hashOf([metadata, indexes]), loadedAt, {
+    recordLoad(db, s.sem, "courses", counts, versions[s.sem].courses, loadedAt, {
       stmts
     })
 
@@ -124,7 +125,7 @@ function buildFromJson() {
     if (fs.existsSync(examPath)) {
       const exams = readJson(examPath)
       examCounts = writeExams(db, s.sem, exams, { stmts })
-      recordLoad(db, s.sem, "exams", examCounts, hashOf(exams), loadedAt, { stmts })
+      recordLoad(db, s.sem, "exams", examCounts, versions[s.sem].exams, loadedAt, { stmts })
     }
 
     for (const [k, v] of Object.entries(counts)) bump(k, v)

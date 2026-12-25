@@ -31,7 +31,6 @@ import { ROOT, parseSem, readJson } from "./lib/derive.mjs"
 import {
   SCOPE_TABLES,
   deleteScope,
-  hashOf,
   prepareAll,
   recordLoad,
   upsertSemester,
@@ -39,6 +38,7 @@ import {
   writeExams,
 } from "./lib/rows.mjs"
 import { insertStatements, sqlLiteral } from "./lib/sql-batch.mjs"
+import { versionOf } from "./lib/versions.mjs"
 
 const argv = process.argv.slice(2)
 const arg = (name, fallback) => {
@@ -142,10 +142,10 @@ function buildSql(sem, scopes, sources, semesterLabel) {
     deleteScope(db, sem, scope)
     if (scope === "courses") {
       counts.courses = writeCourses(db, sem, sources, { stmts, conflicts })
-      recordLoad(db, sem, "courses", counts.courses, hashOf(sources), loadedAt, { stmts })
+      recordLoad(db, sem, "courses", counts.courses, sources.versions.courses, loadedAt, { stmts })
     } else {
       counts.exams = writeExams(db, sem, sources.exams, { stmts })
-      recordLoad(db, sem, "exams", counts.exams, hashOf(sources.exams), loadedAt, { stmts })
+      recordLoad(db, sem, "exams", counts.exams, sources.versions.exams, loadedAt, { stmts })
     }
   }
 
@@ -227,7 +227,7 @@ function loadOne(semCode, scopes) {
   const sem = semKey(semCode)
   console.log(`\n${sem}  scopes=${scopes.join(",")}`)
 
-  const sources = {}
+  const sources = { versions: {} }
   if (scopes.includes("courses")) {
     const metaPath = path.join(SCRAPER_DATA, `03_mdata_${sem}.json`)
     const idxPath = path.join(SCRAPER_DATA, `04_indexes_${sem}.json`)
@@ -239,10 +239,12 @@ function loadOne(semCode, scopes) {
     }
     sources.metadata = readJson(metaPath)
     sources.indexes = readJson(idxPath)
+    sources.versions.courses = versionOf([metaPath, idxPath])
   }
   if (scopes.includes("exams")) {
     const examPath = path.join(SCRAPER_DATA, `05_exams_${sem}.json`)
     sources.exams = fs.existsSync(examPath) ? readJson(examPath) : {}
+    sources.versions.exams = versionOf([examPath])
   }
 
   const label = semesterLabelFor(sem)

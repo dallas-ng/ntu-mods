@@ -12,9 +12,10 @@
  * MazeMap is a public service: --workers parallel calls, each pausing 250 ms,
  * so keep it modest.
  * Routes are appended to db/out/walks.jsonl as they arrive, so an interrupted
- * run resumes where it stopped. It then writes db/out/walks.sql; apply with
- *   npx wrangler d1 execute DB --local  --file db/out/walks.sql
- *   npx wrangler d1 execute DB --remote --file db/out/walks.sql
+ * run resumes where it stopped. It then writes db/out/walks.sql; load it into
+ * the local database with
+ *   npx wrangler d1 execute DB --local --file db/out/walks.sql
+ * The live database fills itself as students ask for routes.
  */
 
 import fs from "fs"

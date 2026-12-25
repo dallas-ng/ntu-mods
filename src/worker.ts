@@ -3,9 +3,11 @@ import astro from "@astrojs/cloudflare/entrypoints/server"
 import { CURRENT_SEM } from "@/lib/semester-terms"
 import { githubGet } from "@/lib/server/pipelines/github"
 import { sendAlert } from "@/lib/server/pipelines/status"
+import { readVersions } from "@/lib/server/pipelines/match"
 import { isPipelineOn } from "@/lib/server/pipelines/switches"
 import { runWatchdog } from "@/lib/server/pipelines/watchdog"
 import { runVacancySweep } from "@/lib/server/vacancy/sweep"
+import { checkRouter, clearOldRoutes } from "@/lib/server/walks"
 
 /**
  * The Worker entry (`main` in wrangler.jsonc). Astro's adapter handles every
@@ -13,7 +15,8 @@ import { runVacancySweep } from "@/lib/server/vacancy/sweep"
  * assets, which are proxied to the `ntu-mods-archive` worker via the ARCHIVE
  * service binding when present. This file also adds the cron trigger, which
  * runs one slice of the vacancy sweep a minute while NTU's vacancy page is
- * open, and checks every data pipeline each half hour.
+ * open, and each half hour checks every data pipeline and deletes walking
+ * routes saved under an older map.
  */
 
 const ARCHIVE_OFFERING_PATH = /^\/mods\/[A-Z0-9]+\/\d{4}\/(?:1|2|S|T)(?:\.md)?$/
@@ -75,7 +78,9 @@ async function checkPipelines(db: D1Database, env: WorkerEnv, now: number) {
         github: githubGet,
         send: sendAlert,
         sem: CURRENT_SEM,
-        vacancySweepDisabled: Boolean(env.VACANCY_SWEEP_DISABLED)
+        vacancySweepDisabled: Boolean(env.VACANCY_SWEEP_DISABLED),
+        versions: () => readVersions(env),
+        checkRouter
       },
       now
     )
@@ -85,6 +90,15 @@ async function checkPipelines(db: D1Database, env: WorkerEnv, now: number) {
     else console.log(line)
   } catch (error) {
     console.error(JSON.stringify({ watchdog: "error", error: String(error) }))
+  }
+}
+
+async function clearOldWalks(db: D1Database) {
+  try {
+    const cleared = await clearOldRoutes(db)
+    if (cleared) console.log(JSON.stringify({ oldWalksCleared: cleared }))
+  } catch (error) {
+    console.error(JSON.stringify({ oldWalks: "error", error: String(error) }))
   }
 }
 
@@ -192,8 +206,10 @@ export default {
     ctx: ExecutionContext
   ) {
     if (!env.DB) return
-    if (isWatchdogMinute(controller.scheduledTime))
+    if (isWatchdogMinute(controller.scheduledTime)) {
       ctx.waitUntil(checkPipelines(env.DB, env, controller.scheduledTime))
+      ctx.waitUntil(clearOldWalks(env.DB))
+    }
     if (env.VACANCY_SWEEP_DISABLED) return
     ctx.waitUntil(sweepVacancies(env.DB, controller.scheduledTime))
   }

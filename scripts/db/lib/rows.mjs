@@ -14,8 +14,6 @@
  * scrape ever run.
  */
 
-import crypto from "crypto"
-
 import { portalSemesterName } from "../../../src/lib/semester-terms.ts"
 import {
   MODULE_CODE_RE,
@@ -38,9 +36,6 @@ export const SCOPE_TABLES = {
   ],
   exams: ["exams"],
 }
-
-export const hashOf = (value) =>
-  crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16)
 
 function prepareAll(db) {
   return {

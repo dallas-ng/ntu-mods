@@ -5,16 +5,14 @@ import { rateLimit } from "@/lib/server/guard"
 import { json, jsonError, NOINDEX_HEADER } from "@/lib/server/json"
 import { type MetricContext, withApiMetric } from "@/lib/server/metrics"
 import { isPipelineOn } from "@/lib/server/pipelines/switches"
+import { fetchWalk } from "@/lib/server/walks"
 import { pointWalk, reverseWalk, type WalkResult } from "@/lib/venue-map"
 import {
-  buildWalk,
   parsePoint,
   pointKey,
   ROUTE_CACHE_VERSION,
   sortPair,
-  UPSTREAM,
-  upstreamQuery,
-  type Feature
+  upstreamQuery
 } from "@/lib/walk-route"
 
 export const prerender = false
@@ -91,21 +89,13 @@ async function serve(url: URL, request: Request, metric: MetricContext) {
   const limited = await rateLimit("WALK_LIMITER", request)
   if (limited) return limited
 
-  let features: Feature[]
+  let result: WalkResult | null
   try {
-    const res = await fetch(`${UPSTREAM}?${q}`, {
-      signal: AbortSignal.timeout(8000)
-    })
-    if (!res.ok)
-      return jsonError("Walking route service unavailable", 502, NOINDEX_HEADER)
-    features = (await res.json()).path?.features ?? []
+    result = await fetchWalk(s, t)
   } catch {
     return jsonError("Walking route service unavailable", 502, NOINDEX_HEADER)
   }
-  if (!features.length)
-    return jsonError("No walking route found", 404, NOINDEX_HEADER)
-
-  const result = buildWalk(features)
+  if (!result) return jsonError("No walking route found", 404, NOINDEX_HEADER)
 
   waitUntil(edge().put(cacheKey, json(result, 200, headers)))
   if (env.DB)

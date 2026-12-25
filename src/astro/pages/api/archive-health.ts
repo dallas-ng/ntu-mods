@@ -2,6 +2,7 @@ import type { APIRoute } from "astro"
 import { env } from "cloudflare:workers"
 
 import { json } from "@/lib/server/json"
+import type { Versions } from "@/lib/server/pipelines/match"
 import { latestSemester, latestYear } from "@/lib/semesters"
 
 export const prerender = false
@@ -13,6 +14,8 @@ interface ArchiveManifest {
   offeringCount: number
   samplePath: string | null
   cssHref: string | null
+  /** Which data it was built from, by "2026_2". */
+  semesters?: Versions
 }
 
 interface Probe {

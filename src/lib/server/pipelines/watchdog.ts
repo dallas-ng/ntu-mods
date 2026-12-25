@@ -10,6 +10,14 @@ import {
   type WorkflowRun
 } from "@/lib/server/pipelines/github"
 import {
+  matchSemesters,
+  mismatchText,
+  readLoads,
+  type Load,
+  type SemesterMatch,
+  type Versions
+} from "@/lib/server/pipelines/match"
+import {
   isOn,
   readSwitches,
   type Switches
@@ -28,10 +36,14 @@ const HOUR = 3_600_000
 const PR_WAIT_MS = 24 * HOUR
 /** GitHub has short outages; only a long one is worth an email. */
 const GITHUB_DOWN_MS = 3 * HOUR
+/** The builds and the load after a merge finish at different times. */
+const MISMATCH_MS = HOUR
+/** How often to ask GitHub when each pipeline's data last changed. */
+const DATA_TIMES_MS = 6 * HOUR
 /** A sweep already reading NTU's page when switched off still finishes. */
 const SWEEP_MS = 5 * 60_000
-/** The end of data-refresh.yml and calendar-refresh.yml names its reason. */
-const NTU_DOWN_STEP = "Scrape failed: NTU"
+/** Each refresh workflow ends in a step that names why it failed. */
+const SITE_DOWN_STEP = /^Scrape failed: (.+ site) is down$/
 const BLOCKED_STEP = "Scrape failed: new data was blocked"
 
 export interface Problem {
@@ -52,6 +64,8 @@ export interface Health {
     | "ntu-down"
     | "failed"
     | "stale"
+    /** The website, the archive and the database hold different data. */
+    | "mismatch"
     /** Nothing to check now: paused for the season, or never run yet. */
     | "waiting"
     | "manual"
@@ -61,6 +75,17 @@ export interface Health {
   lastOkAt: number | null
   detail?: string
   url?: string
+  /** Checks in a row that failed, where one failure is not a problem yet. */
+  failures?: number
+}
+
+/** An open pull request with new data. */
+export interface WaitingData {
+  pipeline: string
+  number: number
+  title: string
+  url: string
+  since: number
 }
 
 export interface WatchdogState {
@@ -69,6 +94,11 @@ export interface WatchdogState {
   /** What the last email that got through said was broken. */
   notified: Problem[]
   health: Health[]
+  pulls: WaitingData[]
+  /** When each pipeline's data on main last changed, and when that was read. */
+  data: { at: number; changed: Record<string, number> }
+  match: SemesterMatch[]
+  mismatchSince: number | null
   /** When each pipeline was first checked, so a new one is not overdue. */
   firstSeen: Record<string, number>
   githubFailingSince: number | null
@@ -83,6 +113,13 @@ export interface WatchdogDeps {
   /** The semester the vacancy sweep reads, as "2026_2". */
   sem: string
   vacancySweepDisabled: boolean
+  /** Which data the website and the archive were built from. */
+  versions: () => Promise<{
+    website: Versions | null
+    archive: Versions | null
+  }>
+  /** Throws when MazeMap does not answer a known route. */
+  checkRouter: () => Promise<void>
   pipelines?: Pipeline[]
 }
 
@@ -98,6 +135,7 @@ interface Known {
   lastOkAt: number | null
   /** When /cmd last switched it on or off; 0 when it never did. */
   switchedAt: number
+  failures: number
 }
 
 const errorMessage = (error: unknown) =>
@@ -183,13 +221,13 @@ async function checkWorkflow(
   ) {
     const jobs = await github<Jobs>(`/actions/runs/${bad.id}/jobs`)
     const step = failedSteps(jobs)[0]?.name
-    const ntuDown = step?.startsWith(NTU_DOWN_STEP) ?? false
-    const text = ntuDown
-      ? "NTU's site was down, so there is no new data. It tries again at the next run."
+    const siteDown = SITE_DOWN_STEP.exec(step ?? "")?.[1]
+    const text = siteDown
+      ? `${siteDown} was down, so there is no new data. It tries again at the next run.`
       : step === BLOCKED_STEP
         ? "The last run did not pass, so its data was blocked. The site keeps the last good data."
         : `The last run failed${step ? ` at "${step}"` : ""}.`
-    const kind = ntuDown ? "ntu-down" : "failed"
+    const kind = siteDown ? "ntu-down" : "failed"
     return {
       health: { id, state: kind, lastOkAt, detail: text, url: bad.html_url },
       problem: { kind, text, url: bad.html_url }
@@ -298,6 +336,57 @@ async function checkVacancies(
   return result
 }
 
+async function checkWalks(
+  { id }: Pipeline,
+  { checkRouter }: WatchdogDeps,
+  known: Known,
+  now: number
+): Promise<Checked> {
+  try {
+    await checkRouter()
+    return { health: { id, state: "ok", lastOkAt: now } }
+  } catch (error) {
+    const failures = known.failures + 1
+    const { lastOkAt } = known
+    if (failures === 1) {
+      const detail = `One check failed, so it is checked again in half an hour. ${errorMessage(error)}`
+      return { health: { id, state: "unknown", lastOkAt, detail, failures } }
+    }
+    const text = `New walking routes cannot be worked out. Routes already saved still show. ${errorMessage(error)}`
+    return {
+      health: { id, state: "failed", lastOkAt, detail: text, failures },
+      problem: { kind: "failed", text }
+    }
+  }
+}
+
+/** Whether what was published is what the site shows. */
+async function checkMatch(
+  { db, versions }: WatchdogDeps,
+  previous: WatchdogState | null,
+  now: number
+): Promise<Pick<WatchdogState, "match" | "mismatchSince"> & { loads: Load[] }> {
+  const loads = await readLoads(db)
+  try {
+    const { website, archive } = await versions()
+    // Not a deployed build, so there is nothing to compare.
+    if (!website) return { loads, match: [], mismatchSince: null }
+    const match = matchSemesters(website, archive, loads)
+    const wrong = match.some((m) => m.state === "different")
+    return {
+      loads,
+      match,
+      mismatchSince: wrong ? (previous?.mismatchSince ?? now) : null
+    }
+  } catch {
+    return {
+      loads,
+      match: previous?.match ?? [],
+      mismatchSince: previous?.mismatchSince ?? null
+    }
+  }
+}
+
 async function check(
   pipeline: Pipeline,
   deps: WatchdogDeps,
@@ -314,6 +403,7 @@ async function check(
   if (workflow)
     return checkWorkflow({ ...pipeline, workflow }, deps.github, known, now)
   if (id === "vacancies") return checkVacancies(pipeline, deps, known, now)
+  if (id === "walks") return checkWalks(pipeline, deps, known, now)
   return {
     health: {
       id,
@@ -323,26 +413,49 @@ async function check(
   }
 }
 
-async function waitingPullRequests(
+async function waitingData(
   pipelines: Pipeline[],
-  github: GithubGet,
-  now: number
-) {
+  github: GithubGet
+): Promise<WaitingData[]> {
   const pulls = await github<PullRequest[]>("/pulls?state=open&per_page=100")
-  return pipelines.flatMap(({ id, name, branch }) => {
+  return pipelines.flatMap(({ id, branch }) => {
     const pr =
       branch && pulls.find((pull) => pull.head.label === headLabel(branch))
-    if (!pr) return []
-    const age = now - Date.parse(pr.created_at)
-    if (age < PR_WAIT_MS) return []
-    return {
-      key: `${id}:pr`,
-      pipeline: id,
-      name,
-      text: `New data has waited ${hours(age)} for you to merge: ${pr.title}`,
-      url: pr.html_url
-    }
+    return pr
+      ? {
+          pipeline: id,
+          number: pr.number,
+          title: pr.title,
+          url: pr.html_url,
+          since: Date.parse(pr.created_at)
+        }
+      : []
   })
+}
+
+/** When the files each pipeline writes last changed on main. */
+async function dataTimes(
+  pipelines: Pipeline[],
+  github: GithubGet
+): Promise<Record<string, number>> {
+  const times = await Promise.all(
+    pipelines
+      .filter((pipeline) => pipeline.approval === "pull-request")
+      .map(async ({ id, writes }) => {
+        const commits = await Promise.all(
+          writes.map((file) =>
+            github<{ commit: { committer: { date: string } } }[]>(
+              `/commits?sha=main&per_page=1&path=${encodeURIComponent(file)}`
+            )
+          )
+        )
+        const at = commits.map(([last]) =>
+          last ? Date.parse(last.commit.committer.date) : 0
+        )
+        return [id, Math.max(0, ...at)] as const
+      })
+  )
+  return Object.fromEntries(times)
 }
 
 const isWaiting = (problem: Problem) => problem.key.endsWith(":pr")
@@ -407,6 +520,7 @@ export async function runWatchdog(
   }
   const before = previous?.problems ?? []
   const problems: Omit<Problem, "since">[] = []
+  const { loads, match, mismatchSince } = await checkMatch(deps, previous, now)
 
   const health = await Promise.all(
     pipelines.map(async (pipeline): Promise<Health> => {
@@ -424,13 +538,26 @@ export async function runWatchdog(
           {
             firstSeen: firstSeen[id],
             lastOkAt: old?.lastOkAt ?? null,
-            switchedAt: switches.get(id)?.at ?? 0
+            switchedAt: switches.get(id)?.at ?? 0,
+            failures: old?.failures ?? 0
           },
           now
         )
         if (!checked) {
           keep()
           return old ?? { id, state: "waiting", lastOkAt: null }
+        }
+        const mismatch = mismatchText(match)
+        if (
+          id === "publish" &&
+          checked.health.state !== "off" &&
+          !checked.problem &&
+          mismatch &&
+          now - (mismatchSince ?? now) >= MISMATCH_MS
+        ) {
+          checked.health.state = "mismatch"
+          checked.health.detail = mismatch
+          checked.problem = { kind: "mismatch", text: mismatch }
         }
         const { problem } = checked
         if (problem) {
@@ -450,11 +577,38 @@ export async function runWatchdog(
     })
   )
 
+  let pulls = previous?.pulls ?? []
   try {
-    problems.push(...(await waitingPullRequests(pipelines, github, now)))
+    pulls = await waitingData(pipelines, github)
   } catch {
-    problems.push(...before.filter(isWaiting))
+    // Still the ones seen before.
   }
+  for (const { pipeline: id, title, url, since } of pulls) {
+    const age = now - since
+    if (age < PR_WAIT_MS) continue
+    problems.push({
+      key: `${id}:pr`,
+      pipeline: id,
+      name: pipelines.find((p) => p.id === id)?.name ?? id,
+      text: `New data has waited ${hours(age)} for you to merge: ${title}`,
+      url
+    })
+  }
+
+  let data = previous?.data ?? { at: 0, changed: {} }
+  if (now - data.at >= DATA_TIMES_MS) {
+    try {
+      data = { at: now, changed: await dataTimes(pipelines, github) }
+    } catch {
+      // Tried again at the next check.
+    }
+  }
+  const loadedAt = loads.map((load) => Date.parse(load.loaded_at))
+  if (loadedAt.length)
+    data = {
+      ...data,
+      changed: { ...data.changed, publish: Math.max(...loadedAt) }
+    }
 
   const githubFailingSince = githubError
     ? (previous?.githubFailingSince ?? now)
@@ -476,6 +630,10 @@ export async function runWatchdog(
     })),
     notified: previous?.notified ?? [],
     health,
+    pulls,
+    data,
+    match,
+    mismatchSince,
     firstSeen,
     githubFailingSince,
     emailError: previous?.emailError ?? null
