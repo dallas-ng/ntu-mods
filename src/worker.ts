@@ -1,5 +1,9 @@
 import astro from "@astrojs/cloudflare/entrypoints/server"
 
+import { CURRENT_SEM } from "@/lib/semester-terms"
+import { githubGet } from "@/lib/server/pipelines/github"
+import { sendAlert } from "@/lib/server/pipelines/status"
+import { runWatchdog } from "@/lib/server/pipelines/watchdog"
 import { runVacancySweep } from "@/lib/server/vacancy/sweep"
 
 /**
@@ -8,7 +12,7 @@ import { runVacancySweep } from "@/lib/server/vacancy/sweep"
  * assets, which are proxied to the `ntu-mods-archive` worker via the ARCHIVE
  * service binding when present. This file also adds the cron trigger, which
  * runs one slice of the vacancy sweep a minute while NTU's vacancy page is
- * open.
+ * open, and checks every data pipeline each half hour.
  */
 
 const ARCHIVE_OFFERING_PATH = /^\/mods\/[A-Z0-9]+\/\d{4}\/(?:1|2|S|T)(?:\.md)?$/
@@ -57,6 +61,30 @@ export function shouldProxyToArchive(
   return (
     ARCHIVE_OFFERING_PATH.test(pathname) || ARCHIVE_ASSET_PATH.test(pathname)
   )
+}
+
+/** Minutes past the hour, away from :00 when the scheduled workflows start. */
+const isWatchdogMinute = (time: number) => Math.floor(time / 60_000) % 30 === 5
+
+async function checkPipelines(db: D1Database, env: WorkerEnv, now: number) {
+  try {
+    const state = await runWatchdog(
+      {
+        db,
+        github: githubGet,
+        send: sendAlert,
+        sem: CURRENT_SEM,
+        vacancySweepDisabled: Boolean(env.VACANCY_SWEEP_DISABLED)
+      },
+      now
+    )
+    const { problems, emailError } = state
+    const line = JSON.stringify({ watchdog: { problems, emailError } })
+    if (problems.length || emailError) console.error(line)
+    else console.log(line)
+  } catch (error) {
+    console.error(JSON.stringify({ watchdog: "error", error: String(error) }))
+  }
 }
 
 interface ScheduledController {
@@ -144,7 +172,10 @@ export default {
     env: WorkerEnv,
     ctx: ExecutionContext
   ) {
-    if (env.VACANCY_SWEEP_DISABLED || !env.DB) return
+    if (!env.DB) return
+    if (isWatchdogMinute(controller.scheduledTime))
+      ctx.waitUntil(checkPipelines(env.DB, env, controller.scheduledTime))
+    if (env.VACANCY_SWEEP_DISABLED) return
     ctx.waitUntil(
       runVacancySweep({ db: env.DB }, controller.scheduledTime).then(
         (result) => {

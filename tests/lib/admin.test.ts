@@ -83,6 +83,18 @@ describe("handleAdminPost", () => {
     expect(res.headers.get("set-cookie")).toMatch(/^ntumods_admin=;.*Max-Age=0/)
     expectHeaders(res)
   })
+  it("runs a button only for a signed-in session", async () => {
+    const intent = new URLSearchParams({ intent: "test-email" }).toString()
+    const refused = await post(intent)
+    expect(refused.status).toBe(403)
+    expectHeaders(refused)
+    const ok = await login(PASSWORD)
+    const cookie = ok.headers.get("set-cookie")?.split(";")[0] ?? ""
+    // No database binding in this test, so the action reports a failure.
+    const res = await post(intent, { cookie })
+    expect(res.status).toBe(303)
+    expect(res.headers.get("location")).toBe("/cmd?notice=action-failed")
+  })
   it("rejects tampered and expired cookies", async () => {
     const ok = await login(PASSWORD)
     const pair = ok.headers.get("set-cookie")?.split(";")[0] ?? ""

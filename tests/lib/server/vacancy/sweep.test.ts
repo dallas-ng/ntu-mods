@@ -6,36 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { inSlice } from "@/lib/vacancy/schedule"
 
 import { withTestCalendar } from "../../../fixtures/calendar"
+import { d1 } from "../../../fixtures/d1"
 
 const { nextBreaker, readVacancyFeed, retryAfterMs, runVacancySweep } =
   await withTestCalendar(async () => ({
     ...(await import("@/lib/server/vacancy/feed")),
     ...(await import("@/lib/server/vacancy/sweep"))
   }))
-
-// D1's surface over node:sqlite: enough for the sweep and the feed.
-function d1(db: DatabaseSync): D1Database {
-  const stmt = (sql: string, args: unknown[] = []): D1PreparedStatement => ({
-    bind: (...a: unknown[]) => stmt(sql, a),
-    first: async <T>() =>
-      (db.prepare(sql).get(...(args as string[])) as T) ?? null,
-    all: async <T>() => ({
-      results: db.prepare(sql).all(...(args as string[])) as T[]
-    }),
-    run: async () => ({
-      meta: {
-        changes: Number(db.prepare(sql).run(...(args as string[])).changes)
-      }
-    })
-  })
-  return {
-    prepare: (sql) => stmt(sql),
-    batch: async (statements) => {
-      for (const s of statements) await s.run()
-      return []
-    }
-  }
-}
 
 // A morning in the registration window of that semester, a 10-minute cycle.
 const NOW = Date.parse("2030-12-04T10:00:00+08:00")

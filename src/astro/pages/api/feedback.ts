@@ -3,6 +3,7 @@ import { env, waitUntil } from "cloudflare:workers"
 
 import type { AnalyticsEvent } from "@/lib/analytics-events"
 import { createPostHogClient, reportServerError } from "@/lib/posthog-server"
+import { ResendError, sendEmail } from "@/lib/server/email"
 import {
   bodyTooLarge,
   isCrossSite,
@@ -105,35 +106,18 @@ export const POST: APIRoute = async ({ request, url: requestUrl }) => {
     emailLines.push("", "--- Local data ---", localDataLine)
   }
 
-  let res: Response
   try {
-    res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${RESEND_KEY}`
-      },
-      body: JSON.stringify({
-        from: "feedback@ntumods.com",
-        to: "ngdallas1@gmail.com",
-        subject: "New Feedback on NTUMods",
-        text: emailLines.join("\n")
-      }),
-      signal: AbortSignal.timeout(15_000)
+    await sendEmail(RESEND_KEY, {
+      from: "feedback@ntumods.com",
+      to: "ngdallas1@gmail.com",
+      subject: "New Feedback on NTUMods",
+      text: emailLines.join("\n")
     })
   } catch (error) {
     reportServerError(PUBLIC_POSTHOG_TOKEN, waitUntil, "feedback", error)
-    return reply({ success: false, error: "Failed to send feedback" }, 502)
-  }
-
-  if (!res.ok) {
-    const error = await res.text()
-    reportServerError(
-      PUBLIC_POSTHOG_TOKEN,
-      waitUntil,
-      "feedback",
-      new Error(`Resend ${res.status}: ${error.slice(0, 500)}`)
-    )
+    if (!(error instanceof ResendError)) {
+      return reply({ success: false, error: "Failed to send feedback" }, 502)
+    }
     // Production visitors get a plain message. Previews are behind Cloudflare
     // Access, so Resend's own words are only read by us, and they are the
     // fastest way to tell a stale key from an unverified sending domain.
@@ -141,8 +125,8 @@ export const POST: APIRoute = async ({ request, url: requestUrl }) => {
       requestUrl.hostname === "ntumods.com" ||
       requestUrl.hostname === "www.ntumods.com"
     const reason = isProduction
-      ? `Resend ${res.status}`
-      : `Resend ${res.status}: ${error.slice(0, 300)}`
+      ? `Resend ${error.status}`
+      : `Resend ${error.status}: ${error.detail.slice(0, 300)}`
     return reply(
       { success: false, error: `Failed to send feedback (${reason})` },
       500

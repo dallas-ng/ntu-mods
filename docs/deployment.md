@@ -11,6 +11,16 @@ Only the settings that live outside this repository. Everything else is in `pack
 - Keep Cloudflare Access on for Preview URLs; it is what keeps them private.
 - Workers Paid is required: the build emits about 69k files.
 
+## Pipeline alerts
+
+Every half hour from 9am to 10pm the site checks each pipeline in `pipelines/registry.json` and emails what broke. It needs three Worker secrets, set with `npx wrangler secret put <NAME>`:
+
+- `RESEND_KEY`: also used by the feedback form.
+- `ALERT_EMAIL`: where alerts go.
+- `GITHUB_READ_TOKEN`: a fine-grained token for this repository with read access to Actions and Pull requests.
+
+Test it with "Send test email" on `/cmd`. If alerts stop, the daily "Live site check" workflow fails and GitHub emails you instead.
+
 ## Cloudflare zone
 
 - AI agents or crawlers blocked? The cause is bot handling, not `robots.txt`. Keep Bot Fight Mode and "Block AI bots" off, with no WAF rule challenging `cf.client.bot`.

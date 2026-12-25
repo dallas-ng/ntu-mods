@@ -18,6 +18,7 @@ const NTU_DOWN = 75
 /** The watchdog only runs from 9am to 10pm, so its longest gap is 11 hours. */
 const WATCHDOG_MAX_AGE_MS = 12 * 3_600_000
 
+/** @type {{ pipelines: import("../src/lib/pipelines").Pipeline[] }} */
 export const { pipelines } = JSON.parse(
   fs.readFileSync(path.join(ROOT, "pipelines/registry.json"), "utf8")
 )
@@ -40,7 +41,17 @@ function report(status) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, `status=${status}\n`)
 }
 
-/** Runs the pipeline's command and returns its exit code. */
+/**
+ * Runs the pipeline's command and returns its exit code.
+ *
+ * @param {string} id
+ * @param {string[]} [args]
+ * @param {(
+ *   bin: string,
+ *   args: string[],
+ *   options: object
+ * ) => { status: number | null; error?: Error }} [exec]
+ */
 export function run(id, args = [], exec = spawnSync) {
   const pipeline = findPipeline(id)
   if (!pipeline.enabled) {
@@ -76,7 +87,7 @@ function list() {
   }
 }
 
-/** Exit 1 when the watchdog has not run lately, so nothing would send alerts. */
+/** Exit 1 when the site is not sending alerts, so GitHub's email says so. */
 export async function status(now = Date.now(), get = fetch) {
   const res = await get(`${SITE}/api/pipelines`, {
     signal: AbortSignal.timeout(15_000)
@@ -85,7 +96,7 @@ export async function status(now = Date.now(), get = fetch) {
     console.error(`${SITE}/api/pipelines answered HTTP ${res.status}.`)
     return 1
   }
-  const { watchdogAt, pipelines: live } = await res.json()
+  const { watchdogAt, emailWorking, pipelines: live } = await res.json()
   for (const p of live) {
     const last = p.lastOkAt ? `last good run ${p.lastOkAt}` : ""
     console.log(
@@ -102,6 +113,10 @@ export async function status(now = Date.now(), get = fetch) {
     return 1
   }
   console.log(`Watchdog last ran ${watchdogAt}.`)
+  if (!emailWorking) {
+    console.error("Alert emails are not going out. See Alerts on /cmd.")
+    return 1
+  }
   return 0
 }
 

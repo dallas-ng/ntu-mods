@@ -51,6 +51,8 @@ interface WorkerEnv {
   // dev runs that have no remote binding configured.
   DB?: D1Database
   RESEND_KEY?: string
+  // Where pipeline alerts are sent. A secret: the repository is public.
+  ALERT_EMAIL?: string
   // Workers Rate Limiting bindings; absent in local dev.
   MODULE_API_LIMITER?: RateLimiter
   FEEDBACK_LIMITER?: RateLimiter

@@ -1,7 +1,9 @@
 ---
+import { NOTICES } from "@/lib/server/admin/actions"
 import * as auth from "@/lib/server/admin/auth"
 import { getScrapeStatus } from "@/lib/server/admin/scrapes"
 import { getCommandCenterStats } from "@/lib/server/admin/stats"
+import { loadPipelineStatus } from "@/lib/server/pipelines/status"
 import { cn } from "@/lib/utils"
 import * as schedule from "@/lib/vacancy/schedule"
 import Header from "@/components/header"
@@ -26,12 +28,14 @@ if (Astro.request.method === "POST") {
 }
 const signedIn = await auth.isSignedIn(Astro.request)
 const loginFailed = Astro.url.searchParams.get("error") === "1"
-const [stats, scrapes] = signedIn
+const notice = NOTICES[Astro.url.searchParams.get("notice") ?? ""]
+const [stats, scrapes, pipelines] = signedIn
   ? await Promise.all([
       getCommandCenterStats(Astro.url.origin),
-      getScrapeStatus()
+      getScrapeStatus(),
+      loadPipelineStatus()
     ])
-  : [null, null]
+  : [null, null, null]
 const now = Date.now()
 const num = (value: number) => value.toLocaleString("en-SG")
 const sg = (options: Intl.DateTimeFormatOptions) =>
@@ -72,6 +76,28 @@ const formatDuration = (ms: number | null) => {
   const hours = Math.floor(mins / 60)
   return mins % 60 ? `${hours} hr ${mins % 60} min` : `${hours} hr`
 }
+const watchdog = pipelines?.state ?? null
+const watchdogLate = watchdog !== null && now - watchdog.at > 12 * 3_600_000
+const alertRows = [
+  {
+    label: "Last check",
+    value: watchdog ? relativeTime(watchdog.at) : "Not yet",
+    sub: watchdog ? formatSg(watchdog.at) : undefined,
+    valueClassName: watchdogLate ? "text-warning" : undefined
+  },
+  {
+    label: "Alert emails",
+    value: pipelines?.emailError ? "Not sending" : "On",
+    sub: pipelines?.emailError ?? undefined,
+    valueClassName: pipelines?.emailError ? "text-destructive" : undefined
+  }
+]
+const problemRows = (watchdog?.problems ?? []).map((problem) => [
+  problem.name,
+  { text: problem.text, className: "whitespace-normal" },
+  formatSg(problem.since),
+  problem.url ? { text: "View", href: problem.url, external: true } : ""
+])
 const TRIGGERS = { schedule: "Scheduled", workflow_dispatch: "Manual" }
 const DATASETS = { mdata: "Modules", indexes: "Indexes", exams: "Exams" }
 const outcomes: Record<string, [string, string]> = {
@@ -257,6 +283,7 @@ const articleRows = topArticles
   ])
 const cols = (text: string) => text.split(",")
 const COLS = {
+  problems: cols("Pipeline,Problem,Since,Link"),
   run: cols("Started,Duration,Trigger,Result,Run"),
   diff: cols("Dataset,Live,New,Added,Removed,Changed"),
   drift: cols("Dataset,Build,Live,Status"),
@@ -288,7 +315,34 @@ const recentEmpty = `No runs yet. The first scheduled run is at ${formatSg(nextR
               </Button>
             </form>
           </div>
+          {notice && (
+            <Alert variant={notice.failed ? "destructive" : "default"}>
+              <AlertDescription>{notice.text}</AlertDescription>
+            </Alert>
+          )}
           <div class="grid gap-x-8 gap-y-10 lg:grid-cols-2">
+            <section class="min-w-0 space-y-6 lg:col-span-2">
+              <Section
+                title="Alerts"
+                tip="Every half hour from 9am to 10pm the site checks each data pipeline. It emails you once when one breaks, once when it works again, and when a data pull request has waited a day."
+                error={pipelines?.error}
+                rows={alertRows}
+              />
+              <Section
+                as="h3"
+                title="Open problems"
+                tip="What is broken or waiting for you right now."
+                empty="None. Every pipeline is working."
+                columns={COLS.problems}
+                tableRows={problemRows}
+              />
+              <form method="post" action="/cmd">
+                <input type="hidden" name="intent" value="test-email" />
+                <Button type="submit" variant="outline">
+                  Send test email
+                </Button>
+              </form>
+            </section>
             <section class="min-w-0 space-y-6 lg:col-span-2">
               <Section
                 title="Scrapers"
