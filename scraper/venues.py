@@ -35,6 +35,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 import mazemap_dump
+import semesters
 
 SCRAPER_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRAPER_DIR.parent
@@ -55,8 +56,6 @@ SIMPLIFY_M = 1.2
 
 #: Not physical places: never try to locate these.
 NOT_A_PLACE = {"", "ONLINE", "TBC", "TBA", "NIL", "-"}
-
-SEM_ORDER = {"1": 1, "2": 2, "S": 3, "T": 4}
 
 M_PER_DEG_LAT = 111_320
 M_PER_DEG_LON = 111_320 * math.cos(math.radians((LAT0 + LAT1) / 2))
@@ -281,12 +280,7 @@ def search(q: str) -> list[dict]:
 def latest_venues(acadsem: str | None, last: int = 2) -> Counter:
     """Venue string -> class slots, over one semester or the newest `last` ones
     (a student can open last semester's timetable too)."""
-
-    def key(p: Path):
-        y, s = p.stem.split("_")
-        return int(y), SEM_ORDER.get(s, 0)
-
-    files = sorted(INDEXES_DIR.glob("*.json"), key=key)[-last:]
+    files = sorted(INDEXES_DIR.glob("*.json"), key=lambda p: semesters.sort_key(p.stem.replace("_", ";")))[-last:]
     if acadsem:
         files = [INDEXES_DIR / (acadsem.replace(";", "_") + ".json")]
     counts: Counter = Counter()

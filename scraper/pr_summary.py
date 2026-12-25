@@ -8,8 +8,10 @@ main) with the working tree after ``main.py --upsync``.
 
     python3 pr_summary.py                          # HEAD vs working tree
     python3 pr_summary.py --base abc123 --head def456   # two commits, for testing
+    python3 pr_summary.py --title                  # the pull request's title
 
-Prints nothing when no course, index or exam file changed.
+Prints nothing when no course, index or exam file changed and the site's
+default semester stays the same.
 """
 
 from __future__ import annotations
@@ -19,6 +21,8 @@ import json
 import re
 import subprocess
 from pathlib import Path
+
+import semesters
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 API = "src/data/api"
@@ -136,10 +140,6 @@ def article_section(dropped: set[str], head: str | None) -> list[str]:
         *rows,
         "",
     ]
-
-
-def semester_label(year: str, sem: str) -> str:
-    return f"AY{year} Special Term" if sem in ("S", "T") else f"AY{year} Semester {sem}"
 
 
 def label(field: str) -> str:
@@ -270,7 +270,7 @@ def summarise_semester(year: str, sem: str, base: str, head: str | None) -> list
     e_add, e_rem, e_chg = exam_changes(old["exams"], new["exams"], meta)
     n_idx = lambda d: sum(len(v) for v in d.values())  # noqa: E731
 
-    out = [f"### {semester_label(year, sem)} (`{year};{sem}`)", ""]
+    out = [f"### {semesters.label(year, sem)} (`{year};{sem}`)", ""]
     if first:
         out += ["New semester: everything below is added.", ""]
     out += [
@@ -302,15 +302,39 @@ def summarise_semester(year: str, sem: str, base: str, head: str | None) -> list
     return out
 
 
+def current_change(base: str, head: str | None) -> tuple[str, str] | None:
+    """The site's default semester before and after, when it changes."""
+    path = f"{API}/current-semester.json"
+    old, new = (read(path, ref).get("code") for ref in (base, head))
+    return (old, new) if old and new and old != new else None
+
+
+def title(changed: list[tuple[str, str]], switch: tuple[str, str] | None) -> str:
+    if changed:
+        names = " and ".join(semesters.short_label(*c) for c in changed)
+        return f"chore(data): refresh {names} course data (automated)"
+    if switch:
+        return f"chore(data): open the site on {semesters.short_label(*switch[1].split(';'))} (automated)"
+    return "chore(data): refresh exam timetable files (automated)"
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--base", default="HEAD", help="git ref with the live data (default HEAD)")
     p.add_argument("--head", help="git ref with the new data (default: the working tree)")
+    p.add_argument("--title", action="store_true", help="print the pull request title instead of the summary")
     a = p.parse_args()
 
-    semesters = sorted({FILE_RE.match(f).group(2, 3) for f in changed_files(a.base, a.head)}, reverse=True)
+    changed = sorted({FILE_RE.match(f).group(2, 3) for f in changed_files(a.base, a.head)}, reverse=True)
+    switch = current_change(a.base, a.head)
+    if a.title:
+        print(title(changed, switch))
+        return
     lines: list[str] = []
-    for year, sem in semesters:
+    if switch:
+        old, new = (semesters.label(*code.split(";")) for code in switch)
+        lines += [f"**The site will open on {new} instead of {old}** once this merges.", ""]
+    for year, sem in changed:
         lines += summarise_semester(year, sem, a.base, a.head)
     lines += article_section(dropped_codes(a.base, a.head), a.head)
     if lines:

@@ -11,13 +11,17 @@ Scrape one semester (or all) from the NTU portals, convert, check, publish.
     publish  --load      -> Cloudflare D1 (scripts/db/load-semester.mjs), after pulling a fresh local copy
              --upsync    -> src/data/api (commit + push this to update the site)
 
+Semesters are independent: one that fails is reported and the rest carry on.
+data/run.json holds each result. Exit 0 = all fine, 75 = NTU's site is down,
+1 = anything else.
+
 Scrapes are cached: an existing 02_courses / exam CSV is reused unless --refetch.
 Conversion always re-runs (it's seconds). Semester codes are "YYYY;S" — quote
 them in the shell, ';' is a separator. NTU revises the exam timetable during the
 semester, so refetch exams rather than trust an old CSV. After --load, run
 `pnpm db:verify` from the repo root.
 
-    python3 main.py                                   # latest semester, scrape if not cached
+    python3 main.py                                   # every semester due a refresh, scrape if not cached
     python3 main.py -s "2026;2" --refetch             # fresh scrape
     python3 main.py -s "2026;2" --scope exams --refetch --load --upsync
     python3 main.py -s all --from "2025;1" --load     # every semester from 2025;1 on
@@ -30,15 +34,19 @@ import argparse
 import csv
 import functools
 import json
-import re
 import shutil
 import subprocess
+import sys
+import traceback
 from pathlib import Path
+
+import requests
 
 import blood_shadow
 import check
 import convert
 import portal
+import semesters
 
 SCRAPER_DIR = Path(__file__).resolve().parent
 DATA_DIR = SCRAPER_DIR / "data"
@@ -46,15 +54,8 @@ EXAMS_DIR = DATA_DIR / "exams"
 REPO_ROOT = SCRAPER_DIR.parent
 API_DIR = REPO_ROOT / "src" / "data" / "api"
 
-#: Special Term and Teaching Term run after Semester 2 of the same academic year.
-SEM_ORDER = {"1": 1, "2": 2, "S": 3, "T": 4}
-
-
-def sort_key(acadsem: str) -> int:
-    """Chronological key for "YYYY;S". Never trust the portal's list order —
-    it interleaves years inconsistently (2025;S after 2025;1 but 2024;S last)."""
-    year, sem = acadsem.split(";", 1)
-    return int(year) * 10 + SEM_ORDER[sem]
+#: Exit code for "NTU's site is down", as in academic_calendar.py.
+NTU_DOWN = 75
 
 
 def _contained(base: Path, path: Path) -> Path:
@@ -142,9 +143,13 @@ def run_upsync(acadsem: str, scope: str | None, dry_run: bool) -> None:
             shutil.copy2(src, dst)
 
 
-def process(acadsem: str, a: argparse.Namespace) -> None:
-    if not re.fullmatch(r"\d{4};[0-9A-Za-z]+", acadsem):
-        raise SystemExit(f"'{acadsem}' is not a semester code like 2026;2")
+def is_published(acadsem: str) -> bool:
+    path = API_DIR / "metadata" / f"{acadsem.replace(';', '_')}.json"
+    return path.exists() and bool(json.loads(path.read_text()))
+
+
+def process(acadsem: str, a: argparse.Namespace) -> tuple[str, str]:
+    """Returns ``(status, detail)``: ok, empty or blocked. NTU errors raise."""
     print(f"\n=== {acadsem} ===")
     if a.scope != "exams":
         courses, content = scrape_courses(acadsem, a.workers, a.refetch)
@@ -152,26 +157,73 @@ def process(acadsem: str, a: argparse.Namespace) -> None:
         write_json(data_path("03_mdata", acadsem), mdata)
         write_json(data_path("04_indexes", acadsem), indexes)
         print(f"[Convert] {len(mdata)} courses, {sum(map(len, indexes.values()))} indexes")
+        if not mdata and not is_published(acadsem):
+            print(f"[Check] NTU lists {acadsem} but has no courses for it yet. Nothing to publish.")
+            return "empty", "listed by NTU without any courses yet"
     if a.scope != "courses":
         csv_text = scrape_exams(acadsem, a.refetch, a.plan_no)
         exams = convert.to_exams(csv_text, acadsem) if csv_text else {}
         write_json(data_path("05_exams", acadsem), exams)
         print(f"[Convert] {len(exams)} exams")
 
-    ok = check.check_semester(acadsem)
-    if not (a.load or a.upsync):
-        return
-    if not ok and not a.force:
-        raise SystemExit("Refusing to publish: fix the problems above or pass --force if the change is real.")
+    problems = check.check_semester(acadsem, a.scope, a.accept_drop)
+    if problems and not a.force:
+        return "blocked", "; ".join(problems[:3])
     if a.load:
         run_load(acadsem, a.scope, a.dry_run, a.force)
     if a.upsync:
         run_upsync(acadsem, a.scope, a.dry_run)
+    return "ok", ""
 
 
-def main() -> None:
+def process_all(targets: list[str], a: argparse.Namespace) -> list[dict[str, str]]:
+    """Every target in turn. A failure is recorded, never passed on to the next."""
+    results = []
+    for acadsem in targets:
+        try:
+            status, detail = process(acadsem, a)
+        except (portal.PortalError, requests.RequestException) as e:
+            status, detail = "ntu-down", f"{type(e).__name__}: {e}"
+        except Exception as e:  # noqa: BLE001 - reported below, and the exit code is 1
+            traceback.print_exc()
+            status, detail = "error", f"{type(e).__name__}: {e}"
+        results.append({"semester": acadsem, "status": status, "detail": detail})
+    return results
+
+
+def exit_code(results: list[dict[str, str]]) -> int:
+    failed = {r["status"] for r in results} - {"ok", "empty"}
+    if not failed:
+        return 0
+    return NTU_DOWN if failed == {"ntu-down"} else 1
+
+
+def update_current_semester(dry_run: bool) -> None:
+    """The site's default semester is data too, so a switch is reviewed like the rest."""
+    path = API_DIR / "current-semester.json"
+    code = semesters.current(semesters.published(API_DIR), semesters.today_sgt(), API_DIR)
+    old = json.loads(path.read_text())["code"] if path.exists() else None
+    if code == old:
+        return
+    print(f"[Current] the site's default semester changes from {old} to {code}{' (dry run)' if dry_run else ''}")
+    if not dry_run:
+        path.write_text(json.dumps({"code": code}, separators=(",", ":")) + "\n")
+
+
+def pick_targets(wanted: str, from_sem: str | None, codes: list[str]) -> list[str]:
+    if wanted == "due":
+        return semesters.due(codes, semesters.today_sgt(), API_DIR)
+    if wanted == "all":
+        oldest = semesters.sort_key(from_sem) if from_sem else 0
+        return sorted((c for c in codes if semesters.sort_key(c) >= oldest), key=semesters.sort_key)
+    if wanted not in codes:
+        raise SystemExit(f"'{wanted}' is not a listed semester. Listed: {codes}")
+    return [wanted]
+
+
+def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("-s", "--semester", default="latest", metavar="YYYY;S", help="'latest' (default), a code like '2026;2', or 'all'")
+    p.add_argument("-s", "--semester", default="due", metavar="YYYY;S", help="'due' (default: every semester still running or ahead), a code like '2026;2', or 'all'")
     p.add_argument("-w", "--workers", type=int, default=4, help="parallel requests (default 4)")
     p.add_argument("--refetch", action="store_true", help="ignore cached scrapes and hit the portal again")
     p.add_argument("--scope", choices=["courses", "exams"], help="only courses (02–04) or only exams (05); default both")
@@ -180,33 +232,39 @@ def main() -> None:
     p.add_argument("--load", action="store_true", help="publish to D1 after checking")
     p.add_argument("--upsync", action="store_true", help="copy into src/data/api after checking (then commit + push)")
     p.add_argument("--dry-run", action="store_true", help="with --load/--upsync: show what would happen, change nothing")
+    p.add_argument("--accept-drop", action="store_true", help="a person confirmed on NTU's pages that a large drop is real; every other check still applies")
     p.add_argument("--force", action="store_true", help="publish even if the check fails or D1 row counts drop sharply")
     a = p.parse_args()
 
-    semesters = portal.fetch_semesters()
-    write_json(DATA_DIR / "01_semesters.json", semesters)
-    codes = [s["code"] for s in semesters]
-    print(f"[Semesters] {len(codes)} listed, newest {codes[0]}")
-
-    if a.semester == "latest":
-        targets = [codes[0]]
-    elif a.semester == "all":
-        targets = sorted(codes, key=sort_key)
-        if a.from_sem:
-            targets = [c for c in targets if sort_key(c) >= sort_key(a.from_sem)]
-    elif a.semester in codes:
-        targets = [a.semester]
-    else:
-        raise SystemExit(f"'{a.semester}' is not a listed semester. Listed: {codes}")
-
-    for sem in targets:
-        process(sem, a)
     try:
-        blood_shadow.write_expected_manifest()
-    except Exception:  # noqa: BLE001 - optional sidecar must never block completion
-        pass
+        listed = portal.fetch_semesters()
+    except (portal.PortalError, requests.RequestException) as e:
+        results = [{"semester": "list", "status": "ntu-down", "detail": f"{type(e).__name__}: {e}"}]
+    else:
+        write_json(DATA_DIR / "01_semesters.json", listed)
+        codes = [s["code"] for s in listed]
+        known = [c for c in codes if semesters.CODE_RE.fullmatch(c)]
+        targets = pick_targets(a.semester, a.from_sem, known)
+        print(f"[Semesters] {len(codes)} listed; fetching {', '.join(targets) or 'none, every exam period has ended'}")
+        results = process_all(targets, a)
+        results += [
+            {"semester": c, "status": "error", "detail": "unknown term type; add it to src/config/semester-terms.json"}
+            for c in codes
+            if c not in known
+        ]
+        if a.upsync:
+            update_current_semester(a.dry_run)
+        try:
+            blood_shadow.write_expected_manifest()
+        except Exception:  # noqa: BLE001 - optional sidecar must never block completion
+            pass
+
+    write_json(DATA_DIR / "run.json", results)
     print("\nPipeline complete.")
+    for r in results:
+        print(f"  {r['semester']}: {r['status']}{' - ' + r['detail'] if r['detail'] else ''}")
+    return exit_code(results)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -10,4 +10,10 @@ assert pr_summary.linked_codes(text) == {"BS3355", "BS3356", "HC7006", "BS4206",
 assert pr_summary.MODULE_RE.findall("[x](/mods/BS3355/2025/2)") == ["BS3355"]
 assert pr_summary.MODULE_RE.findall("[x](/mods/BS3355#top)") == ["BS3355"]
 assert pr_summary.linked_codes("no links here") == set()
+assert pr_summary.title([("2026", "S"), ("2026", "2")], None) == (
+    "chore(data): refresh AY2026 Special Term and AY2026 S2 course data (automated)"
+)
+assert pr_summary.title([], ("2026;2", "2026;S")) == (
+    "chore(data): open the site on AY2026 Special Term (automated)"
+)
 print("ok")

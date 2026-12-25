@@ -22,6 +22,7 @@ SCRAPER_DIR = Path(__file__).resolve().parent
 SCRIPT = SCRAPER_DIR / "blood_shadow.py"
 
 SCHEDULE_HTML = """<html><body>
+<b>Class Schedule 2026 Semester 2</b>
 <table width="100%">
 <tr><td>AB1001</td><td>Intro &amp; Applied*</td><td>3.0 AU</td></tr>
 <tr><td>Prerequisite:</td><td>None</td></tr>
@@ -36,6 +37,7 @@ Line two</p></td></tr></table>
 """
 
 CONTENT_HTML = """<html><body>
+<b>2026 Semester 2</b>
 <table>
 <tr><td>AB1001</td><td>Intro &amp; Applied~</td><td>3.0 AU</td></tr>
 <tr><td>Prerequisite:</td><td>None</td></tr>
@@ -869,6 +871,7 @@ class MainManifestTests(unittest.TestCase):
         def fake_process(acadsem, args):
             process_calls.append(acadsem)
             blood_shadow.record_page("schedule", acadsem, "P1", "<html>", [])
+            return "ok", ""
 
         def wrapped_write():
             self.assertEqual(len(process_calls), 2)
@@ -907,6 +910,7 @@ class MainManifestTests(unittest.TestCase):
     def test_main_manifest_write_failure_never_breaks_completion(self):
         def fake_process(acadsem, args):
             blood_shadow.record_page("schedule", acadsem, "P1", "<html>", [])
+            return "ok", ""
 
         printed = []
 
