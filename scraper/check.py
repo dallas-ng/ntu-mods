@@ -40,6 +40,12 @@ MIN_PROGRAMME = 3
 COMMITTED_FROM = ("2025", "2")
 #: More than this share of surviving courses losing a content-portal field means step 2b failed.
 MAX_FIELD_LOSS = 0.05
+#: A dozen exams or so are for courses nobody can register for. More than this
+#: share means the codes do not match, or it is another school's timetable.
+MAX_ORPHAN_EXAMS = 0.1
+#: 2025;2 holds NTU's postgraduate timetable. The undergraduate one was never
+#: saved, and NTU no longer lists it.
+OTHER_EXAMS = {"2025;2"}
 
 
 def check(
@@ -55,7 +61,8 @@ def check(
 
     ``scope`` is what the run scraped ("courses", "exams" or None for both).
     ``accept_drop`` turns the shrink checks into warnings, for a person who has
-    confirmed that a large drop is real. Empty data is never accepted.
+    confirmed that a large drop is real, or that so many exams match no course.
+    Empty data is never accepted.
     """
     problems: list[str] = []
     notes: list[str] = []
@@ -108,8 +115,11 @@ def check(
     if no_day:
         notes.append(f"{no_day} slots with no scheduled day (day=0) — valid for distance learning, flag if unexpectedly high")
 
-    orphans = [c for c in exams if c not in mdata]
-    if mdata and orphans:
+    courses = mdata or (live or {}).get("mdata")  # an exams-only run has no courses of its own
+    orphans = [c for c in exams if courses and c not in courses]
+    if len(orphans) > max(20, len(exams) * MAX_ORPHAN_EXAMS) and acadsem not in OTHER_EXAMS:
+        shrunk.append(f"exams: {len(orphans)} of {len(exams)} are for courses not in this semester: {orphans[:10]}")
+    elif orphans:
         notes.append(f"{len(orphans)} exams for courses not in mdata (normal, a dozen or so): {orphans[:10]}")
     expected_year = convert.expected_exam_year(acadsem) if acadsem else None
     for code, e in exams.items():

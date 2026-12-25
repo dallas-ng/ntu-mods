@@ -96,6 +96,25 @@ export function readExams(sem: string): ExamsFile {
   return data
 }
 
+const examsCoverCache = new Map<string, boolean>()
+/**
+ * Whether a semester's exam timetable is for its courses, so that a course
+ * missing from it has no exam. False for 2025 Semester 2, where only the
+ * postgraduate timetable was saved.
+ */
+export function examsCoverCourses(sem: string): boolean {
+  let covers = examsCoverCache.get(sem)
+  if (covers === undefined) {
+    const codes = Object.keys(readExams(sem))
+    const courses = readMetadata(sem)
+    covers =
+      codes.length > 0 &&
+      codes.filter((code) => code in courses).length >= codes.length / 2
+    examsCoverCache.set(sem, covers)
+  }
+  return covers
+}
+
 let allSemsCache: string[] | null = null
 function listAllSems(): string[] {
   allSemsCache ??= fs

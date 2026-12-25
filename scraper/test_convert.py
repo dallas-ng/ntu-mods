@@ -51,6 +51,13 @@ e2 = convert.to_exams(
     '"6 May 2026","Wednesday","1.00 pm","AB1211","APPLIED BUSINESS MATHEMATICS","2 hr"\n',
     "2026;2",
 )
+marked = convert.to_exams(
+    '"Date","Day","Time","Course","Course Title","Duration"\n'
+    '"23 November 2026","Monday","9.00 am","BF3218+","FINANCIAL MODELLING","2 hr"\n'
+    '"23 November 2026","Monday","9.00 am","MA3701*","AERODYNAMICS","2 hr 30 min"\n',
+    "2026;1",
+)
+assert {c: x["key"] for c, x in marked.items()} == {"BF3218": "BF3218", "MA3701": "MA3701"}  # NTU's footnote marks
 assert e2 == {"AB1211": {"date": "6 May 2027", "day": 4, "start_time": "1.00 pm", "end_time": "3.00 pm",
                          "key": "AB1211", "name": "APPLIED BUSINESS MATHEMATICS", "duration": 4}}
 print("ok")

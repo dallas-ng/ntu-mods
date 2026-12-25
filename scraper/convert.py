@@ -227,7 +227,8 @@ def to_exams(csv_text: str, acadsem: str | None = None) -> dict[str, dict]:
     expected_year = expected_exam_year(acadsem) if acadsem else None
     result: dict[str, dict] = {}
     for row in csv.DictReader(lines[start:]):
-        code = (row.get("Course") or "").strip().upper()
+        # NTU marks some codes for its footnotes, like AB1301* and AB0403+.
+        code = (row.get("Course") or "").strip().upper().rstrip("*+")
         date_s, time_s = (row.get("Date") or "").strip(), (row.get("Time") or "").strip()
         if not code or not date_s or not time_s:
             continue

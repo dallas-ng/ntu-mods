@@ -23,8 +23,8 @@ export interface AllModule {
   /** Raw `notOfferedAsBde` was "true": NTU does not count this module as a BDE. */
   notOfferedAsBde?: true
   /**
-   * Latest offering's semester has a released exam timetable with no entry for
-   * it.
+   * Latest offering's semester has a released exam timetable for its courses,
+   * with no entry for it.
    */
   noExam?: true
   /**

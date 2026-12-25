@@ -88,17 +88,11 @@ function buildModules(latestSem: string) {
     if (o.raw.prerequisite === undefined) module.noPrerequisites = true
     if (o.raw.gradeType !== undefined) module.gradeType = o.raw.gradeType
 
-    // readExams is memoised per semester in json-source, so the whole latest
-    // semester is one read, plus one for each older semester that a module has
-    // not been offered since.
-    const exams = json.readExams(o.sem)
-    if (Object.keys(exams).length > 0) {
-      // The exact complement: in the timetable means it has an exam, missing
-      // means it does not. An empty timetable tells us neither, so both stay
-      // unset.
-      if (exams[o.code] === undefined) module.noExam = true
-      else module.hasExam = true
-    }
+    // Memoised per semester in json-source, so the whole latest semester is one
+    // read, plus one for each older semester that a module has not been offered
+    // since. With no timetable for the semester's courses both stay unset.
+    if (json.readExams(o.sem)[o.code]) module.hasExam = true
+    else if (json.examsCoverCourses(o.sem)) module.noExam = true
     return module
   })
 

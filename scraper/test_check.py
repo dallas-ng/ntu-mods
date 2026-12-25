@@ -101,6 +101,17 @@ class Check(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertTrue(any("below 80%" in n for n in notes), notes)
 
+    def test_blocks_exams_for_other_courses(self):
+        exams = {f"{c}+" if i % 4 == 0 else c: exam() for i, c in enumerate(self.live["exams"])}
+        self.assert_blocked({**self.live, "exams": exams}, "25 of 100 are for courses not in this semester")
+        self.assert_blocked({"mdata": {}, "indexes": {}, "exams": exams}, "25 of 100", scope="exams")
+
+    def test_a_few_exams_for_other_courses_are_a_note(self):
+        new = {**self.live, "exams": {**self.live["exams"], "ZZ9999": exam()}}
+        problems, notes = run(new, self.live)
+        self.assertEqual(problems, [])
+        self.assertTrue(any(n.startswith("1 exams for courses not in mdata") for n in notes), notes)
+
     def test_a_day_that_is_not_a_number_is_a_problem(self):
         self.live["indexes"]["AA0000"]["00000"][0]["day"] = None
         self.assertTrue(any("day=None" in p for p in run(self.live, None)[0]))
