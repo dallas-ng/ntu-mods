@@ -30,7 +30,7 @@ class Results(unittest.TestCase):
             mock.patch.object(main, "process", side_effect=outcomes),
             mock.patch("traceback.print_exc"),
         ):
-            return main.process_all([f"20{i};1" for i in range(20, 20 + len(outcomes))], argparse.Namespace())
+            return main.process_all([f"20{i};1" for i in range(20, 20 + len(outcomes))], argparse.Namespace(upsync=False))
 
     def test_one_failure_does_not_stop_the_others(self):
         results = self.run_all([ValueError("odd page"), ("ok", ""), main.portal.PortalError("404")])
@@ -94,6 +94,22 @@ class Process(unittest.TestCase):
         self.problems = ["mdata: empty"]
         self.assertEqual(self.process({})[0], "blocked")
         main.run_upsync.assert_not_called()
+
+    def test_a_blocked_semester_leaves_its_committed_exam_csv_alone(self):
+        csv = self.api / "exams-2026-2027-s2.csv"
+        for status, left in (("blocked", "committed"), ("ok", "new")):
+            csv.write_text("committed")
+
+            def fake_process(acadsem, a, status=status):
+                csv.write_text("new")
+                return status, ""
+
+            with (
+                mock.patch.object(main, "exam_csv_path", return_value=csv),
+                mock.patch.object(main, "process", fake_process),
+            ):
+                main.process_all(["2026;2"], self.args)
+            self.assertEqual(csv.read_text(), left)
 
     def test_current_semester_file_follows_the_calendar(self):
         for key in ("2026_2", "2026_S"):

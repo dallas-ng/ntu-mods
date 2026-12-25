@@ -16,4 +16,13 @@ assert pr_summary.title([("2026", "S"), ("2026", "2")], None) == (
 assert pr_summary.title([], ("2026;2", "2026;S")) == (
     "chore(data): open the site on AY2026 Special Term (automated)"
 )
+assert pr_summary.left_out([{"semester": "2026;2", "status": "ok", "detail": ""}]) == ""
+warning = pr_summary.left_out(
+    [
+        {"semester": "2026;2", "status": "ok", "detail": ""},
+        {"semester": "2026;S", "status": "blocked", "detail": "0 courses"},
+    ]
+)
+assert "AY2026 Special Term: the check blocked its new data. 0 courses" in warning
+assert "S2" not in warning
 print("ok")

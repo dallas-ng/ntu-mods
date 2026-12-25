@@ -180,6 +180,8 @@ def process_all(targets: list[str], a: argparse.Namespace) -> list[dict[str, str
     """Every target in turn. A failure is recorded, never passed on to the next."""
     results = []
     for acadsem in targets:
+        exam_csv = exam_csv_path(acadsem)
+        committed = exam_csv.read_bytes() if exam_csv.exists() else None
         try:
             status, detail = process(acadsem, a)
         except (portal.PortalError, requests.RequestException) as e:
@@ -187,6 +189,12 @@ def process_all(targets: list[str], a: argparse.Namespace) -> list[dict[str, str
         except Exception as e:  # noqa: BLE001 - reported below, and the exit code is 1
             traceback.print_exc()
             status, detail = "error", f"{type(e).__name__}: {e}"
+        if a.upsync and status != "ok":
+            # The exam CSV is committed next to src/data/api, so put it back too.
+            if committed is None:
+                exam_csv.unlink(missing_ok=True)
+            else:
+                exam_csv.write_bytes(committed)
         results.append({"semester": acadsem, "status": status, "detail": detail})
     return results
 

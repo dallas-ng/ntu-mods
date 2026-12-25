@@ -9,6 +9,7 @@ main) with the working tree after ``main.py --upsync``.
     python3 pr_summary.py                          # HEAD vs working tree
     python3 pr_summary.py --base abc123 --head def456   # two commits, for testing
     python3 pr_summary.py --title                  # the pull request's title
+    python3 pr_summary.py --left-out               # semesters main.py's last run could not publish
 
 Prints nothing when no course, index or exam file changed and the site's
 default semester stays the same.
@@ -318,13 +319,31 @@ def title(changed: list[tuple[str, str]], switch: tuple[str, str] | None) -> str
     return "chore(data): refresh exam timetable files (automated)"
 
 
+def left_out(results: list[dict[str, str]]) -> str:
+    """A warning naming each semester the run failed on, or nothing."""
+    failed = [r for r in results if r["status"] not in ("ok", "empty")]
+    if not failed:
+        return ""
+    why = {"ntu-down": "NTU's site was down", "blocked": "the check blocked its new data"}
+    rows = [
+        f"> - {semesters.label(*r['semester'].split(';')) if semesters.CODE_RE.fullmatch(r['semester']) else r['semester']}: "
+        f"{why.get(r['status'], 'the scraper failed')}. {r['detail']}"
+        for r in failed
+    ]
+    return "\n".join(["> [!WARNING]", "> Not in this pull request, so the live data stays as it is:", *rows, ""])
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--base", default="HEAD", help="git ref with the live data (default HEAD)")
     p.add_argument("--head", help="git ref with the new data (default: the working tree)")
     p.add_argument("--title", action="store_true", help="print the pull request title instead of the summary")
+    p.add_argument("--left-out", action="store_true", help="print a warning for semesters the last run could not publish")
     a = p.parse_args()
 
+    if a.left_out:
+        print(left_out(json.loads((REPO_ROOT / "scraper" / "data" / "run.json").read_text())))
+        return
     changed = sorted({FILE_RE.match(f).group(2, 3) for f in changed_files(a.base, a.head)}, reverse=True)
     switch = current_change(a.base, a.head)
     if a.title:
