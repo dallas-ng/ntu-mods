@@ -23,7 +23,7 @@ colour. LiteParse returns both the positioned text and the filled shapes, so:
 Every rule above is checked (13 teaching weeks, one recess week between
 weeks 7 and 8, contiguous exam weeks, every red day explained by a holiday).
 Any failure prints ``PROBLEM:`` and exits 1, like check.py; nothing is written.
-Exit 75 means NTU's site is down: calendar-refresh.yml warns and tries again.
+Exit 75 means NTU's site is down: the next scheduled run tries again.
 
     python3 academic_calendar.py                    # newest confirmed calendar, check only
     python3 academic_calendar.py --upsync           # ...and merge into src/data/api/calendar.json

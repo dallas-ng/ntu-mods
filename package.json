@@ -10,7 +10,6 @@
     "data": "tsx scripts/build-static-data.mts",
     "db:build": "node scripts/db/sync-db.mjs --from json",
     "db:dump": "node scripts/db/reseed-d1.mjs",
-    "db:load": "node scripts/db/load-semester.mjs",
     "db:pull": "node scripts/db/sync-db.mjs --from d1",
     "db:seed-local": "node scripts/db/ensure-local.mjs --reseed",
     "db:seed-walks": "npx tsx scripts/db/seed-walks.mts",

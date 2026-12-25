@@ -8,8 +8,8 @@ Scrape one semester (or all) from the NTU portals, convert, check, publish.
                             data/exams/exams-YYYY-YYYY-sN.csv
     convert  convert.py  -> data/03_mdata_YYYY_S.json, 04_indexes_YYYY_S.json, 05_exams_YYYY_S.json
     check    check.py    -> refuses to publish a broken or suspiciously shrunken semester
-    publish  --load      -> Cloudflare D1 (scripts/db/load-semester.mjs), after pulling a fresh local copy
-             --upsync    -> src/data/api (commit + push this to update the site)
+    publish  --upsync    -> src/data/api; merging that into main updates the site and,
+                            through data-publish.yml, the database
 
 Semesters are independent: one that fails is reported and the rest carry on.
 data/run.json holds each result. Exit 0 = all fine, 75 = NTU's site is down,
@@ -18,24 +18,21 @@ data/run.json holds each result. Exit 0 = all fine, 75 = NTU's site is down,
 Scrapes are cached: an existing 02_courses / exam CSV is reused unless --refetch.
 Conversion always re-runs (it's seconds). Semester codes are "YYYY;S" — quote
 them in the shell, ';' is a separator. NTU revises the exam timetable during the
-semester, so refetch exams rather than trust an old CSV. After --load, run
-`pnpm db:verify` from the repo root.
+semester, so refetch exams rather than trust an old CSV.
 
     python3 main.py                                   # every semester due a refresh, scrape if not cached
     python3 main.py -s "2026;2" --refetch             # fresh scrape
-    python3 main.py -s "2026;2" --scope exams --refetch --load --upsync
-    python3 main.py -s all --from "2025;1" --load     # every semester from 2025;1 on
-    python3 main.py -s "2026;2" --load --dry-run
+    python3 main.py -s "2026;2" --scope exams --refetch --upsync
+    python3 main.py -s all --from "2025;1" --upsync   # every semester from 2025;1 on
+    python3 main.py -s "2026;2" --upsync --dry-run
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
-import functools
 import json
 import shutil
-import subprocess
 import sys
 import traceback
 from pathlib import Path
@@ -113,23 +110,6 @@ def scrape_exams(acadsem: str, refetch: bool, plan_no: int | None) -> str | None
     return path.read_text(encoding="utf-8-sig")
 
 
-@functools.cache
-def pull_d1() -> None:
-    """The load is staged in a local copy, so it must mirror D1. Once per run."""
-    print("[Load] pnpm db:pull")
-    subprocess.run(["pnpm", "db:pull"], cwd=REPO_ROOT, check=True)
-
-
-def run_load(acadsem: str, scope: str | None, dry_run: bool, force: bool) -> None:
-    cmd = ["node", "scripts/db/load-semester.mjs", "--sem", acadsem]
-    cmd += ["--scope", scope] if scope else []
-    cmd += ["--dry-run"] if dry_run else []
-    cmd += ["--force"] if force else []
-    pull_d1()
-    print(f"[Load] {' '.join(cmd[1:])}")
-    subprocess.run(cmd, cwd=REPO_ROOT, check=True)
-
-
 def run_upsync(acadsem: str, scope: str | None, dry_run: bool) -> None:
     key = acadsem.replace(";", "_")
     pairs = [("03_mdata", "metadata"), ("04_indexes", "indexes")] if scope != "exams" else []
@@ -169,8 +149,6 @@ def process(acadsem: str, a: argparse.Namespace) -> tuple[str, str]:
     problems = check.check_semester(acadsem, a.scope, a.accept_drop)
     if problems and not a.force:
         return "blocked", "; ".join(problems[:3])
-    if a.load:
-        run_load(acadsem, a.scope, a.dry_run, a.force)
     if a.upsync:
         run_upsync(acadsem, a.scope, a.dry_run)
     return "ok", ""
@@ -237,11 +215,10 @@ def main() -> int:
     p.add_argument("--scope", choices=["courses", "exams"], help="only courses (02–04) or only exams (05); default both")
     p.add_argument("--plan-no", type=int, help="override the exam portal's p_plan_no (normally auto-detected)")
     p.add_argument("--from", dest="from_sem", metavar="YYYY;S", help="with 'all': this semester and newer")
-    p.add_argument("--load", action="store_true", help="publish to D1 after checking")
-    p.add_argument("--upsync", action="store_true", help="copy into src/data/api after checking (then commit + push)")
-    p.add_argument("--dry-run", action="store_true", help="with --load/--upsync: show what would happen, change nothing")
+    p.add_argument("--upsync", action="store_true", help="copy into src/data/api after checking (then open a pull request)")
+    p.add_argument("--dry-run", action="store_true", help="with --upsync: show what would happen, change nothing")
     p.add_argument("--accept-drop", action="store_true", help="a person confirmed on NTU's pages that a large drop is real; every other check still applies")
-    p.add_argument("--force", action="store_true", help="publish even if the check fails or D1 row counts drop sharply")
+    p.add_argument("--force", action="store_true", help="copy even if the check fails")
     a = p.parse_args()
 
     try:

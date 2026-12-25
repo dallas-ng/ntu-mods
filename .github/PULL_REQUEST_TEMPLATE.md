@@ -62,7 +62,7 @@ anything to verify on the preview deploy. Stacked PRs: "Stacked on #N". Write "N
 **Course data (`src/data/api/`, `scraper/`)**
 
 - [ ] The scraper's `[Check]` report said `OK — safe to publish`
-- [ ] `pnpm db:verify` passes after `--load`
+- [ ] A new source, schedule, data file or table is in `pipelines/registry.json`
 
 **API, MCP or D1 schema**
 

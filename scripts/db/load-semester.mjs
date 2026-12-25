@@ -1,9 +1,9 @@
 /**
- * Load one (semester, scope) from the scraper's output into D1.
+ * Load one (semester, scope) from committed course data into D1.
  *
- * Invoked by `scraper/main.py --load`. The old hand-written module-map /
- * index-map aggregation is gone: the equivalent queries live in
- * src/lib/server/db/queries.ts.
+ * Only .github/workflows/data-publish.yml loads, from src/data/api on main, so
+ * the database never holds data nobody merged. Anywhere else, only --dry-run
+ * works.
  *
  *   node scripts/db/load-semester.mjs --sem 2025;2
  *   node scripts/db/load-semester.mjs --sem 2025;2 --scope exams
@@ -293,6 +293,13 @@ function main() {
         "[--scope courses|exams] [--from YYYY;S] [--dry-run] [--force]"
     )
     process.exit(1)
+  }
+
+  if (!DRY_RUN && process.env.GITHUB_ACTIONS !== "true") {
+    throw new Error(
+      `The database is only loaded by the "Data publish" workflow, from data ` +
+        `merged into main. Use "Publish again" on /cmd, or --dry-run here.`
+    )
   }
 
   const scopeArg = arg("scope")
