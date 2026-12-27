@@ -1,5 +1,5 @@
 """
-main.py
+courses.py
 =======
 
 Scrape one semester (or all) from the NTU portals, convert, check, publish.
@@ -19,11 +19,11 @@ Conversion always re-runs (it's seconds). Semester codes are "YYYY;S" — quote
 them in the shell, ';' is a separator. NTU revises the exam timetable during the
 semester, so refetch exams rather than trust an old CSV.
 
-    python3 main.py                                   # every semester due a refresh, scrape if not cached
-    python3 main.py -s "2026;2" --refetch             # fresh scrape
-    python3 main.py -s "2026;2" --scope exams --refetch --upsync
-    python3 main.py -s all --from "2025;1" --upsync   # every semester from 2025;1 on
-    python3 main.py -s "2026;2" --upsync --dry-run
+    python3 courses.py                                   # every semester due a refresh, scrape if not cached
+    python3 courses.py -s "2026;2" --refetch             # fresh scrape
+    python3 courses.py -s "2026;2" --scope exams --refetch --upsync
+    python3 courses.py -s all --from "2025;1" --upsync   # every semester from 2025;1 on
+    python3 courses.py -s "2026;2" --upsync --dry-run
 """
 
 from __future__ import annotations

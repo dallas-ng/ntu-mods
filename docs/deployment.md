@@ -13,7 +13,7 @@ Only the settings that live outside this repository. Everything else is in `pack
 
 ## Pipelines
 
-`pipelines/registry.json` lists every way data gets into the site, and `pnpm pipeline list` prints it. `/cmd` turns each one on or off and starts it. Adding a pipeline or changing its schedule, source or checks takes a pull request.
+`pipelines/registry.json` lists every way data gets into the site, and `pnpm pipelines list` prints it. `/cmd` turns each one on or off and starts it. Adding a pipeline or changing its schedule, source or checks takes a pull request.
 
 - The buttons that start a run need a Worker secret, `GITHUB_RUN_TOKEN`: a fine-grained token for this repository with read and write access to Actions, nothing else.
 - Each run first asks `ntumods.com/api/pipelines` if it is on, and does nothing when that cannot be read.

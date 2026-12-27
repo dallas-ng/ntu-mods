@@ -1,4 +1,4 @@
-name: Blood parity
+name: Blood parser comparison
 
 # Scrapes NTU once with the Python scraper and has the Blood parser read the
 # same pages, then reports any difference. Publishes nothing. By hand only, and
@@ -31,7 +31,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      # Same packages as data-refresh.yml.
+      # Same packages as courses.yml.
       - name: Install scraper dependencies
         run: |
           grep -E '^(requests|beautifulsoup4|soupsieve|urllib3|certifi|idna|charset-normalizer|typing_extensions)==' \

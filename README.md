@@ -130,7 +130,7 @@ Contributions of every size are welcome, whether that is a typo fix, a bug repor
 
 Setup steps and the full checklist are in [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately, see [SECURITY.md](SECURITY.md). Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md). If you get stuck, open an issue or ask in your pull request; questions are welcome.
 
-Maintainers: `python3 scraper/main.py --help` covers course data refreshes, which go live when their pull request is merged. Cloudflare dashboard settings are in [docs/deployment.md](docs/deployment.md).
+Maintainers: `python3 scraper/courses.py --help` covers course data refreshes, which go live when their pull request is merged. Cloudflare dashboard settings are in [docs/deployment.md](docs/deployment.md).
 
 ## Support
 

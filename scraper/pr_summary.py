@@ -4,12 +4,12 @@ pr_summary.py
 
 Markdown summary of what a data refresh changes, for the body of the daily
 data PR. Compares src/data/api at a git ref (default HEAD, the live data on
-main) with the working tree after ``main.py --upsync``.
+main) with the working tree after ``courses.py --upsync``.
 
     python3 pr_summary.py                          # HEAD vs working tree
     python3 pr_summary.py --base abc123 --head def456   # two commits, for testing
     python3 pr_summary.py --title                  # the pull request's title
-    python3 pr_summary.py --left-out               # semesters main.py's last run could not publish
+    python3 pr_summary.py --left-out               # semesters courses.py's last run could not publish
 
 Prints nothing when no course, index or exam file changed and the site's
 default semester stays the same.

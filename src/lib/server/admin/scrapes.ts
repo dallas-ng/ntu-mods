@@ -102,7 +102,7 @@ function classifyRun(
 async function readRuns(): Promise<ScrapeRun[] | { error: string }> {
   try {
     const data = await githubGet<{ workflow_runs?: WorkflowRun[] }>(
-      "/actions/workflows/data-refresh.yml/runs?per_page=5"
+      "/actions/workflows/courses.yml/runs?per_page=5"
     )
     const runs = (data.workflow_runs ?? []).slice(0, 5)
     const jobs = new Map<number, Jobs>()
@@ -199,7 +199,7 @@ export function parseCheckReport(text: string): CheckReportSemester[] {
 async function readPullRequest(): Promise<ScrapeStatus["pullRequest"]> {
   try {
     const pulls = await githubGet<PullRequest[]>(
-      `/pulls?head=${headLabel("data/auto-refresh")}&state=open&per_page=1`
+      `/pulls?head=${headLabel("data/courses")}&state=open&per_page=1`
     )
     const pr = pulls[0]
     if (!pr) return null

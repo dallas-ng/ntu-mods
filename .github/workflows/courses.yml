@@ -1,4 +1,4 @@
-name: Data refresh
+name: Courses and exams
 
 on:
   schedule:
@@ -17,7 +17,7 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: data-refresh
+  group: courses
   cancel-in-progress: false
 
 jobs:
@@ -34,7 +34,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      # Only what main.py imports (requests, BeautifulSoup and their
+      # Only what courses.py imports (requests, BeautifulSoup and their
       # dependencies), at the versions pinned in requirements.txt. The rest
       # (liteparse) reads the PDFs of the calendar and the degree requirements.
       # A few small wheels install in about the time a pip cache takes to
@@ -76,7 +76,7 @@ jobs:
             echo "No changes to publish."
             # main already matches NTU, so an open refresh PR is out of date.
             # After a failed scrape nobody knows, so it stays open.
-            number=$(gh pr list --head data/auto-refresh --base main --state open --json number --jq '.[0].number')
+            number=$(gh pr list --head data/courses --base main --state open --json number --jq '.[0].number')
             if [ -n "$number" ] && [ "$SCRAPE" = success ]; then
               gh pr close "$number" --delete-branch --comment "Closed automatically: main already matches NTU's data."
             fi
@@ -103,7 +103,7 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B data/auto-refresh
+          git checkout -B data/courses
           git add src/data/api scraper/data/exams src/data/data-updates.json
           git commit -m "$title"
 
@@ -118,19 +118,19 @@ jobs:
             if [ "$(git rev-parse HEAD:src/data/api)" = "$(git rev-parse "$latest:src/data/api")" ] &&
               [ "$(git rev-parse HEAD:scraper/data/exams)" = "$(git rev-parse "$latest:scraper/data/exams" 2>/dev/null)" ]; then
               echo "main already has this data (merged during the scrape). Nothing to open."
-              number=$(gh pr list --head data/auto-refresh --base main --state open --json number --jq '.[0].number')
+              number=$(gh pr list --head data/courses --base main --state open --json number --jq '.[0].number')
               if [ -n "$number" ]; then
                 gh pr close "$number" --delete-branch --comment "Closed automatically: main already matches NTU's data."
               fi
               exit 0
             fi
             refresh=$(git rev-parse HEAD)
-            git checkout -q -B data/auto-refresh "$latest"
+            git checkout -q -B data/courses "$latest"
             if git cherry-pick "$refresh" >/dev/null 2>&1; then
               base="$latest"
             else
               git cherry-pick --abort
-              git checkout -q -B data/auto-refresh "$refresh"
+              git checkout -q -B data/courses "$refresh"
               echo "::warning::main moved during the scrape and the refresh commit does not apply on it; the PR is based on the older main."
             fi
           fi
@@ -140,7 +140,7 @@ jobs:
           # newest scrape, the changelog entry is regenerated on top of main's
           # changelog (no merge conflicts), and nothing older lingers. Commits
           # pushed to the branch by hand are replaced, which the PR body says.
-          git push --force origin data/auto-refresh
+          git push --force origin data/courses
 
           # What changed against main, for a human reader. HEAD is now the
           # refresh commit, so compare with the main commit it sits on. The raw
@@ -187,11 +187,11 @@ jobs:
           EOF
           } > pr-body.md
 
-          number=$(gh pr list --head data/auto-refresh --base main --state open --json number --jq '.[0].number')
+          number=$(gh pr list --head data/courses --base main --state open --json number --jq '.[0].number')
           if [ -n "$number" ]; then
             gh pr edit "$number" --title "$title" --body-file pr-body.md
           else
-            gh pr create --base main --head data/auto-refresh --title "$title" --body-file pr-body.md
+            gh pr create --base main --head data/courses --title "$title" --body-file pr-body.md
           fi
 
           # On a scheduled run, the push above starts no usable pull_request
@@ -200,7 +200,7 @@ jobs:
           # person runs this workflow by hand, GitHub does start the
           # pull_request run, so a dispatch would only run CI twice.
           if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
-            gh workflow run ci.yml --ref data/auto-refresh
+            gh workflow run ci.yml --ref data/courses
           fi
 
       # Last, so the semesters that passed are already in the pull request. The

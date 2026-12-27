@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Opens, updates or closes the one pull request of a pipeline, after its
-# command ran. The branch and the files come from pipelines/registry.json.
+# command ran. The branch is data/<pipeline id>, and the files come from
+# pipelines/registry.json.
 #
 #   GH_TOKEN=... bash scripts/ci/open-data-pr.sh <pipeline id> <title> <file with the body>
 #
@@ -10,7 +11,7 @@ set -euo pipefail
 id="$1" title="$2" body="$3"
 entry=$(jq --arg id "$id" '.pipelines[] | select(.id == $id)' pipelines/registry.json)
 name=$(jq -r '.name' <<< "$entry")
-branch=$(jq -re '.branch' <<< "$entry")
+branch="data/$id"
 files=()
 while read -r file; do files+=("$file"); done < <(jq -r '.writes[]' <<< "$entry")
 
@@ -50,7 +51,7 @@ if [ -n "$number" ]; then
 else
   gh pr create --base main --head "$branch" --title "$title" --body-file "$text"
 fi
-# A push by a scheduled run starts no usable CI run (see data-refresh.yml).
+# A push by a scheduled run starts no usable CI run (see courses.yml).
 if [ "${GITHUB_EVENT_NAME:-}" != workflow_dispatch ]; then
   gh workflow run ci.yml --ref "$branch"
 fi

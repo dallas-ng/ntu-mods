@@ -1,11 +1,11 @@
-name: Degree requirements refresh
+name: Academic calendar
 
-# Re-reads the academic unit requirements PDF NTU lists for the newest intake and
-# opens a PR when it no longer matches src/data/api/programme-au.
+# Re-reads NTU's academic calendar PDF and opens a PR when it no longer matches
+# src/data/api/calendar.json.
 
 on:
   schedule:
-    - cron: "45 0 * * 1" # Mondays 08:45 SGT
+    - cron: "30 0 * * 1" # Mondays 08:30 SGT
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: degree-requirements-refresh
+  group: academic-calendar
 
 jobs:
   refresh:
@@ -34,7 +34,7 @@ jobs:
       - name: Compare with NTU
         id: compare
         continue-on-error: true
-        run: node scripts/pipeline.mjs run degree-requirements
+        run: node scripts/pipeline.mjs run academic-calendar
 
       - name: Switched off, nothing ran
         if: steps.compare.outputs.status == 'off'
@@ -45,14 +45,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          {
-            cat <<'EOF'
-          NTU's [AU requirements PDF](https://www.ntu.edu.sg/admissions/matriculation/academic-structure) changed, and the new one passed the scraper's checks. Compare a few programmes below with it before merging.
+          cat > "$RUNNER_TEMP/body.md" <<'EOF'
+          NTU's [academic calendar](https://www.ntu.edu.sg/admissions/matriculation/academic-calendars) changed, and the new PDF passed the scraper's checks. Compare the dates below with it before merging. Articles that quote a moved date need updating by hand.
 
+          {diff}
           EOF
-            python3 scraper/programme_au.py --changes
-          } > "$RUNNER_TEMP/body.md"
-          bash scripts/ci/open-data-pr.sh degree-requirements "chore(data): update the degree requirements (automated)" "$RUNNER_TEMP/body.md"
+          bash scripts/ci/open-data-pr.sh academic-calendar "chore(data): update the academic calendar (automated)" "$RUNNER_TEMP/body.md"
 
       # The watchdog and /cmd read these step names.
       - name: "Scrape failed: NTU's site is down"

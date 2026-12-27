@@ -10,7 +10,7 @@ Exit 1 = do not publish.
     python3 check.py "2026;2"      # a scraped semester, before it is published
     python3 check.py --committed   # every file in src/data, as CI runs it
 
-``main.py`` runs the first automatically before --upsync.
+``courses.py`` runs the first automatically before --upsync.
 """
 
 from __future__ import annotations

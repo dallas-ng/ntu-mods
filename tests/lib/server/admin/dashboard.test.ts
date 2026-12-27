@@ -25,7 +25,7 @@ const workflowRun = (
 ): WorkflowRun => ({
   id: nextId++,
   html_url: "https://run",
-  path: ".github/workflows/data-refresh.yml",
+  path: ".github/workflows/courses.yml",
   event: "schedule",
   status: "completed",
   conclusion: "success",
@@ -112,7 +112,7 @@ describe("run history", () => {
       1,
       1
     ])
-    expect(runDays(runs, "maps", NOW).every((day) => !day.runs.length)).toBe(
+    expect(runDays(runs, "venues", NOW).every((day) => !day.runs.length)).toBe(
       true
     )
   })
@@ -163,7 +163,7 @@ describe("what needs attention", () => {
             },
             {
               key: "maps:failed",
-              pipeline: "maps",
+              pipeline: "venues",
               name: "Maps",
               text: "Failed",
               since: NOW - HOUR
@@ -200,7 +200,7 @@ describe("words", () => {
     )
     expect(said).toMatchObject({
       courses: "Daily, 8:00 am",
-      calendar: "Mondays, 8:30 am",
+      "academic-calendar": "Mondays, 8:30 am",
       vacancies: "Daily, 9:00 am to 10:00 pm",
       terrain: "By hand"
     })

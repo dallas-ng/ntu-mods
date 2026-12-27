@@ -3,7 +3,7 @@ convert.py
 ==========
 
 Pure transforms from raw scrape output to the three files the site consumes.
-No I/O: ``main.py`` reads and writes.
+No I/O: ``courses.py`` reads and writes.
 
     courses + content  --to_mdata-->    { code: {searchKeys, code, title, au, ...} }
     courses            --to_indexes-->  { code: { index: [slot, ...] } }

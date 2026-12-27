@@ -1,4 +1,4 @@
-"""Run: python3 -m unittest test_main (from scraper/)"""
+"""Run: python3 -m unittest test_courses (from scraper/)"""
 
 import argparse
 import json
@@ -10,27 +10,27 @@ from unittest import mock
 
 import requests
 
-import main
+import courses
 
 
 class Results(unittest.TestCase):
     def run_all(self, outcomes):
         with (
-            mock.patch.object(main, "process", side_effect=outcomes),
+            mock.patch.object(courses, "process", side_effect=outcomes),
             mock.patch("traceback.print_exc"),
         ):
-            return main.process_all([f"20{i};1" for i in range(20, 20 + len(outcomes))], argparse.Namespace(upsync=False))
+            return courses.process_all([f"20{i};1" for i in range(20, 20 + len(outcomes))], argparse.Namespace(upsync=False))
 
     def test_one_failure_does_not_stop_the_others(self):
-        results = self.run_all([ValueError("odd page"), ("ok", ""), main.portal.PortalError("404")])
+        results = self.run_all([ValueError("odd page"), ("ok", ""), courses.portal.PortalError("404")])
         self.assertEqual([r["status"] for r in results], ["error", "ok", "ntu-down"])
-        self.assertEqual(main.exit_code(results), 1)
+        self.assertEqual(courses.exit_code(results), 1)
 
     def test_exit_codes(self):
-        self.assertEqual(main.exit_code(self.run_all([("ok", ""), ("empty", "")])), 0)
-        self.assertEqual(main.exit_code(self.run_all([("ok", ""), requests.ConnectionError("no route")])), main.NTU_DOWN)
-        self.assertEqual(main.exit_code(self.run_all([("blocked", "x"), requests.ConnectionError("no route")])), 1)
-        self.assertEqual(main.exit_code([]), 0)
+        self.assertEqual(courses.exit_code(self.run_all([("ok", ""), ("empty", "")])), 0)
+        self.assertEqual(courses.exit_code(self.run_all([("ok", ""), requests.ConnectionError("no route")])), courses.NTU_DOWN)
+        self.assertEqual(courses.exit_code(self.run_all([("blocked", "x"), requests.ConnectionError("no route")])), 1)
+        self.assertEqual(courses.exit_code([]), 0)
 
 
 class Process(unittest.TestCase):
@@ -43,12 +43,12 @@ class Process(unittest.TestCase):
         (self.api / "metadata").mkdir(parents=True)
         self.problems = []
         for target, name, value in (
-            (main, "API_DIR", self.api),
-            (main, "DATA_DIR", Path(tmp.name) / "data"),
-            (main, "scrape_exams", mock.Mock(return_value=None)),
-            (main, "run_upsync", mock.Mock()),
-            (main.convert, "to_indexes", mock.Mock(return_value={})),
-            (main.check, "check_semester", lambda *a: self.problems),
+            (courses, "API_DIR", self.api),
+            (courses, "DATA_DIR", Path(tmp.name) / "data"),
+            (courses, "scrape_exams", mock.Mock(return_value=None)),
+            (courses, "run_upsync", mock.Mock()),
+            (courses.convert, "to_indexes", mock.Mock(return_value={})),
+            (courses.check, "check_semester", lambda *a: self.problems),
         ):
             patch = mock.patch.object(target, name, value)
             patch.start()
@@ -60,29 +60,29 @@ class Process(unittest.TestCase):
 
     def process(self, mdata):
         with (
-            mock.patch.object(main, "scrape_courses", return_value=({}, {})),
-            mock.patch.object(main.convert, "to_mdata", return_value=mdata),
+            mock.patch.object(courses, "scrape_courses", return_value=({}, {})),
+            mock.patch.object(courses.convert, "to_mdata", return_value=mdata),
         ):
-            return main.process("2026;S", self.args)
+            return courses.process("2026;S", self.args)
 
     def test_passing_data_is_synced(self):
         self.assertEqual(self.process({"SC1005": {}})[0], "ok")
-        main.run_upsync.assert_called_once()
+        courses.run_upsync.assert_called_once()
 
     def test_failing_data_is_never_synced(self):
         self.problems = ["mdata: 400 fewer than live"]
         self.assertEqual(self.process({"SC1005": {}}), ("blocked", "mdata: 400 fewer than live"))
-        main.run_upsync.assert_not_called()
+        courses.run_upsync.assert_not_called()
 
     def test_a_semester_ntu_has_not_filled_yet_is_not_a_failure(self):
         self.assertEqual(self.process({})[0], "empty")
-        main.run_upsync.assert_not_called()
+        courses.run_upsync.assert_not_called()
 
     def test_a_published_semester_that_turns_empty_is_blocked(self):
         (self.api / "metadata" / "2026_S.json").write_text(json.dumps({"SC1005": {}}))
         self.problems = ["mdata: empty"]
         self.assertEqual(self.process({})[0], "blocked")
-        main.run_upsync.assert_not_called()
+        courses.run_upsync.assert_not_called()
 
     def test_a_blocked_semester_leaves_its_committed_exam_csv_alone(self):
         csv = self.api / "exams-2026-2027-s2.csv"
@@ -94,10 +94,10 @@ class Process(unittest.TestCase):
                 return status, ""
 
             with (
-                mock.patch.object(main, "exam_csv_path", return_value=csv),
-                mock.patch.object(main, "process", fake_process),
+                mock.patch.object(courses, "exam_csv_path", return_value=csv),
+                mock.patch.object(courses, "process", fake_process),
             ):
-                main.process_all(["2026;2"], self.args)
+                courses.process_all(["2026;2"], self.args)
             self.assertEqual(csv.read_text(), left)
 
     def test_current_semester_file_follows_the_calendar(self):
@@ -107,8 +107,8 @@ class Process(unittest.TestCase):
         (self.api / "calendar.json").write_text(json.dumps({"2026": {"semesters": dates}}))
         path = self.api / "current-semester.json"
         for today, code in ((date(2027, 5, 7), "2026;2"), (date(2027, 5, 8), "2026;S")):
-            with mock.patch.object(main.semesters, "today_sgt", return_value=today):
-                main.update_current_semester(dry_run=False)
+            with mock.patch.object(courses.semesters, "today_sgt", return_value=today):
+                courses.update_current_semester(dry_run=False)
             self.assertEqual(path.read_text(), f'{{"code":"{code}"}}\n')
 
 

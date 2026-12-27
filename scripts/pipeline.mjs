@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // The one way to run a data pipeline. pipelines/registry.json lists them all.
 //
-//   pnpm pipeline list             every pipeline
-//   pnpm pipeline status           how each one is doing on the live site
-//   pnpm pipeline run <id> [args]  run one, here or in GitHub Actions
-//   pnpm pipeline gate <id>        fail unless it is on, for a workflow that
-//                                  does its own work
+//   pnpm pipelines list             every pipeline
+//   pnpm pipelines status           how each one is doing on the live site
+//   pnpm pipelines run <id> [args]  run one, here or in GitHub Actions
+//   pnpm pipelines gate <id>        fail unless it is on, for a workflow that
+//                                   does its own work
 //
 // `run` and `gate` ask the live site whether the pipeline is switched on in
 // /cmd, and do nothing when that cannot be read. In GitHub Actions `run` also
@@ -22,7 +22,7 @@ const NTU_DOWN = 75
 /** The watchdog only runs from 9am to 10pm, so its longest gap is 11 hours. */
 const WATCHDOG_MAX_AGE_MS = 12 * 3_600_000
 
-/** @type {{ pipelines: import("../src/lib/pipelines").Pipeline[] }} */
+/** @type {{ pipelines: import("../src/lib/pipelines").RegistryEntry[] }} */
 export const { pipelines } = JSON.parse(
   fs.readFileSync(path.join(ROOT, "pipelines/registry.json"), "utf8")
 )
@@ -104,9 +104,7 @@ export async function run(
 ) {
   const pipeline = findPipeline(id)
   if (!pipeline.command) {
-    throw new Error(
-      `${pipeline.name} has no command: it runs ${pipeline.runsOn === "worker" ? "inside the site" : `in ${pipeline.workflow}`}.`
-    )
+    throw new Error(`${pipeline.name} has no command: it runs inside the site.`)
   }
   const off = await offIn(pipeline, get, pauseMs)
   if (off) {
@@ -203,7 +201,7 @@ async function main([command, id, ...args]) {
   if (command === "run" && id)
     return run(id, args[0] === "--" ? args.slice(1) : args)
   console.error(
-    "Usage: pnpm pipeline list | status | run <id> [args] | gate <id>"
+    "Usage: pnpm pipelines list | status | run <id> [args] | gate <id>"
   )
   return 2
 }

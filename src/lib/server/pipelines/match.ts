@@ -2,7 +2,7 @@
  * Whether the website and the archive of old course pages hold the same course
  * data. Each keeps a hash per semester, made by scripts/semester-versions.mjs
  * from the files it was built from. That both match main is checked daily by
- * scripts/verify-archive.mjs.
+ * scripts/live-check.mjs.
  */
 import { semToCode } from "@/lib/semester-terms"
 import { readBuiltFile } from "@/lib/server/edge/built-file"

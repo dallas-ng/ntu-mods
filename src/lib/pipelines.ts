@@ -3,28 +3,45 @@ import registry from "../../pipelines/registry.json"
 import { dayName } from "@/lib/format"
 
 /** One entry of pipelines/registry.json, the list of every data pipeline. */
-export interface Pipeline {
+export interface RegistryEntry {
+  /** Also names its workflow, its branch and its script. */
   id: string
   name: string
   source: string
   /** Off here is off everywhere; /cmd cannot turn it back on. */
   enabled: boolean
   runsOn: "github" | "worker" | "manual"
-  workflow: string | null
   /** Cron in UTC, or null when something else starts it. */
   schedule: string | null
   /** Alert when the last good run is older than this. */
   maxAgeHours: number | null
   command: string[] | null
   approval: "pull-request" | "none"
-  /** The branch its pull requests come from. */
-  branch: string | null
   hosts: string[]
   writes: string[]
   tables: string[]
 }
 
-export const PIPELINES = registry.pipelines as Pipeline[]
+export interface Pipeline extends RegistryEntry {
+  /** Its file in .github/workflows. */
+  workflow: string | null
+  /** The branch its pull requests come from. */
+  branch: string | null
+}
+
+export const PIPELINES = (registry.pipelines as RegistryEntry[]).map(
+  (entry): Pipeline => {
+    const onGithub = entry.runsOn === "github"
+    return {
+      ...entry,
+      workflow: onGithub ? `${entry.id}.yml` : null,
+      branch:
+        onGithub && entry.approval === "pull-request"
+          ? `data/${entry.id}`
+          : null
+    }
+  }
+)
 
 /** 510 -> "8:30 am" */
 const clock = (minutes: number) => {

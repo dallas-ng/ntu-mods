@@ -138,7 +138,7 @@ describe("Run now", () => {
   it("starts the workflow with the run token and logs it", async () => {
     env.GITHUB_RUN_TOKEN = "run-token"
     expect(await press("run", { pipeline: "courses" })).toBe("run-started")
-    expect(sent().url).toMatch(/\/workflows\/data-refresh\.yml\/dispatches$/)
+    expect(sent().url).toMatch(/\/workflows\/courses\.yml\/dispatches$/)
     expect(sent().body).toEqual({ ref: "main" })
     expect(sent().headers.Authorization).toBe("Bearer run-token")
     expect(await recentEvents(d1(sqlite), 10)).toMatchObject([

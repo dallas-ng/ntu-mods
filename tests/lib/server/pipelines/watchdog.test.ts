@@ -26,12 +26,12 @@ const pipeline = (extra: Partial<Pipeline>): Pipeline => ({
   source: "NTU",
   enabled: true,
   runsOn: "github",
-  workflow: "data-refresh.yml",
+  workflow: "courses.yml",
   schedule: "0 0 * * *",
   maxAgeHours: 36,
   command: null,
   approval: "pull-request",
-  branch: "data/auto-refresh",
+  branch: "data/courses",
   hosts: [],
   writes: [],
   tables: [],
@@ -287,7 +287,7 @@ describe("a GitHub pipeline", () => {
 })
 
 describe("a data pull request", () => {
-  const waiting = (hoursAgo: number, branch = "Dallas-Ng:data/auto-refresh") =>
+  const waiting = (hoursAgo: number, branch = "Dallas-Ng:data/courses") =>
     github({
       success: iso(1),
       pulls: [{ branch, created_at: iso(hoursAgo) }]
@@ -324,7 +324,7 @@ describe("a data pull request", () => {
   })
 
   it("is not matched by a fork's branch of the same name", async () => {
-    await tick(waiting(48, "someone:data/auto-refresh"))
+    await tick(waiting(48, "someone:data/courses"))
     expect(emails).toEqual([])
   })
 })

@@ -100,9 +100,6 @@ describe("the pipeline registry", () => {
     const ids = PIPELINES.map((p) => p.id)
     expect(new Set(ids).size).toBe(ids.length)
     const problems = PIPELINES.flatMap((p) => [
-      ...((p.runsOn === "github") === Boolean(p.workflow)
-        ? []
-        : [`${p.id}: a GitHub pipeline has a workflow, others have none`]),
       ...(!p.schedule || p.maxAgeHours !== null
         ? []
         : [
@@ -133,6 +130,7 @@ describe("the pipeline registry", () => {
     )
   )("$id: its workflow follows the registry and its switch", (p) => {
     const source = read(WORKFLOWS + p.workflow)
+    expect(source).toMatch(new RegExp(`^name: ${p.name}\n`))
     expect(crons(source)).toEqual(p.schedule ? [p.schedule] : [])
     // The watchdog reads these step names to tell that it is off.
     if (source.includes(`scripts/pipeline.mjs gate ${p.id}\n`))
@@ -146,6 +144,20 @@ describe("the pipeline registry", () => {
       expect(source).toMatch(/name: "Scrape failed: .+ site is down"\n/)
       expect(source).toContain('name: "Scrape failed: new data was blocked"\n')
     }
+  })
+
+  it("names each pipeline's script after it", () => {
+    // It runs the courses script, to compare a second parser with it.
+    const shared = ["blood-parity"]
+    const scripts = PIPELINES.filter((p) => !shared.includes(p.id)).flatMap(
+      (p) =>
+        p.command
+          ? [[p.id, path.parse(p.command[1]).name.replace(/_/g, "-")]]
+          : []
+    )
+    expect(scripts.map(([, script]) => script)).toEqual(
+      scripts.map(([id]) => id)
+    )
   })
 
   it("lists the site's own schedules", () => {

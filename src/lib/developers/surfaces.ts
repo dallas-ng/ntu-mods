@@ -398,7 +398,7 @@ export const INTERNAL_API_ROUTES: Readonly<Record<string, string>> = {
   "consent-region.ts": "Per-visitor consent region check.",
   "feedback.ts": "First-party feedback form submission.",
   "pipelines.ts":
-    "State of the data pipelines, for `pnpm pipeline` and the live site check.",
+    "State of the data pipelines, for `pnpm pipelines` and the live site check.",
   "vacancies/[code].ts":
     "One course's vacancies and fill times, for module pages.",
   "walk.ts": "First-party campus walking-route proxy."

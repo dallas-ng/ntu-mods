@@ -2,7 +2,7 @@
 /**
  * Post-deploy smoke test for the archive proxy (src/worker.ts).
  *
- * Node scripts/verify-archive.mjs [--url https://ntumods.com]
+ * Node scripts/live-check.mjs [--url https://ntumods.com]
  *
  * Checks that a real archived offering is served from the archive worker
  * (X-Archive-Hit), that its HTML has no fallback marker (X-Archive-Fallback),

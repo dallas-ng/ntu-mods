@@ -20,14 +20,13 @@
     "lint": "oxlint && astro check && tsc",
     "lint:fix": "oxlint --fix",
     "og": "tsx scripts/og/generate.mts",
-    "pipeline": "node scripts/pipeline.mjs",
+    "pipelines": "node scripts/pipeline.mjs",
     "prepare": "git config core.hooksPath .githooks",
     "preview": "astro preview --port ${PORT:-4321}",
     "preview:build": "pnpm build && wrangler dev --local --config dist/server/wrangler.json --port ${PORT:-8787}",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test",
-    "verify:archive": "node scripts/verify-archive.mjs"
+    "test:e2e": "playwright test"
   },
   "browserslist": {
     "production": [

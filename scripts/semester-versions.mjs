@@ -16,7 +16,7 @@ function versionOf(files) {
 /**
  * Which data each semester has. The website and the archive each keep this from
  * their own build: the watchdog compares the two
- * (src/lib/server/pipelines/match.ts) and scripts/verify-archive.mjs compares
+ * (src/lib/server/pipelines/match.ts) and scripts/live-check.mjs compares
  * both with main.
  *
  * @returns {Record<string, { courses: string; exams: string }>} by "2026_2"

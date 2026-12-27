@@ -5,7 +5,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main] # caches only, no tests: PRs can read main's caches, not each other's
-  # Runs the PR checks on a branch head. data-refresh.yml dispatches this for
+  # Runs the PR checks on a branch head. courses.yml dispatches this for
   # its bot PR, because a PR opened with GITHUB_TOKEN does not trigger
   # pull_request. The check run lands on the PR's head commit.
   workflow_dispatch:
@@ -133,7 +133,7 @@ jobs:
           # The files the build above made from it.
           start built python3 scraper/formats.py --built
           if [ "$SCRAPER" = "true" ]; then
-            # Same packages as data-refresh.yml: the tests need nothing else.
+            # Same packages as courses.yml: the tests need nothing else.
             start scraper bash -c '
               set -eo pipefail
               grep -E "^(requests|beautifulsoup4|soupsieve|urllib3|certifi|idna|charset-normalizer|typing_extensions)==" \

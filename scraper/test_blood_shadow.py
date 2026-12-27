@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 import blood_shadow
-import main
+import courses
 import portal
 
 SCRAPER_DIR = Path(__file__).resolve().parent
@@ -847,19 +847,19 @@ class MainManifestTests(unittest.TestCase):
         )
         stack.enter_context(
             mock.patch.object(
-                main.portal,
+                courses.portal,
                 "fetch_semesters",
                 return_value=[{"code": "2026;2"}, {"code": "2026;1"}],
             )
         )
-        stack.enter_context(mock.patch.object(main, "write_json"))
+        stack.enter_context(mock.patch.object(courses, "write_json"))
         process_mock = stack.enter_context(
-            mock.patch.object(main, "process", side_effect=process_side_effect)
+            mock.patch.object(courses, "process", side_effect=process_side_effect)
         )
-        stack.enter_context(mock.patch.object(sys, "argv", ["main.py", "-s", "all"]))
+        stack.enter_context(mock.patch.object(sys, "argv", ["courses.py", "-s", "all"]))
         for patch in extra_patches:
             stack.enter_context(patch)
-        main.main()
+        courses.main()
         return process_mock
 
     def test_main_normal_completion_writes_manifest_before_pipeline_complete(self):

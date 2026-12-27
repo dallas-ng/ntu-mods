@@ -56,8 +56,8 @@ const examSemesters = await Promise.all(
 // The pipelines behind the public data files, with the registry's own times.
 const checks = [
   { id: "courses", label: "Courses, classes and exams" },
-  { id: "calendar", label: "Academic calendar" },
-  { id: "degree-requirements", label: "Programme AU requirements" }
+  { id: "academic-calendar", label: "Academic calendar" },
+  { id: "programme-au", label: "Programme AU requirements" }
 ].map(({ id, label }) => {
   const pipeline = PIPELINES.find((p) => p.id === id)
   if (!pipeline) throw new Error(`No pipeline ${id} in pipelines/registry.json`)

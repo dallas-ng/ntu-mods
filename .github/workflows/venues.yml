@@ -1,11 +1,15 @@
-name: Calendar refresh
+name: Campus maps
 
-# Re-reads NTU's academic calendar PDF and opens a PR when it no longer matches
-# src/data/api/calendar.json.
+# Rebuilds the campus maps from MazeMap and NTU's location list, and opens a PR
+# when they changed or when a merged timetable uses a venue that is not on them.
 
 on:
   schedule:
-    - cron: "30 0 * * 1" # Mondays 08:30 SGT
+    - cron: "15 1 * * 1" # Mondays 09:15 SGT
+  push:
+    branches: [main]
+    paths:
+      - src/data/api/indexes/**
   workflow_dispatch:
 
 permissions:
@@ -14,7 +18,7 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: calendar-refresh
+  group: venues
 
 jobs:
   refresh:
@@ -29,12 +33,12 @@ jobs:
           python-version: "3.12"
       - run: pip install --disable-pip-version-check -q -r scraper/requirements.txt
 
-      # Nothing is written when NTU's site is down or a check fails; the last
-      # steps then fail the run.
-      - name: Compare with NTU
+      # Nothing is written when a site is down or a check fails; the last steps
+      # then fail the run.
+      - name: Compare with MazeMap and NTU
         id: compare
         continue-on-error: true
-        run: node scripts/pipeline.mjs run calendar
+        run: node scripts/pipeline.mjs run venues
 
       - name: Switched off, nothing ran
         if: steps.compare.outputs.status == 'off'
@@ -45,15 +49,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cat > "$RUNNER_TEMP/body.md" <<'EOF'
-          NTU's [academic calendar](https://www.ntu.edu.sg/admissions/matriculation/academic-calendars) changed, and the new PDF passed the scraper's checks. Compare the dates below with it before merging. Articles that quote a moved date need updating by hand.
+          {
+            cat <<'EOF'
+          The campus maps changed, and the new ones passed the scraper's checks. Open a few of the venues below on [the campus map](https://ntumods.com/maps) before merging.
 
-          {diff}
           EOF
-          bash scripts/ci/open-data-pr.sh calendar "chore(data): update the academic calendar (automated)" "$RUNNER_TEMP/body.md"
+            python3 scraper/venues.py --changes
+          } > "$RUNNER_TEMP/body.md"
+          bash scripts/ci/open-data-pr.sh venues "chore(data): update the campus maps (automated)" "$RUNNER_TEMP/body.md"
 
       # The watchdog and /cmd read these step names.
-      - name: "Scrape failed: NTU's site is down"
+      - name: "Scrape failed: MazeMap's or NTU's site is down"
         if: steps.compare.outputs.status == 'ntu-down'
         run: exit 1
 
