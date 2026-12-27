@@ -28,9 +28,7 @@ const site = (body: unknown, code = 200) =>
 const live = {
   watchdogAt: "2030-12-04T03:35:00Z",
   emailWorking: true,
-  pipelines: [
-    { id: "courses", enabled: true, state: "ok", lastOkAt: null, detail: null }
-  ]
+  pipelines: [{ id: "courses", enabled: true, state: "ok", lastOkAt: null }]
 }
 const on = { get: site(live), pauseMs: 0 }
 const off = {

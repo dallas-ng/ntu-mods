@@ -43,6 +43,17 @@
   Access-Control-Expose-Headers: X-Data-Version
   X-Robots-Tag: noindex
 
+# What data this build holds, for the live site check.
+/data-version.json
+  ! Cache-Control
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex
+
+/semester-versions.json
+  ! Cache-Control
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex
+
 # The academic calendar feed. Apps poll it, and it changes about once a year.
 /calendar.ics
   ! Cache-Control

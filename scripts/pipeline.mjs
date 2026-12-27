@@ -19,8 +19,8 @@ const ROOT = path.resolve(import.meta.dirname, "..")
 const SITE = process.env.PIPELINES_ORIGIN || "https://ntumods.com"
 /** The scrapers' exit code for "NTU's site is down". */
 const NTU_DOWN = 75
-/** The watchdog only runs from 9am to 10pm, so its longest gap is 11 hours. */
-const WATCHDOG_MAX_AGE_MS = 12 * 3_600_000
+/** The watchdog stops from 9:35pm to 9:05am, a gap of 11 and a half hours. */
+const WATCHDOG_MAX_AGE_MS = 13 * 3_600_000
 
 /** @type {{ pipelines: import("../src/lib/pipelines").RegistryEntry[] }} */
 export const { pipelines } = JSON.parse(
@@ -173,11 +173,7 @@ export async function status(
   } = await readSite(get, pauseMs)
   for (const p of live) {
     const last = p.lastOkAt ? `last good run ${p.lastOkAt}` : ""
-    console.log(
-      [p.id.padEnd(20), p.state.padEnd(10), last, p.detail]
-        .filter(Boolean)
-        .join(" ")
-    )
+    console.log(`${p.id.padEnd(20)} ${p.state.padEnd(10)} ${last}`.trimEnd())
   }
   const age = now - Date.parse(watchdogAt)
   if (!(age < WATCHDOG_MAX_AGE_MS)) {

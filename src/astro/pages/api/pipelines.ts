@@ -1,13 +1,19 @@
 import type { APIRoute } from "astro"
 import { env } from "cloudflare:workers"
 
-import { json, jsonError } from "@/lib/server/json"
+import { rateLimit } from "@/lib/server/guard"
+import { json, jsonError, NOINDEX_HEADER } from "@/lib/server/json"
 import { getPipelineStatus, pipelineRows } from "@/lib/server/pipelines/status"
 
 export const prerender = false
 
-/** Read by scripts/pipeline.mjs before every run, and by the live site check. */
-export const GET: APIRoute = async () => {
+/**
+ * Read by scripts/pipeline.mjs before every run, and by the live site check.
+ * Public, so it leaves out what went wrong; /cmd shows that.
+ */
+export const GET: APIRoute = async ({ request }) => {
+  const limited = await rateLimit("MODULE_API_LIMITER", request, NOINDEX_HEADER)
+  if (limited) return limited
   if (!env.DB) return jsonError("Database unavailable", 503)
   try {
     const status = await getPipelineStatus(env.DB)
@@ -20,12 +26,11 @@ export const GET: APIRoute = async () => {
           id: row.pipeline.id,
           enabled: row.on,
           state: row.state,
-          lastOkAt: row.lastOkAt ? new Date(row.lastOkAt).toISOString() : null,
-          detail: row.detail ?? null
+          lastOkAt: row.lastOkAt ? new Date(row.lastOkAt).toISOString() : null
         }))
       },
       200,
-      { "Cache-Control": "no-store" }
+      { "Cache-Control": "no-store", ...NOINDEX_HEADER }
     )
   } catch (error) {
     console.error("[api/pipelines]", error)
