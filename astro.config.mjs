@@ -155,6 +155,20 @@ const clientDirectives = () => ({
 
 const packages = (...names) => `/node_modules/(?:${names.join("|")})/`
 
+/** The files in src/components/ui that need no Radix. */
+const PLAIN_UI = [
+  "alert",
+  "button",
+  "card",
+  "inline-code",
+  "input",
+  "modal-parts",
+  "side-nav",
+  "skeleton",
+  "text-link",
+  "textarea"
+]
+
 // Left alone, the bundler gives almost every shared module its own file, so a
 // page asked for 90 to 150 scripts, most under 1 KB. These groups put the code
 // most pages use into five files. A module matches the group with the highest
@@ -169,7 +183,8 @@ const CLIENT_CHUNKS = [
     priority: 4
   },
   {
-    // Apart from "ui", so a page with only plain buttons does not load Radix.
+    // Apart from "ui", so a page with only buttons, cards and the like does not
+    // load Radix.
     name: "styles",
     test: new RegExp(
       `${packages(
@@ -178,7 +193,7 @@ const CLIENT_CHUNKS = [
         "tailwind-merge",
         "@radix-ui/react-slot",
         "@radix-ui/react-compose-refs"
-      )}|/src/lib/utils\\.ts`
+      )}|/src/lib/utils\\.ts|/src/components/ui/(?:${PLAIN_UI.join("|")})\\.tsx?`
     ),
     priority: 3
   },
