@@ -9,20 +9,10 @@ import { cn } from "@/lib/utils"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ExternalLinkIcon, TextLink } from "@/components/ui/text-link"
 import { formatAcademicYear } from "@/lib/semesters"
+import { formatShortDate } from "@/lib/format"
 
 export const fmtAu = (value: number) =>
   Number.isInteger(value) ? String(value) : value.toFixed(1)
-
-export function formatCohortDate(iso: string): string {
-  const date = new Date(`${iso}T00:00:00Z`)
-  if (Number.isNaN(date.getTime())) return iso
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC"
-  }).format(date)
-}
 
 export function CohortNotice({
   label,
@@ -68,7 +58,7 @@ export function CohortSourceMeta({
 }) {
   return (
     <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-      <span>Updated {formatCohortDate(updatedOn)}</span>
+      <span>Updated {formatShortDate(updatedOn)}</span>
       <TextLink
         href={sourceUrl}
         target="_blank"

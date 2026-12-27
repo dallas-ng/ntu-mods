@@ -13,6 +13,7 @@ import type { WeekKind } from "@/lib/academic-calendar-days"
 import { getIndexType } from "@/lib/get-index-type"
 import { ownSessions } from "@/lib/own-sessions"
 import { OFFERING_LABEL } from "@/lib/semesters"
+import { MODULE_CODE_PATTERN } from "@/lib/module-code"
 
 export const CARD_WIDTH = 1200
 export const CARD_HEIGHT = 630
@@ -271,7 +272,6 @@ function indexTable(indexes: Record<string, Index[]>, rowHeight: number) {
   )
 }
 
-const CODE = "[A-Z]{2,3}\\d{2,4}[A-Z]?"
 const SENTENCE_WORD = /\b(read|take|taking|reading|completed|replace)$/i
 
 /**
@@ -285,8 +285,8 @@ function prerequisiteParts(text: string, own: string) {
     .replace(/^pre-?requisites?\b[\s:]*/i, "")
     .trim()
   const [, note = plain, code = ""] =
-    new RegExp(`^(.*?)\\s*\\b(${CODE})$`).exec(plain) ??
-    new RegExp(`^()(${CODE}) applicable to `).exec(plain) ??
+    new RegExp(`^(.*?)\\s*\\b(${MODULE_CODE_PATTERN})$`).exec(plain) ??
+    new RegExp(`^()(${MODULE_CODE_PATTERN}) applicable to `).exec(plain) ??
     []
   const sentence = (code && code === own) || SENTENCE_WORD.test(note)
   return [

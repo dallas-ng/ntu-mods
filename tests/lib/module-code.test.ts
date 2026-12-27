@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs"
+import path from "node:path"
+
 import { describe, expect, it } from "vitest"
 
 import {
@@ -32,6 +35,22 @@ describe("module codes", () => {
     "does not take %j as a code",
     (text) => {
       expect(MODULE_CODE_RE.test(text)).toBe(false)
+    }
+  )
+})
+
+describe("the course data", () => {
+  // Prerequisite links, transcripts and social cards find codes by this shape,
+  // so a new one from NTU has to be added to MODULE_CODE_PATTERN.
+  it.each(["metadata", "indexes", "exams"])(
+    "has only codes of a known shape in %s",
+    (folder) => {
+      const dir = path.join(process.cwd(), "src/data/api", folder)
+      const codes = readdirSync(dir).flatMap((file) =>
+        Object.keys(JSON.parse(readFileSync(path.join(dir, file), "utf8")))
+      )
+      expect(codes.length).toBeGreaterThan(500)
+      expect(codes.filter((code) => !MODULE_CODE_RE.test(code))).toEqual([])
     }
   )
 })

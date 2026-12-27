@@ -62,6 +62,8 @@ export const MODULE_CATEGORY = {
   USP: "C N Yang Scholars"
 } as const
 
+export const MODULE_TYPES = Object.keys(MODULE_CATEGORY) as ModuleType[]
+
 export const MODULE_FACULTY = {
   ACC: "Accountancy",
   ADM: "Art, Design & Media",

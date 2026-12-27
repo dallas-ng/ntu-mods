@@ -21,8 +21,6 @@ export function useDataStatus() {
   return { status: data ?? null, failed }
 }
 
-export const formatCount = (value: number) => value.toLocaleString("en-US")
-
 const semesterShortFor = (code: string) => {
   const parsed = parseSemesterCode(code)
   return termNameShort(parsed?.semester ?? code)

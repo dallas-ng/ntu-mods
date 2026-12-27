@@ -22,7 +22,8 @@ import { MODULE_TOPICS } from "@/lib/module-topics"
 import { PROGRAMME_CATEGORIES } from "@/lib/programme-au-categories"
 
 import type { ToolDefinition } from "./core"
-import { INDEX_TYPES } from "@/lib/module-constants"
+import { INDEX_TYPES, MODULE_TYPES } from "@/lib/module-constants"
+import { TERM_CODES } from "@/lib/semester-terms"
 
 const CODE = {
   type: "string",
@@ -46,7 +47,7 @@ const SEMESTER_PROPS = {
   },
   semester: {
     type: "string",
-    enum: ["1", "2", "S", "T"],
+    enum: TERM_CODES,
     description:
       '1, 2, S (special term 1) or T (special term 2). Pass year and semester separately, e.g. year "2026" and semester "2".'
   }
@@ -255,7 +256,7 @@ export const WEBMCP_TOOLS = [
       },
       category: {
         type: "string",
-        enum: ["CORE", "GLOAD", "BDE", "MLOAD", "GERP", "CNY", "USP"],
+        enum: [...MODULE_TYPES, "BDE"],
         description:
           "CORE = programme core, GLOAD (or BDE) = BDE (a module NTU tags GLOAD and does not mark as not offered as a BDE), MLOAD = minor, GERP = general education."
       },

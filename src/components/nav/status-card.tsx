@@ -12,7 +12,8 @@ import {
   termNameShort
 } from "@/lib/semesters"
 
-import { formatCount, useDataStatus, useUpdatedLabel } from "./data-status"
+import { useDataStatus, useUpdatedLabel } from "./data-status"
+import { formatCount } from "@/lib/format"
 
 /** A skeleton holding the line box of `text`, which stays invisible. */
 const Pending = ({ text }: { text: string }) => (

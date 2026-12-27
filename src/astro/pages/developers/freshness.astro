@@ -29,6 +29,7 @@ import { UpdatedRelative } from "@/components/developers/updated-relative"
 import Term from "@/astro/components/Term.astro"
 import { TextLink } from "@/components/ui/text-link"
 import { CURRENT_SEMESTER, semKey } from "@/lib/semester-terms"
+import { formatCount } from "@/lib/format"
 
 export const prerender = true
 
@@ -38,7 +39,6 @@ const [facts, currentExamSemesters] = await Promise.all([
   getCurrentYearExamSemesters()
 ])
 const sem = semKey(year, semester)
-const n = (value: number) => value.toLocaleString("en-US")
 
 // Exams of the newest academic year with any, so Semester 1 stays listed
 // while it is still being sat after Semester 2 is out.
@@ -57,17 +57,17 @@ type StatValue = { value: string; detail?: string }
 
 const statsBySurface: Record<FreshnessStatId, StatValue | StatValue[]> = {
   "modules-api": {
-    value: n(facts.modules),
-    detail: `${n(facts.uniqueModuleCodes)} on record since ${EARLIEST_YEAR}`
+    value: formatCount(facts.modules),
+    detail: `${formatCount(facts.uniqueModuleCodes)} on record since ${EARLIEST_YEAR}`
   },
-  indexes: { value: n(facts.indexes) },
+  indexes: { value: formatCount(facts.indexes) },
   exams: examSemesters.map((e) => ({
-    value: n(e.count),
+    value: formatCount(e.count),
     detail: formatSemesterLong(e.year, e.semester)
   })),
   "programme-au-api": {
-    value: n(programmeAu.programmeCount - programmeAu.tbcCount),
-    detail: `${programmeAu.label} intake, ${n(programmeAu.tbcCount)} more to be confirmed by NTU`
+    value: formatCount(programmeAu.programmeCount - programmeAu.tbcCount),
+    detail: `${programmeAu.label} intake, ${formatCount(programmeAu.tbcCount)} more to be confirmed by NTU`
   }
 }
 

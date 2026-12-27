@@ -79,9 +79,8 @@ const write = (p: string, value: unknown) => fs.writeFile(p, JSON.stringify(valu
  * The objective flags below are present only when true or set, so a missing
  * field means "not known to be true". They are worked out here so the client
  * never has to load the exam timetable just to know whether a module has an
- * exam. `categories` stays exactly deriveCategories(searchKeys): BDE-ness is
- * `categories.includes("GLOAD") && !notOfferedAsBde`, defined once in
- * src/lib/module-labels.ts.
+ * exam. `categories` is NTU's own list: whether a module is a BDE is for isBde
+ * in src/lib/module-labels.ts to say.
  */
 function buildModules(): ModulesFile {
   const modules = json.latestOfferings().map((o) => {
@@ -239,7 +238,7 @@ function buildSemesters() {
   )
 
   return json.semestersWithOfferings().map((s) => ({
-    code: s.year + ";" + s.semester,
+    code: s.code,
     name: namesBySem.get(s.sem) ?? portalSemesterName(s.year, s.semester)
   }))
 }

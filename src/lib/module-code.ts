@@ -9,9 +9,13 @@
 /**
  * Letters, a level digit, then two to four more characters: SC1003, E1102L,
  * AAA08A, AAE18F, CS9A17. Every code NTU has published since AY2014 matches,
- * and none of the free text in its prerequisite lists does.
+ * and none of the free text in its prerequisite lists does. Use this to find a
+ * code inside longer text, and MODULE_CODE_RE to check a whole value.
  */
-export const MODULE_CODE_RE = /^[A-Z]{1,6}\d[A-Z\d]{2,4}$/
+export const MODULE_CODE_PATTERN = "[A-Z]{1,6}\\d[A-Z\\d]{2,4}"
+
+/** A whole value that is one module code. */
+export const MODULE_CODE_RE = new RegExp(`^${MODULE_CODE_PATTERN}$`)
 
 /**
  * What a request may give as a module code. Looser than MODULE_CODE_RE, so a

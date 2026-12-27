@@ -8,8 +8,9 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ExternalLinkIcon, LinkArrow } from "@/components/ui/text-link"
 import { NewBadge } from "@/components/new-dot"
 
-import { formatCount, useDataStatus, useSemesterWeek } from "./data-status"
+import { useDataStatus, useSemesterWeek } from "./data-status"
 import type { CardMenu, ListMenu, Menu, MenuAside, MenuLink } from "./menus"
+import { formatCount } from "@/lib/format"
 
 const linkProps = (
   link: { href: string; external?: boolean },

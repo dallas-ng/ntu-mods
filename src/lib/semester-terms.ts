@@ -26,8 +26,11 @@ function term(code: string) {
 export const semesterSortKey = (year: string, semester: string): number =>
   Number(year) * 10 + term(semester).order
 
-/** Every term code, for a pattern: "1|2|S|T". */
-export const TERM_PATTERN = TERMS.map((term) => term.code).join("|")
+/** Every term code: "1", "2", "S", "T". */
+export const TERM_CODES = TERMS.map((term) => term.code)
+
+/** The same codes for a pattern: "1|2|S|T". */
+export const TERM_PATTERN = TERM_CODES.join("|")
 
 /** "2026", "2" -> "2026_2", as in file names, the database and the API. */
 export const semKey = (year: string, semester: string): string =>

@@ -57,7 +57,7 @@ export const atTime = (date: Date, hhmm: string) => {
 /** "2026;1" -> "Semester 1"; "2026;S" -> "Special Term". */
 export const semesterName = (code: string) => {
   const parsed = parseSemesterCode(code)
-  return termNameLong(parsed?.semester ?? code.split(";")[1])
+  return parsed ? termNameLong(parsed.semester) : code
 }
 
 /** First and last day of a semester: Teaching Week 1 to the end of exams. */

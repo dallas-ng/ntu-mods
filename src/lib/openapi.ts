@@ -12,7 +12,7 @@ import {
 } from "@/lib/mcp/limits"
 import { PROGRAMME_CATEGORIES } from "@/lib/programme-au-categories"
 import { VACANCY_INFO } from "@/lib/vacancy/format"
-import { TERM_PATTERN } from "@/lib/semester-terms"
+import { TERM_CODES, TERM_PATTERN } from "@/lib/semester-terms"
 import { MODULE_CODE_INPUT } from "@/lib/module-code"
 
 export interface OpenApiInput {
@@ -691,7 +691,7 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
           type: "object",
           properties: {
             year: { type: "string", example: "2025" },
-            semester: { type: "string", enum: ["1", "2", "S", "T"] }
+            semester: { type: "string", enum: TERM_CODES }
           }
         },
         Module: {

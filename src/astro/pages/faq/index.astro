@@ -19,10 +19,9 @@ import FaqContent, {
 import JsonLd from "@/astro/components/JsonLd.astro"
 import BaseLayout from "@/astro/layouts/BaseLayout.astro"
 import { CURRENT_SEMESTER } from "@/lib/semester-terms"
+import { formatCount } from "@/lib/format"
 
 export const prerender = true
-
-const n = (value: number) => value.toLocaleString("en-US")
 
 // Modules and class indexes come from the current semester; exams can span two
 // semesters while one is still being sat.
@@ -41,12 +40,12 @@ const dataStatus: DataStatusItem[] = [
   {
     label: "Modules",
     coverage: CURRENT_SEMESTER_LABEL,
-    detail: `${n(modules)} modules`
+    detail: `${formatCount(modules)} modules`
   },
   {
     label: "Class indexes",
     coverage: CURRENT_SEMESTER_LABEL,
-    detail: `${n(indexes)} indexes`
+    detail: `${formatCount(indexes)} indexes`
   },
   {
     label: "Exams",
@@ -56,7 +55,7 @@ const dataStatus: DataStatusItem[] = [
         : "Not released yet",
     detail:
       examSemesters.length > 0
-        ? `${n(examCounts.reduce((a, b) => a + b, 0))} exams`
+        ? `${formatCount(examCounts.reduce((a, b) => a + b, 0))} exams`
         : "Shown once NTU publishes the timetable"
   }
 ]

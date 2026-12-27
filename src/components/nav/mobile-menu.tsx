@@ -27,11 +27,12 @@ import { NewBadge } from "@/components/new-dot"
 
 import { CURRENT_SEMESTER_LABEL_SHORT } from "@/lib/semesters"
 
-import { formatCount, useDataStatus, useSemesterWeek } from "./data-status"
+import { useDataStatus, useSemesterWeek } from "./data-status"
 import { NAV_MENUS, type Menu, type MenuLink } from "./menus"
 import { isActive, SITE_MENU_ID } from "./nav-shared"
 import { StatusCard } from "./status-card"
 import { ThemeSegments } from "./theme-switcher"
+import { formatCount } from "@/lib/format"
 
 // The semester pill leaves the bar on phones, so its card is a drawer section.
 const SEMESTER_SECTION = "semester"

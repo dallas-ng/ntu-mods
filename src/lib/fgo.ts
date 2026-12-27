@@ -6,6 +6,7 @@ import "@/lib/promise-with-resolvers"
 
 import { parseStatedAuTargets, type AuTargets } from "@/lib/au-targets"
 import type { ExtraUsage } from "@/lib/fgo-optimise"
+import { MODULE_CODE_PATTERN } from "@/lib/module-code"
 
 export {
   cgpa,
@@ -33,13 +34,18 @@ const GRADE_POINTS: Record<string, number> = {
 const LOCKED_NAME_RE =
   /FINAL YEAR PROJECT|HONOURS PROJECT|ATTACHMENT|INTERNSHIP/i
 
+// A row starts with a module code, or with a shorter placeholder for credit
+// that has no module of its own ("BDE1 3.0 EX").
+const ROW_CODE = `${MODULE_CODE_PATTERN}|[A-Z]{2,5}\\d[A-Z\\d]?`
+
 const TERM_RE = /^(\d{4}-\d{4})\s+(SEMESTER\s+\d|SPECIAL TERM(?:\s+\d)?)/i
 // pdf.js merges a long name with the AU next to it ("SECURITY3.0"), so the gap
 // between name and AU is optional.
 // Some transcripts add a grade-points column after the grade ("3.0 B- 3.00"),
 // so an optional trailing number is allowed.
-const ROW_RE =
-  /^\*?\s*([A-Z]{2,5}\d{1,4}[A-Z]?)\s+(?:(.*?)\s*)?(?<!\d)(\d{1,2}\.\d)\s+([A-Z][A-Za-z+-]*)(?:\s+\d{1,2}\.\d{1,2})?$/
+const ROW_RE = new RegExp(
+  `^\\*?\\s*(${ROW_CODE})\\s+(?:(.*?)\\s*)?(?<!\\d)(\\d{1,2}\\.\\d)\\s+([A-Z][A-Za-z+-]*)(?:\\s+\\d{1,2}\\.\\d{1,2})?$`
+)
 const CGPA_RE = /Cumulative Grade Point Average\s*:\s*(\d\.\d+)/i
 const TRANSCRIPT_PROGRAMME_RE = /^(?:Programme|Program|Degree)\s*:\s*(.+)$/i
 
@@ -61,7 +67,7 @@ const DA_EXERCISED_CORE_RE =
 const DA_EXERCISED_BDE_RE = /FGO\s+Exercised\s*\(BDE\)\s*:\s*(\d{1,2})\b/i
 const DA_IGNORE_RE =
   /^(?:\d{1,4}[/-]\d{1,2}[/-]\d{1,4}\b|https?:\/\/|.*wish\.wis\.ntu\.edu\.sg|.*\bDegree\s+Audit$|Page\s+\d+(?:\s+of\s+\d+)?$|\d+\s*\/\s*\d+$|Course\s+(?:Course\s+)?AU\s+Grade\b|(?:Course|AU|Grade|Type|Group|FGO|Opt-?In)(?:\s+(?:Course|AU|Grade|Type|Group|FGO|Opt-?In))*$)/i
-const DA_CODE_START_RE = /^\*?\s*([A-Z]{2,5}\d{1,4}[A-Z]?)(?:\s+(.*))?$/
+const DA_CODE_START_RE = new RegExp(`^\\*?\\s*(${ROW_CODE})(?:\\s+(.*))?$`)
 const DA_METRICS_TAIL_RE =
   /(?:^|\s)(\d{1,2}(?:\.\d)?)\s+(A\+|A-|A|B\+|B-|B|C\+|C|D\+|D|F|PASS|FAIL|P|S|U|EX|TC|IP|NR|DI|ABS|LOA|IC|I|W|AUD)\s+(C|P|BDE|UE|PE|MPE|CORE|ICC|GER-?PE|GER-?CORE|GER|MAJOR-?PE|2ND(?:\s+Spec-PE|-?(?:PE|MAJ|SPEC))?|SPEC-?PE|SP|MINOR|FC|CC|EL)(?:\s+(?!Yes\b|No\b)([A-Z0-9][A-Z0-9-]{0,11}))?(?:\s+(Yes|No))?$/i
 const DA_BDE_TYPE_RE = /^(?:BDE|UE)$/i

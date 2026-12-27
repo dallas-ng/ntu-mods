@@ -20,6 +20,7 @@ import {
   MODULE_API_RATE_LIMIT_PER_MIN
 } from "@/lib/mcp/limits"
 import { MCP_TOPICS } from "@/lib/mcp/topics"
+import { formatCount } from "@/lib/format"
 
 type RateLimitSpec =
   | { readonly shared: "module-api" }
@@ -218,7 +219,7 @@ export const PUBLIC_SURFACES = [
     bestFor: `Letting an AI assistant query ${MCP_TOPICS}.`,
     cors: false,
     rateLimit: {
-      limit: `${MCP_RATE_LIMIT_PER_MIN.toLocaleString("en-US")} requests a minute from one address. A body over ${MAX_BODY_KB} KB is refused, and results are capped at ${MCP_SEARCH_MAX_LIMIT} modules or ${MCP_EXAMS_MAX_LIMIT} exams.`,
+      limit: `${formatCount(MCP_RATE_LIMIT_PER_MIN)} requests a minute from one address. A body over ${MAX_BODY_KB} KB is refused, and results are capped at ${MCP_SEARCH_MAX_LIMIT} modules or ${MCP_EXAMS_MAX_LIMIT} exams.`,
       whenExceeded: "`429` with `Retry-After`"
     },
     caching: {

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Check, ChevronDown, Search, X } from "lucide-react"
 
 import { reportError, track } from "@/lib/analytics"
-import { formatShortDate } from "@/lib/format"
+import { formatCount, formatShortDate } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { useDebounce } from "@/hooks/use-debounce"
 import { usePathname } from "@/hooks/use-pathname"
@@ -123,7 +123,7 @@ function ArticleCard({
           )}
           {views !== undefined ? (
             <span>
-              {views.toLocaleString("en-SG")} {views === 1 ? "view" : "views"}
+              {formatCount(views)} {views === 1 ? "view" : "views"}
             </span>
           ) : (
             loading && (

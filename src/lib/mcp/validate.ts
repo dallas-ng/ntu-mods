@@ -23,13 +23,13 @@ import {
 import { currentSemester, currentYear } from "@/lib/semesters"
 import { ToolError } from "@/lib/webmcp/core"
 import { semCode } from "@/lib/semester-terms"
+import { MODULE_TYPES } from "@/lib/module-constants"
 
 export { MAX_QUERY_LENGTH }
 
 export type Args = Record<string, unknown>
 
 const SCHOOL = /^[A-Z0-9]{2,8}$/ // e.g. "CSC"
-const CATEGORIES = ["CORE", "GLOAD", "MLOAD", "GERP", "CNY", "USP"]
 const KNOWN_SEMESTERS = new Set(SEMESTERS.map((s) => s.code))
 
 const MAX_ECHO = 64
@@ -180,8 +180,8 @@ export function searchFilters(args: Args) {
     .toUpperCase()
   if (category === "ALL") category = "all"
   if (category === "BDE") category = "GLOAD"
-  if (category !== "all" && !CATEGORIES.includes(category)) {
-    throw new ToolError(`category must be one of ${CATEGORIES.join(", ")}.`)
+  if (category !== "all" && !MODULE_TYPES.includes(category as ModuleType)) {
+    throw new ToolError(`category must be one of ${MODULE_TYPES.join(", ")}.`)
   }
   let level = String(args.level ?? "all").trim()
   if (level.toUpperCase() === "ALL") level = "all"

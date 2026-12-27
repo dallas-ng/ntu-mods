@@ -6,6 +6,7 @@ import { buildOpenApi } from "@/lib/openapi"
 import { getLatestExamSemester } from "@/lib/server/db/repo"
 import type { ApiGroup } from "@/components/developers/api-explorer"
 import { CURRENT_SEMESTER, semKey } from "@/lib/semester-terms"
+import { formatShortDate } from "@/lib/format"
 
 type Schema = Record<string, any>
 
@@ -67,14 +68,6 @@ export async function getApiGroups(): Promise<ApiGroup[]> {
     }
   }
 
-  const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC"
-    })
-
   const LANG: Record<string, string> = {
     "application/json": "json",
     "text/markdown": "markdown",
@@ -103,7 +96,7 @@ export async function getApiGroups(): Promise<ApiGroup[]> {
           path,
           summary: op.summary,
           description: op.description,
-          updated: formatDate(op["x-last-updated"]),
+          updated: formatShortDate(op["x-last-updated"]),
           params: (op.parameters ?? []).map((p: Schema) => ({
             name: p.name,
             where: p.in,
