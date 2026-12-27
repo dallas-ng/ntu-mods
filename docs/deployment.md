@@ -25,7 +25,7 @@ Only the settings that live outside this repository. Everything else is in `pack
 2. If "Data publish" then fails because row counts dropped sharply, run it by hand from the Actions tab with that semester and `force` ticked.
 3. The next refresh opens a pull request with the same data again for as long as NTU shows it. Leave it unmerged, or turn that pipeline off on `/cmd`.
 
-"Semesters in D1" on `/cmd` says Match once everything is back, within half an hour of the last build.
+Course data on `/cmd` says In step for each semester once everything is back, within half an hour of the last build.
 
 ## Pipeline alerts
 
@@ -35,7 +35,7 @@ Every half hour from 9am to 10pm the site checks each pipeline in `pipelines/reg
 - `ALERT_EMAIL`: where alerts go.
 - `GITHUB_READ_TOKEN`: a fine-grained token for this repository with read access to Actions and Pull requests.
 
-Test it with "Send test email" on `/cmd`. If alerts stop, the daily "Live site check" workflow fails and GitHub emails you instead.
+Test it with "Send test email" under System on `/cmd`. If alerts stop, the daily "Live site check" workflow fails and GitHub emails you instead.
 
 ## Cloudflare zone
 

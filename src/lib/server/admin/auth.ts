@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers"
 
 import { runAdminAction } from "@/lib/server/admin/actions"
+import { viewFrom, viewUrl } from "@/lib/server/admin/views"
 import { bodyTooLarge, isCrossSite, rateLimit } from "@/lib/server/guard"
 
 export const ADMIN_HEADERS = {
@@ -103,8 +104,9 @@ export async function handleAdminPost(request: Request): Promise<Response> {
     return send(303, { Location: "/cmd", "Set-Cookie": clearCookie(url) })
   if (form && typeof intent === "string") {
     if (!(await isSignedIn(request))) return send(403)
+    const notice = await runAdminAction(intent, form)
     return send(303, {
-      Location: `/cmd?notice=${await runAdminAction(intent, form)}`
+      Location: viewUrl(viewFrom(form.get("view")), { notice })
     })
   }
   const limited = await rateLimit("ADMIN_LOGIN_LIMITER", request)

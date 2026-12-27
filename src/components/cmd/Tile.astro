@@ -1,0 +1,23 @@
+---
+import type { Tone } from "@/components/cmd/format"
+import StatusIcon from "@/components/cmd/StatusIcon.astro"
+import { cardVariants } from "@/components/ui/card"
+
+interface Props {
+  label: string
+  value: string
+  sub?: string
+  tone?: Tone
+}
+
+const { label, value, sub, tone } = Astro.props
+---
+
+<div class:list={[cardVariants(), "min-w-0 space-y-1 p-4"]}>
+  <dt class="text-muted-foreground text-sm">{label}</dt>
+  <dd class="flex items-center gap-2 text-xl font-semibold tabular-nums">
+    {tone && <StatusIcon tone={tone} />}
+    <span class="min-w-0 break-words">{value}</span>
+  </dd>
+  {sub && <dd class="text-muted-foreground text-xs break-words">{sub}</dd>}
+</div>

@@ -246,7 +246,7 @@ async function checkWorkflow(
   )
 }
 
-async function latestReading(db: D1Database): Promise<number | null> {
+export async function latestReading(db: D1Database): Promise<number | null> {
   const row = await db
     .prepare("SELECT MAX(at) AS at FROM vacancy_latest")
     .first<{ at: number | null }>()

@@ -1,0 +1,177 @@
+---
+import { ChevronRight } from "lucide-react"
+import Action from "@/components/cmd/Action.astro"
+import {
+  dateTime,
+  describeSchedule,
+  duration,
+  relativeTime,
+  RESULTS,
+  STATES
+} from "@/components/cmd/format"
+import RunDays from "@/components/cmd/RunDays.astro"
+import StatusIcon from "@/components/cmd/StatusIcon.astro"
+import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
+import { TextLink } from "@/components/ui/text-link"
+import type { Run } from "@/lib/server/admin/history"
+import type { PipelineRow } from "@/lib/server/pipelines/status"
+import { hasSwitch } from "@/lib/server/pipelines/switches"
+
+interface Props {
+  row: PipelineRow
+  /** Null when GitHub could not be read. */
+  runs: Run[] | null
+  now: number
+  canRun: boolean
+}
+
+const { row, runs, now, canRun } = Astro.props
+const { pipeline, on, state, detail, lastOkAt, dataAt, pull } = row
+const { id, name, workflow, runsOn } = pipeline
+const [label, tone] = STATES[state]
+const schedule = describeSchedule(pipeline)
+const recent = (runs ?? []).filter((run) => run.pipeline === id).slice(0, 5)
+const APPROVAL = {
+  "pull-request": "You merge a pull request",
+  "merged-data": "Already given when you merged the data",
+  none: "Not needed"
+}
+const facts = [
+  ["Reads", pipeline.source],
+  [
+    "Writes",
+    [...pipeline.writes, ...pipeline.tables.map((t) => `${t} table`)].join(
+      ", "
+    ) || "Nothing, it only checks"
+  ],
+  ["Approval", APPROVAL[pipeline.approval]],
+  [
+    "Alerts after",
+    pipeline.maxAgeHours
+      ? `${pipeline.maxAgeHours} hours without a good run`
+      : "A failed run"
+  ],
+  ["Data last changed", dataAt ? dateTime(dataAt) : "Not recorded"]
+]
+---
+
+<li class="cmd-pipe">
+  <details>
+    <summary>
+      <span class="flex min-w-0 items-start gap-2">
+        <ChevronRight
+          className="cmd-chevron text-muted-foreground mt-0.5 size-4 shrink-0"
+          aria-hidden
+        />
+        <span class="min-w-0 space-y-0.5">
+          <span class="block font-medium">{name}</span>
+          <span class="text-muted-foreground block text-xs">{schedule}</span>
+        </span>
+      </span>
+      <span class="cmd-pipe-state">
+        <span class="flex items-center gap-1.5">
+          <StatusIcon tone={tone} />
+          {label}
+        </span>
+        {
+          pull ? (
+            <span class="text-muted-foreground block text-xs">
+              #{pull.number} is ready to merge
+            </span>
+          ) : null
+        }
+      </span>
+      {
+        runs && workflow && pipeline.enabled ? (
+          <RunDays runs={runs} pipeline={id} now={now} />
+        ) : (
+          <span class="text-muted-foreground text-xs">
+            {runsOn === "worker"
+              ? "Runs inside the site"
+              : workflow && pipeline.enabled
+                ? "Not read"
+                : "No runs"}
+          </span>
+        )
+      }
+      <span class="cmd-pipe-last tabular-nums">
+        <span class="cmd-phone text-muted-foreground">Last good run </span>
+        {lastOkAt ? relativeTime(lastOkAt, now) : "None yet"}
+      </span>
+    </summary>
+    <div class="cmd-pipe-more text-sm">
+      {detail && <p class="break-words">{detail}</p>}
+      <dl class="cmd-facts">
+        {
+          facts.map(([term, value]) => (
+            <div>
+              <dt class="text-muted-foreground">{term}</dt>
+              <dd class="min-w-0 break-words">{value}</dd>
+            </div>
+          ))
+        }
+        {
+          recent.length > 0 && (
+            <div>
+              <dt class="text-muted-foreground">Latest runs</dt>
+              <dd>
+                <ul class="space-y-1">
+                  {recent.map((run) => (
+                    <li class="flex flex-wrap items-center gap-x-2">
+                      <StatusIcon tone={RESULTS[run.result][1]} />
+                      <TextLink href={run.url} target="_blank" rel="noreferrer">
+                        {dateTime(run.startedAt)}
+                      </TextLink>
+                      <span class="text-muted-foreground">
+                        {RESULTS[run.result][0]}
+                        {run.durationMs !== null &&
+                          `, ${duration(run.durationMs)}`}
+                        {run.byHand && ", started by hand"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          )
+        }
+      </dl>
+    </div>
+  </details>
+  <div class="cmd-pipe-actions">
+    {
+      runsOn !== "manual" && (
+        <Action
+          class="cmd-switch"
+          fields={{ intent: on ? "switch-off" : "switch-on", pipeline: id }}>
+          <Switch
+            type="submit"
+            checked={on}
+            disabled={!hasSwitch(pipeline)}
+            aria-label={name}
+            title={
+              pipeline.enabled
+                ? `Turn ${on ? "off" : "on"}`
+                : "Off in pipelines/registry.json"
+            }
+          />
+        </Action>
+      )
+    }
+    {
+      hasSwitch(pipeline) && workflow && (
+        <Action fields={{ intent: "run", pipeline: id }}>
+          <Button
+            type="submit"
+            variant="outline"
+            size="sm"
+            aria-label={`Run ${name} now`}
+            disabled={!on || !canRun}>
+            Run now
+          </Button>
+        </Action>
+      )
+    }
+  </div>
+</li>

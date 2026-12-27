@@ -1,0 +1,168 @@
+---
+import CheckReport from "@/components/cmd/CheckReport.astro"
+import {
+  dateOnly,
+  dateTime,
+  duration,
+  num,
+  type Tone
+} from "@/components/cmd/format"
+import Panel from "@/components/cmd/Panel.astro"
+import Table, { type Cell } from "@/components/cmd/Table.astro"
+import Tile from "@/components/cmd/Tile.astro"
+import { buttonVariants } from "@/components/ui/button"
+import { CURRENT_SEM } from "@/lib/semester-terms"
+import { getScrapeStatus, type RunOutcome } from "@/lib/server/admin/scrapes"
+import { getDataStats } from "@/lib/server/admin/stats"
+import {
+  pipelineRows,
+  type loadPipelineStatus
+} from "@/lib/server/pipelines/status"
+
+interface Props {
+  pipelines: Awaited<ReturnType<typeof loadPipelineStatus>>
+}
+
+const { pipelines } = Astro.props
+const [stats, scrapes] = await Promise.all([getDataStats(), getScrapeStatus()])
+const semesters = "error" in stats.semesters ? [] : stats.semesters
+const semestersError = "error" in stats.semesters ? stats.semesters.error : null
+const pull =
+  scrapes.pullRequest && !("error" in scrapes.pullRequest)
+    ? scrapes.pullRequest
+    : null
+const runs = "error" in scrapes.runs ? [] : scrapes.runs
+const lastLoad = Math.max(
+  0,
+  ...semesters.map((row) => Date.parse(row.coursesLoadedAt ?? "") || 0)
+)
+const canPublish =
+  pipelines.canRun &&
+  pipelineRows(pipelines).some((row) => row.pipeline.id === "publish" && row.on)
+
+const ODD = {
+  website: "Website behind",
+  database: "Database behind",
+  archive: "Old pages behind"
+}
+const copies = (sem: string): Cell => {
+  const match = pipelines.state?.match?.find((entry) => entry.sem === sem)
+  if (match?.state === "same") return { text: "In step", tone: "good" }
+  if (match?.state === "different")
+    return { text: match.odd ? ODD[match.odd] : "All differ", tone: "bad" }
+  return { text: "Not checked", tone: "idle" }
+}
+const semesterRows = semesters.map((row) => [
+  row.name,
+  copies(row.sem),
+  num(row.offerings),
+  num(row.indexes),
+  num(row.exams),
+  row.coursesLoadedAt ? dateOnly(row.coursesLoadedAt) : "Not loaded",
+  row.examsLoadedAt ? dateOnly(row.examsLoadedAt) : "Not loaded",
+  {
+    text: "Publish again",
+    label: `Publish ${row.name} again`,
+    post: { intent: "publish", pipeline: "publish", semester: row.sem },
+    disabled: !canPublish
+  }
+])
+const OUTCOMES: Record<RunOutcome, [string, Tone]> = {
+  changed: ["Found new data", "good"],
+  "no-change": ["No change", "good"],
+  off: ["Switched off, did nothing", "warn"],
+  "check-failed": ["Did not pass its checks", "bad"],
+  failed: ["Failed", "bad"],
+  // GitHub did not say more than that it passed.
+  finished: ["Finished", "good"],
+  running: ["Running", "idle"],
+  cancelled: ["Cancelled", "idle"]
+}
+const runRows = runs.map((run) => {
+  const [text, tone] = OUTCOMES[run.outcome]
+  return [
+    {
+      text: dateTime(run.startedAt),
+      href: run.url,
+      label: `Run of ${dateTime(run.startedAt)} on GitHub`
+    },
+    { text: run.failedStep ? `${text} at ${run.failedStep}` : text, tone },
+    run.durationMs === null ? "" : duration(run.durationMs),
+    run.event === "schedule" ? "On schedule" : "By hand"
+  ]
+})
+---
+
+<dl class="cmd-tiles">
+  <Tile
+    label="Current semester"
+    value={CURRENT_SEM.replace("_", " Semester ")}
+    sub={stats.dataVersion
+      ? `Data version ${stats.dataVersion.slice(0, 12)}`
+      : "Not a deployed build"}
+  />
+  <Tile
+    label="Data on the site from"
+    value={stats.updated
+      ? dateOnly(`${stats.updated}T00:00:00+08:00`)
+      : "Unknown"}
+    sub="When the course files last changed"
+  />
+  <Tile
+    label="Database last loaded"
+    value={lastLoad ? dateOnly(lastLoad) : "Unknown"}
+    sub={lastLoad ? dateTime(lastLoad) : undefined}
+  />
+  <Tile
+    label="Next refresh"
+    value={dateTime(scrapes.nextRunAt)}
+    sub="Compares NTU with the site"
+  />
+</dl>
+{
+  pull && (
+    <Panel
+      title={`Waiting for you: #${pull.number}`}
+      text="What the last refresh found, compared with the live data. Merging the pull request publishes it.">
+      <a
+        slot="actions"
+        class={buttonVariants({ size: "sm" })}
+        href={pull.url}
+        target="_blank"
+        rel="noreferrer">
+        Review
+      </a>
+      <div class="cmd-pair">
+        {pull.report.map((semester) => (
+          <CheckReport semester={semester} />
+        ))}
+      </div>
+    </Panel>
+  )
+}
+<Panel
+  plain
+  title="Semesters"
+  text="In step means the website, the database and the old course pages hold the same data. Publish again loads a semester from main once more."
+  error={semestersError}>
+  <Table
+    columns={[
+      "Semester",
+      "Copies",
+      "Courses",
+      "Indexes",
+      "Exams",
+      "Courses loaded",
+      "Exams loaded",
+      "Publish"
+    ]}
+    rows={semesterRows}
+  />
+</Panel>
+<Panel
+  plain
+  title="Course refreshes"
+  text="The last 5 times the site read NTU's course and exam pages."
+  error={"error" in scrapes.runs ? scrapes.runs.error : null}>
+  <Table columns={["Started", "Result", "Took", "Trigger"]} rows={runRows} />
+</Panel>

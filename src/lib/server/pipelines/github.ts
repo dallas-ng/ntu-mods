@@ -6,6 +6,8 @@ const API = `https://api.github.com/repos/${OWNER}/ntu-mods`
 export interface WorkflowRun {
   id: number
   html_url: string
+  /** ".github/workflows/data-refresh.yml" */
+  path: string
   event: string
   status: string
   conclusion: string | null

@@ -1,0 +1,29 @@
+<script is:inline>
+  {
+    // A reload must not repeat the message about the last button.
+    const url = new URL(location.href)
+    url.searchParams.delete("notice")
+    history.replaceState(null, "", url)
+
+    // One press, one run. After the submit, so the form is sent first.
+    document.addEventListener("submit", () => {
+      setTimeout(() => {
+        for (const button of document.querySelectorAll(".cmd button"))
+          button.disabled = true
+      })
+    })
+
+    // Fresh numbers every 5 minutes, unless a row is open or the tab is hidden.
+    const loaded = Date.now()
+    const refresh = () => {
+      if (
+        Date.now() - loaded > 300000 &&
+        !document.hidden &&
+        !document.querySelector(".cmd details[open]")
+      )
+        location.reload()
+    }
+    setInterval(refresh, 30000)
+    document.addEventListener("visibilitychange", refresh)
+  }
+</script>

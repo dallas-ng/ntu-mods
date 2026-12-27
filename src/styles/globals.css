@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @plugin "tailwindcss-animate";
 @source "../**/*.{ts,tsx,astro}";
+/* This sheet is inlined into every page, so /cmd must not grow it: that page
+   brings its own (cmd.css). */
+@source not "../astro/pages/cmd.astro";
+@source not "../components/cmd";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

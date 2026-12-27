@@ -94,6 +94,11 @@ describe("handleAdminPost", () => {
     const res = await post(intent, { cookie })
     expect(res.status).toBe(303)
     expect(res.headers.get("location")).toBe("/cmd?notice=action-failed")
+    // Back to the view the button was on.
+    const fromSystem = await post(`${intent}&view=system`, { cookie })
+    expect(fromSystem.headers.get("location")).toBe(
+      "/cmd?view=system&notice=action-failed"
+    )
   })
   it("rejects tampered and expired cookies", async () => {
     const ok = await login(PASSWORD)

@@ -131,6 +131,7 @@
         "src/astro/pages/api/**",
         "src/astro/pages/mcp.ts",
         "src/astro/pages/cmd.astro",
+        "src/components/cmd/**",
         "src/astro/pages/ingest/**"
       ],
       "rules": {

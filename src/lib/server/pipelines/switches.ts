@@ -26,6 +26,17 @@ export async function readSwitches(db: D1Database): Promise<Switches> {
   )
 }
 
+/** Every time a pipeline was switched on or off, newest first. */
+export async function readSwitchLog(db: D1Database): Promise<PipelineEvent[]> {
+  const { results = [] } = await db
+    .prepare(
+      `SELECT at, pipeline, action, detail FROM pipeline_events
+  WHERE action IN ('on', 'off') ORDER BY id DESC LIMIT 200`
+    )
+    .all<PipelineEvent>()
+  return results
+}
+
 /** Off in pipelines/registry.json wins: /cmd cannot turn that back on. */
 export const isOn = (pipeline: Pipeline, switches: Switches): boolean =>
   pipeline.enabled && (switches.get(pipeline.id)?.on ?? true)

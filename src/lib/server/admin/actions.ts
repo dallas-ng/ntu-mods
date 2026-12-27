@@ -14,7 +14,7 @@ import {
 export const NOTICES: Record<string, { text: string; failed?: boolean }> = {
   "test-email-sent": { text: "Test email sent. Check your inbox." },
   "test-email-failed": {
-    text: "The test email was not sent. The reason is under Alerts.",
+    text: "The test email was not sent. The reason is on the Overview.",
     failed: true
   },
   "switched-on": {

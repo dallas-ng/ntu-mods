@@ -1,0 +1,196 @@
+---
+import AttentionList from "@/components/cmd/Attention.astro"
+import {
+  dateOnly,
+  dateTime,
+  duration,
+  relativeTime,
+  RESULTS
+} from "@/components/cmd/format"
+import Panel from "@/components/cmd/Panel.astro"
+import PipelineRow from "@/components/cmd/PipelineRow.astro"
+import StatusIcon from "@/components/cmd/StatusIcon.astro"
+import Tile from "@/components/cmd/Tile.astro"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { TextLink } from "@/components/ui/text-link"
+import { PIPELINES } from "@/lib/pipelines"
+import type { Attention } from "@/lib/server/admin/attention"
+import { getRunHistory } from "@/lib/server/admin/history"
+import { getVacancyReading } from "@/lib/server/admin/stats"
+import {
+  pipelineRows,
+  type loadPipelineStatus
+} from "@/lib/server/pipelines/status"
+import { hasSwitch } from "@/lib/server/pipelines/switches"
+import { VACANCY_INTERVAL_MINUTES } from "@/lib/vacancy/schedule"
+
+interface Props {
+  pipelines: Awaited<ReturnType<typeof loadPipelineStatus>>
+  items: Attention[]
+}
+
+const { pipelines, items } = Astro.props
+const [history, reading] = await Promise.all([
+  getRunHistory(),
+  getVacancyReading()
+])
+const now = Date.now()
+const rows = pipelineRows(pipelines)
+const automatic = rows.filter((row) => hasSwitch(row.pipeline))
+const on = automatic.filter((row) => row.on)
+const working = on.filter((row) => ["ok", "waiting"].includes(row.state))
+const offCount = automatic.length - on.length
+const courses = rows.find((row) => row.pipeline.id === "courses")
+const match = pipelines.state?.match ?? []
+const outOfStep = match.filter((entry) => entry.state === "different").length
+const inStep = match.some((entry) => entry.state === "same")
+const nameOf = (id: string) =>
+  PIPELINES.find((pipeline) => pipeline.id === id)?.name ?? id
+const EVENTS = {
+  on: "Switched on",
+  off: "Switched off",
+  run: "Started by hand",
+  publish: "Published again"
+}
+const every = VACANCY_INTERVAL_MINUTES[reading.mode]
+---
+
+<AttentionList items={items} checkedAt={pipelines.state?.at ?? null} />
+{
+  pipelines.error && (
+    <Alert variant="destructive">
+      <AlertDescription>{pipelines.error}</AlertDescription>
+    </Alert>
+  )
+}
+<dl class="cmd-tiles">
+  <Tile
+    label="Pipelines working"
+    value={pipelines.state ? `${working.length} of ${on.length}` : "Unknown"}
+    sub={offCount ? `${offCount} switched off` : "None switched off"}
+    tone={pipelines.state
+      ? working.length === on.length
+        ? "good"
+        : "bad"
+      : "idle"}
+  />
+  <Tile
+    label="Course data changed"
+    value={courses?.dataAt ? relativeTime(courses.dataAt, now) : "Unknown"}
+    sub={courses?.dataAt ? dateOnly(courses.dataAt) : undefined}
+  />
+  <Tile
+    label="Vacancies read"
+    value={reading.at ? relativeTime(reading.at, now) : "None yet"}
+    sub={every
+      ? `Every ${every} min, 9am to 10pm`
+      : "Paused outside registration and term"}
+  />
+  <Tile
+    label="Site, database, old pages"
+    value={outOfStep ? "Out of step" : inStep ? "In step" : "Not checked"}
+    sub={outOfStep
+      ? outOfStep === 1
+        ? "1 semester differs"
+        : `${outOfStep} semesters differ`
+      : "Whether all three hold the same data"}
+    tone={outOfStep ? "bad" : inStep ? "good" : "idle"}
+  />
+</dl>
+<Panel
+  title="Pipelines"
+  text="Every way data gets into the site. Open one to see what it reads and writes.">
+  <ul slot="actions" class="cmd-legend text-muted-foreground text-xs">
+    <li data-result="finished">Finished</li>
+    <li data-result="failed">Failed</li>
+    <li data-result="off">Switched off</li>
+    <li data-result="none">No run</li>
+  </ul>
+  <div>
+    <div class="cmd-pipe-head text-muted-foreground text-xs" aria-hidden="true">
+      <span>Pipeline</span>
+      <span>State</span>
+      <span>Last 14 days</span>
+      <span>Last good run</span>
+      <span>On</span>
+    </div>
+    <ul class="text-sm">
+      {
+        rows.map((row) => (
+          <PipelineRow
+            row={row}
+            runs={history.error ? null : history.runs}
+            now={now}
+            canRun={pipelines.canRun}
+          />
+        ))
+      }
+    </ul>
+  </div>
+</Panel>
+<div class="cmd-pair">
+  <Panel
+    title="Latest runs"
+    error={history.error && `The runs could not be read. ${history.error}`}>
+    {
+      history.runs.length ? (
+        <ul class="cmd-list text-sm">
+          {history.runs.slice(0, 8).map((run) => (
+            <li>
+              <StatusIcon tone={RESULTS[run.result][1]} />
+              <span class="min-w-0">
+                <TextLink
+                  variant="subtle"
+                  href={run.url}
+                  target="_blank"
+                  rel="noreferrer">
+                  {nameOf(run.pipeline)}
+                </TextLink>
+                <span class="text-muted-foreground block text-xs">
+                  {RESULTS[run.result][0]}
+                  {run.durationMs !== null && ` in ${duration(run.durationMs)}`}
+                  {run.byHand && ", started by hand"}
+                </span>
+              </span>
+              <span class="text-muted-foreground text-xs">
+                {dateTime(run.startedAt)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="text-muted-foreground text-sm">
+          No runs in the last 14 days.
+        </p>
+      )
+    }
+  </Panel>
+  <Panel title="Changes made here">
+    {
+      pipelines.events.length ? (
+        <ul class="cmd-list text-sm">
+          {pipelines.events.slice(0, 8).map((event) => (
+            <li>
+              <StatusIcon tone={event.action === "off" ? "warn" : "good"} />
+              <span class="min-w-0">
+                {nameOf(event.pipeline)}
+                <span class="text-muted-foreground block text-xs">
+                  {EVENTS[event.action]}
+                  {event.detail && ` (${event.detail})`}
+                </span>
+              </span>
+              <span class="text-muted-foreground text-xs">
+                {dateTime(event.at)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="text-muted-foreground text-sm">
+          Nothing yet. Switches and runs you start here are listed with their
+          time.
+        </p>
+      )
+    }
+  </Panel>
+</div>

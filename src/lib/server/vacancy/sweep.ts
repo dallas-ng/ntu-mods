@@ -209,7 +209,7 @@ async function retryDbBusy<T>(
  * A missing or unreadable breaker row reads as closed, so it cannot wedge the
  * sweep.
  */
-function readBreaker(value: string | undefined): Breaker {
+export function readBreaker(value: string | undefined): Breaker {
   if (!value) return CLOSED
   try {
     const b = JSON.parse(value) as Partial<Breaker>

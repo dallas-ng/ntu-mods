@@ -1,0 +1,144 @@
+---
+import Action from "@/components/cmd/Action.astro"
+import Bars from "@/components/cmd/Bars.astro"
+import { dateTime, num, relativeTime } from "@/components/cmd/format"
+import Panel from "@/components/cmd/Panel.astro"
+import Tile from "@/components/cmd/Tile.astro"
+import { Button } from "@/components/ui/button"
+import { CURRENT_SEM } from "@/lib/semester-terms"
+import { getSystemStats, killSwitches } from "@/lib/server/admin/stats"
+import type { loadPipelineStatus } from "@/lib/server/pipelines/status"
+import {
+  ntuVacancyPageOpen,
+  VACANCY_INTERVAL_MINUTES,
+  vacancyMode
+} from "@/lib/vacancy/schedule"
+
+interface Props {
+  pipelines: Awaited<ReturnType<typeof loadPipelineStatus>>
+}
+
+const { emailError } = Astro.props.pipelines
+const stats = await getSystemStats()
+const now = Date.now()
+const error = "error" in stats ? stats.error : null
+const { tables, vacancy, articles } =
+  "error" in stats ? { tables: [], vacancy: null, articles: [] } : stats
+const { mcpDisabled, vacancySweepDisabled } = killSwitches()
+const mode = vacancyMode(now, CURRENT_SEM)
+const every = VACANCY_INTERVAL_MINUTES[mode]
+const late =
+  !vacancySweepDisabled &&
+  mode !== "off" &&
+  ntuVacancyPageOpen(now) &&
+  now - (vacancy?.latestAt ?? now) > 2 * every * 60_000
+const breaker = vacancy?.breaker
+const paused = (breaker?.pausedUntil ?? 0) > now
+const facts = vacancy
+  ? [
+      [
+        "Last reading",
+        vacancy.latestAt
+          ? `${relativeTime(vacancy.latestAt, now)}, ${dateTime(vacancy.latestAt)}`
+          : "None yet"
+      ],
+      ["Reads every", every ? `${every} min, 9am to 10pm` : "Paused for now"],
+      ["Courses followed", num(vacancy.courses)],
+      ["Failures in a row", num(breaker?.failures ?? 0)],
+      [
+        "Pause after failures",
+        paused && breaker
+          ? `Until ${dateTime(breaker.pausedUntil)}`
+          : "Not paused"
+      ],
+      ["Right now", vacancy.leaseHeld ? "Reading" : "Idle"]
+    ]
+  : []
+---
+
+<dl class="cmd-tiles">
+  <Tile
+    label="MCP server"
+    value={mcpDisabled ? "Off" : "On"}
+    sub="Secret: MCP_DISABLED"
+    tone={mcpDisabled ? "warn" : "good"}
+  />
+  <Tile
+    label="Vacancy reading"
+    value={vacancySweepDisabled
+      ? "Off"
+      : paused
+        ? "Paused"
+        : late
+          ? "Late"
+          : "On"}
+    sub="Secret: VACANCY_SWEEP_DISABLED"
+    tone={vacancySweepDisabled || paused || late ? "warn" : "good"}
+  />
+  <Tile
+    label="Alert emails"
+    value={emailError ? "Not sending" : "On"}
+    sub={emailError ?? "Sent when something breaks or is fixed"}
+    tone={emailError ? "bad" : "good"}
+  />
+  <Tile
+    label="Database rows"
+    value={num(tables.reduce((sum, table) => sum + table.rows, 0))}
+    sub={`In ${tables.length} tables`}
+  />
+</dl>
+<div class="cmd-pair">
+  <div class="cmd-stack">
+    <Panel
+      title="Vacancies"
+      text="How the site reads NTU's vacancy page. It waits by itself when the page keeps failing."
+      error={error}>
+      <dl class="cmd-facts text-sm">
+        {
+          facts.map(([term, value]) => (
+            <div>
+              <dt class="text-muted-foreground">{term}</dt>
+              <dd class="tabular-nums">{value}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </Panel>
+    <Panel
+      title="Most read articles"
+      text="Browsers that opened each article."
+      error={error}>
+      {
+        articles.length ? (
+          <Bars
+            unit="readers"
+            rows={articles.map((article) => ({
+              label: article.slug,
+              value: article.views,
+              href: `/articles/${article.slug}`
+            }))}
+          />
+        ) : (
+          <p class="text-muted-foreground text-sm">No articles read yet.</p>
+        )
+      }
+    </Panel>
+  </div>
+  <div class="cmd-stack">
+    <Panel
+      title="Alert emails"
+      text="One email when a pipeline breaks, one when it works again, and one when new data has waited a day for you.">
+      <Action fields={{ intent: "test-email" }}>
+        <Button type="submit" variant="outline" size="sm"
+          >Send test email</Button
+        >
+      </Action>
+    </Panel>
+    <Panel title="Rows in each table" error={error}>
+      <Bars
+        unit="rows"
+        rows={tables.map((table) => ({ label: table.name, value: table.rows }))}
+      />
+    </Panel>
+  </div>
+</div>

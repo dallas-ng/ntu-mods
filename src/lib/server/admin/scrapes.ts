@@ -1,3 +1,4 @@
+import { cached } from "@/lib/server/admin/cache"
 import {
   failedSteps,
   githubGet,
@@ -16,6 +17,8 @@ export type RunOutcome =
   | "off"
   | "check-failed"
   | "failed"
+  /** It passed, but its steps could not be read. */
+  | "finished"
   | "running"
   | "cancelled"
 export interface ScrapeRun {
@@ -56,10 +59,8 @@ export interface ScrapeStatus {
     | null
     | { error: string }
 }
-const CACHE_MS = 5 * 60_000
 const DIFF_RE = /^(\w+): live (\d+) -> new (\d+) \| \+(\d+) -(\d+) ~(\d+)$/
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
-let cache: { at: number; value: ScrapeStatus } | null = null
 function nextRunAt(now: number): string {
   const date = new Date(now)
   const midnight = Date.UTC(
@@ -88,6 +89,7 @@ function classifyRun(
   if (other) return { outcome: "failed", failedStep: other.name ?? null }
   if (run.conclusion !== "success")
     return { outcome: "failed", failedStep: null }
+  if (!jobs) return { outcome: "finished", failedStep: null }
   if (wasSwitchedOff(jobs)) return { outcome: "off", failedStep: null }
   const pr = stepsOf(jobs).find(
     (step) => step.name === "Open or update pull request"
@@ -214,10 +216,7 @@ async function readPullRequest(): Promise<ScrapeStatus["pullRequest"]> {
     return { error: msg(error) }
   }
 }
-export async function getScrapeStatus(now = Date.now()): Promise<ScrapeStatus> {
-  if (cache && now >= cache.at && now - cache.at < CACHE_MS) return cache.value
+export const getScrapeStatus = cached<ScrapeStatus>(5 * 60_000, async () => {
   const [runs, pullRequest] = await Promise.all([readRuns(), readPullRequest()])
-  const value: ScrapeStatus = { runs, nextRunAt: nextRunAt(now), pullRequest }
-  cache = { at: now, value }
-  return value
-}
+  return { runs, nextRunAt: nextRunAt(Date.now()), pullRequest }
+})

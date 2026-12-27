@@ -1,0 +1,35 @@
+---
+import { SectionHeading } from "@/components/header"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { cardVariants } from "@/components/ui/card"
+
+interface Props {
+  title: string
+  text?: string
+  /** Shown instead of the content. */
+  error?: string | null
+  /** No card, for content that has its own surface, such as a table. */
+  plain?: boolean
+}
+
+const { title, text, error, plain = false } = Astro.props
+---
+
+<section class:list={["cmd-panel", !plain && [cardVariants(), "p-5"]]}>
+  <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+    <div class="space-y-1">
+      <SectionHeading className="text-base">{title}</SectionHeading>
+      {text && <p class="text-muted-foreground text-sm">{text}</p>}
+    </div>
+    <slot name="actions" />
+  </div>
+  {
+    error ? (
+      <Alert variant="warning">
+        <AlertDescription>{error}</AlertDescription>
+      </Alert>
+    ) : (
+      <slot />
+    )
+  }
+</section>

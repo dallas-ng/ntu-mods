@@ -1,16 +1,18 @@
 ---
+import Action from "@/components/cmd/Action.astro"
+import type { Tone } from "@/components/cmd/format"
+import StatusIcon from "@/components/cmd/StatusIcon.astro"
 import { Button } from "@/components/ui/button"
 import { ExternalLinkIcon, TextLink } from "@/components/ui/text-link"
 
 export interface Cell {
   text: string
-  sub?: string
-  className?: string
+  tone?: Tone
+  /** Opens in a new tab. */
   href?: string
-  external?: boolean
   /** Shows `text` as a button that posts these fields to /cmd. */
   post?: Record<string, string>
-  /** What the button does, for screen readers. */
+  /** What the link or button does, for screen readers. */
   label?: string
   disabled?: boolean
 }
@@ -36,49 +38,39 @@ const cell = (value: string | Cell): Cell =>
       {
         rows.map((row) => (
           <tr>
-            {row.map((value) => {
-              const { text, sub, className, href, external, ...action } =
-                cell(value)
-              return (
-                <td class={className}>
-                  {action.post ? (
-                    <form method="post" action="/cmd">
-                      {Object.entries(action.post).map(([name, field]) => (
-                        <input type="hidden" name={name} value={field} />
-                      ))}
-                      <Button
-                        type="submit"
-                        variant="outline"
-                        size="sm"
-                        aria-label={action.label}
-                        disabled={action.disabled}>
-                        {text}
-                      </Button>
-                    </form>
-                  ) : href ? (
-                    <TextLink
-                      href={href}
-                      target={external ? "_blank" : undefined}
-                      rel={external ? "noreferrer" : undefined}
-                      className={
-                        external ? "inline-flex items-center gap-1" : undefined
-                      }>
+            {row.map(cell).map(({ text, tone, href, post, ...rest }) => (
+              <td>
+                {post ? (
+                  <Action fields={post}>
+                    <Button
+                      type="submit"
+                      variant="outline"
+                      size="sm"
+                      aria-label={rest.label}
+                      disabled={rest.disabled}>
                       {text}
-                      {external && (
-                        <ExternalLinkIcon className="size-3 text-current" />
-                      )}
-                    </TextLink>
-                  ) : (
-                    text
-                  )}
-                  {sub && (
-                    <p class="text-muted-foreground text-xs font-normal">
-                      {sub}
-                    </p>
-                  )}
-                </td>
-              )
-            })}
+                    </Button>
+                  </Action>
+                ) : href ? (
+                  <TextLink
+                    href={href}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={rest.label}
+                    className="inline-flex items-center gap-1">
+                    {text}
+                    <ExternalLinkIcon className="size-3 text-current" />
+                  </TextLink>
+                ) : tone ? (
+                  <span class="inline-flex items-center gap-1.5">
+                    <StatusIcon tone={tone} />
+                    {text}
+                  </span>
+                ) : (
+                  text
+                )}
+              </td>
+            ))}
           </tr>
         ))
       }
