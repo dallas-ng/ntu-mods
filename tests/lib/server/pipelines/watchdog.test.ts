@@ -64,6 +64,8 @@ const vacancies = pipeline({
 interface Github {
   success?: string
   failure?: string
+  /** How GitHub ended the bad run. */
+  ending?: string
   /** The step that failed, or that ran in a good run. */
   step?: string
   pulls?: { branch: string; created_at: string }[]
@@ -72,12 +74,23 @@ interface Github {
 }
 
 const run = (at: string | undefined, conclusion: string) =>
-  at ? [{ id: 1, html_url: "https://run", run_started_at: at, conclusion }] : []
+  at
+    ? [
+        {
+          id: 1,
+          html_url: "https://run",
+          path: ".github/workflows/courses.yml",
+          run_started_at: at,
+          conclusion
+        }
+      ]
+    : []
 
 const github =
   ({
     success,
     failure,
+    ending = "failure",
     step,
     pulls = [],
     committed = iso(9)
@@ -104,9 +117,11 @@ const github =
               ]
             }
           : {
-              workflow_runs: path.includes("failure")
-                ? run(failure, "failure")
-                : run(success, "success")
+              workflow_runs: path.includes("status=success")
+                ? run(success, "success")
+                : path.includes(`status=${ending}&`)
+                  ? run(failure, ending)
+                  : []
             }
     return answer as T
   }
@@ -205,6 +220,22 @@ describe("a GitHub pipeline", () => {
     expect(emails[1]).not.toContain("working again")
   })
 
+  it("tells a site that could not be read from blocked data", async () => {
+    const step = "Nothing ran: the live site could not be read"
+    await tick(github({ failure: iso(1), step }))
+    expect(emails[0]).toContain("The live site could not say")
+  })
+
+  it.each([
+    ["cancelled", "stopped before it finished"],
+    ["timed_out", "took too long"],
+    ["startup_failure", "could not start"]
+  ])("reports a run that ended as %s", async (ending, words) => {
+    const { health } = await tick(github({ failure: iso(1), ending }))
+    expect(health[0].state).toBe("failed")
+    expect(emails[0]).toContain(words)
+  })
+
   it("reports a run that never started", async () => {
     const { health } = await tick(github({ success: iso(24) }))
     expect(health[0].state).toBe("ok")
@@ -282,6 +313,17 @@ describe("a GitHub pipeline", () => {
   it("is reported when it runs while switched off", async () => {
     await flip("courses", false, NOW - 2 * HOUR)
     await tick(github({ success: iso(1), step: "Open or update pull request" }))
+    expect(emails[0]).toContain("It ran after you switched it off.")
+  })
+
+  it("is reported when it runs and fails while switched off", async () => {
+    await flip("courses", false, NOW - 2 * HOUR)
+    const idle = "Nothing ran: the live site could not be read"
+    const { health } = await tick(github({ failure: iso(1), step: idle }))
+    expect(health[0].detail).toContain("Not confirmed yet")
+    expect(emails).toEqual([])
+    const step = "Scrape failed: new data was blocked"
+    await tick(github({ failure: iso(1), step }))
     expect(emails[0]).toContain("It ran after you switched it off.")
   })
 })

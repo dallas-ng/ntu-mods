@@ -42,6 +42,10 @@ const OTHER_HOSTS = [
   "packages.microsoft.com",
   "posthog.com",
   "schema.org",
+  "schemas.agentskills.io",
+  "static.modelcontextprotocol.io",
+  "us-assets.i.posthog.com",
+  "us.i.posthog.com",
   "us.posthog.com",
   "www.google.com",
   "www.sitemaps.org",
@@ -152,6 +156,9 @@ describe("the pipeline registry", () => {
     if (p.approval === "pull-request") {
       expect(source).toMatch(/name: "Scrape failed: .+ site is down"\n/)
       expect(source).toContain('name: "Scrape failed: new data was blocked"\n')
+      expect(source).toContain(
+        'name: "Nothing ran: the live site could not be read"\n'
+      )
     }
   })
 
@@ -182,7 +189,7 @@ describe("the pipeline registry", () => {
     const allowed = new Set([...owned("hosts"), ...OTHER_HOSTS])
     const seen = new Set<string>()
     const server =
-      /^(scraper\/(?!blood\/|tests\/|test_)|scripts\/|archive\/|\.github\/workflows\/|src\/worker\.ts|src\/lib\/|src\/astro\/pages\/api\/)/
+      /^(scraper\/(?!blood\/|tests\/|test_)|scripts\/|archive\/|\.github\/workflows\/|src\/worker\.ts|src\/lib\/|src\/astro\/.*\.ts$)/
     const host = "https?:\\/\\/([a-z0-9-]+(?:\\.[a-z0-9-]+)+)"
     const unlisted = files.flatMap((file) => {
       if (!isCode(file) && !file.endsWith(".yml")) return []
@@ -237,7 +244,7 @@ describe("the pipeline registry", () => {
     expect(tables.sort()).toEqual(listed)
 
     const write =
-      /\b(?:INSERT(?: OR \w+)? INTO|REPLACE INTO|DELETE FROM|UPDATE)\s+"?([a-z_]+)"?\s*(?:\(|SET\b|WHERE\b|["'`;])/g
+      /\b(?:(?:INSERT(?: OR \w+)? INTO|REPLACE INTO|DELETE FROM)\s+"?\w+"?\s*(?:\(|WHERE\b|["'`;])|UPDATE\s+"?\w+"?\s+SET\b)/gi
     const writers = files.filter(
       (file) =>
         /^(src|scripts|archive)\//.test(file) &&

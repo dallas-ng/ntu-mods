@@ -63,5 +63,9 @@ jobs:
         run: exit 1
 
       - name: "Scrape failed: new data was blocked"
-        if: steps.compare.outcome == 'failure' && steps.compare.outputs.status != 'ntu-down'
+        if: steps.compare.outputs.status == 'failed'
+        run: exit 1
+
+      - name: "Nothing ran: the live site could not be read"
+        if: steps.compare.outcome == 'failure' && steps.compare.outputs.status == ''
         run: exit 1

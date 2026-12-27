@@ -52,7 +52,5 @@ if [ -n "$number" ]; then
 else
   gh pr create --base main --head "$branch" --title "$title" --body-file "$text"
 fi
-# A push by a scheduled run starts no usable CI run (see courses.yml).
-if [ "${GITHUB_EVENT_NAME:-}" != workflow_dispatch ]; then
-  gh workflow run ci.yml --ref "$branch"
-fi
+# The push starts no usable CI run (see courses.yml).
+gh workflow run ci.yml --ref "$branch"

@@ -1,9 +1,11 @@
 import { PIPELINES, type Pipeline } from "@/lib/pipelines"
 import { ntuVacancyPageOpen, vacancyMode } from "@/lib/vacancy/schedule"
 import {
+  didWork,
   failedSteps,
   headLabel,
   wasSwitchedOff,
+  workflowOf,
   type GithubGet,
   type Jobs,
   type PullRequest,
@@ -42,7 +44,20 @@ const DATA_TIMES_MS = 6 * HOUR
 const SWEEP_MS = 5 * 60_000
 /** Each refresh workflow ends in a step that names why it failed. */
 const SITE_DOWN_STEP = /^Scrape failed: (.+ site) is down$/
-const BLOCKED_STEP = "Scrape failed: new data was blocked"
+const REASONS: Record<string, string> = {
+  "Scrape failed: new data was blocked":
+    "The last run did not pass, so its data was blocked. The site keeps the last good data.",
+  "Nothing ran: the live site could not be read":
+    "The live site could not say whether this is switched on, so nothing ran. It tries again at the next run."
+}
+/** The ways GitHub ends a run that did not work, besides a failed step. */
+const ENDINGS: Record<string, string> = {
+  cancelled:
+    "The last run was stopped before it finished, by hand or because it took too long.",
+  timed_out: "The last run took too long, so GitHub stopped it.",
+  startup_failure:
+    "The last run could not start: GitHub could not read its workflow file."
+}
 
 export interface Problem {
   /** "courses:failed": stays the same while the problem lasts. */
@@ -121,6 +136,11 @@ export interface WatchdogDeps {
   pipelines?: Pipeline[]
 }
 
+interface Reads extends WatchdogDeps {
+  /** Read once for all pipelines. */
+  badRuns: () => Promise<BadRuns>
+}
+
 interface Checked {
   health: Health
   problem?: { kind: string; text: string; url?: string }
@@ -162,21 +182,42 @@ export async function saveWatchdogState(
   await db.prepare(SAVE_STATE_SQL).bind(JSON.stringify(state)).run()
 }
 
-async function newestRun(
+const startedAt = (run: WorkflowRun | undefined) =>
+  run ? Date.parse(run.run_started_at) : 0
+
+interface Runs {
+  workflow_runs?: WorkflowRun[]
+}
+
+// Both ask for one result at a time: the live site check is skipped on every
+// unrelated check, which would push real runs off a plain list.
+async function newestGood(
   github: GithubGet,
-  workflow: string,
-  status: "success" | "failure"
+  workflow: string
 ): Promise<WorkflowRun | undefined> {
-  // Asked for one result at a time: the live site check is skipped on every
-  // unrelated check, which would push real runs off a plain list.
-  const data = await github<{ workflow_runs?: WorkflowRun[] }>(
-    `/actions/workflows/${workflow}/runs?branch=main&status=${status}&per_page=1`
+  const data = await github<Runs>(
+    `/actions/workflows/${workflow}/runs?branch=main&status=success&per_page=1`
   )
   return data.workflow_runs?.[0]
 }
 
-const startedAt = (run: WorkflowRun | undefined) =>
-  run ? Date.parse(run.run_started_at) : 0
+type BadRuns = Map<string, WorkflowRun>
+
+/** Each workflow's newest run that did not work. Few do, so one list is enough. */
+async function newestBad(github: GithubGet): Promise<BadRuns> {
+  const pages = await Promise.all(
+    ["failure", ...Object.keys(ENDINGS)].map((status) =>
+      github<Runs>(`/actions/runs?branch=main&status=${status}&per_page=100`)
+    )
+  )
+  const newest: BadRuns = new Map()
+  for (const run of pages.flatMap((page) => page.workflow_runs ?? [])) {
+    const workflow = workflowOf(run)
+    if (startedAt(run) > startedAt(newest.get(workflow)))
+      newest.set(workflow, run)
+  }
+  return newest
+}
 
 function overdue(
   pipeline: Pipeline,
@@ -196,14 +237,14 @@ function overdue(
 
 async function checkWorkflow(
   pipeline: Pipeline & { workflow: string },
-  github: GithubGet,
+  { github, badRuns }: Reads,
   known: Known,
   now: number
 ): Promise<Checked> {
   const { id, workflow } = pipeline
   const [good, bad] = await Promise.all([
-    newestRun(github, workflow, "success"),
-    newestRun(github, workflow, "failure")
+    newestGood(github, workflow),
+    badRuns().then((runs) => runs.get(workflow))
   ])
   // Runs from before it was switched on may have passed by doing nothing.
   const lastOkAt =
@@ -222,9 +263,9 @@ async function checkWorkflow(
     const siteDown = SITE_DOWN_STEP.exec(step ?? "")?.[1]
     const text = siteDown
       ? `${siteDown} was down, so there is no new data. It tries again at the next run.`
-      : step === BLOCKED_STEP
-        ? "The last run did not pass, so its data was blocked. The site keeps the last good data."
-        : `The last run failed${step ? ` at "${step}"` : ""}.`
+      : (REASONS[step ?? ""] ??
+        ENDINGS[bad.conclusion ?? ""] ??
+        `The last run failed${step ? ` at "${step}"` : ""}.`)
     const kind = siteDown ? "ntu-down" : "failed"
     return {
       health: { id, state: kind, lastOkAt, detail: text, url: bad.html_url },
@@ -254,7 +295,7 @@ export async function latestReading(db: D1Database): Promise<number | null> {
 /** Whether a pipeline switched off on /cmd really stopped. */
 async function checkOff(
   pipeline: Pipeline,
-  { db, github }: WatchdogDeps,
+  { db, github, badRuns }: Reads,
   { lastOkAt, switchedAt }: Known,
   now: number
 ): Promise<Checked> {
@@ -267,18 +308,17 @@ async function checkOff(
     return { ...off(text, url), problem: { kind: "ran-while-off", text, url } }
   }
   if (workflow) {
-    const runs = await Promise.all([
-      newestRun(github, workflow, "success"),
-      newestRun(github, workflow, "failure")
+    const [good, bad] = await Promise.all([
+      newestGood(github, workflow),
+      badRuns().then((runs) => runs.get(workflow))
     ])
-    const [run] = runs
-      .filter((r) => r !== undefined)
-      .sort((a, b) => startedAt(b) - startedAt(a))
+    const run = startedAt(bad) > startedAt(good) ? bad : good
     if (run && startedAt(run) > switchedAt) {
       const jobs = await github<Jobs>(`/actions/runs/${run.id}/jobs`)
       if (wasSwitchedOff(jobs))
         return off("Confirmed. The last run did nothing.", run.html_url)
-      if (run.conclusion === "success") return ranAnyway(run.html_url)
+      if (run.conclusion === "success" || didWork(jobs))
+        return ranAnyway(run.html_url)
     }
     return off("Not confirmed yet. The next run will show it.")
   }
@@ -384,7 +424,7 @@ async function checkMatch(
 
 async function check(
   pipeline: Pipeline,
-  deps: WatchdogDeps,
+  deps: Reads,
   switches: Switches,
   known: Known,
   now: number
@@ -396,7 +436,7 @@ async function check(
   }
   if (!isOn(pipeline, switches)) return checkOff(pipeline, deps, known, now)
   if (workflow)
-    return checkWorkflow({ ...pipeline, workflow }, deps.github, known, now)
+    return checkWorkflow({ ...pipeline, workflow }, deps, known, now)
   if (id === "vacancies") return checkVacancies(pipeline, deps, known, now)
   if (id === "walks") return checkWalks(pipeline, deps, known, now)
   return {
@@ -513,6 +553,8 @@ export async function runWatchdog(
       throw error
     }
   }
+  let bad: Promise<BadRuns> | undefined
+  const badRuns = () => (bad ??= newestBad(github))
   const before = previous?.problems ?? []
   const problems: Omit<Problem, "since">[] = []
   const { match, mismatchSince } = await checkMatch(deps, previous, now)
@@ -528,7 +570,7 @@ export async function runWatchdog(
       try {
         const checked = await check(
           pipeline,
-          { ...deps, github },
+          { ...deps, github, badRuns },
           switches,
           {
             firstSeen: firstSeen[id],

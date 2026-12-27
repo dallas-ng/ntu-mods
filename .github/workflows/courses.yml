@@ -194,14 +194,10 @@ jobs:
             gh pr create --base main --head data/courses --title "$title" --body-file pr-body.md
           fi
 
-          # On a scheduled run, the push above starts no usable pull_request
-          # run (GitHub holds it as "action required"), so dispatch CI on the
-          # new head commit; it reports the required check on the PR. When a
-          # person runs this workflow by hand, GitHub does start the
-          # pull_request run, so a dispatch would only run CI twice.
-          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
-            gh workflow run ci.yml --ref data/courses
-          fi
+          # The push above starts no usable pull_request run: GitHub holds it
+          # as "action required" until someone approves it. So start CI on the
+          # new head commit; it reports the required check on the PR.
+          gh workflow run ci.yml --ref data/courses
 
       # Last, so the semesters that passed are already in the pull request. The
       # watchdog and /cmd read these step names.
@@ -210,5 +206,9 @@ jobs:
         run: exit 1
 
       - name: "Scrape failed: new data was blocked"
-        if: steps.scrape.outcome == 'failure' && steps.scrape.outputs.status != 'ntu-down'
+        if: steps.scrape.outputs.status == 'failed'
+        run: exit 1
+
+      - name: "Nothing ran: the live site could not be read"
+        if: steps.scrape.outcome == 'failure' && steps.scrape.outputs.status == ''
         run: exit 1

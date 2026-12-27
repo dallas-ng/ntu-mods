@@ -80,11 +80,25 @@ export async function startWorkflow(workflow: string): Promise<void> {
   )
 }
 
+/** "courses.yml", as pipelines/registry.json names it. */
+export const workflowOf = (run: WorkflowRun) => run.path.split("/").pop() ?? ""
+
 export const stepsOf = (jobs: Jobs | undefined): WorkflowStep[] =>
   (jobs?.jobs ?? []).flatMap((job) => job.steps ?? [])
 
 export const failedSteps = (jobs: Jobs | undefined): WorkflowStep[] =>
   stepsOf(jobs).filter((step) => step.conclusion === "failure")
+
+const GATE_STEP = "Check that this pipeline is on"
+
+/** Whether a failed run got far enough to read its source or change anything. */
+export const didWork = (jobs: Jobs | undefined): boolean =>
+  stepsOf(jobs).some(
+    ({ name = "", conclusion }) =>
+      (name === GATE_STEP && conclusion === "success") ||
+      (/^(Scrape failed|Open or update pull request)/.test(name) &&
+        conclusion === "failure")
+  )
 
 /**
  * Whether this run did nothing because the pipeline was switched off: it either
@@ -94,5 +108,5 @@ export const wasSwitchedOff = (jobs: Jobs | undefined): boolean =>
   stepsOf(jobs).some(
     ({ name, conclusion }) =>
       (name === "Switched off, nothing ran" && conclusion === "success") ||
-      (name === "Check that this pipeline is on" && conclusion === "failure")
+      (name === GATE_STEP && conclusion === "failure")
   )
