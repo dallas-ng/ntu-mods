@@ -1,6 +1,6 @@
 import type { AllModule } from "@/types/mods"
 import { MODULE_CATEGORY } from "@/lib/module-constants"
-import { getModuleLabels, isBde } from "@/lib/module-labels"
+import { getModuleLabels, shownCategories } from "@/lib/module-labels"
 import { getModuleUrl, getModuleVersionUrl } from "@/lib/module-url"
 import { cn } from "@/lib/utils"
 import { cardVariants, chipBase, controlOnCard } from "@/components/ui/card"
@@ -56,12 +56,6 @@ const lastOffered = (m: AllModule) =>
     ? `Last offered AY${m.latestYear.slice(2)}/${String(parseInt(m.latestYear) + 1).slice(2)}`
     : "Not offered"
 
-/** A BDE badge only when NTU offers the module as one. */
-const cardCategories = (moduleData: AllModule) =>
-  (moduleData.categories ?? []).filter(
-    (category) => category !== "GLOAD" || isBde(moduleData)
-  )
-
 /** The quiet icon actions a card or list row carries. */
 const ModuleActions = ({
   code,
@@ -109,7 +103,7 @@ export const ModuleCardDetail = ({
   semester
 }: ModuleCardDetailProps) => {
   const isCurrentSemester = moduleData.isCurrentSemester !== false
-  const categories = cardCategories(moduleData)
+  const categories = shownCategories(moduleData)
   const faculty = moduleData.faculty ?? ""
 
   return (
@@ -220,7 +214,7 @@ export const ModuleListRow = ({
   landingPage
 }: ModuleCardDetailProps) => {
   const isCurrentSemester = moduleData.isCurrentSemester !== false
-  const categories = cardCategories(moduleData)
+  const categories = shownCategories(moduleData)
   const faculty = moduleData.faculty ?? ""
   const categoryChips = categories.map((category, i) => (
     <span key={i} className={cn(chipBase, "bg-background")}>

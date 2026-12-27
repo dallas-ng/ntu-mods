@@ -28,12 +28,7 @@ export const getSemesterStats = async (
   const newModules = history.filter((h) => h.length === 1).length
 
   // Modules the semester offers as BDEs (the GLOAD tag, minus NTU exclusions)
-  const bdeModules = Object.values(metadata).filter((m) =>
-    isBde({
-      categories: m.categories,
-      notOfferedAsBde: m.notOfferedAsBde === "true" ? true : undefined
-    })
-  ).length
+  const bdeModules = Object.values(metadata).filter(isBde).length
 
   return { modules, indexes, newModules, bdeModules }
 }

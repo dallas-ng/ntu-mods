@@ -1,5 +1,5 @@
 import { TABLE_SETTINGS } from "@/config/table-settings"
-import { formatRemarks, formatTitle } from "@/lib/format"
+import { formatTitle } from "@/lib/format"
 import {
   generateTimetableMatrix,
   getFirstTsIndex
@@ -16,10 +16,12 @@ import {
   STARS_TIMESLOTS,
   TRUN_DAY_MAP
 } from "@/lib/module-constants"
+import { shownCategories } from "@/lib/module-labels"
 import { getModuleUrl, getModuleVersionUrl } from "@/lib/module-url"
 import { moduleImageAlt, offeringImageUrl } from "@/lib/og/image-url"
 import { formatAcademicYear, termNameLong } from "@/lib/semesters"
 import type { ModuleOffering } from "@/lib/server/db/repo"
+import { formatRemarks } from "@/lib/teaching-weeks"
 import { cn } from "@/lib/utils"
 
 export type OfferingPageProps = ModuleOffering & {
@@ -303,7 +305,7 @@ export function renderOfferingBodyHtml(props: OfferingPageProps): string {
     isCurrentOffering,
     canonicalToLatest
   } = props
-  const categories = moduleData.categories ?? []
+  const categories = shownCategories(moduleData)
   const semName = termNameLong(semester)
   const semLabel = `${formatAcademicYear(year, "full")} ${semName}`
   const crumbs = [

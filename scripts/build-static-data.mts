@@ -36,7 +36,7 @@ import { writeSiteChanges } from "./build-changes.mts"
 import { getLastDataUpdate } from "../src/lib/server/data-updates.ts"
 import { deriveCategories, deriveFaculty } from "../src/lib/course-rules.ts"
 import * as json from "../src/lib/server/db/json-source.ts"
-import { isBde } from "../src/lib/module-labels.ts"
+import { shownCategories } from "../src/lib/module-labels.ts"
 import { portalSemesterName } from "../src/lib/semester-terms.ts"
 import type { AllModule } from "../src/types/mods.ts"
 
@@ -169,12 +169,7 @@ function buildStatus(latest: json.SemesterEntry, modules: AllModule[]) {
   const categories: Record<string, number> = {}
   for (const m of modules) {
     if (!m.isCurrentSemester) continue
-    for (const c of m.categories ?? []) {
-      // GLOAD counts BDEs as isBde defines them, so this matches the /mods
-      // BDE filter.
-      if (c === "GLOAD" && !isBde(m)) continue
-      categories[c] = (categories[c] ?? 0) + 1
-    }
+    for (const c of shownCategories(m)) categories[c] = (categories[c] ?? 0) + 1
   }
   const indexFile = json.readIndexes(latest.sem) as Record<
     string,

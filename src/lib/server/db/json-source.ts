@@ -14,7 +14,7 @@ import fs from "fs"
 import path from "path"
 
 import { deriveCategories, deriveFaculty } from "@/lib/course-rules"
-import { MODULE_CODE_RE } from "@/lib/module-constants"
+import { MODULE_CODE_RE } from "@/lib/module-code"
 import {
   currentFirst,
   parseSem,

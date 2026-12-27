@@ -17,7 +17,12 @@ import type { SearchMatch } from "@/lib/module-search"
 import { getTopic, matchesTopic } from "@/lib/module-topics"
 import { parseSearchIntent } from "@/lib/search-intent"
 import { matchLandingPage } from "@/lib/landing-match"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import {
+  formatAcademicYear,
+  latestSemester,
+  latestYear,
+  termNameLong
+} from "@/lib/semesters"
 import { cn } from "@/lib/utils"
 import { useAllModules } from "@/hooks/use-all-modules"
 import { useFavourites } from "@/hooks/use-favourites"
@@ -86,7 +91,6 @@ const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
 
   const year = latestYear
   const semester = latestSemester
-  const nextYear = parseInt(year) + 1
   const { modules: allModules, isLoading } = useAllModules()
   const { modsViewMode, modsGroupBy, updateSettings } = useSettings()
   const { favouriteModules } = useFavourites()
@@ -421,7 +425,7 @@ const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
       <div className="flex items-center justify-between gap-3">
         <Header
           title="NTU modules"
-          subtitle={`AY${year}/${nextYear} Semester ${semester}`}
+          subtitle={`${formatAcademicYear(year, "full")} ${termNameLong(semester)}`}
         />
         {/* The card sits under a long list, so few would scroll to it. */}
         <a
@@ -490,7 +494,7 @@ const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
       {!isLoading && filteredModules.length === 0 && (
         <ModsEmptyCard
           searchTerm={searchTerm}
-          currentSemesterLabel={`Semester ${semester}`}
+          currentSemesterLabel={termNameLong(semester)}
           lastOffered={lastOfferedMatch}
           onShowAllSemesters={showAllSemesters}
           onReset={clearAllFilters}

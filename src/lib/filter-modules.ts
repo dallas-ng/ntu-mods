@@ -1,11 +1,10 @@
 import type { AllModule, ModsGroupBy } from "@/types/mods"
-import { MODULE_LABELS, isBde } from "@/lib/module-labels"
+import { getModuleLevel } from "@/lib/module-code"
+import { MODULE_LABELS, isBde, shownCategories } from "@/lib/module-labels"
 import { MODULE_CATEGORY, MODULE_FACULTY } from "@/lib/module-constants"
 import { searchModules, type SearchMatch } from "@/lib/module-search"
 import { parseTimeNumber } from "@/lib/parse-time"
 import type { SeasonIndexes } from "@/hooks/use-season-indexes"
-
-export const CODE_QUERY_RE = /^[a-z]{2,4}\d*/i
 
 export const TYPE_PRIORITY: ModuleType[] = [
   "CNY",
@@ -19,13 +18,13 @@ export const TYPE_PRIORITY: ModuleType[] = [
 export function getGroupKey(module: AllModule, groupBy: ModsGroupBy): string {
   switch (groupBy) {
     case "level":
-      return module.code.slice(2, 3)
+      return getModuleLevel(module.code)
     case "au":
       return module.au ?? "?"
     case "faculty":
       return module.faculty || "OTHER"
     case "type": {
-      const cats = module.categories ?? []
+      const cats = shownCategories(module)
       if (cats.length === 0) return "OTHER"
       return TYPE_PRIORITY.find((p) => cats.includes(p)) ?? cats[0]
     }
@@ -146,7 +145,7 @@ export function filterModulesWithMatches(
 
   const levels = parseFilterList(opts.moduleLevel)
   if (levels.length > 0) {
-    filtered = filtered.filter((m) => levels.includes(m.code.slice(2, 3)))
+    filtered = filtered.filter((m) => levels.includes(getModuleLevel(m.code)))
   }
 
   if (opts.allowedDays && opts.allowedDays.length > 0 && opts.indexes) {

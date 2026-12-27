@@ -198,7 +198,7 @@ describe("searchFilters", () => {
   it.each([
     { category: "CORE,GLOAD" },
     { category: "nope" },
-    { level: "9" },
+    { level: "10" },
     { level: "1,2" },
     { school: "C S" },
     { school: "a,b" },

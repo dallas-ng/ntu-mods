@@ -37,16 +37,11 @@ const FACULTY_ARTICLE: Record<string, { href: string; label: string }> = {
  * static build and the on-demand fallback so they read identically.
  */
 export function buildRelatedArticles(moduleData: DbModule) {
-  // DbModule keeps NTU's raw string; isBde reads the derived true flag.
-  const bde = isBde({
-    categories: moduleData.categories,
-    notOfferedAsBde: moduleData.notOfferedAsBde === "true" ? true : undefined
-  })
   return [
     ...(moduleData.faculty && FACULTY_ARTICLE[moduleData.faculty]
       ? [FACULTY_ARTICLE[moduleData.faculty]]
       : []),
-    ...(bde
+    ...(isBde(moduleData)
       ? [
           {
             href: "/bde",

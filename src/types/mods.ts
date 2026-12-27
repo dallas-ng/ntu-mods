@@ -1,6 +1,8 @@
+import type { ModuleLevel } from "@/lib/module-code"
+
 export type SearchModuleFaculty = ModuleFaculty | "all"
 
-export type SearchModuleLevel = "1" | "2" | "3" | "4" | "5" | "6" | "7" | "all"
+export type SearchModuleLevel = ModuleLevel | "all"
 
 export type SearchModuleType = ModuleType | "all"
 

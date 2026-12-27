@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react"
 
-import { formatRemarks } from "@/lib/format"
+import { formatRemarks } from "@/lib/teaching-weeks"
 import { COURSE_TYPE, DAY_MAP, TRUN_DAY_MAP } from "@/lib/module-constants"
 import { parseTimeRange } from "@/lib/parse-time"
 import { cn } from "@/lib/utils"
@@ -51,7 +51,7 @@ const durationOf = (slot: Index) => {
  * rewrites ("Teaching Wk10" -> "Wk10") only drop the word, not the content.
  */
 const weeksText = (remarks: string) => {
-  const formatted = formatRemarks(remarks).trim()
+  const formatted = formatRemarks(remarks.trim())
   return /^(Odd|Even) Weeks$/.test(formatted) && formatted !== remarks.trim()
     ? `${formatted} (${remarks.trim()})`
     : formatted

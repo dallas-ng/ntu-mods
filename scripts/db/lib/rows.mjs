@@ -19,7 +19,7 @@ import {
   deriveFaculty,
   isProgrammeYear,
 } from "../../../src/lib/course-rules.ts"
-import { MODULE_CODE_RE } from "../../../src/lib/module-constants.ts"
+import { MODULE_CODE_RE } from "../../../src/lib/module-code.ts"
 import { parseTimeRange } from "../../../src/lib/parse-time.ts"
 import { parseSem, portalSemesterName } from "../../../src/lib/semester-terms.ts"
 

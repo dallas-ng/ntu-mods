@@ -17,6 +17,7 @@ import {
   MCP_SEARCH_DEFAULT_LIMIT,
   MCP_SEARCH_MAX_LIMIT
 } from "@/lib/mcp/limits"
+import { MODULE_LEVELS } from "@/lib/module-code"
 import { MODULE_TOPICS } from "@/lib/module-topics"
 import { PROGRAMME_CATEGORIES } from "@/lib/programme-au-categories"
 
@@ -262,9 +263,8 @@ export const WEBMCP_TOOLS = [
       },
       level: {
         type: "string",
-        enum: ["1", "2", "3", "4", "5", "6", "7"],
-        description:
-          "Level, taken from the first digit of the numeric part of the code."
+        enum: [...MODULE_LEVELS],
+        description: "Level: the first digit in the module code."
       },
       au: { type: "number", description: "Exact AU value, e.g. 3." },
       noExam: {

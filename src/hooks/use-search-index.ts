@@ -20,8 +20,7 @@ function publish(data: SearchIndex) {
 
 /**
  * True when a term needs descriptions: not a code, and longer than the three
- * characters below which `searchModules` reads titles only. Uses
- * `module-search`'s code test, not `filter-modules`', which matches words too.
+ * characters below which `searchModules` reads titles only.
  */
 export function needsSearchIndex(term: string): boolean {
   const trimmed = term.trim()

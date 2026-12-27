@@ -4,15 +4,13 @@ import { useEffect, useMemo, useState } from "react"
 
 import type { AllModule } from "@/types/mods"
 import { track } from "@/lib/analytics"
+import { filterModules, type FilterModulesOptions } from "@/lib/filter-modules"
 import { formatCount } from "@/lib/format"
+import { getModuleLevel } from "@/lib/module-code"
 import { MODULE_LABELS } from "@/lib/module-labels"
 import { unpackModules } from "@/lib/packed-modules"
-import { parseTimeNumber } from "@/lib/parse-time"
 import { cn } from "@/lib/utils"
-import {
-  useSeasonIndexes,
-  type SeasonIndexes
-} from "@/hooks/use-season-indexes"
+import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import { cardVariants } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { SearchField } from "@/components/ui/search-field"
@@ -49,73 +47,18 @@ const formatAu = (au: string) => (au.endsWith(".0") ? au.slice(0, -2) : au)
 /** "Any AU" is the only value that is not a specific AU. */
 const ANY_AU = "all"
 
-/** The label tests by id, looked up once rather than per module. */
-const LABEL_TESTS = new Map<string, (module: AllModule) => boolean>(
-  MODULE_LABELS.map((label) => [label.id, label.test])
-)
-
-/** The tests for the selected ids. An unknown id matches nothing. */
-const testsFor = (labels: string[]) =>
-  labels.map((id) => LABEL_TESTS.get(id) ?? (() => false))
-
-interface FilterValues {
-  term: string
-  labelTests: ((module: AllModule) => boolean)[]
-  au: string
-  levels: string[]
-  faculties: string[]
-  days: number[]
-  timeStart: string
-  timeEnd: string
-  indexes: SeasonIndexes
-}
-
-/**
- * Whether a module passes the filters. `term` is the query already trimmed and
- * lower-cased, so a list of many modules does that work once. Day and time
- * checks follow `filterModules` in `@/lib/filter-modules`.
- */
-const matches = (module: AllModule, filters: FilterValues) => {
-  const { term, labelTests, au, levels, faculties, days, indexes } = filters
-
-  if (term && !`${module.code} ${module.title}`.toLowerCase().includes(term))
-    return false
-  if (!labelTests.every((test) => test(module))) return false
-  if (au !== ANY_AU && module.au !== au) return false
-  if (levels.length > 0 && !levels.includes(module.code.slice(2, 3)))
-    return false
-  if (faculties.length > 0 && !faculties.includes(module.faculty ?? ""))
-    return false
-
-  const mi = indexes[module.code]
-  if (days.length > 0 && mi) {
-    const matchesDays = Object.values(mi).some((slots) =>
-      slots.every((slot) => days.includes(slot.day))
-    )
-    if (!matchesDays) return false
-  }
-
-  if (filters.timeStart !== "all" || filters.timeEnd !== "all") {
-    const startNum =
-      filters.timeStart !== "all" ? parseInt(filters.timeStart) : undefined
-    const endNum =
-      filters.timeEnd !== "all" ? parseInt(filters.timeEnd) : undefined
-    if (mi) {
-      const matchesTime = Object.values(mi).some((slots) =>
-        slots.every((slot) => {
-          const { startTime, endTime } = parseTimeNumber(slot)
-          return (
-            (startNum === undefined || startTime >= startNum) &&
-            (endNum === undefined || endTime <= endNum)
-          )
-        })
-      )
-      if (!matchesTime) return false
-    }
-  }
-
-  return true
-}
+/** The modules that pass the filters, by the same rules as /mods. */
+const applyFilters = (
+  modules: AllModule[],
+  {
+    au,
+    ...filters
+  }: { au: string } & Omit<FilterModulesOptions, "moduleType" | "currentOnly">
+) =>
+  filterModules(
+    au === ANY_AU ? modules : modules.filter((module) => module.au === au),
+    { ...filters, moduleType: "all", currentOnly: false }
+  )
 
 interface Props {
   /** The landing page path, used as the analytics `page` property. */
@@ -157,7 +100,7 @@ const TopicModuleList = ({ page, packed, year, semester }: Props) => {
   const availableLevels = useMemo(
     () =>
       LEVEL_OPTIONS.filter((option) =>
-        modules.some((module) => module.code.slice(2, 3) === option.value)
+        modules.some((module) => getModuleLevel(module.code) === option.value)
       ),
     [modules]
   )
@@ -188,106 +131,49 @@ const TopicModuleList = ({ page, packed, year, semester }: Props) => {
     timeEnd !== "all" ? timeEnd : ""
   )
 
-  const filtered = useMemo(() => {
-    const term = query.trim().toLowerCase()
-    const labelTests = testsFor(labels)
-    return modules.filter((module) =>
-      matches(module, {
-        term,
-        labelTests,
-        au,
-        levels,
-        faculties,
-        days,
-        timeStart,
-        timeEnd,
-        indexes
-      })
-    )
-  }, [
-    modules,
-    query,
-    labels,
-    au,
-    levels,
-    faculties,
-    days,
-    timeStart,
-    timeEnd,
-    indexes
-  ])
+  const filters = useMemo(
+    () => ({
+      searchTerm: query.trim(),
+      au,
+      moduleLabels: labels.join(","),
+      moduleLevel: levels.join(","),
+      moduleFaculty: faculties.join(","),
+      allowedDays: days,
+      timeStart: timeStart === "all" ? undefined : Number(timeStart),
+      timeEnd: timeEnd === "all" ? undefined : Number(timeEnd),
+      indexes
+    }),
+    [query, au, labels, levels, faculties, days, timeStart, timeEnd, indexes]
+  )
+
+  const filtered = useMemo(
+    () => applyFilters(modules, filters),
+    [modules, filters]
+  )
 
   // Each button shows what the list would hold if it were the only change to
   // the current filters, so the numbers stay honest once other filters narrow
   // the set. A selected label keeps the current result count.
   const facetCounts = useMemo(() => {
-    const labelCounts: Record<string, number> = {}
-    const auCounts: Record<string, number> = {}
-    const term = query.trim().toLowerCase()
-    const selectedTests = testsFor(labels)
-    const base = {
-      term,
-      au,
-      levels,
-      faculties,
-      days,
-      timeStart,
-      timeEnd,
-      indexes
+    const count = (change: Partial<typeof filters>) =>
+      applyFilters(modules, { ...filters, ...change }).length
+    return {
+      labelCounts: Object.fromEntries(
+        availableLabels.map(({ id }) => [
+          id,
+          count({ moduleLabels: [...new Set([...labels, id])].join(",") })
+        ])
+      ),
+      auCounts: Object.fromEntries(
+        auOptions.map((option) => [option, count({ au: option })])
+      )
     }
+  }, [modules, filters, labels, availableLabels, auOptions])
 
-    for (const label of availableLabels) {
-      const nextLabels = labels.includes(label.id)
-        ? labels
-        : [...labels, label.id]
-      labelCounts[label.id] = modules.filter((module) =>
-        matches(module, { ...base, labelTests: testsFor(nextLabels) })
-      ).length
-    }
-
-    for (const option of auOptions) {
-      auCounts[option] = modules.filter((module) =>
-        matches(module, {
-          ...base,
-          labelTests: selectedTests,
-          au: option
-        })
-      ).length
-    }
-
-    return { labelCounts, auCounts }
-  }, [
-    modules,
-    query,
-    labels,
-    au,
-    levels,
-    faculties,
-    days,
-    timeStart,
-    timeEnd,
-    indexes,
-    availableLabels,
-    auOptions
-  ])
-
-  const countOption = (key: FacetKey, value: string) => {
-    if (key !== "moduleLevel" && key !== "moduleFaculty") return 0
-    const term = query.trim().toLowerCase()
-    return modules.filter((module) =>
-      matches(module, {
-        term,
-        labelTests: testsFor(labels),
-        au,
-        levels: key === "moduleLevel" ? [value] : levels,
-        faculties: key === "moduleFaculty" ? [value] : faculties,
-        days,
-        timeStart,
-        timeEnd,
-        indexes
-      })
-    ).length
-  }
+  const countOption = (key: FacetKey, value: string) =>
+    key === "moduleLevel" || key === "moduleFaculty"
+      ? applyFilters(modules, { ...filters, [key]: value }).length
+      : 0
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE)

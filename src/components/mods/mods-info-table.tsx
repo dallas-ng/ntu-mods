@@ -1,4 +1,4 @@
-import { MODULE_CODE_RE } from "@/lib/module-constants"
+import { MODULE_CODE_RE } from "@/lib/module-code"
 import { MODULE_LABELS } from "@/lib/module-labels"
 import type { DbExam, DbModule } from "@/lib/server/db/types"
 import { cn } from "@/lib/utils"

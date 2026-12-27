@@ -1,17 +1,17 @@
 "use client"
 
 import type { AllModule } from "@/types/mods"
+import { formatSemesterSlash } from "@/lib/semesters"
 import { cn } from "@/lib/utils"
 import { cardVariants } from "@/components/ui/card"
 
 import { Button } from "../ui/button"
 
 /** "AY2026/27 Semester 1", from a module's latest offering. */
-function lastOfferedLabel(module: AllModule): string | undefined {
-  if (!module.latestYear || !module.latestSemester) return undefined
-  const nextYear = String(parseInt(module.latestYear) + 1).slice(2)
-  return `AY${module.latestYear}/${nextYear} Semester ${module.latestSemester}`
-}
+const lastOfferedLabel = ({ latestYear, latestSemester }: AllModule) =>
+  latestYear && latestSemester
+    ? formatSemesterSlash(latestYear, latestSemester)
+    : undefined
 
 const ModsEmptyCard = ({
   searchTerm,

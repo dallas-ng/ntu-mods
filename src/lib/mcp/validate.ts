@@ -11,6 +11,7 @@ import {
   MCP_PROGRAMME_AU_MAX_LIMIT,
   MODULE_CODE
 } from "@/lib/mcp/limits"
+import { MODULE_LEVELS, type ModuleLevel } from "@/lib/module-code"
 import { MODULE_TOPICS, getTopic } from "@/lib/module-topics"
 import {
   PROGRAMME_CATEGORIES,
@@ -23,7 +24,6 @@ export { MAX_QUERY_LENGTH, MODULE_CODE }
 
 export type Args = Record<string, unknown>
 
-const LEVEL = /^[1-7]$/ // e.g. "1" through "7"
 const SCHOOL = /^[A-Z0-9]{2,8}$/ // e.g. "CSC"
 const CATEGORIES = ["CORE", "GLOAD", "MLOAD", "GERP", "CNY", "USP"]
 const KNOWN_SEMESTERS = new Set(SEMESTERS.map((s) => s.code))
@@ -182,8 +182,8 @@ export function searchFilters(args: Args) {
   }
   let level = String(args.level ?? "all").trim()
   if (level.toUpperCase() === "ALL") level = "all"
-  if (level !== "all" && !LEVEL.test(level)) {
-    throw new ToolError("level must be a digit from 1 to 7.")
+  if (level !== "all" && !MODULE_LEVELS.includes(level as ModuleLevel)) {
+    throw new ToolError("level must be a digit from 0 to 9.")
   }
   const code = String(args.school ?? "")
     .trim()

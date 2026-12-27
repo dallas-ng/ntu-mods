@@ -1,9 +1,9 @@
 // Types and helpers for the campus map (data from scraper/venues.py).
-import { formatRemarks } from "./format"
 import { parseTimeRange } from "./parse-time"
 import {
   ALL_TEACHING_WEEKS,
   parseTeachingWeeks,
+  formatRemarks,
   weeksOverlap
 } from "./teaching-weeks"
 
@@ -342,12 +342,12 @@ export const formatOtherVenues = (
 
   const parts: string[] = []
   for (const [remarks, keys] of physicalByRemarks) {
-    const wk = remarks === primaryRemarks ? "" : formatRemarks(remarks).trim()
+    const wk = remarks === primaryRemarks ? "" : formatRemarks(remarks)
     const rooms = keys.length > 2 ? `+${keys.length} rooms` : keys.join(", ")
     parts.push(wk ? `${rooms} ${wk}` : rooms)
   }
   for (const remarks of onlineRemarks) {
-    const wk = formatRemarks(remarks).trim()
+    const wk = formatRemarks(remarks)
     parts.push(wk ? `online ${wk}` : "online")
   }
   return parts

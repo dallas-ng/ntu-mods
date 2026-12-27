@@ -11,14 +11,14 @@ import {
 import { ChevronDown, Search } from "lucide-react"
 
 import { track } from "@/lib/analytics"
-import { CODE_QUERY_RE } from "@/lib/filter-modules"
 import {
   compareCodePoints,
   formatDisplayDateWeekday,
-  getModulePrefix,
   parseDisplayDateUtc
 } from "@/lib/format"
+import { getModuleLevel, getModulePrefix } from "@/lib/module-code"
 import { EXAM_FACULTY_LABELS } from "@/lib/module-constants"
+import { searchModules } from "@/lib/module-search"
 import { getExamModuleUrl } from "@/lib/module-url"
 import { parseClock } from "@/lib/parse-time"
 import type { DbExam } from "@/lib/server/db/types"
@@ -230,10 +230,6 @@ const ExamTable = memo(function ExamTable({ items }: { items: ListedExam[] }) {
   )
 })
 
-function getLevel(code: string) {
-  return code.match(/\d/)?.[0] ?? ""
-}
-
 function getTimeBucket(start: string) {
   const m = parseClock(start)
   if (m < 12 * 60) return "Morning"
@@ -246,7 +242,7 @@ function matchesFilters(exam: ListedExam, f: Filters) {
     (!f.date.length || f.date.includes(exam.date)) &&
     (!f.school.length ||
       f.school.includes(getPrefixLabel(getModulePrefix(exam.key)))) &&
-    (!f.level.length || f.level.includes(getLevel(exam.key))) &&
+    (!f.level.length || f.level.includes(getModuleLevel(exam.key))) &&
     (!f.time.length || f.time.includes(getTimeBucket(exam.start_time)))
   )
 }
@@ -333,16 +329,9 @@ export default function ExamsList({
     () => exams ?? (packedExams ? unpackExams(packedExams) : []),
     [exams, packedExams]
   )
-  // Lower-cased search fields, built once per exam list instead of on every
-  // keystroke. Filtering ~800 exams would otherwise allocate a throwaway
-  // string for every key and every name each time a character is typed.
-  const searchIndex = useMemo(
-    () =>
-      examList.map((exam) => ({
-        exam,
-        keyLower: exam.key.toLowerCase(),
-        nameLower: exam.name.toLowerCase()
-      })),
+  // Each exam as searchModules reads a module, built once per exam list.
+  const searchList = useMemo(
+    () => examList.map((exam) => ({ code: exam.key, title: exam.name, exam })),
     [examList]
   )
   const [search, setSearch] = useState("")
@@ -412,7 +401,7 @@ export default function ExamsList({
           compareCodePoints(a.label, b.label)
       ),
       level: toOptions(
-        tally((e) => getLevel(e.key)),
+        tally((e) => getModuleLevel(e.key)),
         (l) => `${l}000 level`
       )
         .filter((o) => o.value)
@@ -426,35 +415,16 @@ export default function ExamsList({
   }, [examList])
 
   const filtered = useMemo(() => {
-    const q = deferredSearch.trim().toLowerCase()
+    const q = deferredSearch.trim()
     const active = q && !semesterChosen ? { ...filters, semester: [] } : filters
     const hasActive = Object.values(active).some((v) => v.length > 0)
     if (!q && !hasActive) return examList
     const base = hasActive
-      ? searchIndex.filter((entry) => matchesFilters(entry.exam, active))
-      : searchIndex
-    if (!q) return base.map((entry) => entry.exam)
-
-    // Code-shaped queries (e.g. "SC") show every module whose code contains
-    // it before title-only matches, mirroring /mods search — otherwise
-    // searching "SC" buries SC-coded modules under unrelated titles that
-    // happen to contain "sc" somewhere in their name.
-    if (CODE_QUERY_RE.test(q)) {
-      const codeMatches: ListedExam[] = []
-      const nameMatches: ListedExam[] = []
-      for (const entry of base) {
-        if (entry.keyLower.includes(q)) codeMatches.push(entry.exam)
-        else if (entry.nameLower.includes(q)) nameMatches.push(entry.exam)
-      }
-      return [...codeMatches, ...nameMatches]
-    }
-
-    return base
-      .filter(
-        (entry) => entry.keyLower.includes(q) || entry.nameLower.includes(q)
-      )
-      .map((entry) => entry.exam)
-  }, [examList, searchIndex, deferredSearch, filters, semesterChosen])
+      ? searchList.filter((entry) => matchesFilters(entry.exam, active))
+      : searchList
+    const found = q ? searchModules(base, q).results : base
+    return found.map((entry) => entry.exam)
+  }, [examList, searchList, deferredSearch, filters, semesterChosen])
 
   const groups = useMemo(() => groupByDate(filtered), [filtered])
 

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import type { AllModule } from "@/types/mods"
-import { MODULE_LABELS, getModuleLabels, isBde } from "@/lib/module-labels"
+import {
+  MODULE_LABELS,
+  getModuleLabels,
+  isBde,
+  shownCategories
+} from "@/lib/module-labels"
 
 const mod = (overrides: Partial<AllModule> = {}): AllModule => ({
   code: "CZ2001",
@@ -24,11 +29,34 @@ describe("isBde", () => {
     expect(isBde(mod({ categories: ["GLOAD"], notOfferedAsBde: true }))).toBe(
       false
     )
+    // The course files and D1 keep NTU's own text, as on AB5601.
+    expect(isBde({ categories: ["GLOAD"], notOfferedAsBde: "true" })).toBe(
+      false
+    )
   })
 
   it("treats a module with no categories as not a BDE", () => {
     expect(isBde(mod({ categories: undefined }))).toBe(false)
     expect(isBde(mod({ categories: [] }))).toBe(false)
+  })
+})
+
+describe("shownCategories", () => {
+  it("drops GLOAD, which reads as BDE, when the module is not one", () => {
+    expect(
+      shownCategories({
+        categories: ["CORE", "GLOAD"],
+        notOfferedAsBde: "true"
+      })
+    ).toEqual(["CORE"])
+  })
+
+  it("keeps every category otherwise", () => {
+    expect(shownCategories({ categories: ["CORE", "GLOAD"] })).toEqual([
+      "CORE",
+      "GLOAD"
+    ])
+    expect(shownCategories({})).toEqual([])
   })
 })
 

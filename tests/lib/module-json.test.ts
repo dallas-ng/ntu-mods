@@ -30,6 +30,7 @@ describe("toModuleJson", () => {
       gradeType: null,
       school: null,
       categories: [],
+      isBde: false,
       prerequisites: [],
       requires: [],
       requiredBy: [],
@@ -50,6 +51,26 @@ describe("toModuleJson", () => {
       otherSemesters: [{ year: "2025", semester: "1" }],
       exam: null,
       url: "https://ntumods.com/mods/SC1003"
+    })
+  })
+
+  it("keeps NTU's GLOAD tag and says separately whether it is a BDE", () => {
+    const bde = (notOfferedAsBde?: string) =>
+      toModuleJson(
+        snapshot({
+          moduleData: {
+            code: "AB5601",
+            title: "Leading Team Performance",
+            au: "3.0",
+            categories: ["CORE", "GLOAD"],
+            ...(notOfferedAsBde && { notOfferedAsBde })
+          } as ModuleFullSnapshot["moduleData"]
+        })
+      )
+    expect(bde()).toMatchObject({ isBde: true })
+    expect(bde("true")).toMatchObject({
+      categories: ["CORE", "GLOAD"],
+      isBde: false
     })
   })
 

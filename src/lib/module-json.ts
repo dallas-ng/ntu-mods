@@ -1,4 +1,5 @@
 import { siteConfig } from "@/config/site"
+import { isBde } from "@/lib/module-labels"
 import type { ModuleFullSnapshot } from "@/lib/server/edge/get-module-snapshot"
 
 /**
@@ -22,7 +23,9 @@ export function toModuleJson({
     description: moduleData.description ?? null,
     gradeType: moduleData.gradeType ?? null,
     school: moduleData.faculty || null,
+    // NTU's own tags. GLOAD alone does not make a module a BDE: isBde does.
     categories: moduleData.categories ?? [],
+    isBde: isBde(moduleData),
     // Groups: every group must be met, and any module in a group meets it.
     prerequisites: moduleData.prerequisite ?? [],
     requires: prereqNode?.requires ?? [],

@@ -29,8 +29,10 @@ const baseOpts = {
 }
 
 describe("getGroupKey / getGroupLabel", () => {
-  it("groups by level using the 3rd character of the code", () => {
+  it("groups by level using the first digit of the code", () => {
     expect(getGroupKey(mod({ code: "CZ2001" }), "level")).toBe("2")
+    expect(getGroupKey(mod({ code: "AAA08A" }), "level")).toBe("0")
+    expect(getGroupKey(mod({ code: "E1102L" }), "level")).toBe("1")
     expect(getGroupLabel("2", "level")).toBe("Level 2")
   })
 
@@ -42,6 +44,13 @@ describe("getGroupKey / getGroupLabel", () => {
 
   it("falls back to OTHER when a module has no categories", () => {
     expect(getGroupKey(mod({ categories: [] }), "type")).toBe("OTHER")
+  })
+
+  it("does not group a module under BDE when NTU does not offer it as one", () => {
+    const excluded = { categories: ["CORE", "GLOAD"], notOfferedAsBde: true }
+    expect(getGroupKey(mod(excluded as Partial<AllModule>), "type")).toBe(
+      "CORE"
+    )
   })
 })
 
@@ -118,6 +127,16 @@ describe("filterModules", () => {
         moduleLevel: "2"
       }).map((m) => m.code)
     ).toEqual(["CZ2001", "EE2001"])
+  })
+
+  it("finds codes with longer prefixes by level", () => {
+    const modules = ["AAA08A", "AAE18F", "E1102L", "SC2001"].map((code) =>
+      mod({ code })
+    )
+    const codes = (moduleLevel: string) =>
+      filterModules(modules, { ...baseOpts, moduleLevel }).map((m) => m.code)
+    expect(codes("0")).toEqual(["AAA08A"])
+    expect(codes("1")).toEqual(["AAE18F", "E1102L"])
   })
 
   it("accepts several comma-separated values per filter", () => {

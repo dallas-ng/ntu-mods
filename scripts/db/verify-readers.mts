@@ -15,7 +15,7 @@ import fs from "fs"
 import path from "path"
 
 import { deriveCategories, deriveFaculty } from "../../src/lib/course-rules.ts"
-import { MODULE_CODE_RE } from "../../src/lib/module-constants.ts"
+import { MODULE_CODE_RE } from "../../src/lib/module-code.ts"
 import { readJson } from "./lib/files.mjs"
 
 import {

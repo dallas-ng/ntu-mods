@@ -84,6 +84,7 @@ const MODULE_EXAMPLE = {
   gradeType: null,
   school: "CSC",
   categories: ["CORE", "MLOAD", "GLOAD"],
+  isBde: true,
   prerequisites: [],
   requires: [],
   requiredBy: ["SC1007", "SC1008", "SC2002"],
@@ -702,7 +703,13 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
             categories: {
               type: "array",
               items: { type: "string" },
-              description: "Labels such as `CORE`, `GLOAD` or `MLOAD`."
+              description:
+                "NTU's own tags, such as `CORE`, `GLOAD` or `MLOAD`. Read `isBde` to tell if it counts as a BDE."
+            },
+            isBde: {
+              type: "boolean",
+              description:
+                "True when NTU offers it as a BDE: tagged `GLOAD` and not marked as not offered as a BDE."
             },
             prerequisites: {
               type: "array",

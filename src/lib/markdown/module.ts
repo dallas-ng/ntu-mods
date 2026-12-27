@@ -1,4 +1,5 @@
 import { MODULE_CATEGORY } from "@/lib/module-constants"
+import { shownCategories } from "@/lib/module-labels"
 import { getModuleUrl, getModuleVersionUrl } from "@/lib/module-url"
 import { formatAcademicYear, termNameLong } from "@/lib/semesters"
 import type { DbExam, DbModule } from "@/lib/server/db/types"
@@ -42,8 +43,8 @@ export function renderModuleMarkdown({
     ["Grade type", moduleData.gradeType],
     [
       "Categories",
-      moduleData.categories
-        ?.map((category) => MODULE_CATEGORY[category])
+      shownCategories(moduleData)
+        .map((category) => MODULE_CATEGORY[category])
         .join(", ")
     ],
     ["Prerequisites", [...new Set(moduleData.prerequisite?.flat())].join(", ")],

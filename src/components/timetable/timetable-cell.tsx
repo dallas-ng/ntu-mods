@@ -1,6 +1,6 @@
 "use client"
 
-import { formatRemarks } from "@/lib/format"
+import { formatRemarks } from "@/lib/teaching-weeks"
 import { getIndexType } from "@/lib/get-index-type"
 import { getIndexTypeStyle } from "@/lib/get-index-type-style"
 import { TRUN_DAY_MAP } from "@/lib/module-constants"

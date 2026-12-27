@@ -1,4 +1,9 @@
 ---
+import {
+  getModulePrefix,
+  groupByPrefix,
+  relatedModules
+} from "@/lib/module-code"
 import { buildModuleMeta, buildRelatedArticles } from "@/lib/module-meta"
 import { getModuleUrl } from "@/lib/module-url"
 import {
@@ -29,45 +34,26 @@ import { prerenderSample } from "@/astro/lib/prerender-sample"
 // snapshot pages).
 export const prerender = true
 
-// Module-scope (frontmatter runs per page render): related modules are derived
-// once per semester. Each prefix keeps the first 10 codes sorted by numeric
-// suffix — enough to drop `moduleKey` and still slice 9.
-type RelatedModule = { code: string; title: string }
-export const relatedPrefixIndexes = new Map<
-  string,
-  Map<string, RelatedModule[]>
->()
+// Module-scope (frontmatter runs per page render): the modules are grouped by
+// prefix once per semester.
+export const prefixGroups = new Map<string, Map<string, DbModule[]>>()
 
 function getRelatedModules(
   allMeta: Record<string, DbModule>,
   year: string,
   semester: string,
   moduleKey: string
-): RelatedModule[] {
+) {
   const sem = `${year}_${semester}`
-  let prefixes = relatedPrefixIndexes.get(sem)
-  if (!prefixes) {
-    const byPrefix = new Map<string, DbModule[]>()
-    for (const module of Object.values(allMeta)) {
-      const prefix = module.code.slice(0, 2)
-      let list = byPrefix.get(prefix)
-      if (!list) byPrefix.set(prefix, (list = []))
-      list.push(module)
-    }
-    prefixes = new Map(
-      [...byPrefix].map(([prefix, list]) => [
-        prefix,
-        list
-          .sort((a, b) => parseInt(a.code.slice(2)) - parseInt(b.code.slice(2)))
-          .slice(0, 10)
-          .map(({ code, title }) => ({ code, title }))
-      ])
-    )
-    relatedPrefixIndexes.set(sem, prefixes)
+  let groups = prefixGroups.get(sem)
+  if (!groups) {
+    groups = groupByPrefix(Object.values(allMeta))
+    prefixGroups.set(sem, groups)
   }
-  return (prefixes.get(moduleKey.slice(0, 2)) ?? [])
-    .filter((m) => m.code !== moduleKey)
-    .slice(0, 9)
+  return relatedModules(
+    groups.get(getModulePrefix(moduleKey)) ?? [],
+    moduleKey
+  ).map(({ code, title }) => ({ code, title }))
 }
 
 // Every code ever offered (~4,400) is built statically, each showing its own

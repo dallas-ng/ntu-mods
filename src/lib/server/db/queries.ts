@@ -10,6 +10,7 @@
  *
  * These are plain strings with `?` placeholders, D1's binding API.
  */
+import { RELATED_LIMIT } from "@/lib/module-code"
 import { CURRENT_SEM } from "@/lib/semester-terms"
 
 // Written into the SQL rather than bound: it is a constant from a committed
@@ -143,11 +144,12 @@ export const LATEST_REQUIRED_BY_SQL = `
      )
 `
 
+/** `relatedModules` in module-code.ts; bind the prefix as "SC[0-9]*". */
 export const LATEST_RELATED_SQL = `
   SELECT code, title FROM offerings
    WHERE sem = (${LATEST_SEM_SUBQUERY})
-     AND code LIKE ? AND code != ?
-   ORDER BY code
+     AND code GLOB ? AND code != ?
+   ORDER BY code LIMIT ${RELATED_LIMIT}
 `
 
 /**

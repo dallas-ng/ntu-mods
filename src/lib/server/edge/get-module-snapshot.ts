@@ -32,6 +32,7 @@ import type {
   DbModule,
   DbPrerequisiteNode
 } from "@/lib/server/db/types"
+import { getModulePrefix } from "@/lib/module-code"
 import { CURRENT_SEM } from "@/lib/semester-terms"
 import { snapshotFingerprint } from "@/lib/sitemap-policy"
 
@@ -106,7 +107,8 @@ export async function getModuleSnapshot(
         .prepare(
           includeDetails
             ? OFFERING_SQL
-            : `SELECT code, title, au, categories, description, grade_type,
+            : `SELECT code, title, au, faculty, categories, description, grade_type,
+                     not_offered_as_bde,
                      not_available_to_programme, not_available_to_all_programme_with,
                      not_available_as_bdeue_to_programme, not_available_as_core_to_programme,
                      not_available_as_pe_to_programme, mutually_exclusive_with, extras
@@ -262,7 +264,7 @@ export async function getLatestModuleSnapshot(
     session.prepare(LATEST_REQUIRED_BY_SQL).bind(code),
     session
       .prepare(LATEST_RELATED_SQL)
-      .bind(code, `${code.slice(0, 2)}%`, code),
+      .bind(code, `${getModulePrefix(code)}[0-9]*`, code),
     session.prepare(LATEST_NEIGHBOUR_TITLES_SQL).bind(code, code, code)
   ])
 
@@ -286,7 +288,7 @@ export async function getLatestModuleSnapshot(
   const requiredByRows = (results[8]?.results ?? []) as Array<{
     code: string
   }>
-  const relatedRows = (results[9]?.results ?? []) as Array<{
+  const related = (results[9]?.results ?? []) as Array<{
     code: string
     title: string
   }>
@@ -328,10 +330,6 @@ export async function getLatestModuleSnapshot(
     prereqNode = { title: snapshot.moduleData.title, requires, requiredBy }
     prereqGraph[code] = prereqNode
   }
-
-  const related = relatedRows
-    .sort((a, b) => parseInt(a.code.slice(2)) - parseInt(b.code.slice(2)))
-    .slice(0, 9)
 
   return {
     ...snapshot,

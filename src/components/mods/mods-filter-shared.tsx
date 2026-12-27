@@ -3,6 +3,7 @@
 import { track } from "@/lib/analytics"
 import { parseFilterList } from "@/lib/filter-modules"
 import { TIME_OPTIONS } from "@/lib/generation-config"
+import { MODULE_LEVELS } from "@/lib/module-code"
 import {
   MODULE_CATEGORY,
   MODULE_FACULTY,
@@ -44,9 +45,10 @@ export interface Option {
   label: string
 }
 
-export const LEVEL_OPTIONS: Option[] = ["1", "2", "3", "4", "5", "6", "7"].map(
-  (l) => ({ value: l, label: `${l}000 level` })
-)
+export const LEVEL_OPTIONS: Option[] = MODULE_LEVELS.map((l) => ({
+  value: l,
+  label: `${l}000 level`
+}))
 
 export const TYPE_OPTIONS: Option[] = Object.entries(MODULE_CATEGORY)
   .filter(([k]) => k !== "USP")

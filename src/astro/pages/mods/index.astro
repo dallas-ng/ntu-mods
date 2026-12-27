@@ -5,8 +5,10 @@ import type { AllModule } from "@/types/mods"
 import { siteConfig } from "@/config/site"
 import { formatCount } from "@/lib/format"
 import { collectionPageJsonLd } from "@/lib/json-ld"
+import { groupByPrefix } from "@/lib/module-code"
 import { getModuleUrl } from "@/lib/module-url"
 import { pageImageUrl } from "@/lib/og/image-url"
+import { formatSemesterLong } from "@/lib/semesters"
 import { getAllModuleMetadata, getLatestSemester } from "@/lib/server/db/repo"
 import { TextLink } from "@/components/ui/text-link"
 import { SectionHeading } from "@/components/header"
@@ -23,21 +25,11 @@ export const prerender = true
 const { year, semester } = await getLatestSemester()
 const modules = await getAllModuleMetadata(year, semester)
 
-// Group by the letter prefix of the code (SC1005 -> SC).
-const groups = new Map<string, { code: string; title: string }[]>()
-for (const { code, title } of Object.values(modules)) {
-  const prefix = /^[A-Z]+/.exec(code)![0]
-  if (!groups.has(prefix)) groups.set(prefix, [])
-  groups.get(prefix)!.push({ code, title })
-}
-const directory = [...groups.entries()]
-  .sort(([a], [b]) => a.localeCompare(b))
-  .map(
-    ([prefix, list]) =>
-      [prefix, list.sort((a, b) => a.code.localeCompare(b.code))] as const
-  )
+const directory = [...groupByPrefix(Object.values(modules))].sort(([a], [b]) =>
+  a.localeCompare(b)
+)
 const moduleCount = formatCount(Object.keys(modules).length)
-const coverage = `AY${year} Semester ${semester} with ${moduleCount} modules`
+const coverage = `${formatSemesterLong(year, semester)} with ${moduleCount} modules`
 
 // The first cards of the default view (current semester, no filters), in the
 // order the client list shows them. Rendering these in the HTML lets the page
