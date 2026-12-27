@@ -25,4 +25,25 @@ warning = pr_summary.left_out(
 )
 assert "AY2026 Special Term: the check blocked its new data. 0 courses" in warning
 assert "S2" not in warning
+exams_warning = pr_summary.left_out(
+    [
+        {"semester": "2026;2", "status": "ok", "detail": ""},
+        {"semester": "2026;2", "status": "exams-down", "detail": "exam timetable: boom"},
+        {"semester": "2026;S", "status": "exams-gone", "detail": "NTU no longer lists this exam timetable, so the last one is kept"},
+    ]
+)
+assert "Not in this pull request" not in exams_warning
+assert "> The exam timetable could not be refreshed, so the last good one is kept:" in exams_warning
+assert "AY2026 Semester 2" in exams_warning and "boom" in exams_warning
+assert "AY2026 Special Term" in exams_warning
+mixed = pr_summary.left_out(
+    [
+        {"semester": "2026;2", "status": "exams-down", "detail": "exam timetable: boom"},
+        {"semester": "2026;S", "status": "blocked", "detail": "0 courses"},
+    ]
+)
+assert "> Not in this pull request, so the live data stays as it is:" in mixed
+assert "> The exam timetable could not be refreshed, so the last good one is kept:" in mixed
+assert "AY2026 Special Term: the check blocked its new data. 0 courses" in mixed
+assert "AY2026 Semester 2" in mixed
 print("ok")

@@ -49,6 +49,34 @@ class RealPages(unittest.TestCase):
         self.assertEqual([c["course_code"] for c in portal.parse_content_html(fixture("content"))], ["HW0001", "SP0061"])
 
 
+class ExamPages(unittest.TestCase):
+    def test_fixtures_are_real(self):
+        self.assertTrue(portal.is_exam_plans_page(fixture("exam_plans")))
+        self.assertTrue(portal.is_exam_page(fixture("exam_detail"), SEM))
+
+    def test_error_blank_and_cut_off_pages_are_not(self):
+        for html in (ERROR_PAGE, "", fixture("exam_plans")[: len(fixture("exam_plans")) // 2], fixture("exam_detail")[: len(fixture("exam_detail")) // 2]):
+            self.assertFalse(portal.is_exam_plans_page(html))
+            self.assertFalse(portal.is_exam_page(html, SEM))
+
+    def test_a_page_for_another_semester_is_not(self):
+        self.assertFalse(portal.is_exam_page(fixture("exam_detail"), "2026;1"))
+
+    def test_fixtures_still_parse(self):
+        with mock.patch.object(portal, "_fetch", return_value=fixture("exam_plans")):
+            plans = portal.fetch_exam_plans()
+        self.assertEqual(plans, {"AY2026-27 SEM 1": 115, "AY2026-27 SEM 2": 116})
+        with mock.patch.object(portal, "_fetch", return_value=fixture("exam_detail")):
+            rows = portal.fetch_exam_timetable(SEM, plan_no=116)
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[0], ["3 May 2026", "Sunday", "5.00 pm", "HP3805", "MANAGING ORGANISATIONAL BEHAVIOR", "2 hr 30 min"])
+
+    def test_a_real_list_page_without_the_semester_returns_none(self):
+        with mock.patch.object(portal, "_fetch", return_value=fixture("exam_plans")) as fetch:
+            self.assertIsNone(portal.fetch_exam_timetable("2027;1"))
+        self.assertEqual(fetch.call_count, 1)
+
+
 class Retries(unittest.TestCase):
     def fetch(self, pages: list[str]):
         with (
@@ -64,6 +92,25 @@ class Retries(unittest.TestCase):
     def test_a_lasting_error_page_stops_the_scrape(self):
         with self.assertRaisesRegex(portal.PortalError, "error page 3 times"):
             self.fetch([ERROR_PAGE] * 3)
+
+    def test_exam_pages_are_asked_again_after_an_error_page(self):
+        with mock.patch.object(portal.time, "sleep"):
+            with mock.patch.object(portal, "_fetch", side_effect=[ERROR_PAGE, fixture("exam_plans")]) as fetch:
+                plans = portal.fetch_exam_plans()
+            self.assertEqual((plans["AY2026-27 SEM 2"], fetch.call_count), (116, 2))
+            with mock.patch.object(portal, "_fetch", side_effect=[ERROR_PAGE, fixture("exam_detail")]) as fetch:
+                rows = portal.fetch_exam_timetable(SEM, plan_no=116)
+            self.assertEqual((len(rows), fetch.call_count), (3, 2))
+
+    def test_a_lasting_exam_error_page_stops_the_scrape(self):
+        calls = (
+            portal.fetch_exam_plans,
+            lambda: portal.fetch_exam_timetable(SEM, plan_no=116),
+        )
+        for call in calls:
+            with self.subTest(call=call), mock.patch.object(portal, "_fetch", return_value=ERROR_PAGE), mock.patch.object(portal.time, "sleep"):
+                with self.assertRaisesRegex(portal.PortalError, "error page 3 times"):
+                    call()
 
 
 if __name__ == "__main__":

@@ -95,13 +95,13 @@ def _fetch(url: str, data=None, referer: str | None = None) -> str:
     return r.text
 
 
-def _fetch_page(url: str, data, is_real: Callable[[str], bool], what: str) -> str:
+def _fetch_page(url: str, data, is_real: Callable[[str], bool], what: str, referer: str | None = None) -> str:
     """Fetch a page that must prove it is the real one. NTU sends some error
     pages with status 200, and an error page parses as "no courses"."""
     for attempt in range(PAGE_TRIES):
         if attempt:
             time.sleep(PAGE_RETRY_SECONDS * attempt)
-        html = _fetch(url, data)
+        html = _fetch(url, data, referer)
         if is_real(html):
             return html
     raise PortalError(f"{what}: NTU sent an error page {PAGE_TRIES} times")
@@ -358,9 +358,34 @@ _EXAM_CELL = re.compile(r"<td[^>]*>\s*(.*?)\s*</td>", re.S)
 _PLAN_RADIO = re.compile(r'name="p_plan_no"\s+value="(\d+)"\s*/?>\s*([^<]+)', re.S)
 
 
+def is_exam_plans_page(html: str) -> bool:
+    """True for the real exam timetable list page."""
+    return (
+        "Exam Timetable</h1>" in html
+        and "exam_timetable_und" in html
+        and "</html>" in html.lower()
+    )
+
+
+def is_exam_page(html: str, acadsem: str) -> bool:
+    """True for a real exam timetable page for ``acadsem``."""
+    year, sem = acadsem.split(";", 1)
+    return (
+        f"Semester {sem} Academic Year {year}-{int(year) + 1}" in html
+        and "Exam Timetable</h1>" in html
+        and "</html>" in html.lower()
+    )
+
+
 def fetch_exam_plans() -> dict[str, int]:
     """``{"AY2026-27 SEM 1": 115, ...}`` — the timetables the portal has released."""
-    html = _fetch(EXAM_PLANS_URL, {"p_opt": "1", "p_type": "UE", "bOption": "Next"}, referer=EXAM_MAIN_URL)
+    html = _fetch_page(
+        EXAM_PLANS_URL,
+        {"p_opt": "1", "p_type": "UE", "bOption": "Next"},
+        is_exam_plans_page,
+        "exam timetable list",
+        referer=EXAM_MAIN_URL,
+    )
     return {label.strip(): int(no) for no, label in _PLAN_RADIO.findall(html)}
 
 
@@ -385,7 +410,7 @@ def fetch_exam_timetable(acadsem: str, plan_no: int | None = None) -> list[list[
         "academic_session": f"Semester {sem} Academic Year {year}-{year + 1}",
         "p_plan_no": plan_no, "p_exam_yr": year, "p_semester": sem, "p_type": "UE", "bOption": "Next",
     }
-    html = _fetch(EXAM_DETAIL_URL, form)
+    html = _fetch_page(EXAM_DETAIL_URL, form, lambda h: is_exam_page(h, acadsem), f"exam timetable {acadsem}")
     rows = [[c.strip() for c in cells[:6]] for cells in map(_EXAM_CELL.findall, _EXAM_ROW.findall(html)) if len(cells) >= 6]
     return rows or None
 

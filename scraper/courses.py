@@ -11,8 +11,8 @@ Scrape one semester (or all) from the NTU portals, convert, check, publish.
     publish  --upsync    -> src/data/api; merging that into main updates the site
 
 Semesters are independent: one that fails is reported and the rest carry on.
-data/run.json holds each result. Exit 0 = all fine, 75 = NTU's site is down,
-1 = anything else.
+data/run.json holds each result. Exit 0 = all fine, 75 = NTU's site is down or
+the exam timetable could not be refreshed, 1 = anything else.
 
 Scrapes are cached: an existing 02_courses / exam CSV is reused unless --refetch.
 Conversion always re-runs (it's seconds). Semester codes are "YYYY;S" — quote
@@ -89,9 +89,12 @@ def scrape_courses(acadsem: str, workers: int, refetch: bool) -> tuple[dict, dic
     return courses, content
 
 
-def scrape_exams(acadsem: str, refetch: bool, plan_no: int | None) -> str | None:
-    """Return exam CSV text, fetching from the portal if missing or --refetch."""
+def scrape_exams(acadsem: str, refetch: bool, plan_no: int | None) -> tuple[str | None, str, str]:
+    """Return ``(exam CSV text, status, detail)``, fetching from the portal if
+    missing or --refetch. Status is ``exams-gone`` when NTU answered but no
+    longer lists a timetable we already have; portal errors raise."""
     path = exam_csv_path(acadsem)
+    status, detail = "ok", ""
     if refetch or not path.exists():
         rows = portal.fetch_exam_timetable(acadsem, plan_no)
         if rows:
@@ -103,10 +106,11 @@ def scrape_exams(acadsem: str, refetch: bool, plan_no: int | None) -> str | None
             print(f"[Exams] fetched {len(rows)} exams -> {path.name}")
         elif path.exists():
             print(f"[Exams] portal returned nothing; keeping existing {path.name}")
+            status, detail = "exams-gone", "NTU no longer lists this exam timetable, so the last one is kept"
     if not path.exists():
         print(f"[Exams] no timetable for {acadsem} — writing empty exams file")
-        return None
-    return path.read_text(encoding="utf-8-sig")
+        return None, status, detail
+    return path.read_text(encoding="utf-8-sig"), status, detail
 
 
 def run_upsync(acadsem: str, scope: str | None, dry_run: bool) -> None:
@@ -128,7 +132,10 @@ def is_published(acadsem: str) -> bool:
 
 
 def process(acadsem: str, a: argparse.Namespace) -> tuple[str, str]:
-    """Returns ``(status, detail)``: ok, empty or blocked. NTU errors raise."""
+    """Returns ``(status, detail)``: ok, empty, exams-down, exams-gone or blocked.
+    Schedule or content errors raise. An exam portal error keeps the existing
+    exam CSV and is ``exams-down``, unless ``--scope exams`` asks only for exams
+    and lets it raise. A blocked check still wins over both exam statuses."""
     print(f"\n=== {acadsem} ===")
     if a.scope != "exams":
         courses, content = scrape_courses(acadsem, a.workers, a.refetch)
@@ -139,8 +146,16 @@ def process(acadsem: str, a: argparse.Namespace) -> tuple[str, str]:
         if not mdata and not is_published(acadsem):
             print(f"[Check] NTU lists {acadsem} but has no courses for it yet. Nothing to publish.")
             return "empty", "listed by NTU without any courses yet"
+    exam_status, exam_detail = "ok", ""
     if a.scope != "courses":
-        csv_text = scrape_exams(acadsem, a.refetch, a.plan_no)
+        try:
+            csv_text, exam_status, exam_detail = scrape_exams(acadsem, a.refetch, a.plan_no)
+        except (portal.PortalError, requests.RequestException) as e:
+            if a.scope == "exams":
+                raise
+            exam_status, exam_detail = "exams-down", f"exam timetable: {e}"
+            path = exam_csv_path(acadsem)
+            csv_text = path.read_text(encoding="utf-8-sig") if path.exists() else None
         exams = convert.to_exams(csv_text, acadsem) if csv_text else {}
         write_json(data_path("05_exams", acadsem), exams)
         print(f"[Convert] {len(exams)} exams")
@@ -150,6 +165,8 @@ def process(acadsem: str, a: argparse.Namespace) -> tuple[str, str]:
         return "blocked", "; ".join(problems[:3])
     if a.upsync:
         run_upsync(acadsem, a.scope, a.dry_run)
+    if exam_status != "ok":
+        return exam_status, exam_detail
     return "ok", ""
 
 
@@ -180,7 +197,7 @@ def exit_code(results: list[dict[str, str]]) -> int:
     failed = {r["status"] for r in results} - {"ok", "empty"}
     if not failed:
         return 0
-    return NTU_DOWN if failed == {"ntu-down"} else 1
+    return NTU_DOWN if failed <= {"ntu-down", "exams-down"} else 1
 
 
 def update_current_semester(dry_run: bool) -> None:

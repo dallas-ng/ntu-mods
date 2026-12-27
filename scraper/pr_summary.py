@@ -324,13 +324,29 @@ def left_out(results: list[dict[str, str]]) -> str:
     failed = [r for r in results if r["status"] not in ("ok", "empty")]
     if not failed:
         return ""
-    why = {"ntu-down": "NTU's site was down", "blocked": "the check blocked its new data"}
-    rows = [
-        f"> - {semesters.label(*r['semester'].split(';')) if semesters.CODE_RE.fullmatch(r['semester']) else r['semester']}: "
-        f"{why.get(r['status'], 'the scraper failed')}. {r['detail']}"
-        for r in failed
-    ]
-    return "\n".join(["> [!WARNING]", "> Not in this pull request, so the live data stays as it is:", *rows, ""])
+    why = {
+        "ntu-down": "NTU's site was down",
+        "blocked": "the check blocked its new data",
+        "exams-down": "the exam portal failed",
+        "exams-gone": "NTU no longer lists the timetable",
+    }
+    exam_statuses = ("exams-down", "exams-gone")
+    other = [r for r in failed if r["status"] not in exam_statuses]
+    exams = [r for r in failed if r["status"] in exam_statuses]
+
+    def row(r: dict[str, str]) -> str:
+        label = semesters.label(*r["semester"].split(";")) if semesters.CODE_RE.fullmatch(r["semester"]) else r["semester"]
+        return f"> - {label}: {why.get(r['status'], 'the scraper failed')}. {r['detail']}"
+
+    lines = ["> [!WARNING]"]
+    if other:
+        lines.append("> Not in this pull request, so the live data stays as it is:")
+        lines += [row(r) for r in other]
+    if exams:
+        lines.append("> The exam timetable could not be refreshed, so the last good one is kept:")
+        lines += [row(r) for r in exams]
+    lines.append("")
+    return "\n".join(lines)
 
 
 def main() -> None:

@@ -30,6 +30,10 @@ class Results(unittest.TestCase):
         self.assertEqual(courses.exit_code(self.run_all([("ok", ""), ("empty", "")])), 0)
         self.assertEqual(courses.exit_code(self.run_all([("ok", ""), requests.ConnectionError("no route")])), courses.NTU_DOWN)
         self.assertEqual(courses.exit_code(self.run_all([("blocked", "x"), requests.ConnectionError("no route")])), 1)
+        self.assertEqual(courses.exit_code(self.run_all([("exams-down", "x")])), courses.NTU_DOWN)
+        self.assertEqual(courses.exit_code(self.run_all([("exams-down", "x"), requests.ConnectionError("no route")])), courses.NTU_DOWN)
+        self.assertEqual(courses.exit_code(self.run_all([("exams-gone", "x")])), 1)
+        self.assertEqual(courses.exit_code(self.run_all([("exams-down", "x"), ("exams-gone", "x")])), 1)
         self.assertEqual(courses.exit_code([]), 0)
 
 
@@ -45,7 +49,8 @@ class Process(unittest.TestCase):
         for target, name, value in (
             (courses, "API_DIR", self.api),
             (courses, "DATA_DIR", Path(tmp.name) / "data"),
-            (courses, "scrape_exams", mock.Mock(return_value=None)),
+            (courses, "EXAMS_DIR", Path(tmp.name) / "exams"),
+            (courses, "scrape_exams", mock.Mock(return_value=(None, "ok", ""))),
             (courses, "run_upsync", mock.Mock()),
             (courses.convert, "to_indexes", mock.Mock(return_value={})),
             (courses.check, "check_semester", lambda *a: self.problems),
@@ -84,9 +89,43 @@ class Process(unittest.TestCase):
         self.assertEqual(self.process({})[0], "blocked")
         courses.run_upsync.assert_not_called()
 
+    def test_exam_portal_down_still_publishes_courses(self):
+        for error in (courses.portal.PortalError("error page"), requests.ConnectionError("no route")):
+            with self.subTest(error=type(error).__name__):
+                courses.run_upsync.reset_mock()
+                with mock.patch.object(courses, "scrape_exams", side_effect=error):
+                    status, detail = self.process({"SC1005": {}})
+                self.assertEqual((status, detail), ("exams-down", f"exam timetable: {error}"))
+                courses.run_upsync.assert_called_once()
+
+    def test_exam_portal_down_keeps_existing_exams(self):
+        path = courses.exam_csv_path("2026;S")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("Date,Day,Time,Course,Course Title,Duration\n26 April 2027,Monday,9.00 am,AC2302,COMPANY LAW,2 hr 30 min\n")
+        with mock.patch.object(courses, "scrape_exams", side_effect=requests.ConnectionError("no route")):
+            status, detail = self.process({"SC1005": {}})
+        self.assertEqual(status, "exams-down")
+        exams = json.loads(courses.data_path("05_exams", "2026;S").read_text())
+        self.assertIn("AC2302", exams)
+        courses.run_upsync.assert_called_once()
+
+    def test_exam_timetable_gone_still_publishes_courses(self):
+        detail = "NTU no longer lists this exam timetable, so the last one is kept"
+        with mock.patch.object(courses, "scrape_exams", return_value=(None, "exams-gone", detail)):
+            status, got_detail = self.process({"SC1005": {}})
+        self.assertEqual((status, got_detail), ("exams-gone", detail))
+        courses.run_upsync.assert_called_once()
+
+    def test_scope_exams_lets_the_exam_error_raise(self):
+        self.args.scope = "exams"
+        with mock.patch.object(courses, "scrape_exams", side_effect=courses.portal.PortalError("error page")):
+            with self.assertRaises(courses.portal.PortalError):
+                self.process({"SC1005": {}})
+        courses.run_upsync.assert_not_called()
+
     def test_a_blocked_semester_leaves_its_committed_exam_csv_alone(self):
         csv = self.api / "exams-2026-2027-s2.csv"
-        for status, left in (("blocked", "committed"), ("ok", "new")):
+        for status, left in (("blocked", "committed"), ("ok", "new"), ("exams-down", "committed"), ("exams-gone", "committed")):
             csv.write_text("committed")
 
             def fake_process(acadsem, a, status=status):
@@ -110,6 +149,38 @@ class Process(unittest.TestCase):
             with mock.patch.object(courses.semesters, "today_sgt", return_value=today):
                 courses.update_current_semester(dry_run=False)
             self.assertEqual(path.read_text(), f'{{"code":"{code}"}}\n')
+
+
+class ScrapeExams(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patch = mock.patch.object(courses, "EXAMS_DIR", Path(tmp.name))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_cached_csv_without_refetch_is_normal(self):
+        path = courses.exam_csv_path("2026;2")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("committed")
+        with mock.patch.object(courses.portal, "fetch_exam_timetable") as fetch:
+            self.assertEqual(courses.scrape_exams("2026;2", False, None), ("committed", "ok", ""))
+        fetch.assert_not_called()
+
+    def test_timetable_gone_keeps_existing_csv(self):
+        path = courses.exam_csv_path("2026;2")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("committed")
+        with mock.patch.object(courses.portal, "fetch_exam_timetable", return_value=None):
+            self.assertEqual(
+                courses.scrape_exams("2026;2", True, None),
+                ("committed", "exams-gone", "NTU no longer lists this exam timetable, so the last one is kept"),
+            )
+        self.assertEqual(path.read_text(), "committed")
+
+    def test_nothing_released_and_no_csv_is_normal(self):
+        with mock.patch.object(courses.portal, "fetch_exam_timetable", return_value=None):
+            self.assertEqual(courses.scrape_exams("2026;2", True, None), (None, "ok", ""))
 
 
 if __name__ == "__main__":
