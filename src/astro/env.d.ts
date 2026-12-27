@@ -4,8 +4,8 @@
 // src/astro/lib/interaction-directive.ts and scroll-directive.ts.
 declare namespace Astro {
   interface ClientDirectives {
-    "client:interaction": boolean
-    "client:scroll": boolean | string
+    "client:interaction"?: boolean
+    "client:scroll"?: boolean | string
   }
 }
 

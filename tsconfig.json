@@ -28,6 +28,7 @@
   "include": [
     "**/*.ts",
     "**/*.tsx",
+    "**/*.astro",
     "scripts/build-static-data.mts",
     "vitest.config.mts",
     ".astro/types.d.ts"

@@ -49,13 +49,14 @@ export const mcpTools = MCP_TOOLS.map((tool) => {
     properties: Record<string, Prop>
     required: string[]
   }
+  const name = tool.name as McpToolName
   return {
-    name: tool.name,
-    description: toolSummaries[tool.name as McpToolName],
-    inputs: Object.entries(schema.properties).map(([name, prop]) => ({
-      name,
+    name,
+    description: toolSummaries[name],
+    inputs: Object.entries(schema.properties).map(([input, prop]) => ({
+      name: input,
       type: prop.enum ? prop.enum.join(" | ") : (prop.type ?? "any"),
-      required: schema.required.includes(name),
+      required: schema.required.includes(input),
       description: prop.description ?? ""
     }))
   }
