@@ -60,6 +60,7 @@ import {
   pageCardName
 } from "@/lib/og/image-url"
 import { cardFonts, initRenderer, renderCard } from "@/lib/og/render"
+import { CURRENT_SEMESTER } from "@/lib/semester-terms"
 import { formatSemesterSlash } from "@/lib/semesters"
 import {
   getAllModuleMetadata,
@@ -68,8 +69,7 @@ import {
   getModuleMetadata,
   getSemesterExamsData,
   latestOfferings,
-  semestersWithExams,
-  semestersWithOfferings
+  semestersWithExams
 } from "@/lib/server/db/json-source"
 import {
   getLandingChildren,
@@ -104,8 +104,7 @@ const font = (weight: number) =>
 const require = createRequire(import.meta.url)
 const wasm = (name: string) => readFile(require.resolve(name))
 
-// The newest semester with classes, which the portal can list before it has any.
-const [current] = semestersWithOfferings()
+const current = CURRENT_SEMESTER
 const currentLabel = formatSemesterSlash(current.year, current.semester)
 
 type Card = { name: string; draw: () => CardNode | Promise<CardNode> }
@@ -119,8 +118,6 @@ const moduleCards: Card[] = latestOfferings().map(
           moduleData: getModuleMetadata(code, year, semester)!,
           year,
           semester,
-          isCurrentOffering:
-            year === current.year && semester === current.semester,
           exam: getModuleExamData(code, year, semester),
           indexes: getModuleIndexesData(code, year, semester)
         }),

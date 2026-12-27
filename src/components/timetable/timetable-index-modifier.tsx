@@ -8,7 +8,7 @@ import { Check } from "lucide-react"
 import { track } from "@/lib/analytics"
 import { getIndexType } from "@/lib/get-index-type"
 import { getIndexTypeStyle } from "@/lib/get-index-type-style"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { REMARK_SCOPE_ICON_CLASS } from "@/lib/remark-scope"
 import { cn } from "@/lib/utils"
 import {
@@ -202,8 +202,8 @@ interface Props {
 const TimetableIndexModifier = (props: Props) => {
   const { moduleKey, onOpenChange, open = false } = props
   const { indexes: seasonIndexes } = useSeasonIndexes(
-    latestYear,
-    latestSemester
+    currentYear,
+    currentSemester
   )
   const [indexes, setIndexes] = useState<Indexes>({})
   const [filteredIndexes, setFilteredIndexes] = useState<Indexes>({})

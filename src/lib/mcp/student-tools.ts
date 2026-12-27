@@ -34,7 +34,7 @@ import {
 } from "@/lib/programme-au"
 import { queryProgrammeAu } from "@/lib/programme-au-query"
 import { semesterNow } from "@/lib/semester-now"
-import { latestYear } from "@/lib/semesters"
+import { currentYear } from "@/lib/semesters"
 import { singaporeToday } from "@/lib/singapore-time"
 import { buildShareLink } from "@/lib/timetable-share"
 import { ToolError } from "@/lib/webmcp/core"
@@ -245,7 +245,7 @@ export function degreeProgressResult(args: Args) {
 export function academicCalendarResult(now = new Date()) {
   const calendars = getAllAcademicYearCalendars()
   const today = singaporeToday(now)
-  const calendar = calendars.find((c) => String(c.academicYear) === latestYear)
+  const calendar = calendars.find((c) => String(c.academicYear) === currentYear)
   if (!calendar) throw new ToolError("The academic calendar is unavailable.")
   const { headline, detail, nextDayOff } = semesterNow(calendars, today)
   return {
@@ -277,7 +277,7 @@ export function academicCalendarResult(now = new Date()) {
 // ─── timetable ──────────────────────────────────────────────────────────────
 
 export interface PlanData {
-  /** The module's indexes in the latest semester, or null if it has none. */
+  /** The module's indexes in the current semester, or null if it has none. */
   loadIndexes(code: string): Promise<Indexes | null | undefined>
   loadExams(): Promise<Record<string, Exam>>
 }

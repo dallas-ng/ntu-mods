@@ -1,12 +1,12 @@
-import { LATEST_SEMESTER_LABEL } from "@/lib/semesters"
+import { CURRENT_SEMESTER_LABEL } from "@/lib/semesters"
 import {
   getAllModuleCodes,
   getLatestExamSemester,
-  getLatestSemester,
   getSemesterCounts,
   getSemesterExamsData
 } from "@/lib/server/db/repo"
 import { getAllArticles, type Article } from "@/astro/lib/articles"
+import { CURRENT_SEMESTER } from "@/lib/semester-terms"
 
 export interface SiteFacts {
   semesterLabel: string
@@ -25,14 +25,13 @@ export interface SiteFacts {
  * the same data the site is built from so they cannot drift out of date.
  */
 export async function getSiteFacts(): Promise<SiteFacts> {
-  const [current, examSemester, articles, codes] = await Promise.all([
-    getLatestSemester(),
+  const [examSemester, articles, codes] = await Promise.all([
     getLatestExamSemester(),
     getAllArticles(),
     getAllModuleCodes()
   ])
   const [{ modules, indexes }, examsData] = await Promise.all([
-    getSemesterCounts(current.year, current.semester),
+    getSemesterCounts(CURRENT_SEMESTER.year, CURRENT_SEMESTER.semester),
     examSemester
       ? getSemesterExamsData(examSemester.year, examSemester.semester)
       : Promise.resolve({})
@@ -52,7 +51,7 @@ export async function getSiteFacts(): Promise<SiteFacts> {
     )
 
   return {
-    semesterLabel: LATEST_SEMESTER_LABEL,
+    semesterLabel: CURRENT_SEMESTER_LABEL,
     modules,
     indexes,
     exams,

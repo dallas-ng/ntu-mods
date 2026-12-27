@@ -2,14 +2,9 @@
 import { siteConfig } from "@/config/site"
 import { faqPageJsonLd } from "@/lib/json-ld"
 import { pageImageUrl } from "@/lib/og/image-url"
-import {
-  formatSemesterList,
-  formatSemesterLong,
-  termNameLong
-} from "@/lib/semesters"
+import { formatSemesterList, CURRENT_SEMESTER_LABEL } from "@/lib/semesters"
 import {
   getCurrentYearExamSemesters,
-  getLatestSemester,
   getSemesterCounts,
   getSemesterExamsData
 } from "@/lib/server/db/repo"
@@ -23,20 +18,18 @@ import FaqContent, {
 } from "@/components/faq/faq-content"
 import JsonLd from "@/astro/components/JsonLd.astro"
 import BaseLayout from "@/astro/layouts/BaseLayout.astro"
+import { CURRENT_SEMESTER } from "@/lib/semester-terms"
 
 export const prerender = true
 
 const n = (value: number) => value.toLocaleString("en-US")
 
-// Modules and class indexes come from the newest semester with offerings;
-// exams can span two semesters while one is still being sat.
-const [latest, examSemesters] = await Promise.all([
-  getLatestSemester(),
-  getCurrentYearExamSemesters()
-])
+// Modules and class indexes come from the current semester; exams can span two
+// semesters while one is still being sat.
+const examSemesters = await getCurrentYearExamSemesters()
 const { modules, indexes } = await getSemesterCounts(
-  latest.year,
-  latest.semester
+  CURRENT_SEMESTER.year,
+  CURRENT_SEMESTER.semester
 )
 const examCounts = await Promise.all(
   examSemesters.map(
@@ -44,17 +37,15 @@ const examCounts = await Promise.all(
       Object.keys(await getSemesterExamsData(s.year, s.semester)).length
   )
 )
-const latestLabel = formatSemesterLong(latest.year, latest.semester)
-
 const dataStatus: DataStatusItem[] = [
   {
     label: "Modules",
-    coverage: latestLabel,
+    coverage: CURRENT_SEMESTER_LABEL,
     detail: `${n(modules)} modules`
   },
   {
     label: "Class indexes",
-    coverage: latestLabel,
+    coverage: CURRENT_SEMESTER_LABEL,
     detail: `${n(indexes)} indexes`
   },
   {

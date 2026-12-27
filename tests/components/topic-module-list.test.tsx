@@ -7,12 +7,7 @@ import type { AllModule } from "@/types/mods"
 import { packModules } from "@/lib/packed-modules"
 import TopicModuleList from "@/components/topic-pages/topic-module-list"
 
-const mod = (overrides: Partial<AllModule>): AllModule => ({
-  code: "AA1000",
-  title: "Example module",
-  au: "3",
-  ...overrides
-})
+import { testModule as mod } from "../fixtures/module"
 
 const MODULES: AllModule[] = [
   mod({ code: "AA1001", noExam: true, noPrerequisites: true }),

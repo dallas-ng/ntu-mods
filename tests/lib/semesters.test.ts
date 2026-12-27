@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest"
 import SEMESTERS from "@/data/api/semesters.json"
 
 import {
-  LATEST_SEMESTER_LABEL,
-  LATEST_SEMESTER_LABEL_COMPACT,
-  LATEST_SEMESTER_LABEL_SHORT,
+  CURRENT_SEMESTER_LABEL,
+  CURRENT_SEMESTER_LABEL_COMPACT,
+  CURRENT_SEMESTER_LABEL_SHORT,
   formatAcademicYear,
   formatAcademicYearSlash,
   formatSemesterCompact,
@@ -13,8 +13,8 @@ import {
   formatSemesterLong,
   formatSemesterShort,
   isSpecialTermCode,
-  latestSemester,
-  latestYear,
+  currentSemester,
+  currentYear,
   parseSemesterCode,
   termNameLong,
   termNameShort
@@ -23,11 +23,15 @@ import {
   CURRENT_SEM,
   CURRENT_SEMESTER_CODE,
   codeToSem,
+  isCurrentSemester,
   semCode,
   semKey,
+  semesterStatus,
   semToCode,
   TERM_PATTERN
 } from "@/lib/semester-terms"
+
+import { UPCOMING } from "../fixtures/module"
 
 describe("semester keys", () => {
   it("writes and swaps both forms", () => {
@@ -43,7 +47,35 @@ describe("semester keys", () => {
 
   it("agrees on the current semester everywhere", () => {
     expect(SEMESTERS[0].code).toBe(CURRENT_SEMESTER_CODE)
-    expect(semKey(latestYear, latestSemester)).toBe(CURRENT_SEM)
+    expect(semKey(currentYear, currentSemester)).toBe(CURRENT_SEM)
+  })
+})
+
+describe("semesterStatus", () => {
+  const year = Number(currentYear)
+
+  it("knows the current semester", () => {
+    expect(semesterStatus(currentYear, currentSemester)).toBe("current")
+    expect(isCurrentSemester(currentYear, currentSemester)).toBe(true)
+  })
+
+  it.each([
+    ["the year before", String(year - 1), currentSemester, "past"],
+    ["any term before", String(year - 1), "T", "past"],
+    ["the year after", String(year + 1), "1", "upcoming"],
+    ["a far special term", UPCOMING.year, UPCOMING.semester, "upcoming"]
+  ])("places %s", (_, y, semester, status) => {
+    expect(semesterStatus(y, semester)).toBe(status)
+    expect(isCurrentSemester(y, semester)).toBe(false)
+  })
+
+  it("follows the order terms run in, not their codes", () => {
+    const order = ["1", "2", "S", "T"]
+    const at = order.indexOf(currentSemester)
+    for (const [i, term] of order.entries())
+      expect(semesterStatus(currentYear, term)).toBe(
+        i < at ? "past" : i > at ? "upcoming" : "current"
+      )
   })
 })
 
@@ -103,16 +135,16 @@ describe("semester formatting", () => {
   })
 })
 
-describe("latest semester labels", () => {
-  it("stay in sync with the latest semester data", () => {
-    expect(LATEST_SEMESTER_LABEL).toBe(
-      formatSemesterLong(latestYear, latestSemester)
+describe("current semester labels", () => {
+  it("stay in sync with the current semester", () => {
+    expect(CURRENT_SEMESTER_LABEL).toBe(
+      formatSemesterLong(currentYear, currentSemester)
     )
-    expect(LATEST_SEMESTER_LABEL_SHORT).toBe(
-      formatSemesterShort(latestYear, latestSemester)
+    expect(CURRENT_SEMESTER_LABEL_SHORT).toBe(
+      formatSemesterShort(currentYear, currentSemester)
     )
-    expect(LATEST_SEMESTER_LABEL_COMPACT).toBe(
-      formatSemesterCompact(latestYear, latestSemester)
+    expect(CURRENT_SEMESTER_LABEL_COMPACT).toBe(
+      formatSemesterCompact(currentYear, currentSemester)
     )
   })
 })

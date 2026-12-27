@@ -12,6 +12,7 @@ import { breadcrumbListJsonLd, courseJsonLd } from "../../src/lib/json-ld.ts"
 import { renderModuleMarkdown } from "../../src/lib/markdown/module.ts"
 import { buildModuleMeta } from "../../src/lib/module-meta.ts"
 import { getModuleUrl, MODULE_PAGE_PATH } from "../../src/lib/module-url.ts"
+import { isCurrentSemester } from "../../src/lib/semester-terms.ts"
 import {
   getModuleExamData,
   getModuleIndexesData,
@@ -25,7 +26,6 @@ export async function renderModulePage({
   page,
   site,
   lastUpdated,
-  latestSemester,
   moduleLatest,
   otherSemesters = []
 }) {
@@ -41,12 +41,10 @@ export async function renderModulePage({
   ])
   if (!moduleData) throw new Error(`Missing module data for ${page}`)
 
-  const isCurrentOffering =
-    year === latestSemester.year && semester === latestSemester.semester
   const canonicalPath = getModuleUrl(code)
 
   const structuredData = [
-    isCurrentOffering && moduleData.description?.trim()
+    isCurrentSemester(year, semester) && moduleData.description?.trim()
       ? courseJsonLd({
           code,
           title: moduleData.title,
@@ -64,9 +62,9 @@ export async function renderModulePage({
     moduleData,
     indexes,
     exam,
-    isCurrentOffering,
     year,
     semester,
+    latest: moduleLatest,
     otherSemesters,
     origin: url.origin
   })

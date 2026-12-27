@@ -1,12 +1,18 @@
 import { MODULE_CATEGORY } from "@/lib/module-constants"
 import { shownCategories } from "@/lib/module-labels"
 import { getModuleUrl, getModuleVersionUrl } from "@/lib/module-url"
-import { formatAcademicYear, termNameLong } from "@/lib/semesters"
+import {
+  OFFERING_LABEL,
+  formatAcademicYear,
+  formatSemesterLong,
+  termNameLong
+} from "@/lib/semesters"
 import type { DbExam, DbModule } from "@/lib/server/db/types"
 
 import { escapeMarkdown, markdownTable } from "./format"
 import { dayName, formatExam } from "@/lib/format"
 import { additionalInfo } from "@/lib/course-fields"
+import { semesterStatus } from "@/lib/semester-terms"
 
 /**
  * "Not Available As BDE/UE To Programme" -> "Not available as BDE/UE to
@@ -19,22 +25,38 @@ interface ModuleMarkdownData {
   moduleData: DbModule
   indexes: Record<string, Index[]>
   exam: DbExam | null
-  isCurrentOffering: boolean
   year: string
   semester: string
+  /** The offering /mods/CODE shows, which can be this one. */
+  latest: { year: string; semester: string }
   otherSemesters?: { year: string; semester: string }[]
   origin: string | URL
 }
 
-export function renderModuleMarkdown({
-  year: offeringYear,
-  semester: offeringSemester,
-  otherSemesters = [],
-  origin,
-  ...snapshot
-}: ModuleMarkdownData) {
-  const code = snapshot.moduleData.code
-  const { moduleData, indexes, exam, isCurrentOffering } = snapshot
+/** Says so when the offering is not the current semester's, else "". */
+function offeringNote(
+  { year, semester, latest }: ModuleMarkdownData,
+  modulePage: string
+) {
+  const status = semesterStatus(year, semester)
+  if (status === "current") return ""
+  if (year === latest.year && semester === latest.semester)
+    return `Not offered in the current semester. ${OFFERING_LABEL[status]}: ${formatSemesterLong(year, semester)}.`
+  const kind = status === "past" ? "Historical" : "Upcoming"
+  return `${kind} offering. See the [module page](${modulePage}) for the latest information.`
+}
+
+export function renderModuleMarkdown(data: ModuleMarkdownData) {
+  const {
+    year: offeringYear,
+    semester: offeringSemester,
+    otherSemesters = [],
+    origin,
+    moduleData,
+    indexes,
+    exam
+  } = data
+  const { code } = moduleData
   const period = termNameLong(offeringSemester)
   const details = [
     ["Academic units", moduleData.au],
@@ -80,9 +102,7 @@ export function renderModuleMarkdown({
   return [
     `# ${code} ${escapeMarkdown(moduleData.title)}`,
     `${formatAcademicYear(offeringYear, "full")} ${period}`,
-    isCurrentOffering
-      ? ""
-      : `Historical offering. See the [module page](${new URL(getModuleUrl(code), origin).href}) for the latest information.`,
+    offeringNote(data, new URL(getModuleUrl(code), origin).href),
     moduleData.description && escapeMarkdown(moduleData.description),
     details.join("\n"),
     "## Available indexes",

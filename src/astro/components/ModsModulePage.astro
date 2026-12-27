@@ -3,6 +3,7 @@ import { generateTimetableMatrix } from "@/lib/generate-timetable-matrix"
 import { breadcrumbListJsonLd, courseJsonLd } from "@/lib/json-ld"
 import { getModuleVersionUrl } from "@/lib/module-url"
 import {
+  OFFERING_LABEL,
   formatAcademicYear,
   isSpecialTermCode,
   termNameLong
@@ -31,13 +32,14 @@ import ArticleCard from "@/astro/components/ArticleCard.astro"
 import AssistantCta from "@/astro/components/AssistantCta.astro"
 import JsonLd from "@/astro/components/JsonLd.astro"
 import { getAllArticles } from "@/astro/lib/articles"
-import { semKey } from "@/lib/semester-terms"
+import { semKey, semesterStatus } from "@/lib/semester-terms"
 
-// Shared body for the /mods/[module] "current offering" view — used by both
-// the static build (active-semester codes) and the on-demand fallback in
-// 404.astro (every other code). Everything here is pure presentation over
-// data the caller has already fetched, either from build-time JSON or from
-// D1 at request time; this component doesn't know or care which.
+// Shared body for /mods/[module], which shows the module's current offering, or
+// its newest one when it has none. Used by both the static build and the
+// on-demand fallback in 404.astro (codes the build left out). Everything here
+// is pure presentation over data the caller has already fetched, either from
+// build-time JSON or from D1 at request time; this component doesn't know or
+// care which.
 interface Props {
   moduleKey: string
   moduleData: DbModule
@@ -45,7 +47,6 @@ interface Props {
   semester: string
   indexes: Record<string, Index[]>
   exam: DbExam | null
-  isCurrentOffering: boolean
   otherSemesters: Array<{ year: string; semester: string }>
   prereqGraph: Record<string, DbPrerequisiteNode>
   prereqNode: DbPrerequisiteNode | null
@@ -61,7 +62,6 @@ const {
   semester,
   indexes,
   exam,
-  isCurrentOffering,
   otherSemesters,
   prereqGraph,
   prereqNode,
@@ -69,6 +69,9 @@ const {
   relatedArticles,
   knownCodes
 } = Astro.props
+
+const status = semesterStatus(year, semester)
+const isCurrentOffering = status === "current"
 
 // The graph island only reads titles for this module and the codes it
 // renders (requires + first 15 requiredBy). Passing the whole graph inlined
@@ -111,8 +114,6 @@ const guides = relatedArticles
 const semesterLabel = (s: { year: string; semester: string }) =>
   `${formatAcademicYear(s.year, "full")} ${termNameLong(s.semester)}`
 
-const semesterLabelForCurrent = semesterLabel({ year, semester })
-
 const offeringsByYear = otherSemesters.reduce<
   Record<string, Array<{ year: string; semester: string }>>
 >((acc, s) => {
@@ -150,8 +151,8 @@ const jsonLd = [
   !isCurrentOffering && (
     <Alert variant="warning" role="note" className="mb-4">
       <AlertDescription>
-        Not offered in the current semester. Last offered{" "}
-        {semesterLabelForCurrent}
+        Not offered in the current semester. {OFFERING_LABEL[status]}{" "}
+        {semesterLabel({ year, semester })}
       </AlertDescription>
     </Alert>
   )
@@ -159,12 +160,7 @@ const jsonLd = [
 
 <div class="flex flex-col gap-8 xl:flex-row xl:gap-12">
   <div class="w-full space-y-6 xl:w-3/6">
-    <ModsHeader
-      module={moduleData}
-      currentYear={year}
-      currentSemester={semester}
-      isCurrentOffering={isCurrentOffering}
-    />
+    <ModsHeader module={moduleData} year={year} semester={semester} />
 
     <div class="flex gap-2">
       {

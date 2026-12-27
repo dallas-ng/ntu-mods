@@ -4,6 +4,8 @@ import type { AllModule } from "@/types/mods"
 import { describeSlot, normaliseDate, searchModuleList } from "@/lib/mcp/shared"
 import type { SearchArgs } from "@/lib/mcp/shared"
 
+import { testModule } from "../../fixtures/module"
+
 const slot = (over: Partial<Index> = {}): Index => ({
   key: "1",
   type: "LEC",
@@ -67,15 +69,14 @@ describe("normaliseDate", () => {
   })
 })
 
-const mod = (over: Partial<AllModule> = {}): AllModule => ({
-  code: "AB1000",
-  title: "Algebra",
-  au: "3.0",
-  faculty: "CSC",
-  categories: [],
-  isCurrentSemester: true,
-  ...over
-})
+const mod = (over: Partial<AllModule> = {}) =>
+  testModule({
+    code: "AB1000",
+    title: "Algebra",
+    au: "3.0",
+    categories: [],
+    ...over
+  })
 
 const args = (over: Partial<SearchArgs> = {}): SearchArgs => ({
   query: "",

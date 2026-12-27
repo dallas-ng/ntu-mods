@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useMemo } from "react"
 import { useBoundState } from "@/state/bound.state"
 
 import type { TimetableData } from "@/lib/accepted-classes"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import {
   findTimetableChanges,
   hasTimetableData,
@@ -44,10 +44,10 @@ const TimetableChangesDialog = () => {
   // A shared link is not a saved plan, so there is nothing to review.
   const isShared = useQsTimetable() !== undefined
 
-  const { indexes, isLoading } = useSeasonIndexes(latestYear, latestSemester)
+  const { indexes, isLoading } = useSeasonIndexes(currentYear, currentSemester)
   const { exams, isLoading: examsLoading } = useSeasonExams(
-    latestYear,
-    latestSemester
+    currentYear,
+    currentSemester
   )
   const data = useMemo<TimetableData>(
     () => ({ semester: CURRENT_SEMESTER_CODE, indexes, exams }),

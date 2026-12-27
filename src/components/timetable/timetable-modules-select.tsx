@@ -8,7 +8,7 @@ import { toast } from "@/lib/toast"
 import { reportError, track } from "@/lib/analytics"
 import { customCoursesToIndexMap } from "@/lib/custom-course-to-index"
 import { resolveBestIndex } from "@/lib/resolve-best-index"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { cn } from "@/lib/utils"
 import { useCustomCourses } from "@/hooks/use-custom-courses"
 import { useModuleSearchApi } from "@/hooks/use-module-search-api"
@@ -36,8 +36,8 @@ const TimetableModulesSelect = () => {
   const { results: searchResults } = useModuleSearchApi(inputValue, 300)
   const { isMobile } = useSettings()
   const { indexes: seasonIndexes } = useSeasonIndexes(
-    latestYear,
-    latestSemester
+    currentYear,
+    currentSemester
   )
   const ref = useRef<HTMLDivElement>(null)
   const [disabled, setDisabled] = useState(false)

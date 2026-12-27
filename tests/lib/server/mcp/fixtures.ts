@@ -1,11 +1,14 @@
 import { vi } from "vitest"
 
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { CURRENT_SEMESTER } from "@/lib/semester-terms"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import type { ModuleFullSnapshot } from "@/lib/server/edge/get-module-snapshot"
 import { createMcpHandlers, type McpDeps } from "@/lib/server/mcp/handlers"
 import type { VacancyFeed } from "@/lib/vacancy/feed"
 
-export const LATEST = `${latestYear}_${latestSemester}`
+import { testModule } from "../../../fixtures/module"
+
+export const LATEST = `${currentYear}_${currentSemester}`
 
 export const slot = (over: Partial<Index> = {}): Index => ({
   key: "1",
@@ -19,16 +22,13 @@ export const slot = (over: Partial<Index> = {}): Index => ({
   ...over
 })
 
-export const modules = Array.from({ length: 150 }, (_, i) => ({
-  code: `AB${String(1000 + i)}`,
-  title: `Algebra ${i}`,
-  au: i === 0 ? "4.0" : "3.0",
-  faculty: "CSC",
-  categories: ["CORE"],
-  isCurrentSemester: true,
-  latestYear: latestYear,
-  latestSemester: latestSemester
-}))
+export const modules = Array.from({ length: 150 }, (_, i) =>
+  testModule({
+    code: `AB${String(1000 + i)}`,
+    title: `Algebra ${i}`,
+    au: i === 0 ? "4.0" : "3.0"
+  })
+)
 
 export const exam = (key: string, date: string): Exam => ({
   date,
@@ -73,10 +73,9 @@ export const snapshot = (code: string) =>
     moduleData: { code, title: `Algebra ${code}`, au: "3.0", searchKeys: [] },
     indexes: { "10001": [slot()] },
     exam: null,
-    isCurrentOffering: true,
-    isLatestOffering: true,
-    year: latestYear,
-    semester: latestSemester,
+    latest: CURRENT_SEMESTER,
+    year: currentYear,
+    semester: currentSemester,
     otherSemesters: [],
     prereqNode: null,
     prereqGraph: {},
@@ -99,7 +98,7 @@ export function setup(over: Partial<McpDeps> = {}) {
         semester: string
       ): Promise<Record<string, Index[]> | null> => {
         if (code !== "AB1000") return null
-        if (year === String(latestYear) && semester === latestSemester) {
+        if (year === String(currentYear) && semester === currentSemester) {
           return {
             "10001": [slot()],
             "10002": [slot({ day: 3 })]

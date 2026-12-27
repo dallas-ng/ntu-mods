@@ -82,11 +82,32 @@ export const portalSemesterName = (year: string, semester: string): string =>
  * The semester the site opens on, as "2026;2". A committed file rather than
  * "the newest one": a special term is published while Semester 2 is still
  * running. The scraper updates it, so a switch arrives as a data pull request.
+ *
+ * Everything below is worked out from it, and docs/semesters.md says what each
+ * page does with it. Never take the newest semester as the current one.
  */
 export const CURRENT_SEMESTER_CODE = CURRENT.code
 
 /** The same semester as "2026_2". */
 export const CURRENT_SEM = codeToSem(CURRENT_SEMESTER_CODE)
+
+/** The same semester, split up. */
+export const CURRENT_SEMESTER = parseSem(CURRENT_SEM)
+
+/**
+ * Where a semester stands next to the current one. "upcoming" is a special term
+ * that NTU has published while Semester 2 is still running.
+ */
+export type SemesterStatus = "past" | "current" | "upcoming"
+
+export function semesterStatus(year: string, semester: string): SemesterStatus {
+  const distance = semesterSortKey(year, semester) - CURRENT_SEMESTER.sortKey
+  if (distance === 0) return "current"
+  return distance < 0 ? "past" : "upcoming"
+}
+
+export const isCurrentSemester = (year: string, semester: string): boolean =>
+  semesterStatus(year, semester) === "current"
 
 /** Sorts the current semester first, then newest first. */
 export const currentFirst = (

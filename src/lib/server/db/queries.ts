@@ -96,9 +96,10 @@ export function readSession(db: D1Database): D1Database {
 }
 
 /**
- * The newest semester an offering code actually appears in. Every LATEST_*
- * query carries this subquery instead of waiting for a first round trip to
- * learn `latest.sem`, so the whole snapshot runs as one D1 batch.
+ * The semester of a code's latest offering: the current one, else the newest it
+ * appears in. Every LATEST_* query carries this subquery instead of waiting for
+ * a first round trip to learn `latest.sem`, so the whole snapshot runs as one
+ * D1 batch.
  */
 export const LATEST_SEM_SUBQUERY = `
   SELECT o.sem FROM offerings o JOIN semesters s ON s.sem = o.sem
@@ -185,7 +186,7 @@ export const LATEST_NEIGHBOUR_TITLES_SQL = `
 `
 
 /**
- * A code's most recent offering — mirrors moduleSemestersIndex()[0] in
+ * A code's latest offering — mirrors moduleSemestersIndex()[0] in
  * json-source.ts.
  */
 export const MODULE_LATEST_SEM_SQL = `

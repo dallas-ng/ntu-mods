@@ -34,7 +34,7 @@ import type {
   DbPrerequisiteNode
 } from "@/lib/server/db/types"
 import { MODULE_CODE_INPUT, getModulePrefix } from "@/lib/module-code"
-import { CURRENT_SEM, parseSemesterCode, semKey } from "@/lib/semester-terms"
+import { parseSemesterCode, semKey } from "@/lib/semester-terms"
 import { snapshotFingerprint } from "@/lib/sitemap-policy"
 
 /**
@@ -73,9 +73,8 @@ export interface ModuleSnapshot {
   moduleData: DbModule
   indexes: Record<string, Index[]>
   exam: DbExam | null
-  isCurrentOffering: boolean
-  /** This module's most recent semester; /mods/CODE shows the same data. */
-  isLatestOffering: boolean
+  /** The offering /mods/CODE shows, which can be this one. */
+  latest: { year: string; semester: string }
 }
 
 type LatestOfferingRow = DbSemesterRow &
@@ -85,8 +84,7 @@ export async function getModuleSnapshot(
   code: string,
   year: string,
   semester: string,
-  includeDetails = true,
-  knownModuleLatest?: string
+  includeDetails = true
 ): Promise<(ModuleSnapshot & { canonicalToLatest: boolean }) | null> {
   // These come straight off the URL. They are bound as query parameters rather
   // than interpolated, so this is not an injection guard — it rejects
@@ -124,10 +122,8 @@ export async function getModuleSnapshot(
     statements.push(session.prepare(OFFERING_SLOTS_SQL).bind(code, sem)) - 1
   const examIdx =
     statements.push(session.prepare(OFFERING_EXAM_SQL).bind(code, sem)) - 1
-  const moduleLatestIdx =
-    knownModuleLatest === undefined
-      ? statements.push(session.prepare(MODULE_LATEST_SEM_SQL).bind(code)) - 1
-      : -1
+  const latestIdx =
+    statements.push(session.prepare(MODULE_LATEST_SEM_SQL).bind(code)) - 1
 
   const results = await runBatch(session, statements)
 
@@ -144,14 +140,9 @@ export async function getModuleSnapshot(
   }[]
   const slots = (results[slotsIdx]?.results ?? []) as DbSlotRow[]
   const exam = (results[examIdx]?.results?.[0] as DbExamRow | undefined) ?? null
-  const moduleLatest =
-    moduleLatestIdx >= 0
-      ? ((results[moduleLatestIdx]?.results?.[0] as
-          LatestOfferingRow | undefined) ?? null)
-      : null
-
   const moduleData = toDbModule(offering, prerequisiteRows)
-  const isLatestOffering = (knownModuleLatest ?? moduleLatest?.sem) === sem
+  // The offering above exists, so the module has a latest one.
+  const latest = results[latestIdx]?.results?.[0] as LatestOfferingRow
 
   return {
     moduleData,
@@ -160,11 +151,8 @@ export async function getModuleSnapshot(
       indexKeys.map((r) => r.index_key)
     ),
     exam: exam ? toDbExam(exam) : null,
-    isCurrentOffering: sem === CURRENT_SEM,
-    isLatestOffering,
-    canonicalToLatest:
-      isLatestOffering ||
-      (moduleLatest !== null && isSameAsLatest(moduleData, moduleLatest))
+    latest: { year: latest.year, semester: latest.semester },
+    canonicalToLatest: latest.sem === sem || isSameAsLatest(moduleData, latest)
   }
 }
 
@@ -227,7 +215,7 @@ export interface ModuleFullSnapshot extends ModuleSnapshot {
 
 /**
  * Request-time counterpart to /mods/[module]'s build-time data (repo.ts's
- * getModuleCurrentSemester + friends), for module codes outside the active
+ * getModuleLatestOffering + friends), for module codes outside the active
  * semester and therefore not in its getStaticPaths — see
  * src/astro/pages/404.astro, the route that calls this.
  *
@@ -266,7 +254,6 @@ export async function getLatestModuleSnapshot(
   const latest = (results[0]?.results?.[0] as DbSemesterRow | undefined) ?? null
   if (!latest) return null
 
-  const sem = semKey(latest.year, latest.semester)
   const offering =
     (results[1]?.results?.[0] as DbOfferingRow | undefined) ?? null
   if (!offering) return null
@@ -293,17 +280,15 @@ export async function getLatestModuleSnapshot(
   }>
 
   const moduleData = toDbModule(offering, prerequisiteRows)
-  const isLatestOffering = latest.sem === sem
-  const snapshot: ModuleSnapshot & { canonicalToLatest: boolean } = {
+  const { year, semester } = latest
+  const snapshot: ModuleSnapshot = {
     moduleData,
     indexes: toIndexes(
       slots,
       indexKeys.map((r) => r.index_key)
     ),
     exam: exam ? toDbExam(exam) : null,
-    isCurrentOffering: sem === CURRENT_SEM,
-    isLatestOffering,
-    canonicalToLatest: isLatestOffering
+    latest: { year, semester }
   }
 
   const requires = requiresRows.map((r) => r.code).sort()
@@ -328,8 +313,8 @@ export async function getLatestModuleSnapshot(
 
   return {
     ...snapshot,
-    year: latest.year,
-    semester: latest.semester,
+    year,
+    semester,
     otherSemesters,
     prereqNode,
     prereqGraph,

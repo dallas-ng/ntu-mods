@@ -11,7 +11,7 @@ import {
 } from "@/config/appearance-settings"
 import { getIndexColorKey } from "@/lib/get-index-type"
 import { getEffectiveOverride } from "@/lib/index-type-colors"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { cn } from "@/lib/utils"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import { useSettings } from "@/hooks/use-settings"
@@ -31,7 +31,7 @@ interface Props {
  */
 const TimetableModuleColours = ({ moduleKey, indexKey }: Props) => {
   const { settings, updateSettings } = useSettings()
-  const { indexes } = useSeasonIndexes(latestYear, latestSemester)
+  const { indexes } = useSeasonIndexes(currentYear, currentSemester)
   const appearance = withAppearanceDefaults(settings.appearance)
 
   // Only the types this module actually runs, in the site's usual order.

@@ -20,7 +20,7 @@ import {
   TIME_OPTIONS
 } from "@/lib/generation-config"
 import { COURSE_TYPE, INDEX_TYPES } from "@/lib/module-constants"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { useCustomCourses } from "@/hooks/use-custom-courses"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import { useTimetable } from "@/hooks/use-timetable"
@@ -56,8 +56,8 @@ const SectionLabel = ({
 const CollisionIgnoreSection = () => {
   const { timetable } = useTimetable()
   const { indexes: seasonIndexes } = useSeasonIndexes(
-    latestYear,
-    latestSemester
+    currentYear,
+    currentSemester
   )
   const config = useBoundState((s) => s.generationConfig)
   const updateConfig = useBoundState((s) => s.updateGenerationConfig)

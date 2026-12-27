@@ -22,12 +22,15 @@ import { siteConfig } from "../src/config/site.ts"
 import { markdownPath } from "../src/lib/markdown/metadata.ts"
 import {
   allOfferings,
-  latestOfferings,
-  semestersWithOfferings
+  latestOfferings
 } from "../src/lib/server/db/json-source.ts"
 import { snapshotFingerprint } from "../src/lib/sitemap-policy.ts"
 import { semesterVersions } from "./db/lib/versions.mjs"
-import { semKey } from "../src/lib/semester-terms.ts"
+import {
+  CURRENT_SEM,
+  isCurrentSemester,
+  semKey
+} from "../src/lib/semester-terms.ts"
 
 const assets = "dist/client"
 const site = new URL(process.env.SITE_URL || siteConfig.url)
@@ -176,13 +179,6 @@ for (const name of readdirSync(assets).filter((file) =>
 const shell = readShell()
 const { literals, slots } = tokenizeShell(shellTemplate(shell))
 
-const [newestSemester] = semestersWithOfferings()
-if (!newestSemester)
-  throw new Error("No semester in src/data/api has any offerings")
-const latestSemester = {
-  year: newestSemester.year,
-  semester: newestSemester.semester
-}
 const moduleLatest = new Map(
   latestOfferings().map((entry) => [
     entry.code,
@@ -198,10 +194,8 @@ const offerings =
   process.env.PRERENDER_MODULE_LIMIT !== undefined
     ? prerenderSample(allOfferings())
     : scope === "current"
-      ? allOfferings().filter(
-          (offering) =>
-            offering.year === latestSemester.year &&
-            offering.semester === latestSemester.semester
+      ? allOfferings().filter(({ year, semester }) =>
+          isCurrentSemester(year, semester)
         )
       : allOfferings()
 
@@ -256,7 +250,6 @@ function runOfferingWorker(shards) {
           site: site.href,
           htmlOrigin: siteConfig.url,
           lastUpdated,
-          latestSemester,
           moduleLatest,
           literals,
           slots
@@ -294,15 +287,13 @@ if (customOutDir) {
     `/mods/${offering.code}/${offering.year}/${offering.semester}`
   const sampleOffering =
     offerings.find(
-      (offering) =>
-        offering.year !== latestSemester.year ||
-        offering.semester !== latestSemester.semester
+      ({ year, semester }) => !isCurrentSemester(year, semester)
     ) ?? offerings[0]
   const cssHref = shell.match(/\/_astro\/app\.[0-9a-f]+\.css/)?.[0] ?? null
   const manifest = {
     commit: commit || null,
     builtAt: new Date().toISOString(),
-    latestSemester: semKey(latestSemester.year, latestSemester.semester),
+    latestSemester: CURRENT_SEM,
     offeringCount: offerings.length,
     samplePath: sampleOffering ? offeringPath(sampleOffering) : null,
     cssHref,

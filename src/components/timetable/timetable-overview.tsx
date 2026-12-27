@@ -8,7 +8,7 @@ import {
   readSavedProgrammeSelection,
   type ProgrammeAuSelection
 } from "@/lib/programme-au-storage"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { useAllModules } from "@/hooks/use-all-modules"
 import { useSeasonExams } from "@/hooks/use-season-exams"
 import { useTimetable } from "@/hooks/use-timetable"
@@ -23,8 +23,8 @@ const TimetableOverview = ({
   hideProgrammeCue = false
 }: TimetableOverviewProps = {}) => {
   const { timetable } = useTimetable()
-  const year = latestYear
-  const semester = latestSemester
+  const year = currentYear
+  const semester = currentSemester
   const { modules } = useAllModules()
   // Shared with the rest of the timetable page, so the file is fetched once.
   const { exams: examMap } = useSeasonExams(year, semester)

@@ -7,4 +7,5 @@ Astro + Cloudflare Workers site for NTU course data. Package manager: **pnpm**.
 - `pipelines/formats.json` is the one description of every data file. Change it together with the TypeScript type of the same name; every run and CI check both.
 - `src/data/api` on `main` is the master copy, and only `data-publish.yml` loads it into production D1. Never write to production D1, change Cloudflare settings or use the maintainer's Cloudflare login; ask before deploying or passing `--force`.
 - Verify changes with `pnpm lint`, `pnpm test`, and `pnpm format:check`; policy rules live in `tests/policy/` and `.oxlintrc.json`.
+- Current, past and upcoming semesters, and what each page does with them: [docs/semesters.md](docs/semesters.md).
 - Cloudflare dashboard settings that are not in the repo: [docs/deployment.md](docs/deployment.md).

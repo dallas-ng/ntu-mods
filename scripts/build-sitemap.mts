@@ -21,7 +21,7 @@ import {
   snapshotFingerprint,
   versionedYearCutoff
 } from "../src/lib/sitemap-policy.ts"
-import { semKey } from "../src/lib/semester-terms.ts"
+import { CURRENT_SEM, semKey } from "../src/lib/semester-terms.ts"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(__dirname, "..")
@@ -63,10 +63,9 @@ const semDate = (sem) => gitDate(`src/data/api/metadata/${sem}.json`)
 // A landing page lists the current semester's modules, so it changes when that
 // semester's module data does. It therefore carries the same date as the module
 // pages built from the same file, and none when git history is unavailable.
-const LATEST_SEM = json.semestersWithOfferings()[0]?.sem
 const LANDING_ROUTES: SitemapRoute[] = LANDING_PAGES.map(({ path }) => ({
   loc: path,
-  lastmod: LATEST_SEM ? semDate(LATEST_SEM) : undefined
+  lastmod: semDate(CURRENT_SEM)
 }))
 
 const SITEMAP_YEAR_CUTOFF = versionedYearCutoff()

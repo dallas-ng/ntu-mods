@@ -138,11 +138,8 @@ export function searchModuleList(
       categories: m.categories ?? [],
       isBde: isBde(m),
       labels: getModuleLabels(m).map((l) => l.id),
-      offeredThisSemester: Boolean(m.isCurrentSemester),
-      lastOffered:
-        m.latestYear && m.latestSemester
-          ? semCode(m.latestYear, m.latestSemester)
-          : null,
+      offeredThisSemester: m.isCurrentSemester,
+      lastOffered: semCode(m.latestYear, m.latestSemester),
       url: `${base}/mods/${m.code}`
     }))
   }

@@ -35,7 +35,6 @@ const {
   site,
   htmlOrigin,
   lastUpdated,
-  latestSemester,
   moduleLatest,
   literals,
   slots
@@ -64,10 +63,8 @@ for (const shard of shards) {
 
     const indexes = indexesByCode[code] ?? {}
     const exam = examsByCode[code] ?? null
-    const isCurrentOffering =
-      year === latestSemester.year && semester === latestSemester.semester
     // A semester page declares /mods/CODE canonical when it is the module's
-    // newest offering or reads the same as it, matching module-pages.mjs.
+    // latest offering or reads the same as it, matching module-pages.mjs.
     const canonicalToLatest =
       (year === latest.year && semester === latest.semester) ||
       snapshotFingerprint(rawModule) === latest.fingerprint
@@ -82,7 +79,7 @@ for (const shard of shards) {
       moduleData: htmlModuleData,
       indexes,
       exam,
-      isCurrentOffering,
+      latest,
       canonicalToLatest
     }
     const meta = getOfferingHeadMeta(props)
@@ -135,9 +132,9 @@ for (const shard of shards) {
       moduleData: rawModule,
       indexes,
       exam,
-      isCurrentOffering,
       year,
       semester,
+      latest,
       otherSemesters: [],
       origin: url.origin
     })

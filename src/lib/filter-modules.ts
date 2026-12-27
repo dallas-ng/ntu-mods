@@ -94,7 +94,7 @@ export interface FilterModulesOptions {
   timeEnd?: number
   indexes?: SeasonIndexes
   /**
-   * Code to [title, description] for the newest semester, from the lazy search
+   * Code to [title, description] for the current semester, from the lazy search
    * file. Without it, search covers codes and titles only.
    */
   descriptions?: SearchDescriptions

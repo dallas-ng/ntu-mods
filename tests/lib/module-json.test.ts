@@ -1,17 +1,20 @@
 import { describe, expect, it } from "vitest"
 
 import { toModuleJson } from "@/lib/module-json"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import type { ModuleFullSnapshot } from "@/lib/server/edge/get-module-snapshot"
+
+import { PAST, UPCOMING } from "../fixtures/module"
+
+const CURRENT = { year: currentYear, semester: currentSemester }
 
 const snapshot = (over: Partial<ModuleFullSnapshot> = {}) =>
   ({
     moduleData: { code: "SC1003", title: "Intro to CS", au: "3.0" },
     indexes: { "10001": [], "10002": [] },
     exam: null,
-    isCurrentOffering: true,
-    isLatestOffering: true,
-    year: "2026",
-    semester: "2",
+    ...CURRENT,
+    latest: CURRENT,
     otherSemesters: [{ year: "2025", semester: "1" }],
     prereqNode: null,
     prereqGraph: {},
@@ -43,8 +46,7 @@ describe("toModuleJson", () => {
         notAvailableAsBdeUe: null
       },
       latestOffering: {
-        year: "2026",
-        semester: "2",
+        ...CURRENT,
         isCurrentSemester: true,
         indexCount: 2
       },
@@ -53,6 +55,16 @@ describe("toModuleJson", () => {
       url: "https://ntumods.com/mods/SC1003"
     })
   })
+
+  it.each([PAST, UPCOMING])(
+    "says a module last or next offered in %j does not run now",
+    (offering) => {
+      expect(toModuleJson(snapshot(offering)).latestOffering).toMatchObject({
+        ...offering,
+        isCurrentSemester: false
+      })
+    }
+  )
 
   it("keeps NTU's GLOAD tag and says separately whether it is a BDE", () => {
     const bde = (notOfferedAsBde?: string) =>

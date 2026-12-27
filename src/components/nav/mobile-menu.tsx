@@ -25,7 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ExternalLinkIcon, LinkArrow } from "@/components/ui/text-link"
 import { NewBadge } from "@/components/new-dot"
 
-import { LATEST_SEMESTER_LABEL_SHORT } from "@/lib/semesters"
+import { CURRENT_SEMESTER_LABEL_SHORT } from "@/lib/semesters"
 
 import { formatCount, useDataStatus, useSemesterWeek } from "./data-status"
 import { NAV_MENUS, type Menu, type MenuLink } from "./menus"
@@ -297,7 +297,7 @@ const MobileMenu = ({ open, onOpenChange, returnFocusTo }: MobileMenuProps) => {
                   sectionClass(false),
                   "hover:bg-accent items-center rounded-lg px-3 py-3 hover:no-underline"
                 )}>
-                {LATEST_SEMESTER_LABEL_SHORT}
+                {CURRENT_SEMESTER_LABEL_SHORT}
               </AccordionTrigger>
               <AccordionContent className="px-3 pt-1 pb-3">
                 <StatusCard />

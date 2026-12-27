@@ -38,7 +38,7 @@ import {
 } from "@/lib/mcp/validate"
 import { toModuleJson } from "@/lib/module-json"
 import { CODE_QUERY_RE } from "@/lib/module-search"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import type { ModuleFullSnapshot } from "@/lib/server/edge/get-module-snapshot"
 import type { VacancyFeed } from "@/lib/vacancy/feed"
 import { ToolError } from "@/lib/webmcp/core"
@@ -343,9 +343,9 @@ export function createMcpHandlers(deps: McpDeps) {
         loadIndexes: async (code) => {
           const known = await deps.getKnownCodes()
           if (known && !known.has(code)) return null
-          return loadIndexes(code, latestYear, latestSemester)
+          return loadIndexes(code, currentYear, currentSemester)
         },
-        loadExams: () => loadExams(latestYear, latestSemester)
+        loadExams: () => loadExams(currentYear, currentSemester)
       }),
 
     get_academic_calendar: () => academicCalendarResult(),

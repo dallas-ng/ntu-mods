@@ -1,13 +1,13 @@
 import type { APIRoute } from "astro"
 
 import { buildAiCatalog } from "@/lib/ai-catalog"
-import { getLatestExamSemester, getLatestSemester } from "@/lib/server/db/repo"
-import { semKey } from "@/lib/semester-terms"
+import { getLatestExamSemester } from "@/lib/server/db/repo"
+import { CURRENT_SEMESTER, semKey } from "@/lib/semester-terms"
 
 export const prerender = true
 
 export const GET: APIRoute = async () => {
-  const { year, semester } = await getLatestSemester()
+  const { year, semester } = CURRENT_SEMESTER
   const exams = await getLatestExamSemester()
 
   return new Response(

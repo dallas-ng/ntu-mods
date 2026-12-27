@@ -3,17 +3,15 @@
 // /developers/openapi.json. Build-time only: it reads the committed data.
 
 import { buildOpenApi } from "@/lib/openapi"
-import { getLatestExamSemester, getLatestSemester } from "@/lib/server/db/repo"
+import { getLatestExamSemester } from "@/lib/server/db/repo"
 import type { ApiGroup } from "@/components/developers/api-explorer"
-import { semKey } from "@/lib/semester-terms"
+import { CURRENT_SEMESTER, semKey } from "@/lib/semester-terms"
 
 type Schema = Record<string, any>
 
 export async function getApiGroups(): Promise<ApiGroup[]> {
-  const [{ year, semester }, exams] = await Promise.all([
-    getLatestSemester(),
-    getLatestExamSemester()
-  ])
+  const { year, semester } = CURRENT_SEMESTER
+  const exams = await getLatestExamSemester()
   const spec = buildOpenApi({
     indexSemester: semKey(year, semester),
     examSemester: exams ? semKey(exams.year, exams.semester) : null

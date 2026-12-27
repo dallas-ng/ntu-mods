@@ -23,7 +23,7 @@ import {
   PopoverContent,
   PopoverTrigger
 } from "@/components/ui/popover"
-import { CURRENT_SEMESTER_CODE, semCode } from "@/lib/semester-terms"
+import { CURRENT_SEMESTER_CODE, isCurrentSemester } from "@/lib/semester-terms"
 
 interface Props {
   moduleKey: string
@@ -145,7 +145,7 @@ const ModsAddToTimetableButton = ({
       updateTimetable({ ...plan, [moduleKey]: bestIndex }, planIndex)
       // The timetable page may not be opened for days, and must still be able
       // to tell what has moved since.
-      if (semCode(year, semester) === CURRENT_SEMESTER_CODE)
+      if (isCurrentSemester(year, semester))
         useBoundState.getState().acceptAddedClass(
           planIndex,
           moduleKey,

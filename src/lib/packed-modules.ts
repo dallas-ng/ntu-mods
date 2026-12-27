@@ -1,4 +1,5 @@
 import type { AllModule } from "@/types/mods"
+import { currentSemester, currentYear } from "@/lib/semesters"
 
 /**
  * A landing page list as one string: a line per module, fields split by "|".
@@ -9,7 +10,7 @@ import type { AllModule } from "@/types/mods"
  * parsing it delayed first paint on a phone. Packed, it is about 50 KB.
  *
  * Only the fields a list row and its filters read are kept. Landing pages list
- * the current semester only, so the "last offered" fields are not needed.
+ * the current semester only, so its fields are filled in when unpacking.
  */
 
 const FIELD = "|"
@@ -55,6 +56,8 @@ export function unpackModules(packed: string): AllModule[] {
       categories: (categories
         ? categories.split(",")
         : []) as AllModule["categories"],
+      latestYear: currentYear,
+      latestSemester: currentSemester,
       isCurrentSemester: true
     }
     for (const [key, letter] of FLAGS) {

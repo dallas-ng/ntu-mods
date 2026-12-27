@@ -9,7 +9,7 @@ import {
   customCourseIdFromKey,
   isCustomCourseKey
 } from "@/lib/custom-course-colors"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { useCustomCourses } from "@/hooks/use-custom-courses"
 import { useTimetable } from "@/hooks/use-timetable"
 import { useTimetableIndexes } from "@/hooks/use-timetable-indexes"
@@ -35,8 +35,8 @@ const TimetablePageTable = ({
   vacancySemester
 }: Props) => {
   const { timetable, updateItemIndex } = useTimetable(timetableProp)
-  const year = latestYear
-  const semester = latestSemester
+  const year = currentYear
+  const semester = currentSemester
   const [activeModuleKey, setActiveModuleKey] = useState<string | null>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const { moduleIndexMap, allModuleIndexes, isLoading } = useTimetableIndexes(

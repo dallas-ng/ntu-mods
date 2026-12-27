@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 
-import type { AllModule } from "@/types/mods"
 import {
   MODULE_LABELS,
   getModuleLabels,
@@ -8,15 +7,7 @@ import {
   shownCategories
 } from "@/lib/module-labels"
 
-const mod = (overrides: Partial<AllModule> = {}): AllModule => ({
-  code: "CZ2001",
-  title: "Algorithms",
-  au: "3",
-  faculty: "CSC",
-  categories: ["CORE"],
-  isCurrentSemester: true,
-  ...overrides
-})
+import { testModule as mod } from "../fixtures/module"
 
 describe("isBde", () => {
   it("requires the GLOAD category", () => {

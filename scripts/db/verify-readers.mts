@@ -20,8 +20,7 @@ import { readJson } from "./lib/files.mjs"
 
 import {
   getAllModuleMetadata,
-  getLatestSemester,
-  getModuleCurrentSemester,
+  getModuleLatestOffering,
   getModuleExamData,
   getModuleIndexesData,
   getModuleMetadata,
@@ -29,7 +28,7 @@ import {
   getPrerequisiteGraph,
   getSemesterExamsData,
 } from "../../src/lib/server/db/repo.ts"
-import { semKey } from "../../src/lib/semester-terms.ts"
+import { CURRENT_SEMESTER, semKey } from "../../src/lib/semester-terms.ts"
 
 const ROOT = path.join(import.meta.dirname, "../..")
 const SRC = path.join(ROOT, "src/data/api")
@@ -72,11 +71,11 @@ const semesters = fs
 const SAMPLE_SEMS = ["2014_1", "2017_2", "2021_1", "2025_2", "2026_1"]
 
 async function main() {
-  console.log("getLatestSemester")
+  console.log("CURRENT_SEMESTER")
   {
     const { code } = readJson(path.join(SRC, "current-semester.json"))
     const [year, semester] = code.split(";")
-    eq("current semester", await getLatestSemester(), { year, semester })
+    eq("current semester", [CURRENT_SEMESTER.year, CURRENT_SEMESTER.semester], [year, semester])
     eq(
       "current semester has courses",
       Object.keys(readJson(path.join(SRC, "metadata", `${semKey(year, semester)}.json`))).length > 0,
@@ -143,7 +142,7 @@ async function main() {
     }
   }
 
-  console.log("getModuleCurrentSemester / getModuleSemesters")
+  console.log("getModuleLatestOffering / getModuleSemesters")
   {
     // Expected values derived the old way: walk filenames in reverse.
     const files = [...semesters].reverse()
@@ -160,7 +159,7 @@ async function main() {
         .filter((p) => p.data[code])
         .map(({ year, semester }) => ({ year, semester }))
       eq(`${code} getModuleSemesters`, await getModuleSemesters(code), want)
-      eq(`${code} getModuleCurrentSemester`, await getModuleCurrentSemester(code), want[0] ?? null)
+      eq(`${code} getModuleLatestOffering`, await getModuleLatestOffering(code), want[0] ?? null)
       if (failures > 5) return
     }
     console.log(`  checked ${sample.length} module codes`)

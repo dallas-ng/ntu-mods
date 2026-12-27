@@ -9,7 +9,7 @@ import {
 } from "lucide-react"
 
 import { parseFilterList } from "@/lib/filter-modules"
-import { LATEST_SEMESTER_LABEL_COMPACT } from "@/lib/semesters"
+import { CURRENT_SEMESTER_LABEL_COMPACT } from "@/lib/semesters"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
@@ -139,7 +139,7 @@ export const ModsFilterPills = ({
           f.setParam("currentOnly", f.semesterOnly ? "false" : "true", "true")
         }>
         {f.semesterOnly && <Check className="size-4" />}
-        {LATEST_SEMESTER_LABEL_COMPACT} only
+        {CURRENT_SEMESTER_LABEL_COMPACT} only
       </Pill>
     </div>
   )
@@ -326,11 +326,11 @@ export const ModsFilterDrawer = ({
                 <label className="flex cursor-pointer items-center justify-between gap-4">
                   <span>
                     <span className="block text-base">
-                      {LATEST_SEMESTER_LABEL_COMPACT} only
+                      {CURRENT_SEMESTER_LABEL_COMPACT} only
                     </span>
                     <span className="text-muted-foreground block text-xs">
                       Hide modules not offered in{" "}
-                      {LATEST_SEMESTER_LABEL_COMPACT}
+                      {CURRENT_SEMESTER_LABEL_COMPACT}
                     </span>
                   </span>
                   <Switch

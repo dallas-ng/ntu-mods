@@ -1,18 +1,16 @@
 ---
 import { siteConfig } from "@/config/site"
-import { getLatestExamSemester, getLatestSemester } from "@/lib/server/db/repo"
+import { getLatestExamSemester } from "@/lib/server/db/repo"
 import DocHeading from "@/astro/components/DocHeading.astro"
 import StaticCode from "@/astro/components/StaticCode.astro"
 import DevDocsLayout from "@/astro/layouts/DevDocsLayout.astro"
 import Term from "@/astro/components/Term.astro"
-import { semKey } from "@/lib/semester-terms"
+import { CURRENT_SEMESTER, semKey } from "@/lib/semester-terms"
 
 export const prerender = true
 
-const [{ year, semester }, exams] = await Promise.all([
-  getLatestSemester(),
-  getLatestExamSemester()
-])
+const { year, semester } = CURRENT_SEMESTER
+const exams = await getLatestExamSemester()
 const sem = semKey(year, semester)
 const examSem = exams ? semKey(exams.year, exams.semester) : sem
 const base = siteConfig.url
@@ -65,8 +63,8 @@ jq '.modules[] | select(.faculty == "CSC") | .code' modules.json`}
     <p>
       Class indexes and exams come as one file per semester, named <code
         >year_semester</code
-      >. The latest semester with classes is <code>{sem}</code>, and the latest
-      with an exam timetable is <code>{examSem}</code>.
+      >. The current semester is <code>{sem}</code>, and the latest one with an
+      exam timetable is <code>{examSem}</code>.
     </p>
     <StaticCode
       lang="bash"

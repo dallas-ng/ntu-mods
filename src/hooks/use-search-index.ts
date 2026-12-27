@@ -20,7 +20,7 @@ export function needsSearchIndex(term: string): boolean {
 }
 
 /**
- * Descriptions for the newest semester, fetched the first time a word (not a
+ * Descriptions for the current semester, fetched the first time a word (not a
  * code) is searched and shared by every caller after that. `undefined` until
  * the file has loaded, and empty if it failed: search still works over titles
  * and codes.

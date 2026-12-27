@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 
 import { track } from "@/lib/analytics"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { clamp, cn } from "@/lib/utils"
 import { useSettings } from "@/hooks/use-settings"
 import { useTimetable } from "@/hooks/use-timetable"
@@ -240,8 +240,8 @@ const ScreenshotTimetable = () => {
   const { timetable } = useTimetable()
   const { moduleIndexMap, isLoading } = useTimetableIndexes(
     timetable,
-    latestYear,
-    latestSemester
+    currentYear,
+    currentSemester
   )
 
   const gridRef = useRef<HTMLDivElement>(null)

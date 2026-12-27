@@ -16,8 +16,8 @@ import { siteConfig } from "@/config/site"
 import { formatCount } from "@/lib/format"
 import { webApplicationJsonLd } from "@/lib/json-ld"
 import { pageImageUrl } from "@/lib/og/image-url"
-import { LATEST_SEMESTER_LABEL } from "@/lib/semesters"
-import { getLatestSemester, getSemesterCounts } from "@/lib/server/db/repo"
+import { CURRENT_SEMESTER_LABEL } from "@/lib/semesters"
+import { getSemesterCounts } from "@/lib/server/db/repo"
 import { cardVariants } from "@/components/ui/card"
 import { CardCta } from "@/components/ui/text-link"
 import { SectionHeading } from "@/components/header"
@@ -26,10 +26,11 @@ import AssistantCta from "@/astro/components/AssistantCta.astro"
 import JsonLd from "@/astro/components/JsonLd.astro"
 import TimetableGridHeight from "@/astro/components/TimetableGridHeight.astro"
 import BaseLayout from "@/astro/layouts/BaseLayout.astro"
+import { CURRENT_SEMESTER } from "@/lib/semester-terms"
 
 export const prerender = true
 
-const { year, semester } = await getLatestSemester()
+const { year, semester } = CURRENT_SEMESTER
 const counts = await getSemesterCounts(year, semester)
 
 const STEPS = [
@@ -197,7 +198,7 @@ const GUIDES = [
     <div class="space-y-1">
       <SectionHeading id="timetable-guides"> Planning guides </SectionHeading>
       <p class="text-muted-foreground text-sm">
-        {LATEST_SEMESTER_LABEL} · {formatCount(counts.modules)} modules · {
+        {CURRENT_SEMESTER_LABEL} · {formatCount(counts.modules)} modules · {
           formatCount(counts.indexes)
         } class indexes
       </p>

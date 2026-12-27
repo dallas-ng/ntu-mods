@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { singaporeWeekday } from "@/lib/singapore-time"
 import { loadVenueData, type VenueData } from "@/lib/venue-map"
 import { useTimetable } from "@/hooks/use-timetable"
@@ -19,8 +19,8 @@ export const useWalkDay = (enabled: boolean, selected?: string) => {
   const { timetable } = useTimetable()
   const { moduleIndexMap, isLoading } = useTimetableIndexes(
     timetable,
-    latestYear,
-    latestSemester
+    currentYear,
+    currentSemester
   )
   const [data, setData] = useState<VenueData | null>(null)
   useEffect(() => {

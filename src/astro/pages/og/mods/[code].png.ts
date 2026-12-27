@@ -6,7 +6,7 @@ import { moduleCardResponse } from "@/lib/server/edge/module-card"
 
 export const prerender = false
 
-/** A module's card, from its newest offering. */
+/** A module's card, from its latest offering. */
 export const GET: APIRoute = ({ params, url, request }) => {
   const code = params.code ?? ""
   return moduleCardResponse(request, url, code, async () => {

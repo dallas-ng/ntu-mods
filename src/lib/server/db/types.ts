@@ -28,9 +28,6 @@ export interface CourseRecord {
 export interface DbModule extends CourseRecord {
   faculty?: ModuleFaculty | ""
   categories?: ModuleType[]
-  isCurrentSemester?: boolean
-  latestYear?: string
-  latestSemester?: string
 }
 
 export type DbExam = Exam

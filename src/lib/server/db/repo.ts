@@ -18,22 +18,10 @@ import { snapshotFingerprint } from "@/lib/sitemap-policy"
 import * as json from "./json-source"
 import type { DbExam, DbModule, DbPrerequisiteNode } from "./types"
 
-let latestSemesterCache: { year: string; semester: string } | null = null
-
-/** The semester the site opens on: see CURRENT_SEM in semester-terms.ts. */
-export async function getLatestSemester(): Promise<{
-  year: string
-  semester: string
-}> {
-  if (latestSemesterCache) return latestSemesterCache
-
-  const [latest] = json.semestersWithOfferings()
-  if (!latest) throw new Error("No semester in src/data/api has any offerings")
-
-  latestSemesterCache = { year: latest.year, semester: latest.semester }
-  return latestSemesterCache
-}
-
+/**
+ * The semester whose exams to show first: the current one, or the newest with
+ * an exam timetable until NTU releases it.
+ */
 export async function getLatestExamSemester(): Promise<{
   year: string
   semester: string
@@ -67,8 +55,8 @@ export async function getAllModuleCodes(): Promise<string[]> {
 }
 
 /**
- * Each module's code and title as of its most recent offering. Pass `minYear`
- * (e.g. `moduleYearCutoff()`) to match the XML sitemap's recency window.
+ * Each module's code and title as of its latest offering. Pass `minYear` (e.g.
+ * `moduleYearCutoff()`) to match the XML sitemap's recency window.
  */
 export function getModuleTitles(
   minYear?: number
@@ -79,7 +67,11 @@ export function getModuleTitles(
     .map((o) => ({ code: o.code, title: o.raw.title }))
 }
 
-export async function getModuleCurrentSemester(
+/**
+ * The offering a module's own page shows: the current semester's, or its newest
+ * one when it does not run now.
+ */
+export async function getModuleLatestOffering(
   code: string
 ): Promise<{ year: string; semester: string } | null> {
   const [latest] = json.getModuleSemesters(code)
@@ -169,10 +161,10 @@ export interface ModuleOffering {
   moduleData: DbModule
   indexes: Record<string, Index[]>
   exam: DbExam | null
-  /** The offering is in the newest semester with data. */
-  isCurrentOffering: boolean
+  /** The offering /mods/CODE shows, which can be this one. */
+  latest: { year: string; semester: string }
   /**
-   * The offering is this module's newest, or reads the same as it (title,
+   * The offering is this module's latest, or reads the same as it (title,
    * description, AUs, grade type), so its page declares /mods/CODE canonical.
    */
   canonicalToLatest: boolean
@@ -197,17 +189,14 @@ export async function getModuleOffering(
   const moduleData = { ...cachedModuleData }
   delete moduleData.prerequisite
 
-  const latest = await getLatestSemester()
-  const moduleLatest = (await getModuleCurrentSemester(code))!
-  const isLatestOffering =
-    year === moduleLatest.year && semester === moduleLatest.semester
+  const latest = (await getModuleLatestOffering(code))!
 
-  let canonicalToLatest = isLatestOffering
+  let canonicalToLatest = year === latest.year && semester === latest.semester
   if (!canonicalToLatest) {
     let latestFingerprint = latestOfferingFingerprints.get(code)
     if (latestFingerprint === undefined) {
       latestFingerprint = snapshotFingerprint(
-        json.getModuleMetadata(code, moduleLatest.year, moduleLatest.semester)!
+        json.getModuleMetadata(code, latest.year, latest.semester)!
       )
       latestOfferingFingerprints.set(code, latestFingerprint)
     }
@@ -218,7 +207,7 @@ export async function getModuleOffering(
     moduleData,
     indexes: json.getModuleIndexesData(code, year, semester),
     exam: json.getModuleExamData(code, year, semester),
-    isCurrentOffering: year === latest.year && semester === latest.semester,
+    latest,
     canonicalToLatest
   }
 }
@@ -226,7 +215,7 @@ export async function getModuleOffering(
 let prerequisiteGraphCache: Record<string, DbPrerequisiteNode> | null = null
 
 /**
- * Each module's prerequisites as of its most recent offering, plus the inverse
+ * Each module's prerequisites as of its latest offering, plus the inverse
  * edges. Only prerequisite items that resolve to a module code become edges —
  * the rest are free text and cannot be graph edges. Modules with no edges in
  * either direction are omitted.

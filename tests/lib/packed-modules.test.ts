@@ -1,32 +1,29 @@
 import { describe, expect, it } from "vitest"
 
-import type { AllModule } from "@/types/mods"
 import { packModules, unpackModules } from "@/lib/packed-modules"
+
+import { testModule } from "../fixtures/module"
 
 describe("packModules", () => {
   it("round-trips every field a landing page list reads", () => {
-    const modules: AllModule[] = [
-      {
+    const modules = [
+      testModule({
         code: "LJ9001",
         title: "Japanese Language Level 1",
-        au: "3.0",
         faculty: "SOH",
         categories: ["GLOAD", "CORE"],
         noExam: true,
         noPrerequisites: true,
-        gradeType: "Pass/Fail",
-        isCurrentSemester: true
-      },
-      {
+        gradeType: "Pass/Fail"
+      }),
+      testModule({
         code: "SC1001",
         title: "Data Structures & Algorithms",
-        au: "3.0",
         faculty: "",
         categories: [],
         hasExam: true,
-        notOfferedAsBde: true,
-        isCurrentSemester: true
-      }
+        notOfferedAsBde: true
+      })
     ]
 
     expect(unpackModules(packModules(modules))).toEqual(modules)
@@ -34,7 +31,7 @@ describe("packModules", () => {
 
   it("keeps a title with a separator in it on one row", () => {
     const [module] = unpackModules(
-      packModules([{ code: "XX1000", title: "A | B\nC", au: "3" }])
+      packModules([testModule({ code: "XX1000", title: "A | B\nC" })])
     )
     expect(module.code).toBe("XX1000")
     expect(module.title).toBe("A / B C")

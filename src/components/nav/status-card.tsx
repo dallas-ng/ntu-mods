@@ -6,9 +6,9 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { TextLink } from "@/components/ui/text-link"
 import { formatUpdatedTooltip } from "@/lib/freshness"
 import {
-  LATEST_SEMESTER_LABEL,
+  CURRENT_SEMESTER_LABEL,
   formatSemesterList,
-  latestYear,
+  currentYear,
   termNameShort
 } from "@/lib/semesters"
 
@@ -65,7 +65,7 @@ export const StatusRow = ({
 )
 
 /**
- * What the data covers for the latest semester. Shown in the navbar's semester
+ * What the data covers for the current semester. Shown in the navbar's semester
  * popover and, on phones, in the menu drawer. Mounted only while open, so the
  * numbers are fetched on first open.
  */
@@ -85,9 +85,9 @@ export const StatusCard = () => {
   return (
     <>
       <div className="pb-3">
-        <p className="text-sm font-semibold">{LATEST_SEMESTER_LABEL}</p>
+        <p className="text-sm font-semibold">{CURRENT_SEMESTER_LABEL}</p>
         <p className="text-muted-foreground text-xs">
-          The latest semester on NTUMods
+          The current semester on NTUMods
         </p>
       </div>
 
@@ -110,7 +110,7 @@ export const StatusCard = () => {
             value={examsValue}
             detail={examsDetail}
             pendingDetail={formatSemesterList(
-              ["1", "2"].map((semester) => ({ year: latestYear, semester })),
+              ["1", "2"].map((semester) => ({ year: currentYear, semester })),
               termNameShort
             )}
           />

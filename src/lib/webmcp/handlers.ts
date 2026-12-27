@@ -48,9 +48,9 @@ import { CODE_QUERY_RE } from "@/lib/module-search"
 import { hhmmToMinutes } from "@/lib/parse-time"
 import { resolveBestIndex } from "@/lib/resolve-best-index"
 import {
-  LATEST_SEMESTER_LABEL,
-  latestSemester,
-  latestYear
+  CURRENT_SEMESTER_LABEL,
+  currentSemester,
+  currentYear
 } from "@/lib/semesters"
 import {
   buildShareLink,
@@ -121,10 +121,10 @@ const orUnavailable = <T>(kind: string, data: Promise<T>): Promise<T> =>
 
 const loadModules = () => orUnavailable("module", modulesFile.load())
 
-const loadIndexes = (year = latestYear, semester = latestSemester) =>
+const loadIndexes = (year = currentYear, semester = currentSemester) =>
   orUnavailable("indexes", indexesFile.load(semKey(year, semester)))
 
-const loadExams = (year = latestYear, semester = latestSemester) =>
+const loadExams = (year = currentYear, semester = currentSemester) =>
   orUnavailable("exams", examsFile.load(semKey(year, semester)))
 
 /** Optional: without descriptions, search still matches codes and titles. */
@@ -138,7 +138,7 @@ async function requireOffered(code: string) {
   const moduleIndexes = indexes[code]
   if (!moduleIndexes || Object.keys(moduleIndexes).length === 0) {
     throw new ToolError(
-      `${code} (${found.title}) is not offered in ${LATEST_SEMESTER_LABEL}.`
+      `${code} (${found.title}) is not offered in ${CURRENT_SEMESTER_LABEL}.`
     )
   }
   return { module: found, moduleIndexes, indexes }
@@ -249,7 +249,7 @@ async function describePlan(planIndex: number) {
   return {
     plan: planIndex + 1,
     isActivePlan: planIndex === plan.state.timetableIndex,
-    semester: LATEST_SEMESTER_LABEL,
+    semester: CURRENT_SEMESTER_LABEL,
     totalAu: plan.entries.reduce((sum, e) => sum + e.au, 0),
     modules: plan.entries
       .filter((e) => !e.isCustom)
@@ -268,7 +268,7 @@ async function describePlan(planIndex: number) {
           : null,
         note:
           e.slots.length === 0
-            ? `Not offered in ${LATEST_SEMESTER_LABEL}.`
+            ? `Not offered in ${CURRENT_SEMESTER_LABEL}.`
             : undefined
       })),
     customBlocks: plan.entries
@@ -399,7 +399,7 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
       name: "NTUMods",
       description:
         "Free, independent timetable planner, module browser and exam schedule for NTU Singapore students. Not affiliated with NTU. No account needed; plans are stored in the browser.",
-      currentSemester: LATEST_SEMESTER_LABEL,
+      currentSemester: CURRENT_SEMESTER_LABEL,
       modulesThisSemester: modules.filter((m) => m.isCurrentSemester).length,
       limits: [
         `Index vacancies (get_vacancies) come from NTU's public vacancy page. ${VACANCY_CADENCE_SHORT} They can lag STARS. No registration: students still register on STARS.`,

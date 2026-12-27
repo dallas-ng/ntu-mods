@@ -1,5 +1,5 @@
 import { siteConfig } from "@/config/site"
-import { LATEST_SEMESTER_LABEL } from "@/lib/semesters"
+import { CURRENT_SEMESTER_LABEL } from "@/lib/semesters"
 import { VACANCY_CADENCE_SHORT } from "@/lib/vacancy/format"
 import type { ArticleHeading } from "@/lib/server/articles"
 import { cn } from "@/lib/utils"
@@ -11,8 +11,8 @@ import Header, { SectionHeading } from "@/components/header"
 import HeadingAnchor from "@/components/heading-anchor"
 
 /**
- * One dataset and the newest semester(s) it covers, shown in the "current
- * semester" answer.
+ * One dataset and the semester(s) it covers, shown in the "current semester"
+ * answer.
  */
 export interface DataStatusItem {
   label: string
@@ -59,13 +59,13 @@ const FAQ_CONFIG: FaqConfig[] = [
     question: "What semester is currently available?",
     answer: (
       <>
-        The latest semester available is{" "}
-        <strong>{LATEST_SEMESTER_LABEL}</strong>. If this is outdated and you
+        The current semester on NTUMods is{" "}
+        <strong>{CURRENT_SEMESTER_LABEL}</strong>. If this is outdated and you
         need data for a newer semester, feel free to request it via the{" "}
         <TextLink href="#feedback">feedback form below</TextLink>.
       </>
     ),
-    answerText: `The latest semester available is ${LATEST_SEMESTER_LABEL}. If this is outdated and you need data for a newer semester, feel free to request it via the feedback form.`
+    answerText: `The current semester on NTUMods is ${CURRENT_SEMESTER_LABEL}. If this is outdated and you need data for a newer semester, feel free to request it via the feedback form.`
   },
   {
     id: "live-vacancies",

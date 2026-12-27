@@ -10,7 +10,7 @@ import {
   topicOf
 } from "@/lib/mcp/validate"
 import { MODULE_TOPICS } from "@/lib/module-topics"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { ToolError } from "@/lib/webmcp/core"
 
 describe("moduleCode", () => {
@@ -40,27 +40,24 @@ describe("moduleCode", () => {
 })
 
 describe("semesterOf", () => {
-  it("defaults to the latest semester", () => {
+  it("defaults to the current semester", () => {
     expect(semesterOf({})).toEqual({
-      year: latestYear,
-      semester: latestSemester,
-      isLatest: true
+      year: currentYear,
+      semester: currentSemester
     })
   })
 
   it("accepts a listed older semester", () => {
     expect(semesterOf({ year: "2025", semester: "1" })).toMatchObject({
       year: "2025",
-      semester: "1",
-      isLatest: false
+      semester: "1"
     })
   })
 
   it("trims whitespace and uppercases the semester", () => {
     expect(semesterOf({ year: " 2025 ", semester: " s " })).toMatchObject({
       year: "2025",
-      semester: "S",
-      isLatest: false
+      semester: "S"
     })
   })
 

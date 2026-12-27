@@ -15,7 +15,7 @@ import {
   generateCombinations,
   type ConstraintSuggestion
 } from "@/lib/generate-timetable-combinations"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import type {
   GenerateWorkerRequest,
   GenerateWorkerResponse
@@ -39,8 +39,8 @@ type GenerationResult = ReturnType<typeof generateCombinations>
 export function useTimetableGeneration() {
   const { timetable, timetableIndex, updateTimetable } = useTimetable()
   const { indexes: seasonIndexes } = useSeasonIndexes(
-    latestYear,
-    latestSemester
+    currentYear,
+    currentSemester
   )
   const generationConfig = useBoundState((s) => s.generationConfig)
   const uniqueTimeslotsOnly = useBoundState((s) => s.uniqueTimeslotsOnly)

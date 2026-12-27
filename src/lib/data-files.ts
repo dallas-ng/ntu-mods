@@ -45,7 +45,7 @@ export const searchFile = dataFile<SearchDescriptions, Partial<SearchFile>>({
   read: (file) => file.modules ?? {}
 })
 
-/** Every course the site has, from its latest semester. */
+/** Every course the site has, from its latest offering. */
 export const modulesFile = dataFile<AllModule[], Partial<ModulesFile>>({
   errorName: "modules_fetch",
   url: () => "/data/api/modules.json",

@@ -39,7 +39,13 @@ export interface AllModule {
   noPrerequisites?: true
   /** Raw `gradeType`, e.g. "Pass/Fail". */
   gradeType?: string
-  isCurrentSemester?: boolean
-  latestYear?: string
-  latestSemester?: string
+  /**
+   * The semester this row is from: the current one when the module runs now,
+   * else its newest. That is almost always a past one, and an upcoming one for
+   * a special term published early (semesterStatus tells which).
+   */
+  latestYear: string
+  latestSemester: string
+  /** The row is from the site's current semester. */
+  isCurrentSemester: boolean
 }

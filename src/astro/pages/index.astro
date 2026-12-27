@@ -5,8 +5,7 @@ import {
   webApplicationJsonLd,
   websiteJsonLd
 } from "@/lib/json-ld"
-import { LATEST_SEMESTER_LABEL } from "@/lib/semesters"
-import { getLatestSemester } from "@/lib/server/db/repo"
+import { CURRENT_SEMESTER_LABEL } from "@/lib/semesters"
 import { buttonVariants } from "@/components/ui/button"
 import LandingActivity from "@/components/landing/landing-activity"
 import LandingArticles from "@/components/landing/landing-articles"
@@ -20,10 +19,11 @@ import { getSemesterStats } from "@/components/landing/landing-stats-data"
 import LandingTools from "@/components/landing/landing-tools"
 import JsonLd from "@/astro/components/JsonLd.astro"
 import BaseLayout from "@/astro/layouts/BaseLayout.astro"
+import { CURRENT_SEMESTER } from "@/lib/semester-terms"
 
 export const prerender = true
 
-const { year, semester } = await getLatestSemester()
+const { year, semester } = CURRENT_SEMESTER
 const stats = await getSemesterStats(year, semester)
 ---
 
@@ -35,12 +35,12 @@ const stats = await getSemesterStats(year, semester)
   <div
     data-content-edge
     class="mx-auto grid max-w-7xl gap-10 px-4 pt-8 pb-8 md:pt-10 xl:grid-cols-[5fr_6fr] xl:items-center xl:gap-12 [&>*]:min-w-0">
-    <LandingCTA semesterLabel={LATEST_SEMESTER_LABEL} />
+    <LandingCTA semesterLabel={CURRENT_SEMESTER_LABEL} />
     <LandingShowcase client:idle />
   </div>
 
   <div class="mt-6 md:mt-10">
-    <LandingStats semesterLabel={LATEST_SEMESTER_LABEL} stats={stats} />
+    <LandingStats semesterLabel={CURRENT_SEMESTER_LABEL} stats={stats} />
   </div>
 
   <div

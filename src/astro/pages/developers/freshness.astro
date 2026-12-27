@@ -2,7 +2,6 @@
 import { getLastDataUpdate } from "@/lib/server/data-updates"
 import {
   getCurrentYearExamSemesters,
-  getLatestSemester,
   getSemesterExamsData
 } from "@/lib/server/db/repo"
 import DataUpdates from "@/components/developers/data-updates"
@@ -29,13 +28,13 @@ import { VACANCY_CADENCE_SHORT } from "@/lib/vacancy/format"
 import { UpdatedRelative } from "@/components/developers/updated-relative"
 import Term from "@/astro/components/Term.astro"
 import { TextLink } from "@/components/ui/text-link"
-import { semKey } from "@/lib/semester-terms"
+import { CURRENT_SEMESTER, semKey } from "@/lib/semester-terms"
 
 export const prerender = true
 
-const [facts, { year, semester }, currentExamSemesters] = await Promise.all([
+const { year, semester } = CURRENT_SEMESTER
+const [facts, currentExamSemesters] = await Promise.all([
   getSiteFacts(),
-  getLatestSemester(),
   getCurrentYearExamSemesters()
 ])
 const sem = semKey(year, semester)
@@ -97,7 +96,7 @@ const delivery = PUBLIC_SURFACES.flatMap((s) =>
   <section class="space-y-3" aria-labelledby="glance">
     <DocHeading id="glance" label="At a glance" />
     <dl class={statusListClass}>
-      <StatusRow label="Latest semester" value={facts.semesterLabel} />
+      <StatusRow label="Current semester" value={facts.semesterLabel} />
       {
         updated && (
           <StatusRow label="Last updated" value={formatUpdatedDate(updated)}>
@@ -220,7 +219,8 @@ const delivery = PUBLIC_SURFACES.flatMap((s) =>
         >. Store it with your copy and show it to your users.
       </li>
       <li>
-        Every row in <code>modules.json</code> has <code>latestYear</code>, <code
+        Every row in <code>modules.json</code> says which semester it is from and
+        whether that is the current one, in <code>latestYear</code>, <code
           >latestSemester</code
         > and <code>isCurrentSemester</code>. A module record has the same under <code
           >latestOffering</code

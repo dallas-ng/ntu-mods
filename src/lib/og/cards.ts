@@ -12,6 +12,7 @@ import { MONTHS, SHORT_DAYS, shortDayName } from "@/lib/format"
 import type { WeekKind } from "@/lib/academic-calendar-days"
 import { getIndexType } from "@/lib/get-index-type"
 import { ownSessions } from "@/lib/own-sessions"
+import { OFFERING_LABEL } from "@/lib/semesters"
 
 export const CARD_WIDTH = 1200
 export const CARD_HEIGHT = 630
@@ -168,8 +169,10 @@ export interface ModuleCardInput {
   /** One line of text, "" when NTU gives none. */
   description: string
   prerequisites: string[]
-  /** "AY2024/25 Semester 1" when the module is not running now, else null. */
+  /** "AY2024/25 Semester 1" when the module ran before and not now. */
   lastOffered: string | null
+  /** "AY2026/27 Special Term" when it only runs in a later semester. */
+  nextOffered?: string
   /** Named on a single semester's card: "AY2024/25 Semester 1". */
   semester?: string
   exam: { date: string; start_time: string } | null
@@ -372,7 +375,8 @@ function descriptionBlock(text: string, title: string, used: number) {
 }
 
 export function moduleCard(input: ModuleCardInput) {
-  const { code, exam, lastOffered, indexes, logo } = input
+  const { code, exam, indexes, logo } = input
+  const notRunning = input.lastOffered ?? input.nextOffered
   // NTU writes "Change:Conceptual,Analytical", which cannot wrap.
   const title = `${code} ${input.title.replace(/([:,])(?=[A-Za-z])/g, "$1 ")}`
   const au = auLabel(input.au)
@@ -384,13 +388,17 @@ export function moduleCard(input: ModuleCardInput) {
     titleSize: 38,
     logo
   }
-  if (lastOffered) {
+  if (notRunning) {
     return frame({
       ...card,
       facts: ["Not offered this semester"],
       body: [
         el({ justifyContent: "space-between" }, [
-          factBox("Last offered", lastOffered, 528),
+          factBox(
+            OFFERING_LABEL[input.lastOffered ? "past" : "upcoming"],
+            notRunning,
+            528
+          ),
           factBox("Academic units", au, 528)
         ]),
         factRow([

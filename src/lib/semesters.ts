@@ -1,15 +1,21 @@
 import {
-  CURRENT_SEM,
-  parseSem,
+  CURRENT_SEMESTER,
+  type SemesterStatus,
   parseSemesterCode,
   termNameLong
 } from "@/lib/semester-terms"
 
 export { parseSemesterCode, termNameLong }
 
-/** The two halves of the semester the site opens on. */
-export const { year: latestYear, semester: latestSemester } =
-  parseSem(CURRENT_SEM)
+/** The two halves of the current semester, the one the site opens on. */
+export const { year: currentYear, semester: currentSemester } = CURRENT_SEMESTER
+
+/** What to call a module's offering, by where its semester stands. */
+export const OFFERING_LABEL: Record<SemesterStatus, string> = {
+  past: "Last offered",
+  current: "Current offering",
+  upcoming: "Next offered"
+}
 
 /** Special terms are coded `S` or `T` in NTU data. */
 export const isSpecialTermCode = (semester: string): boolean =>
@@ -64,21 +70,21 @@ export const formatSemesterList = (
 /** Add/drop runs to the end of Teaching Week 2; NTU publishes no dates. */
 export const ADD_DROP_WEEKS = 2
 
-export const LATEST_SEMESTER_LABEL = formatSemesterLong(
-  latestYear,
-  latestSemester
+export const CURRENT_SEMESTER_LABEL = formatSemesterLong(
+  currentYear,
+  currentSemester
 )
 
-export const LATEST_SEMESTER_LABEL_SHORT = formatSemesterShort(
-  latestYear,
-  latestSemester
+export const CURRENT_SEMESTER_LABEL_SHORT = formatSemesterShort(
+  currentYear,
+  currentSemester
 )
 
 /**
  * Two-digit academic year, e.g. "AY26/27 S2", for tight spots like filter
  * chips.
  */
-export const LATEST_SEMESTER_LABEL_COMPACT = formatSemesterCompact(
-  latestYear,
-  latestSemester
+export const CURRENT_SEMESTER_LABEL_COMPACT = formatSemesterCompact(
+  currentYear,
+  currentSemester
 )

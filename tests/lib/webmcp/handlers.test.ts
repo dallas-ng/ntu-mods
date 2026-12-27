@@ -1,7 +1,7 @@
 import { useBoundState } from "@/state/bound.state"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { webMcpHandlers } from "@/lib/webmcp/handlers"
 
 // The store persists to localStorage, which Node does not have. It only sets
@@ -65,7 +65,7 @@ const indexes = {
 }
 
 const vacancies = {
-  semester: `${latestYear}_${latestSemester}`,
+  semester: `${currentYear}_${currentSemester}`,
   mode: "registration",
   intervalMinutes: 10,
   courses: { AA1001: { at: 1_790_000_000_000, indexes: { "100": [5, 2] } } }
@@ -76,7 +76,7 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (url: string) => {
       if (url.endsWith("/modules.json")) return Response.json({ modules })
-      if (url.endsWith(`/indexes/${latestYear}_${latestSemester}.json`))
+      if (url.endsWith(`/indexes/${currentYear}_${currentSemester}.json`))
         return Response.json(indexes)
       if (url.endsWith("/api/vacancies")) return Response.json(vacancies)
       if (url.includes("/exams/")) return Response.json({})
@@ -333,7 +333,7 @@ describe("data tools", () => {
       if (url.endsWith("/modules.json")) return Response.json({ modules })
       if (url.includes("/search/"))
         return Response.json({
-          semester: `${latestYear}_${latestSemester}`,
+          semester: `${currentYear}_${currentSemester}`,
           modules: { BB1002: ["Beta", "A study of film and cinema."] }
         })
       return new Response("{}", { status: 404 })
@@ -422,7 +422,7 @@ describe("data tools", () => {
     }
     expect(result).toMatchObject({
       code: "AA1001",
-      semester: `${latestYear};${latestSemester}`,
+      semester: `${currentYear};${currentSemester}`,
       available: true,
       updatedAt: new Date(1_790_000_000_000).toISOString(),
       indexes: [{ index: "100", vacancies: 5, waitlist: 2 }]

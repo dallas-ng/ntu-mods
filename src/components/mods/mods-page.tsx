@@ -19,8 +19,8 @@ import { parseSearchIntent } from "@/lib/search-intent"
 import { matchLandingPage } from "@/lib/landing-match"
 import {
   formatAcademicYear,
-  latestSemester,
-  latestYear,
+  currentSemester,
+  currentYear,
   termNameLong
 } from "@/lib/semesters"
 import { cn } from "@/lib/utils"
@@ -77,13 +77,9 @@ const LOADING_LIST_COUNT = 12
 const CARD_GRID = "grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3"
 
 /** Sorts by the semester a module last ran in, newest first. */
-const byLastOffered = (a: AllModule, b: AllModule) => {
-  const key = (m: AllModule) =>
-    m.latestYear && m.latestSemester
-      ? semesterSortKey(m.latestYear, m.latestSemester)
-      : 0
-  return key(b) - key(a)
-}
+const byLastOffered = (a: AllModule, b: AllModule) =>
+  semesterSortKey(b.latestYear, b.latestSemester) -
+  semesterSortKey(a.latestYear, a.latestSemester)
 
 const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
   const searchParams = useSearchParams()
@@ -99,8 +95,8 @@ const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
   const moduleTimeStart = searchParams.get("moduleTimeStart") ?? "all"
   const moduleTimeEnd = searchParams.get("moduleTimeEnd") ?? "all"
 
-  const year = latestYear
-  const semester = latestSemester
+  const year = currentYear
+  const semester = currentSemester
   const { modules: allModules, isLoading } = useAllModules()
   const { modsViewMode, modsGroupBy, updateSettings } = useSettings()
   const { favouriteModules } = useFavourites()
@@ -354,7 +350,7 @@ const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
     needsSearchIndex(intent.text) && descriptions === undefined
   const resultsReady = !isLoading && !searchIndexPending
 
-  const lastOfferedMatch = useMemo(() => {
+  const notRunningMatch = useMemo(() => {
     if (
       currentOnly !== "true" ||
       searchTerm.trim() === "" ||
@@ -501,7 +497,7 @@ const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
         <ModsEmptyCard
           searchTerm={searchTerm}
           currentSemesterLabel={termNameLong(semester)}
-          lastOffered={lastOfferedMatch}
+          notRunning={notRunningMatch}
           onShowAllSemesters={showAllSemesters}
           onReset={clearAllFilters}
         />

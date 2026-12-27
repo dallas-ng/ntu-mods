@@ -3,64 +3,61 @@ import { describe, expect, it } from "vitest"
 import type { SearchDescriptions } from "@/types/data"
 import type { AllModule } from "@/types/mods"
 import { LANDING_PAGES, getChildPages } from "@/config/landing-pages"
+import { CURRENT_SEMESTER } from "@/lib/semester-terms"
 import { selectLandingModules } from "@/lib/server/landing-data"
 import * as json from "@/lib/server/db/json-source"
 
-const modules: AllModule[] = [
-  {
+import { testModule } from "../fixtures/module"
+
+const modules = [
+  testModule({
     code: "AI1001",
     title: "AI Basics",
     au: "3.0",
-    categories: ["GLOAD"],
-    isCurrentSemester: true
-  },
-  {
+    categories: ["GLOAD"]
+  }),
+  testModule({
     code: "LK5001",
     title: "Korean Language Level 1",
     au: "3.0",
     categories: ["GLOAD"],
-    isCurrentSemester: true,
     noExam: true
-  },
-  {
+  }),
+  testModule({
     code: "NOBDE1",
     title: "Not a BDE",
     au: "3.0",
     categories: ["GLOAD"],
-    isCurrentSemester: true,
     notOfferedAsBde: true
-  },
-  {
+  }),
+  testModule({
     code: "OLD5001",
     title: "Old AI Module",
     au: "3.0",
     categories: ["GLOAD"],
     isCurrentSemester: false
-  },
-  {
+  }),
+  testModule({
     code: "PF5001",
     title: "Pass or Fail Module",
     au: "4.0",
     categories: ["GLOAD"],
-    isCurrentSemester: true,
     gradeType: "Pass/Fail"
-  },
-  {
+  }),
+  testModule({
     code: "SC1005",
     title: "Digital Logic",
     au: "3.0",
-    categories: ["CORE"],
-    isCurrentSemester: true
-  },
-  {
+    categories: ["CORE"]
+  }),
+  testModule({
     code: "SS5101",
     title: "Badminton",
     au: "3.0",
     categories: ["GLOAD"],
-    isCurrentSemester: true,
     noExam: true,
     noPrerequisites: true
-  }
+  })
 ]
 
 const search: SearchDescriptions = {
@@ -117,11 +114,9 @@ describe("selectLandingModules", () => {
 
 describe("current data", () => {
   it("gives every module page at least eight modules and every hub its children", () => {
-    const [latest] = json.semestersWithOfferings()
-    expect(latest).toBeDefined()
-
-    const metadata = json.getAllModuleMetadata(latest.year, latest.semester)
-    const exams = json.readExams(latest.sem)
+    const { year, semester, sem } = CURRENT_SEMESTER
+    const metadata = json.getAllModuleMetadata(year, semester)
+    const exams = json.readExams(sem)
     const current = Object.values(metadata)
 
     const currentModules: AllModule[] = current.map((module) => ({
@@ -129,6 +124,8 @@ describe("current data", () => {
       title: module.title,
       au: module.au,
       categories: module.categories ?? [],
+      latestYear: year,
+      latestSemester: semester,
       isCurrentSemester: true,
       ...(module.notOfferedAsBde === "true" && {
         notOfferedAsBde: true as const

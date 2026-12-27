@@ -1,6 +1,7 @@
 import { siteConfig } from "@/config/site"
 import { isBde } from "@/lib/module-labels"
 import type { ModuleFullSnapshot } from "@/lib/server/edge/get-module-snapshot"
+import { isCurrentSemester } from "@/lib/semester-terms"
 
 /**
  * One module as the public JSON record: what GET /api/modules/:code and the MCP
@@ -13,7 +14,6 @@ export function toModuleJson({
   year,
   semester,
   prereqNode,
-  isCurrentOffering,
   otherSemesters
 }: ModuleFullSnapshot) {
   return {
@@ -42,7 +42,7 @@ export function toModuleJson({
     latestOffering: {
       year,
       semester,
-      isCurrentSemester: isCurrentOffering,
+      isCurrentSemester: isCurrentSemester(year, semester),
       indexCount: Object.keys(indexes).length
     },
     otherSemesters,

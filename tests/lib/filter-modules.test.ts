@@ -10,15 +10,7 @@ import {
   parseFilterList
 } from "@/lib/filter-modules"
 
-const mod = (overrides: Partial<AllModule> = {}): AllModule => ({
-  code: "CZ2001",
-  title: "Algorithms",
-  au: "3",
-  faculty: "CSC",
-  categories: ["CORE"],
-  isCurrentSemester: true,
-  ...overrides
-})
+import { testModule as mod } from "../fixtures/module"
 
 const baseOpts = {
   searchTerm: "",

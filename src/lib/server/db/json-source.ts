@@ -18,6 +18,7 @@ import { deriveCategories, deriveFaculty } from "@/lib/course-rules"
 import { MODULE_CODE_RE } from "@/lib/module-code"
 import {
   type SemesterKey,
+  CURRENT_SEM,
   currentFirst,
   parseSem,
   semKey,
@@ -142,8 +143,8 @@ export function semestersWithExams(): SemesterKey[] {
 let moduleSemestersCache: Map<string, SemesterKey[]> | null = null
 /**
  * Every code's list of offered semesters, in semestersWithOfferings() order.
- * `list[0]` is that module's "current" offering everywhere below, matching
- * NEWEST_FIRST in queries.ts.
+ * `list[0]` is that module's latest offering everywhere below (the current one
+ * when it runs now, else its newest), matching newestFirst in queries.ts.
  */
 function moduleSemestersIndex(): Map<string, SemesterKey[]> {
   if (moduleSemestersCache) return moduleSemestersCache
@@ -164,12 +165,11 @@ export function getModuleSemesters(code: string): SemesterKey[] {
 }
 
 /**
- * Codes offered in the active/latest semester only (~1,100 of the ~4,400 ever
- * offered). The e2e suite uses it to tell current modules from past-only ones.
+ * Codes offered in the current semester (~1,100 of the ~4,400 ever offered).
+ * The e2e suite uses it to tell the modules that run now from the rest.
  */
 export function activeOfferingCodes(): string[] {
-  const [latest] = semestersWithOfferings()
-  return latest ? Object.keys(readMetadata(latest.sem)).sort() : []
+  return Object.keys(readMetadata(CURRENT_SEM)).sort()
 }
 
 export interface LatestOffering {
@@ -181,7 +181,7 @@ export interface LatestOffering {
 }
 
 let latestOfferingsCache: LatestOffering[] | null = null
-/** Each module's raw record as of its most recent offering, sorted by code. */
+/** Each module's raw record as of its latest offering, sorted by code. */
 export function latestOfferings(): LatestOffering[] {
   if (latestOfferingsCache) return latestOfferingsCache
   const result: LatestOffering[] = []
@@ -225,7 +225,7 @@ export function allOfferings() {
 }
 
 /**
- * Every offering from `yearCutoff` onwards, excluding each module's current
+ * Every offering from `yearCutoff` onwards, excluding each module's latest
  * offering — mirrors SITEMAP_VERSIONED_OFFERINGS_SQL (`rn > 1`).
  */
 export function versionedOfferings(
@@ -318,7 +318,7 @@ export function getSemesterExamsData(
 }
 
 /**
- * Each module's prerequisites as of its most recent offering, plus the inverse
+ * Each module's prerequisites as of its latest offering, plus the inverse
  * edges. Only prerequisite items that resolve to a module code become edges;
  * the rest are free text and are dropped here (unlike the D1 path, nothing
  * keeps the free text — this only ever fed the graph). Modules with no edges in

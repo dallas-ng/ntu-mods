@@ -44,8 +44,7 @@ import {
   getModuleSemesters,
   getPrerequisiteGraph,
   getSemesterExamsData,
-  semestersWithExams,
-  semestersWithOfferings
+  semestersWithExams
 } from "@/lib/server/db/json-source"
 import { getSemesterCounts } from "@/lib/server/db/repo"
 import { VACANCY_INTERVAL_MINUTES } from "@/lib/vacancy/schedule"
@@ -80,7 +79,7 @@ import {
   type Header
 } from "./docs-designs"
 import { sampleWeek, TIMETABLE_HOURS } from "./sample-timetable"
-import { semKey } from "@/lib/semester-terms"
+import { CURRENT_SEMESTER, semKey } from "@/lib/semester-terms"
 
 type Draw = (logo: string) => Promise<CardNode>
 
@@ -117,7 +116,7 @@ const examText = () => {
 }
 
 const counts = async () => {
-  const [current] = semestersWithOfferings()
+  const current = CURRENT_SEMESTER
   const [exams] = semestersWithExams()
   return {
     ...(await getSemesterCounts(current.year, current.semester)),
@@ -358,7 +357,7 @@ console.log(module.title, module.au)`
       facts: ["NTU's pages are checked every morning"],
       hero: updated
         ? { label: "Last updated", value: formatUpdatedDate(updated) }
-        : { label: "Latest semester", value: LANDING_SEMESTER_LABEL },
+        : { label: "Current semester", value: LANDING_SEMESTER_LABEL },
       columns: 3,
       numbers: [
         { value: formatCount(modules), label: "modules" },

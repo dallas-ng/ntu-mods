@@ -5,8 +5,8 @@ import { formatCount } from "@/lib/format"
 import type { SemesterStats } from "./landing-stats-data"
 import {
   formatSemesterSlash,
-  latestSemester,
-  latestYear
+  currentSemester,
+  currentYear
 } from "@/lib/semesters"
 
 interface Props {
@@ -55,7 +55,7 @@ const LandingStats = ({ semesterLabel, stats }: Props) => {
       aria-label={`${semesterLabel} data`}
       className="mx-auto max-w-7xl px-4">
       <p className="mb-4 text-lg font-semibold">
-        What is in {formatSemesterSlash(latestYear, latestSemester)}
+        What is in {formatSemesterSlash(currentYear, currentSemester)}
       </p>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {tiles.map((t) => (

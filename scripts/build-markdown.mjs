@@ -17,8 +17,7 @@ import {
 import {
   getModuleMetadata,
   getModuleSemesters,
-  latestOfferings,
-  semestersWithOfferings
+  latestOfferings
 } from "../src/lib/server/db/json-source.ts"
 import { snapshotFingerprint } from "../src/lib/sitemap-policy.ts"
 
@@ -112,12 +111,7 @@ function indexPage({ url, title, description, text }) {
 const latestModules = new Map(
   latestOfferings().map((entry) => [entry.code, entry])
 )
-const [newestSemester] = semestersWithOfferings()
-const latestSemester = {
-  year: newestSemester.year,
-  semester: newestSemester.semester
-}
-// Each code's newest offering, with the fingerprint repo.getModuleOffering
+// Each code's latest offering, with the fingerprint repo.getModuleOffering
 // compares, computed here so workers never have to load every semester.
 const moduleLatest = new Map(
   [...latestModules].map(([code, entry]) => [
@@ -151,7 +145,7 @@ for (const [page, source] of pageSources) {
 }
 
 // Group module pages by the semester whose JSON they read (/mods/CODE uses
-// the module's newest offering), then give whole semesters to workers,
+// the module's latest offering), then give whole semesters to workers,
 // balancing total pages per worker. Each semester's files are parsed by one
 // worker instead of every worker.
 const semesterShards = new Map()
@@ -225,7 +219,6 @@ function runModuleWorker(pages) {
         workerData: {
           pages,
           site: site.href,
-          latestSemester,
           latestByCode,
           otherSemestersByCode
         }

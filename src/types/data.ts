@@ -2,7 +2,7 @@
 
 import type { AllModule } from "@/types/mods"
 
-/** `modules.json`: every course, from its latest semester. */
+/** `modules.json`: every course, from its latest offering. */
 export interface ModulesFile {
   modules: AllModule[]
 }
@@ -19,7 +19,7 @@ export type SearchDescriptions = Record<
   [title: string, description: string]
 >
 
-/** `search/{semester}.json`, for the newest semester. */
+/** `search/{semester}.json`, for the current semester. */
 export interface SearchFile {
   semester: string
   modules: SearchDescriptions

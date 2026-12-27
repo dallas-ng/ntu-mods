@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { ToolError } from "@/lib/webmcp/core"
 
 import { exam, LATEST, modules, setup, snapshot, vacancyFeed } from "./fixtures"
 
 describe("list_semesters", () => {
-  it("names the latest semester as current", () => {
+  it("lists the current semester first", () => {
     const { handlers } = setup()
     const result = handlers.list_semesters()
-    expect(result.current).toBe(`${latestYear};${latestSemester}`)
+    expect(result.current).toBe(`${currentYear};${currentSemester}`)
     expect(result.semesters[0].code).toBe(result.current)
   })
 })
@@ -199,7 +199,7 @@ describe("get_module", () => {
 })
 
 describe("get_module_indexes", () => {
-  it("returns the latest offering via cached per-module D1 reads without loading static indexes", async () => {
+  it("returns the current semester via cached per-module D1 reads without loading static indexes", async () => {
     const { deps, handlers } = setup()
     const first = await handlers.get_module_indexes({ code: "AB1000" })
     expect(first.indexCount).toBe(2)
@@ -209,8 +209,8 @@ describe("get_module_indexes", () => {
     })
     expect(deps.getModuleIndexes).toHaveBeenCalledWith(
       "AB1000",
-      latestYear,
-      latestSemester
+      currentYear,
+      currentSemester
     )
     expect(deps.loadAsset).not.toHaveBeenCalledWith(
       expect.stringContaining("/data/api/indexes/")

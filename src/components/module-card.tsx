@@ -9,7 +9,8 @@ import ModsFavouriteButton from "@/components/mods/mods-favourite-button"
 import { ModuleLabelChips } from "@/components/mods/module-label-chips"
 
 import { Skeleton } from "./ui/skeleton"
-import { formatAcademicYear } from "@/lib/semesters"
+import { OFFERING_LABEL, formatAcademicYear } from "@/lib/semesters"
+import { semesterStatus } from "@/lib/semester-terms"
 
 function highlightText(text: string, query: string) {
   if (!query) return <>{text}</>
@@ -39,23 +40,14 @@ interface ModuleCardDetailProps {
   landingPage?: string
 }
 
-function getHref(moduleData: AllModule, code: string) {
-  const isCurrentSemester = moduleData.isCurrentSemester !== false
-  return isCurrentSemester ||
-    !moduleData.latestYear ||
-    !moduleData.latestSemester
-    ? getModuleUrl(code)
-    : getModuleVersionUrl(
-        code,
-        moduleData.latestYear,
-        moduleData.latestSemester
-      )
-}
+const getHref = (m: AllModule) =>
+  m.isCurrentSemester
+    ? getModuleUrl(m.code)
+    : getModuleVersionUrl(m.code, m.latestYear, m.latestSemester)
 
-const lastOffered = (m: AllModule) =>
-  m.latestYear
-    ? `Last offered ${formatAcademicYear(m.latestYear, "compact")}`
-    : "Not offered"
+/** "Last offered AY24/25", for a module that does not run now. */
+const offeringLabel = ({ latestYear, latestSemester }: AllModule) =>
+  `${OFFERING_LABEL[semesterStatus(latestYear, latestSemester)]} ${formatAcademicYear(latestYear, "compact")}`
 
 /** The quiet icon actions a card or list row carries. */
 const ModuleActions = ({
@@ -103,7 +95,7 @@ export const ModuleCardDetail = ({
   year,
   semester
 }: ModuleCardDetailProps) => {
-  const isCurrentSemester = moduleData.isCurrentSemester !== false
+  const { isCurrentSemester } = moduleData
   const categories = shownCategories(moduleData)
   const faculty = moduleData.faculty ?? ""
 
@@ -114,7 +106,7 @@ export const ModuleCardDetail = ({
         "group relative isolate flex min-h-32 flex-col p-4"
       )}>
       <a
-        href={getHref(moduleData, code)}
+        href={getHref(moduleData)}
         className="flex min-w-0 flex-1 flex-col pr-20 after:absolute after:inset-0 after:rounded-2xl">
         <div className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
           <span className="shrink-0 font-mono">
@@ -131,7 +123,7 @@ export const ModuleCardDetail = ({
         <div className="mt-auto flex flex-wrap gap-1 pt-3 text-xs">
           {!isCurrentSemester && (
             <span className={cn(chipBase, "bg-muted text-foreground")}>
-              {lastOffered(moduleData)}
+              {offeringLabel(moduleData)}
             </span>
           )}
           {categories.map((category, i) => (
@@ -214,7 +206,7 @@ export const ModuleListRow = ({
   semester,
   landingPage
 }: ModuleCardDetailProps) => {
-  const isCurrentSemester = moduleData.isCurrentSemester !== false
+  const { isCurrentSemester } = moduleData
   const categories = shownCategories(moduleData)
   const faculty = moduleData.faculty ?? ""
   const categoryChips = categories.map((category, i) => (
@@ -235,7 +227,7 @@ export const ModuleListRow = ({
     <div className="hover:bg-accent isolate flex overflow-hidden transition-colors">
       {/* Left: navigable link area */}
       <a
-        href={getHref(moduleData, code)}
+        href={getHref(moduleData)}
         className="flex min-w-0 flex-1 flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
         <span className="text-muted-foreground shrink-0 font-mono text-xs sm:w-20 sm:text-sm">
           {highlightText(code, searchTerm)}
@@ -251,7 +243,7 @@ export const ModuleListRow = ({
               chipBase,
               "bg-muted text-foreground w-fit shrink-0 text-xs sm:hidden"
             )}>
-            {lastOffered(moduleData)}
+            {offeringLabel(moduleData)}
           </span>
         )}
 
@@ -265,7 +257,7 @@ export const ModuleListRow = ({
         <div className="text-muted-foreground hidden shrink-0 items-center gap-1 text-xs sm:flex">
           {!isCurrentSemester && (
             <span className={cn(chipBase, "bg-muted text-foreground")}>
-              {lastOffered(moduleData)}
+              {offeringLabel(moduleData)}
             </span>
           )}
           {categoryChips}

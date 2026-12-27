@@ -9,9 +9,8 @@ import {
   getModuleSnapshot
 } from "@/lib/server/edge/get-module-snapshot"
 
-vi.mock("@/lib/semester-terms", async (original) => ({
-  ...(await original<typeof import("@/lib/semester-terms")>()),
-  CURRENT_SEM: "2025_1"
+vi.mock("@/data/api/current-semester.json", () => ({
+  default: { code: "2025;1" }
 }))
 
 // Test files share loaded modules, so take and leave a fresh copy.
@@ -59,11 +58,11 @@ describe("historical snapshot canonical URL", () => {
       )
       const duplicate = await getModuleSnapshot("SC1001", "2024", "1", false)
       expect(duplicate?.canonicalToLatest).toBe(true)
-      expect(duplicate?.isLatestOffering).toBe(false)
+      expect(duplicate?.latest).toEqual({ year: "2025", semester: "1" })
 
       const latest = await getModuleSnapshot("SC1001", "2025", "1", false)
       expect(latest?.canonicalToLatest).toBe(true)
-      expect(latest?.isLatestOffering).toBe(true)
+      expect(latest?.latest).toEqual({ year: "2025", semester: "1" })
     } finally {
       db.close()
     }
@@ -95,11 +94,11 @@ describe("historical snapshot canonical URL", () => {
       env.DB = { prepare } as unknown as D1Database
 
       const current = await getModuleSnapshot("SC1001", "2025", "1", false)
-      expect(current?.isLatestOffering).toBe(true)
-      expect(current?.isCurrentOffering).toBe(true)
+      expect(current?.latest).toEqual({ year: "2025", semester: "1" })
+      expect(current?.canonicalToLatest).toBe(true)
       const special = await getModuleSnapshot("SC1001", "2025", "S", false)
-      expect(special?.isLatestOffering).toBe(false)
-      expect(special?.isCurrentOffering).toBe(false)
+      expect(special?.latest).toEqual({ year: "2025", semester: "1" })
+      expect(special?.canonicalToLatest).toBe(false)
     } finally {
       db.close()
     }
@@ -155,8 +154,7 @@ describe("batched snapshot and index reads", () => {
       expect(snapshot).toMatchObject({
         year: "2025",
         semester: "1",
-        isCurrentOffering: true,
-        isLatestOffering: true,
+        latest: { year: "2025", semester: "1" },
         otherSemesters: [{ year: "2024", semester: "1" }],
         related: [{ code: "SC2101", title: "Dependent module" }],
         knownCodes: ["SC1002", "SC2101"],

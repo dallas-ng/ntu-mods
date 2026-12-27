@@ -24,6 +24,7 @@ import type { ModuleOffering } from "@/lib/server/db/repo"
 import { formatRemarks } from "@/lib/teaching-weeks"
 import { cn } from "@/lib/utils"
 import { additionalInfo } from "@/lib/course-fields"
+import { isCurrentSemester, semesterStatus } from "@/lib/semester-terms"
 
 export type OfferingPageProps = ModuleOffering & {
   code: string
@@ -301,9 +302,11 @@ export function renderOfferingBodyHtml(props: OfferingPageProps): string {
     moduleData,
     indexes,
     exam,
-    isCurrentOffering,
+    latest,
     canonicalToLatest
   } = props
+  const status = semesterStatus(year, semester)
+  const runsNow = isCurrentSemester(latest.year, latest.semester)
   const categories = shownCategories(moduleData)
   const semName = termNameLong(semester)
   const semLabel = `${formatAcademicYear(year, "full")} ${semName}`
@@ -336,8 +339,20 @@ export function renderOfferingBodyHtml(props: OfferingPageProps): string {
     }
   }
 
-  if (!isCurrentOffering) {
-    html += `<div data-slot="alert" role="note" class="${escapeAttr(alertWarningLargeClass)}">${TRIANGLE_ALERT_SVG}<div data-slot="alert-title" class="${escapeAttr(alertTitleClass)}">You are viewing an old semester: ${escapeHtml(semLabel)}</div><div data-slot="alert-description" class="${escapeAttr(alertDescriptionBlockClass)}">Class times, venues and exams may have changed since. <a data-slot="text-link" class="${escapeAttr(mutedArrowLinkClass)}" href="${escapeAttr(getModuleUrl(code))}">View current offering${ARROW_RIGHT_SVG}</a></div></div>`
+  if (status !== "current") {
+    const heading =
+      status === "past"
+        ? "You are viewing an old semester"
+        : "You are viewing a later semester"
+    const changes =
+      status === "past"
+        ? "Class times, venues and exams may have changed since."
+        : "Class times, venues and exams may still change."
+    const now = runsNow
+      ? ""
+      : "This module is not offered in the current semester. "
+    const link = runsNow ? "View current offering" : "View module page"
+    html += `<div data-slot="alert" role="note" class="${escapeAttr(alertWarningLargeClass)}">${TRIANGLE_ALERT_SVG}<div data-slot="alert-title" class="${escapeAttr(alertTitleClass)}">${heading}: ${escapeHtml(semLabel)}</div><div data-slot="alert-description" class="${escapeAttr(alertDescriptionBlockClass)}">${changes} ${now}<a data-slot="text-link" class="${escapeAttr(mutedArrowLinkClass)}" href="${escapeAttr(getModuleUrl(code))}">${link}${ARROW_RIGHT_SVG}</a></div></div>`
   }
 
   html += `<div class="${escapeAttr(CLASSES.layout)}"><div class="${escapeAttr(CLASSES.mainColumn)}"><span class="${escapeAttr(CLASSES.breadcrumbs)}">`
@@ -380,8 +395,11 @@ export function renderOfferingBodyHtml(props: OfferingPageProps): string {
   html += `</tbody></table></div></div>`
 
   html += `<div class="${escapeAttr(CLASSES.indexSection)}"><h2 class="${escapeAttr(sectionHeadingClass)}">Available indexes</h2>`
-  if (!isCurrentOffering) {
-    html += `<div data-slot="alert" role="note" class="${escapeAttr(alertWarningClass)}">${TRIANGLE_ALERT_SVG}<div data-slot="alert-description" class="${escapeAttr(alertDescriptionBlockOnlyClass)}">These class times are for ${escapeHtml(semLabel)} only. <a data-slot="text-link" class="${escapeAttr(mutedArrowLinkClass)}" href="${escapeAttr(getModuleUrl(code))}">See the current timings${ARROW_RIGHT_SVG}</a></div></div>`
+  if (status !== "current") {
+    const link = runsNow
+      ? ` <a data-slot="text-link" class="${escapeAttr(mutedArrowLinkClass)}" href="${escapeAttr(getModuleUrl(code))}">See the current timings${ARROW_RIGHT_SVG}</a>`
+      : ""
+    html += `<div data-slot="alert" role="note" class="${escapeAttr(alertWarningClass)}">${TRIANGLE_ALERT_SVG}<div data-slot="alert-description" class="${escapeAttr(alertDescriptionBlockOnlyClass)}">These class times are for ${escapeHtml(semLabel)} only.${link}</div></div>`
   }
   html += renderIndexTable(indexes)
   html += "</div>"

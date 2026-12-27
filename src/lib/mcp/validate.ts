@@ -20,7 +20,7 @@ import {
   PROGRAMME_CATEGORIES,
   type ProgrammeCategory
 } from "@/lib/programme-au-categories"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { ToolError } from "@/lib/webmcp/core"
 import { semCode } from "@/lib/semester-terms"
 
@@ -48,17 +48,20 @@ export function moduleCode(args: Args): string {
   return value
 }
 
-/** A semester that has data. Both year and semester, or neither for the latest. */
+/**
+ * A semester that has data. Both year and semester, or neither for the current
+ * one.
+ */
 export function semesterOf(args: Args) {
   const hasYear = args.year !== undefined
   const hasSemester = args.semester !== undefined
   if (hasYear !== hasSemester) {
     throw new ToolError(
-      "Pass both year and semester, or neither for the latest."
+      "Pass both year and semester, or neither for the current semester."
     )
   }
-  const year = String(args.year ?? latestYear).trim()
-  const semester = String(args.semester ?? latestSemester)
+  const year = String(args.year ?? currentYear).trim()
+  const semester = String(args.semester ?? currentSemester)
     .trim()
     .toUpperCase()
   if (!KNOWN_SEMESTERS.has(semCode(year, semester))) {
@@ -66,11 +69,7 @@ export function semesterOf(args: Args) {
       `No data for ${preview(semCode(year, semester))}. Use list_semesters for the semesters that have data.`
     )
   }
-  return {
-    year,
-    semester,
-    isLatest: year === latestYear && semester === latestSemester
-  }
+  return { year, semester }
 }
 
 export function queryOf(value: unknown): string {

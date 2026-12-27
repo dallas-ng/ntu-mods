@@ -41,6 +41,8 @@ import * as json from "../src/lib/server/db/json-source.ts"
 import { shownCategories } from "../src/lib/module-labels.ts"
 import {
   codeToSem,
+  CURRENT_SEMESTER,
+  isCurrentSemester,
   portalSemesterName,
   type SemesterKey
 } from "../src/lib/semester-terms.ts"
@@ -60,8 +62,8 @@ const PUBLIC_DATA = path.join(ROOT, "public/data/api")
 const write = (p: string, value: unknown) => fs.writeFile(p, JSON.stringify(value))
 
 /**
- * One entry per module code, taken from its most recent offering — the
- * payload behind /mods and the module search.
+ * One entry per module code, taken from its latest offering (the current one
+ * when it runs now, else its newest) — the payload behind /mods and the module search.
  *
  * Exactly the AllModule shape in src/types/mods.ts and nothing more. It used
  * to carry the whole metadata record: every restriction field, the
@@ -81,7 +83,7 @@ const write = (p: string, value: unknown) => fs.writeFile(p, JSON.stringify(valu
  * `categories.includes("GLOAD") && !notOfferedAsBde`, defined once in
  * src/lib/module-labels.ts.
  */
-function buildModules(latestSem: string): ModulesFile {
+function buildModules(): ModulesFile {
   const modules = json.latestOfferings().map((o) => {
     const searchKeys = o.raw.searchKeys ?? []
     const module: AllModule = {
@@ -92,7 +94,7 @@ function buildModules(latestSem: string): ModulesFile {
       categories: deriveCategories(searchKeys),
       latestYear: o.year,
       latestSemester: o.semester,
-      isCurrentSemester: o.sem === latestSem
+      isCurrentSemester: isCurrentSemester(o.year, o.semester)
     }
     if (o.raw.notAvailableToProgramme !== undefined) {
       module.notAvailableToProgramme = o.raw.notAvailableToProgramme
@@ -101,7 +103,7 @@ function buildModules(latestSem: string): ModulesFile {
     if (o.raw.prerequisite === undefined) module.noPrerequisites = true
     if (o.raw.gradeType !== undefined) module.gradeType = o.raw.gradeType
 
-    // Memoised per semester in json-source, so the whole latest semester is one
+    // Memoised per semester in json-source, so the whole current semester is one
     // read, plus one for each older semester that a module has not been offered
     // since. With no timetable for the semester's courses both stay unset.
     if (json.readExams(o.sem)[o.code]) module.hasExam = true
@@ -132,10 +134,10 @@ function buildSearchIndex(
 
 /** 200 sampled modules with one real timetabled slot each, for the settings preview. */
 function buildRandomSamples(
-  latestSem: string,
+  sem: string,
   metadata: Record<string, { title: string; au: string }>
 ) {
-  const indexes = json.readIndexes(latestSem)
+  const indexes = json.readIndexes(sem)
 
   // Group by module, then pick one module at a time so a module with many
   // slots is not over-represented — matching the previous one-sample-per-module
@@ -173,13 +175,13 @@ function buildRandomSamples(
 /**
  * What the site currently covers, for the semester popover in the navbar
  * (semester-status.tsx). Same numbers as the FAQ's "What semester is currently
- * available?": modules and indexes for the newest semester with offerings,
+ * available?": modules and indexes for the current semester,
  * exams for every semester of the newest academic year that has any.
  * `categories` counts this semester's modules per type (BDE, core...) for the
  * navbar's Mods menu, matching what /mods shows for that filter.
  */
 function buildStatus(
-  latest: SemesterKey,
+  current: SemesterKey,
   modules: AllModule[]
 ): DataStatus {
   const categories: Record<string, number> = {}
@@ -187,12 +189,12 @@ function buildStatus(
     if (!m.isCurrentSemester) continue
     for (const c of shownCategories(m)) categories[c] = (categories[c] ?? 0) + 1
   }
-  const indexFile = json.readIndexes(latest.sem) as Record<
+  const indexFile = json.readIndexes(current.sem) as Record<
     string,
     Record<string, unknown>
   >
   const codes = Object.keys(
-    json.getAllModuleMetadata(latest.year, latest.semester)
+    json.getAllModuleMetadata(current.year, current.semester)
   )
   const indexes = codes.reduce(
     (sum, code) => sum + Object.keys(indexFile[code] ?? {}).length,
@@ -208,8 +210,8 @@ function buildStatus(
       count: Object.keys(json.readExams(s.sem)).length
     }))
   return {
-    year: latest.year,
-    semester: latest.semester,
+    year: current.year,
+    semester: current.semester,
     modules: codes.length,
     indexes,
     exams,
@@ -245,9 +247,8 @@ function buildSemesters() {
 async function main() {
   console.log("Building static data from src/data/api...")
 
-  const [latest] = json.semestersWithOfferings()
-  if (!latest) throw new Error("No semester in src/data/api has any offerings")
-  console.log(`  current semester: ${latest.sem}`)
+  const current = CURRENT_SEMESTER
+  console.log(`  current semester: ${current.sem}`)
 
   const allSems = fsSync
     .readdirSync(path.join(SRC_DATA, "metadata"))
@@ -256,7 +257,7 @@ async function main() {
 
   // Loaded once through json-source's cache; reused for the search index and
   // random samples instead of reading and parsing the metadata file again.
-  const latestMetadata = json.getAllModuleMetadata(latest.year, latest.semester)
+  const currentMetadata = json.getAllModuleMetadata(current.year, current.semester)
 
   await fs.mkdir(path.join(PUBLIC_DATA, "indexes"), { recursive: true })
   await fs.mkdir(path.join(PUBLIC_DATA, "exams"), { recursive: true })
@@ -271,7 +272,7 @@ async function main() {
   }
   console.log(`  Wrote ${allSems.length} indexes/*.json and ${allSems.length} exams/*.json`)
 
-  const modules = buildModules(latest.sem)
+  const modules = buildModules()
   await write(path.join(PUBLIC_DATA, "modules.json"), modules)
   console.log(`  Built modules.json (${modules.modules.length} modules)`)
 
@@ -310,21 +311,21 @@ async function main() {
     console.log(`  Wrote ${programmeAuFiles.length} programme-au/*.json`)
   }
 
-  const searchIndex = buildSearchIndex(latest.sem, latestMetadata)
+  const searchIndex = buildSearchIndex(current.sem, currentMetadata)
   const searchBody = JSON.stringify(searchIndex)
   await fs.writeFile(
-    path.join(PUBLIC_DATA, "search", `${latest.sem}.json`),
+    path.join(PUBLIC_DATA, "search", `${current.sem}.json`),
     searchBody
   )
   console.log(
-    `  Built search/${latest.sem}.json (${Object.keys(searchIndex.modules).length} modules, ${(Buffer.byteLength(searchBody) / 1024).toFixed(0)} KB)`
+    `  Built search/${current.sem}.json (${Object.keys(searchIndex.modules).length} modules, ${(Buffer.byteLength(searchBody) / 1024).toFixed(0)} KB)`
   )
 
-  const samples = buildRandomSamples(latest.sem, latestMetadata)
+  const samples = buildRandomSamples(current.sem, currentMetadata)
   await write(path.join(PUBLIC_DATA, "random-samples.json"), samples)
   console.log(`  Built random-samples.json (${samples.length} samples)`)
 
-  const status = buildStatus(latest, modules.modules)
+  const status = buildStatus(current, modules.modules)
   await write(path.join(PUBLIC_DATA, "status.json"), status)
   console.log(
     `  Built status.json (${status.modules} modules, ${status.indexes} indexes, ${status.exams.length} exam semesters)`

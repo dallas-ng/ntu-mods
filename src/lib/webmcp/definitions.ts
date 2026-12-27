@@ -42,7 +42,7 @@ const SEMESTER_PROPS = {
   year: {
     type: "string",
     pattern: "^\\s*\\d{4}\\s*$",
-    description: "Academic year, e.g. 2026. Defaults to the latest semester."
+    description: "Academic year, e.g. 2026. Defaults to the current semester."
   },
   semester: {
     type: "string",
@@ -198,7 +198,7 @@ export const WEBMCP_TOOLS = [
     name: "get_site_info",
     title: "About NTUMods",
     description:
-      "Describe NTUMods and its current data: the latest semester, what each page does, and the limits of the data (vacancies are not real-time, no registration). Call this first if you are unsure what the site can do.",
+      "Describe NTUMods and its current data: the current semester, what each page does, and the limits of the data (vacancies are not real-time, no registration). Call this first if you are unsure what the site can do.",
     inputSchema: object({}),
     readOnly: true
   },
@@ -268,7 +268,7 @@ export const WEBMCP_TOOLS = [
       noExam: {
         type: "boolean",
         description:
-          "Only modules not in NTU's official exam timetable for their latest semester. They may still have tests or coursework."
+          "Only modules not in NTU's official exam timetable for their latest offering. They may still have tests or coursework."
       },
       noPrerequisites: {
         type: "boolean",
@@ -288,7 +288,7 @@ export const WEBMCP_TOOLS = [
       currentSemesterOnly: {
         type: "boolean",
         description:
-          "Only modules offered in the latest semester. Default true."
+          "Only modules offered in the current semester. Default true."
       },
       limit: {
         type: "integer",
@@ -312,7 +312,7 @@ export const WEBMCP_TOOLS = [
     name: "get_module_indexes",
     title: "Get class indexes",
     description:
-      "Every class index of a module with its timeslots (type, group, day, time, venue, remarks). Defaults to the latest semester. An index is a class group; pick one per module for a timetable.",
+      "Every class index of a module with its timeslots (type, group, day, time, venue, remarks). Defaults to the current semester. An index is a class group; pick one per module for a timetable.",
     inputSchema: object({ code: CODE, ...SEMESTER_PROPS }, ["code"]),
     readOnly: true
   },
@@ -336,7 +336,7 @@ export const WEBMCP_TOOLS = [
     name: "get_exam",
     title: "Get exam",
     description:
-      "Exam date, start and end time and duration for one module. Defaults to the latest semester. Returns hasExam: false when no exam is listed. Venues are not published in this data.",
+      "Exam date, start and end time and duration for one module. Defaults to the current semester. Returns hasExam: false when no exam is listed. Venues are not published in this data.",
     inputSchema: object({ code: CODE, ...SEMESTER_PROPS }, ["code"]),
     readOnly: true
   },
@@ -455,7 +455,7 @@ export const WEBMCP_TOOLS = [
     name: "plan_timetable",
     title: "Plan a timetable",
     description:
-      "Build clash-free NTU timetables for a list of module codes in the latest semester. Picks one class index per module, applies preferences such as free days, lunch breaks and start times, and returns ranked options with class times, a link that opens each one in NTUMods, and any exam clashes. Use when a student asks which indexes to take or how to fit modules together. Does not read or change a saved plan.",
+      "Build clash-free NTU timetables for a list of module codes in the current semester. Picks one class index per module, applies preferences such as free days, lunch breaks and start times, and returns ranked options with class times, a link that opens each one in NTUMods, and any exam clashes. Use when a student asks which indexes to take or how to fit modules together. Does not read or change a saved plan.",
     inputSchema: object(
       {
         modules: {
