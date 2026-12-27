@@ -65,6 +65,20 @@ const count = (table: string) =>
   (sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number })
     .n
 
+const hasLatest = (sem: string, code: string) =>
+  sqlite
+    .prepare("SELECT 1 FROM vacancy_latest WHERE sem = ? AND code = ?")
+    .get(sem, code) !== undefined
+
+const historyCount = (sem: string, code: string) =>
+  (
+    sqlite
+      .prepare(
+        "SELECT COUNT(*) AS n FROM vacancy_history WHERE sem = ? AND code = ?"
+      )
+      .get(sem, code) as { n: number }
+  ).n
+
 const d1Busy = (kind: "export" | "import" = "export") =>
   new Error(`D1_ERROR: Currently processing a long-running ${kind}.`)
 
@@ -123,6 +137,129 @@ describe("runVacancySweep", () => {
       at: NOW + 20 * 60_000,
       indexes: { "10001": [4, 0] }
     })
+  })
+
+  it("removes a course dropped from the course data on the slice 0 run", async () => {
+    sqlite.exec(
+      `INSERT INTO vacancy_latest VALUES ('2030_2', 'ZZ9999', ${NOW - 60_000}, '{"10001":[5,0]}')`
+    )
+    sqlite.exec(
+      `INSERT INTO vacancy_latest VALUES ('2030_1', 'ZZ9999', ${NOW - 60_000}, '{"10001":[5,0]}')`
+    )
+    sqlite.exec(
+      `INSERT INTO vacancy_history VALUES ('2030_2', 'ZZ9999', '10001', ${NOW - 60_000}, 5, 0)`
+    )
+    const result = await runVacancySweep(
+      deps(() => new Response(page({ "10001": [5, 0] }))),
+      NOW
+    )
+    expect(result).toMatchObject({ status: "done", slice: 0 })
+    expect(hasLatest("2030_2", "ZZ9999")).toBe(false)
+    expect(hasLatest("2030_1", "ZZ9999")).toBe(true)
+    expect(historyCount("2030_2", "ZZ9999")).toBe(1)
+    const feed = await readVacancyFeed(db, NOW)
+    expect(feed.courses).not.toHaveProperty("ZZ9999")
+  })
+
+  it("keeps a course dropped from the course data on other slices", async () => {
+    sqlite.exec(
+      `INSERT INTO vacancy_latest VALUES ('2030_2', 'ZZ9999', ${NOW - 60_000}, '{"10001":[5,0]}')`
+    )
+    sqlite.exec(
+      `INSERT INTO vacancy_history VALUES ('2030_2', 'ZZ9999', '10001', ${NOW - 60_000}, 5, 0)`
+    )
+    const result = await runVacancySweep(
+      deps(() => new Response(page({ "10001": [5, 0] }))),
+      NOW + 60_000
+    )
+    expect(result).toMatchObject({ status: "done", slice: 1 })
+    expect(hasLatest("2030_2", "ZZ9999")).toBe(true)
+    expect(historyCount("2030_2", "ZZ9999")).toBe(1)
+  })
+
+  it("deletes nothing when the course list is empty", async () => {
+    sqlite.exec(
+      `INSERT INTO vacancy_latest VALUES ('2030_2', 'ZZ9999', ${NOW - 60_000}, '{"10001":[5,0]}')`
+    )
+    sqlite.exec(
+      `INSERT INTO vacancy_history VALUES ('2030_2', 'ZZ9999', '10001', ${NOW - 60_000}, 5, 0)`
+    )
+    const result = await runVacancySweep(
+      {
+        ...deps(() => new Response(page({ "10001": [5, 0] }))),
+        codes: async () => []
+      },
+      NOW
+    )
+    expect(result.status).toBe("done")
+    expect(hasLatest("2030_2", "ZZ9999")).toBe(true)
+    expect(historyCount("2030_2", "ZZ9999")).toBe(1)
+  })
+
+  it("removes a not-offered course when another course was read", async () => {
+    sqlite.exec(
+      `INSERT INTO vacancy_latest VALUES ('2030_2', '${CODES[0]}', ${NOW - 60_000}, '{"10001":[5,0]}')`
+    )
+    sqlite.exec(
+      `INSERT INTO vacancy_history VALUES ('2030_2', '${CODES[0]}', '10001', ${NOW - 60_000}, 5, 0)`
+    )
+    const result = await runVacancySweep(
+      deps(
+        (code) =>
+          new Response(
+            code === CODES[0]
+              ? "Invalid Course or Course not offered"
+              : page({ "10001": [5, 0] })
+          )
+      ),
+      NOW
+    )
+    expect(result.status).toBe("done")
+    expect(hasLatest("2030_2", CODES[0])).toBe(false)
+    expect(historyCount("2030_2", CODES[0])).toBe(1)
+    const feed = await readVacancyFeed(db, NOW)
+    expect(feed.courses).not.toHaveProperty(CODES[0])
+  })
+
+  it("keeps not-offered rows when every course answers not offered", async () => {
+    sqlite.exec(
+      `INSERT INTO vacancy_latest VALUES ('2030_2', '${CODES[0]}', ${NOW - 60_000}, '{"10001":[5,0]}')`
+    )
+    sqlite.exec(
+      `INSERT INTO vacancy_history VALUES ('2030_2', '${CODES[0]}', '10001', ${NOW - 60_000}, 5, 0)`
+    )
+    const result = await runVacancySweep(
+      deps(() => new Response("Invalid Course or Course not offered")),
+      NOW
+    )
+    expect(result.status).toBe("done")
+    expect(hasLatest("2030_2", CODES[0])).toBe(true)
+    expect(historyCount("2030_2", CODES[0])).toBe(1)
+  })
+
+  it("keeps not-offered rows when the run ends in a semester mismatch", async () => {
+    for (const code of CODES) {
+      sqlite.exec(
+        `INSERT INTO vacancy_latest VALUES ('2030_2', '${code}', ${NOW - 60_000}, '{"10001":[5,0]}')`
+      )
+      sqlite.exec(
+        `INSERT INTO vacancy_history VALUES ('2030_2', '${code}', '10001', ${NOW - 60_000}, 5, 0)`
+      )
+    }
+    const calls: string[] = []
+    const result = await runVacancySweep(
+      deps(() => {
+        if (calls.length === 1) return new Response(page({ "10001": [5, 0] }))
+        if (calls.length === 2)
+          return new Response("Invalid Course or Course not offered")
+        return new Response(page({ "10001": [5, 0] }, "2031 1"))
+      }, calls),
+      NOW
+    )
+    expect(result.status).toBe("semester-mismatch")
+    expect(calls).toHaveLength(3)
+    expect(hasLatest("2030_2", calls[1])).toBe(true)
+    for (const code of CODES) expect(historyCount("2030_2", code)).toBe(1)
   })
 
   it("skips a malformed feed row while returning the valid rows", async () => {

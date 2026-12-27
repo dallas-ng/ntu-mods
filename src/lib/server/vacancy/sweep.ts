@@ -158,6 +158,9 @@ const RELEASE_LEASE_SQL =
   "DELETE FROM vacancy_state WHERE key = 'lease' AND value = ?1"
 const PREVIOUS_SQL = `SELECT code, data FROM vacancy_latest
   WHERE sem = ?1 AND code IN (SELECT value FROM json_each(?2))`
+const DELETE_DROPPED_SQL = `DELETE FROM vacancy_latest WHERE sem = ?1
+  AND code NOT IN (SELECT value FROM json_each(?2))`
+const DELETE_ONE_SQL = "DELETE FROM vacancy_latest WHERE sem = ?1 AND code = ?2"
 const SAVE_LATEST_SQL = `INSERT INTO vacancy_latest (sem, code, at, data) VALUES (?1, ?2, ?3, ?4)
   ON CONFLICT (sem, code) DO UPDATE SET at = excluded.at, data = excluded.data`
 const SAVE_HISTORY_SQL = `INSERT OR IGNORE INTO vacancy_history
@@ -308,8 +311,9 @@ async function sweepSlice(
   const clock = deps.clock ?? Date.now
   const slice = Math.floor(now / 60_000) % interval
 
+  const allCodes = await deps.codes()
   const codes = shuffle(
-    (await deps.codes()).filter((code) => inSlice(code, now, interval)),
+    allCodes.filter((code) => inSlice(code, now, interval)),
     random
   )
   if (!codes.length) return { status: "done", sem, slice, fetched: 0 }
@@ -326,6 +330,13 @@ async function sweepSlice(
   )
 
   const writes: D1PreparedStatement[] = []
+  if (slice === 0 && allCodes.length) {
+    writes.push(
+      db.prepare(DELETE_DROPPED_SQL).bind(sem, JSON.stringify(allCodes))
+    )
+  }
+  const notOffered: string[] = []
+  let readOwnSemester = false
   const gap = RUN_BUDGET_MS / codes.length
   const started = clock()
   let fetched = 0
@@ -403,6 +414,7 @@ async function sweepSlice(
         }
         break
       }
+      readOwnSemester = true
       const before = previous.get(code) ?? {}
       writes.push(
         db
@@ -422,6 +434,9 @@ async function sweepSlice(
         )
       }
     }
+    if (page.kind === "not-offered" && previous.has(code)) {
+      notOffered.push(code)
+    }
     if (ms > SLOW_MS) {
       stop = { status: "stopped", reason: `slow reply ${ms}ms` }
       break
@@ -430,6 +445,13 @@ async function sweepSlice(
 
   const failed = stop?.status === "stopped"
   const mismatched = stop?.status === "semester-mismatch"
+  // When NTU's page moves on to another semester, most courses answer "not
+  // offered", and that must not empty the feed.
+  if (readOwnSemester && !mismatched) {
+    for (const code of notOffered) {
+      writes.push(db.prepare(DELETE_ONE_SQL).bind(sem, code))
+    }
+  }
   const after = mismatched
     ? // Not a fault, so the back-off counters are untouched; just ask less
       // often, and remember how long this has gone on.
