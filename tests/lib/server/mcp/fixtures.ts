@@ -98,7 +98,7 @@ export function setup(over: Partial<McpDeps> = {}) {
           )
         : course(code)
     }),
-    getVacancyFeed: vi.fn(async () => vacancyFeed),
+    readVacancies: vi.fn(async () => vacancyFeed),
     ...over
   }
   return { deps, handlers: createMcpHandlers(deps) }

@@ -18,8 +18,9 @@ export function d1(db: DatabaseSync): D1Database {
   return {
     prepare: (sql) => stmt(sql),
     batch: async (statements) => {
-      for (const s of statements) await s.run()
-      return []
+      const results: D1Result<unknown>[] = []
+      for (const s of statements) results.push(await s.all())
+      return results
     }
   }
 }

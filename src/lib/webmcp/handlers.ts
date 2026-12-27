@@ -502,7 +502,7 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
 
   get_vacancies: async (args) => {
     const code = moduleCode(args)
-    const res = await fetch("/api/vacancies")
+    const res = await fetch(`/api/vacancies/${encodeURIComponent(code)}`)
     if (!res.ok) {
       throw new ToolError(
         "The vacancy service is unavailable. Try again shortly."

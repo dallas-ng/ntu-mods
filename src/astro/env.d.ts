@@ -59,7 +59,7 @@ interface WorkerEnv {
   VIEWS_LIMITER?: RateLimiter
   WALK_LIMITER?: RateLimiter
   MCP_LIMITER?: RateLimiter
-  VACANCY_HISTORY_LIMITER?: RateLimiter
+  COURSE_VACANCIES_LIMITER?: RateLimiter
   ADMIN_LOGIN_LIMITER?: RateLimiter
   CARD_LIMITER?: RateLimiter
   // Password and session HMAC secret for /cmd. Admin is disabled when either

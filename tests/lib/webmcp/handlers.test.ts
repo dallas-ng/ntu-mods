@@ -78,7 +78,7 @@ beforeEach(() => {
       if (url.endsWith("/modules.json")) return Response.json({ modules })
       if (url.endsWith(`/indexes/${currentYear}_${currentSemester}.json`))
         return Response.json(indexes)
-      if (url.endsWith("/api/vacancies")) return Response.json(vacancies)
+      if (url.includes("/api/vacancies/")) return Response.json(vacancies)
       if (url.includes("/exams/")) return Response.json({})
       return new Response("{}", { status: 404 })
     })

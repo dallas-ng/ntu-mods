@@ -285,7 +285,7 @@ describe("get_vacancies", () => {
 
   it("returns a structured unavailable result before the first sweep", async () => {
     const { handlers } = setup({
-      getVacancyFeed: vi.fn(async () => ({
+      readVacancies: vi.fn(async () => ({
         ...vacancyFeed,
         semester: null,
         courses: {}
@@ -307,7 +307,7 @@ describe("get_vacancies", () => {
     const read = vi.fn(async (): Promise<typeof vacancyFeed> => {
       throw new Error("D1 down")
     })
-    const { handlers } = setup({ getVacancyFeed: read })
+    const { handlers } = setup({ readVacancies: read })
     await expect(handlers.get_vacancies({ code: "AB1000" })).rejects.toThrow(
       /unavailable/
     )

@@ -399,7 +399,8 @@ export const INTERNAL_API_ROUTES: Readonly<Record<string, string>> = {
   "feedback.ts": "First-party feedback form submission.",
   "pipelines.ts":
     "State of the data pipelines, for `pnpm pipeline` and the live site check.",
-  "vacancy-history.ts": "Internal demand-history series for module pages.",
+  "vacancies/[code].ts":
+    "One course's vacancies and fill times, for module pages.",
   "walk.ts": "First-party campus walking-route proxy."
 }
 

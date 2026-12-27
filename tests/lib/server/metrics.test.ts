@@ -139,7 +139,7 @@ describe("withApiMetric", () => {
     const ds = dataset()
     env.API_METRICS = ds
     await expect(
-      withApiMetric("vacancy_history", "history", request, async () => {
+      withApiMetric("vacancies", "course", request, async () => {
         throw new Error("D1 down")
       })
     ).rejects.toThrow("D1 down")

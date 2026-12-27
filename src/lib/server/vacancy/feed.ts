@@ -2,58 +2,50 @@ import { VACANCY_CACHE_CONTROL } from "@/lib/edge-cache"
 import { readSession } from "@/lib/server/db/read-session"
 import { json, PUBLIC_API_HEADERS } from "@/lib/server/json"
 import type { VacancyFeed } from "@/lib/vacancy/feed"
+import { type HistoryRow, timeToFull } from "@/lib/vacancy/history"
 import type { VacancyCounts } from "@/lib/vacancy/parse"
 import { VACANCY_INTERVAL_MINUTES, vacancyMode } from "@/lib/vacancy/schedule"
 
-/** Canonical cached HTTP response for `/api/vacancies` (shared by REST and MCP). */
+/** The cached HTTP response for `/api/vacancies`. */
 export const vacancyFeedResponse = (feed: VacancyFeed) =>
   json(feed, 200, {
     ...PUBLIC_API_HEADERS,
     "Cache-Control": VACANCY_CACHE_CONTROL
   })
 
-const FEED_SQL =
-  "SELECT sem, code, at, data FROM vacancy_latest WHERE sem = (SELECT sem FROM vacancy_latest ORDER BY at DESC LIMIT 1)"
+/** A course's newest reading. All but `sem` are null when NTU lists none. */
+interface LatestRow {
+  sem: string
+  code: string | null
+  at: number | null
+  data: string | null
+}
 
-const emptyFeed = (): VacancyFeed => ({
-  semester: null,
-  mode: "off",
-  intervalMinutes: 0,
-  courses: {}
-})
+/** The semester the sweep last read. */
+const NEWEST = "SELECT sem FROM vacancy_latest ORDER BY at DESC LIMIT 1"
+const FEED_SQL = `SELECT sem, code, at, data FROM vacancy_latest WHERE sem = (${NEWEST})`
+// Joined, so the semester still comes back for a course NTU does not list.
+const COURSE_SQL = `SELECT newest.sem, l.code, l.at, l.data
+  FROM (${NEWEST}) newest
+  LEFT JOIN vacancy_latest l ON l.sem = newest.sem AND l.code = ?1`
+const HISTORY_SQL = `SELECT index_key AS "index", at, vacancies, waitlist
+  FROM vacancy_history WHERE sem = (${NEWEST}) AND code = ?1`
 
-/** Every course's newest reading for the semester the sweep last read. */
-export async function readVacancyFeed(
-  db: D1Database | undefined,
-  now: number
-): Promise<VacancyFeed> {
-  if (!db) return emptyFeed()
-
-  const session = readSession(db)
-  let results: { sem: string; code: string; at: number; data: string }[]
-  try {
-    const response = await session
-      .prepare(FEED_SQL)
-      .all<{ sem: string; code: string; at: number; data: string }>()
-    results = response.results ?? []
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    if (message.includes("no such table")) return emptyFeed()
-    throw error
-  }
-  if (results.length === 0) return emptyFeed()
-
-  const sem = results[0].sem
+function toFeed(rows: LatestRow[], now: number): VacancyFeed {
+  if (rows.length === 0)
+    return { semester: null, mode: "off", intervalMinutes: 0, courses: {} }
+  const { sem } = rows[0]
   const mode = vacancyMode(now, sem)
   const courses: VacancyFeed["courses"] = {}
-  for (const row of results) {
+  for (const { code, at, data } of rows) {
+    if (code === null || at === null || data === null) continue
     try {
-      courses[row.code] = {
-        at: row.at,
-        indexes: JSON.parse(row.data) as Record<string, VacancyCounts>
+      courses[code] = {
+        at,
+        indexes: JSON.parse(data) as Record<string, VacancyCounts>
       }
     } catch (error) {
-      console.error(`[vacancy] skipping malformed feed row ${row.code}`, error)
+      console.error(`[vacancy] skipping malformed feed row ${code}`, error)
     }
   }
   return {
@@ -62,4 +54,54 @@ export async function readVacancyFeed(
     intervalMinutes: VACANCY_INTERVAL_MINUTES[mode],
     courses
   }
+}
+
+/** No table yet means no sweep has run, which reads as an empty feed. */
+const noTable = (error: unknown) =>
+  (error instanceof Error ? error.message : String(error)).includes(
+    "no such table"
+  )
+
+/** Every course's newest reading for the semester the sweep last read. */
+export async function readVacancyFeed(
+  db: D1Database | undefined,
+  now: number
+): Promise<VacancyFeed> {
+  if (!db) return toFeed([], now)
+  try {
+    const { results } = await readSession(db).prepare(FEED_SQL).all<LatestRow>()
+    return toFeed(results ?? [], now)
+  } catch (error) {
+    if (noTable(error)) return toFeed([], now)
+    throw error
+  }
+}
+
+/**
+ * The same feed with one course in it, plus how long its indexes took to fill.
+ * One trip to D1, and only that course's rows are read.
+ */
+export async function readCourseVacancies(
+  db: D1Database | undefined,
+  code: string,
+  now: number
+): Promise<VacancyFeed> {
+  if (!db) return toFeed([], now)
+  const session = readSession(db)
+  let latest: D1Result<unknown>
+  let history: D1Result<unknown>
+  try {
+    ;[latest, history] = await session.batch([
+      session.prepare(COURSE_SQL).bind(code),
+      session.prepare(HISTORY_SQL).bind(code)
+    ])
+  } catch (error) {
+    if (noTable(error)) return toFeed([], now)
+    throw error
+  }
+  const feed = toFeed((latest.results ?? []) as LatestRow[], now)
+  const course = feed.courses[code]
+  if (course)
+    course.timeToFull = timeToFull((history.results ?? []) as HistoryRow[])
+  return feed
 }

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { GET as getProgrammeAu } from "@/astro/pages/api/programme-au"
 import { GET as getVacancies } from "@/astro/pages/api/vacancies"
-import { GET as getVacancyHistory } from "@/astro/pages/api/vacancy-history"
+import { GET as getCourseVacancies } from "@/astro/pages/api/vacancies/[code]"
 import { buildOpenApi } from "@/lib/openapi"
 
 afterEach(() => {
@@ -145,51 +145,54 @@ describe("/api/programme-au", () => {
   })
 })
 
-describe("/api/vacancy-history", () => {
-  it("returns no-store and skips edge cache when no sweep has run yet", async () => {
-    const put = vi.fn()
-    vi.stubGlobal("caches", {
-      default: { match: async () => undefined, put }
-    })
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response('["SC1003"]', { status: 200 }))
-    )
-    const url = new URL("https://ntumods.com/api/vacancy-history?code=SC1003")
-    const res = await getVacancyHistory({
+describe("/api/vacancies/CODE", () => {
+  const get = (code: string) => {
+    const url = new URL(`https://ntumods.com/api/vacancies/${code}`)
+    return getCourseVacancies({
+      params: { code },
       url,
       request: new Request(url)
-    } as Parameters<typeof getVacancyHistory>[0])
+    } as unknown as Parameters<typeof getCourseVacancies>[0])
+  }
+  const stubCache = () => {
+    const put = vi.fn()
+    const match = vi.fn(async (_key: Request) => undefined)
+    vi.stubGlobal("caches", { default: { match, put } })
+    return { match, put }
+  }
+
+  it("keeps one cached copy per course, whatever the case", async () => {
+    const { match } = stubCache()
+    await get("sc1003")
+    expect(match.mock.calls[0][0].url).toBe(
+      "https://ntumods.com/api/vacancies/SC1003"
+    )
+  })
+
+  it("turns away what is not a module code", async () => {
+    stubCache()
+    expect((await get("not-a-code!")).status).toBe(400)
+  })
+
+  it("returns no-store and skips edge cache when no sweep has run yet", async () => {
+    const { put } = stubCache()
+    const res = await get("SC1003")
     expect(res.status).toBe(200)
     expect(res.headers.get("cache-control")).toBe("no-store")
     expect(put).not.toHaveBeenCalled()
   })
 
   it("returns 503 with no-store and does not cache when D1 fails", async () => {
-    const put = vi.fn()
-    vi.stubGlobal("caches", {
-      default: { match: async () => undefined, put }
-    })
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response('["SC1003"]', { status: 200 }))
-    )
+    const { put } = stubCache()
     vi.spyOn(console, "error").mockImplementation(() => {})
     env.DB = {
-      prepare: () => ({
-        bind: () => ({
-          all: async () => {
-            throw new Error("D1 unavailable")
-          }
-        })
-      })
+      prepare: () => ({ bind: () => ({}) }),
+      batch: async () => {
+        throw new Error("D1 unavailable")
+      }
     } as unknown as D1Database
 
-    const url = new URL("https://ntumods.com/api/vacancy-history?code=SC1003")
-    const res = await getVacancyHistory({
-      url,
-      request: new Request(url)
-    } as Parameters<typeof getVacancyHistory>[0])
+    const res = await get("SC1003")
     expect(res.status).toBe(503)
     expect(res.headers.get("cache-control")).toBe("no-store")
     expect(res.headers.get("retry-after")).toBe("30")

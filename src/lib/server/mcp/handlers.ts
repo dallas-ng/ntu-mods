@@ -56,7 +56,7 @@ export interface McpDeps {
   /** Everything about one course, or null for a code that does not exist. */
   readCourse(code: string): Promise<CourseFile | null>
   /** The newest vacancy reading for every course, from D1. */
-  getVacancyFeed(): Promise<VacancyFeed>
+  readVacancies(code: string): Promise<VacancyFeed>
 }
 
 const SITE = siteConfig.url
@@ -123,8 +123,6 @@ export function createMcpHandlers(deps: McpDeps) {
       }
     }
   }
-
-  const readVacancyFeed = () => retryOnce(deps.getVacancyFeed, "vacancy read")
 
   const readCourse = (code: string) =>
     retryOnce(() => deps.readCourse(code), "course read")
@@ -196,7 +194,10 @@ export function createMcpHandlers(deps: McpDeps) {
 
     get_vacancies: async (args: Args) => {
       const code = moduleCode(args)
-      return vacancyToolResult(await readVacancyFeed(), code)
+      return vacancyToolResult(
+        await retryOnce(() => deps.readVacancies(code), "vacancy read"),
+        code
+      )
     },
 
     get_exam: async (args: Args) => {
