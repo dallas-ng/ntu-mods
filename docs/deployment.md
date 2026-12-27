@@ -13,17 +13,15 @@ Only the settings that live outside this repository. Everything else is in `pack
 
 ## Pipelines
 
-`pipelines/registry.json` lists every way data gets into the site, and `pnpm pipeline list` prints it. `/cmd` turns each one on or off, starts it, and publishes a semester again. Adding a pipeline or changing its schedule, source or checks takes a pull request.
+`pipelines/registry.json` lists every way data gets into the site, and `pnpm pipeline list` prints it. `/cmd` turns each one on or off and starts it. Adding a pipeline or changing its schedule, source or checks takes a pull request.
 
 - The buttons that start a run need a Worker secret, `GITHUB_RUN_TOKEN`: a fine-grained token for this repository with read and write access to Actions, nothing else.
 - Each run first asks `ntumods.com/api/pipelines` if it is on, and does nothing when that cannot be read.
-- Turning off "Publish to the database" makes the next publish fail on purpose. After turning it on, "Run now" loads everything merged in between.
 
 ## Undoing bad data
 
-1. On GitHub, open the merged data pull request, press Revert, and merge the pull request it opens. Merging rebuilds the site and loads the previous data into the database.
-2. If "Data publish" then fails because row counts dropped sharply, run it by hand from the Actions tab with that semester and `force` ticked.
-3. The next refresh opens a pull request with the same data again for as long as NTU shows it. Leave it unmerged, or turn that pipeline off on `/cmd`.
+1. On GitHub, open the merged data pull request, press Revert, and merge the pull request it opens. Merging rebuilds the site with the previous data.
+2. The next refresh opens a pull request with the same data again for as long as NTU shows it. Leave it unmerged, or turn that pipeline off on `/cmd`.
 
 Course data on `/cmd` says In step for each semester once everything is back, within half an hour of the last build.
 

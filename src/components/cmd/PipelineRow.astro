@@ -34,7 +34,6 @@ const schedule = describeSchedule(pipeline)
 const recent = (runs ?? []).filter((run) => run.pipeline === id).slice(0, 5)
 const APPROVAL = {
   "pull-request": "You merge a pull request",
-  "merged-data": "Already given when you merged the data",
   none: "Not needed"
 }
 const facts = [

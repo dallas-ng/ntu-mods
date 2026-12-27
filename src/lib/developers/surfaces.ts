@@ -113,7 +113,7 @@ export const PUBLIC_SURFACES = [
     cors: true,
     rateLimit: { shared: "module-api" },
     caching: {
-      readsFrom: "The database, kept in step with the files.",
+      readsFrom: "The data files.",
       summary: ON_DEMAND_CACHING,
       cacheControl: ON_DEMAND_CACHE_CONTROL
     },
@@ -224,9 +224,8 @@ export const PUBLIC_SURFACES = [
     },
     caching: {
       readsFrom:
-        "The files for search and exams, the database for module records, class indexes and vacancies. The academic calendar and programme AU are built in.",
-      summary:
-        "Module and index lookups last as long as a Module API copy, and vacancies as long as a Vacancies API copy. The files and the database can disagree for a few minutes after a refresh, and every answer names its semester.",
+        "The data files, and the latest vacancy sweep. The academic calendar and programme AU are built in.",
+      summary: `Course answers always match the files. Vacancies are kept for ${VACANCY_CACHE_COPY}. Every answer names its semester.`,
       cacheControl: null
     },
     freshnessStat: null,
@@ -409,11 +408,11 @@ export const INTERNAL_API_ROUTES: Readonly<Record<string, string>> = {
  * scripts/build-static-data.mts that are first-party only (not open data).
  */
 export const INTERNAL_DATA_FILES: Readonly<Record<string, string>> = {
-  "module-codes.json":
-    "Code list the Worker uses to reject unknown codes before querying D1.",
+  courses: "Each course's own record, which the Worker reads for one module.",
   "random-samples.json": "Sampled timetable slots for the settings preview.",
   search: "Lazy non-code module search descriptions for /mods and MCP.",
-  "status.json": "Site coverage counts for the navbar semester status popover."
+  "status.json": "Site coverage counts for the navbar semester status popover.",
+  "vacancy-codes.json": "The courses the vacancy sweep asks NTU about."
 }
 
 type StatEntry = {

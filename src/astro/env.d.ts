@@ -82,7 +82,7 @@ interface WorkerEnv {
   API_METRICS?: AnalyticsEngineDataset
   API_METRICS_DISABLED?: string
   // Service binding to the ntu-mods-archive worker. Absent in previews and
-  // local dev, in which case requests fall through to Astro/D1.
+  // local dev, in which case requests fall through to Astro.
   ARCHIVE?: {
     fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
   }

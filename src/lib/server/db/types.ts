@@ -1,4 +1,4 @@
-/** Shared return types for db/repo.ts and edge/get-module-snapshot.ts. */
+/** Shared return types for db/repo.ts and course-file.ts. */
 
 /** A course as src/data/api/metadata holds it, one record a semester. */
 export interface CourseRecord {

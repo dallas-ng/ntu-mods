@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers"
 import type { DataStatus } from "@/types/data"
 import { CURRENT_SEM } from "@/lib/semester-terms"
 import { cached } from "@/lib/server/admin/cache"
+import { readBuiltFile } from "@/lib/server/edge/built-file"
 import { latestReading } from "@/lib/server/pipelines/watchdog"
 import { readBreaker, type Breaker } from "@/lib/server/vacancy/sweep"
 import { vacancyMode, type VacancyMode } from "@/lib/vacancy/schedule"
@@ -10,18 +11,16 @@ import { vacancyMode, type VacancyMode } from "@/lib/vacancy/schedule"
 type OrError<T> = T | { error: string }
 
 export interface SemesterStats {
+  /** "2026_2" */
   sem: string
-  name: string
-  offerings: number
+  courses: number
   indexes: number
   exams: number
-  coursesLoadedAt: string | null
-  examsLoadedAt: string | null
 }
 
 export interface DataStats {
-  /** The six newest. */
-  semesters: OrError<SemesterStats[]>
+  /** The six newest. Empty outside a deployed build. */
+  semesters: SemesterStats[]
   /** When the course data in this build last changed: "2026-12-24". */
   updated: string | null
   dataVersion: string | null
@@ -38,24 +37,13 @@ export interface SystemStats {
   articles: { slug: string; views: number }[]
 }
 
-interface LoadRow {
-  sem: string
-  name: string
-  sort_key: number
-  scope: string
-  loaded_at: string
-  row_counts: string | null
-}
-
-const LOADED = [
-  "offerings",
-  "offering_programmes",
-  "class_indexes",
-  "class_slots",
-  "prerequisites",
-  "exams"
+const TABLES = [
+  "article_views",
+  "pipeline_events",
+  "vacancy_history",
+  "vacancy_latest",
+  "walks"
 ]
-const LIVE = ["article_views", "walks", "vacancy_history", "vacancy_latest"]
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
 
 async function withDb<T>(
@@ -69,83 +57,30 @@ async function withDb<T>(
   }
 }
 
-function parseCounts(raw: string | null): Record<string, number> {
-  try {
-    const parsed: unknown = JSON.parse(raw ?? "{}")
-    return Object.fromEntries(
-      Object.entries(parsed ?? {}).map(([key, value]) => [key, num(value)])
-    )
-  } catch {
-    return {}
-  }
-}
-
-async function readLoads(db: D1Database) {
-  const { results = [] } = await db
-    .prepare(
-      "SELECT l.sem, s.name, s.sort_key, l.scope, l.loaded_at, l.row_counts FROM loads l JOIN semesters s ON s.sem = l.sem ORDER BY s.sort_key DESC"
-    )
-    .all<LoadRow>()
-  return results.map(({ row_counts, ...load }) => ({
-    ...load,
-    counts: parseCounts(row_counts)
-  }))
-}
-
-async function readSemesters(db: D1Database): Promise<SemesterStats[]> {
-  const semesters = new Map<string, SemesterStats>()
-  for (const { sem, name, scope, loaded_at, counts } of await readLoads(db)) {
-    const row = semesters.get(sem) ?? {
-      sem,
-      name,
-      offerings: 0,
-      indexes: 0,
-      exams: 0,
-      coursesLoadedAt: null,
-      examsLoadedAt: null
-    }
-    semesters.set(sem, row)
-    if (scope === "courses") {
-      row.offerings = counts.offerings ?? 0
-      row.indexes = counts.class_indexes ?? 0
-      row.coursesLoadedAt = loaded_at
-    } else if (scope === "exams") {
-      row.exams = counts.exams ?? 0
-      row.examsLoadedAt = loaded_at
-    }
-  }
-  return [...semesters.values()].slice(0, 6)
-}
-
-async function readAsset<T>(path: string): Promise<T | null> {
-  try {
-    const res = await env.ASSETS?.fetch(`https://assets${path}`)
-    return res?.ok ? ((await res.json()) as T) : null
-  } catch {
-    return null
-  }
-}
-
 export const getDataStats = cached<DataStats>(60_000, async () => {
   const [semesters, status, version] = await Promise.all([
-    withDb(readSemesters),
-    readAsset<DataStatus>("/data/api/status.json"),
-    readAsset<{ version?: string }>("/data-version.json")
+    readBuiltFile<Record<string, { counts: Omit<SemesterStats, "sem"> }>>(
+      "/semester-versions.json"
+    ),
+    readBuiltFile<DataStatus>("/data/api/status.json"),
+    readBuiltFile<{ version: string }>("/data-version.json")
   ])
   return {
-    semesters,
+    semesters: Object.entries(semesters ?? {})
+      .map(([sem, { counts }]) => ({ sem, ...counts }))
+      .sort((a, b) => (a.sem < b.sem ? 1 : -1))
+      .slice(0, 6),
     updated: status?.updated ?? null,
     dataVersion: version?.version ?? null
   }
 })
 
 async function readSystem(db: D1Database): Promise<SystemStats> {
-  const [loads, counts, state, articles] = await Promise.all([
-    readLoads(db),
+  const [counts, state, articles] = await Promise.all([
     // Counting reads every row, so this runs for the System view only.
     db
       .prepare(
-        `SELECT (SELECT COUNT(*) FROM semesters) AS semesters, (SELECT MAX(at) FROM vacancy_latest) AS latest_at, ${LIVE.map((name) => `(SELECT COUNT(*) FROM ${name}) AS ${name}`).join(", ")}`
+        `SELECT (SELECT MAX(at) FROM vacancy_latest) AS latest_at, ${TABLES.map((name) => `(SELECT COUNT(*) FROM ${name}) AS ${name}`).join(", ")}`
       )
       .first<Record<string, number | null>>(),
     db
@@ -162,14 +97,9 @@ async function readSystem(db: D1Database): Promise<SystemStats> {
   const stateValue = (key: string) =>
     state.results?.find((row) => row.key === key)?.value
   return {
-    tables: [
-      { name: "semesters", rows: num(counts?.semesters) },
-      ...LOADED.map((name) => ({
-        name,
-        rows: loads.reduce((sum, load) => sum + (load.counts[name] ?? 0), 0)
-      })),
-      ...LIVE.map((name) => ({ name, rows: num(counts?.[name]) }))
-    ].sort((a, b) => b.rows - a.rows),
+    tables: TABLES.map((name) => ({ name, rows: num(counts?.[name]) })).sort(
+      (a, b) => b.rows - a.rows
+    ),
     vacancy: {
       latestAt: counts?.latest_at ?? null,
       courses: num(counts?.vacancy_latest),

@@ -92,8 +92,9 @@ const BUILD_ENV =
 // page's hash. Empty (re-check as before) when the folder is missing.
 const DATA_VERSION = await hashDir(
   fileURLToPath(new URL("./public/data/api", import.meta.url)),
-  // Reshuffled on every build, so it would change the hash with no new data.
-  ["random-samples.json"]
+  // The samples are reshuffled on every build, and no browser reads the rest, so
+  // none of them may tell a browser its stored files are old.
+  ["random-samples.json", "courses/", "vacancy-codes.json"]
 ).catch(() => "")
 
 // Tags each data file with the version it belongs to, so the browser trusts a
@@ -166,8 +167,7 @@ export default defineConfig({
   // session. wrangler.jsonc marks the D1 binding remote:true, but that session
   // is a preview-hostname worker, which Cloudflare Access (enabled on Preview
   // URLs) bounces in a redirect loop: "Too many redirects. http://d1/query".
-  // Dev reads a local D1 instead; `pnpm dev` seeds it on first run
-  // (scripts/db/ensure-local.mjs).
+  // Dev reads a local D1 instead, which `pnpm dev` creates.
   adapter: cloudflare({
     imageService: "passthrough",
     prerenderEnvironment: "node",

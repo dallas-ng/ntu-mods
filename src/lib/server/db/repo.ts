@@ -1,22 +1,14 @@
 /**
- * Build-time data-access layer. One exported function per query — pages and
- * components call these, never read src/data/api directly, so every read used
- * outside this file (and the request-time counterpart,
- * edge/get-module-snapshot.ts, which queries D1 instead) has exactly one place
- * it's written.
- *
- * Everything here reads through json-source.ts, an in-memory cache over
- * src/data/api. Every function stays `async` even though the underlying reads
- * are synchronous — signatures matching the previous SQL-backed implementation
- * means every caller (astro pages, components) needed zero changes when this
- * switched from querying a build-time SQLite copy of D1 to reading the JSON
- * directly.
+ * Build-time data-access layer. One exported function per read: pages and
+ * components call these, never read src/data/api directly. Everything here
+ * reads through json-source.ts, an in-memory cache over src/data/api. A request
+ * reads the site's own built files instead (edge/built-file.ts).
  */
 
-import { snapshotFingerprint } from "@/lib/sitemap-policy"
+import type { CourseFile } from "@/types/data"
 
 import * as json from "./json-source"
-import type { DbExam, DbModule, DbPrerequisiteNode } from "./types"
+import type { DbExam, DbModule } from "./types"
 
 /**
  * The semester whose exams to show first: the current one, or the newest with
@@ -76,17 +68,6 @@ export function getModuleTitles(
     .map((o) => ({ code: o.code, title: o.raw.title }))
 }
 
-/**
- * The offering a module's own page shows: the current semester's, or its newest
- * one when it does not run now.
- */
-export async function getModuleLatestOffering(
-  code: string
-): Promise<{ year: string; semester: string } | null> {
-  const [latest] = json.getModuleSemesters(code)
-  return latest ? { year: latest.year, semester: latest.semester } : null
-}
-
 /** All semesters that offered the module, most recent first. */
 export async function getModuleSemesters(
   code: string
@@ -96,19 +77,9 @@ export async function getModuleSemesters(
     .map((s) => ({ year: s.year, semester: s.semester }))
 }
 
-export async function getModuleMetadata(
-  code: string,
-  year: string,
-  semester: string
-): Promise<DbModule | null> {
-  return json.getModuleMetadata(code, year, semester)
-}
-
 /**
- * Every module offered in one semester, keyed by code.
- *
- * Callers that only want one module should use getModuleMetadata — this one
- * exists for the pages that genuinely enumerate a semester.
+ * Every module offered in one semester, keyed by code, for the pages that
+ * genuinely enumerate a semester.
  */
 export async function getAllModuleMetadata(
   year: string,
@@ -146,14 +117,6 @@ export async function getModuleIndexesData(
   return json.getModuleIndexesData(code, year, semester)
 }
 
-export async function getModuleExamData(
-  code: string,
-  year: string,
-  semester: string
-): Promise<DbExam | null> {
-  return json.getModuleExamData(code, year, semester)
-}
-
 export async function getSemesterExamsData(
   year: string,
   semester: string
@@ -161,84 +124,7 @@ export async function getSemesterExamsData(
   return json.getSemesterExamsData(year, semester)
 }
 
-/** Every offering of every module: the versioned page's getStaticPaths set. */
-export async function getAllOfferings() {
-  return json.allOfferings()
-}
-
-export interface ModuleOffering {
-  moduleData: DbModule
-  indexes: Record<string, Index[]>
-  exam: DbExam | null
-  /** The offering /mods/CODE shows, which can be this one. */
-  latest: { year: string; semester: string }
-  /**
-   * The offering is this module's latest, or reads the same as it (title,
-   * description, AUs, grade type), so its page declares /mods/CODE canonical.
-   */
-  canonicalToLatest: boolean
-}
-
-/**
- * One offering as the versioned page renders it. Build-time twin of
- * edge/get-module-snapshot.ts's getModuleSnapshot(…, includeDetails = false):
- * same fields, same rules, read from JSON instead of D1.
- */
-const latestOfferingFingerprints = new Map<string, string>()
-
-export async function getModuleOffering(
-  code: string,
-  year: string,
-  semester: string
-): Promise<ModuleOffering | null> {
-  const cachedModuleData = json.getModuleMetadata(code, year, semester)
-  if (!cachedModuleData) return null
-  // The D1 read leaves prerequisites out of this page's data; match it. Copy
-  // first so the shared cached module object is never mutated.
-  const moduleData = { ...cachedModuleData }
-  delete moduleData.prerequisite
-
-  const latest = (await getModuleLatestOffering(code))!
-
-  let canonicalToLatest = year === latest.year && semester === latest.semester
-  if (!canonicalToLatest) {
-    let latestFingerprint = latestOfferingFingerprints.get(code)
-    if (latestFingerprint === undefined) {
-      latestFingerprint = snapshotFingerprint(
-        json.getModuleMetadata(code, latest.year, latest.semester)!
-      )
-      latestOfferingFingerprints.set(code, latestFingerprint)
-    }
-    canonicalToLatest = snapshotFingerprint(moduleData) === latestFingerprint
-  }
-
-  return {
-    moduleData,
-    indexes: json.getModuleIndexesData(code, year, semester),
-    exam: json.getModuleExamData(code, year, semester),
-    latest,
-    canonicalToLatest
-  }
-}
-
-let prerequisiteGraphCache: Record<string, DbPrerequisiteNode> | null = null
-
-/**
- * Each module's prerequisites as of its latest offering, plus the inverse
- * edges. Only prerequisite items that resolve to a module code become edges —
- * the rest are free text and cannot be graph edges. Modules with no edges in
- * either direction are omitted.
- */
-export async function getPrerequisiteGraph(): Promise<
-  Record<string, DbPrerequisiteNode>
-> {
-  prerequisiteGraphCache ??= json.getPrerequisiteGraph()
-  return prerequisiteGraphCache
-}
-
-export async function getModulePrerequisites(
-  code: string
-): Promise<DbPrerequisiteNode | null> {
-  const graph = await getPrerequisiteGraph()
-  return graph[code] ?? null
+/** Everything on one course: what its page, card and API answer are made from. */
+export async function getCourse(code: string): Promise<CourseFile | null> {
+  return json.getCourse(code)
 }

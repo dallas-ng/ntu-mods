@@ -67,7 +67,8 @@ const KNOWN_DIFFERENCES: Record<string, Record<string, Shape>> = {
   // Classes up to 2025 Semester 1 can hold null, which every reader treats as 0.
   Index: { day: "number" },
   // The list of schools stays in MODULE_FACULTY.
-  AllModule: { faculty: union(["", ...Object.keys(MODULE_FACULTY)]) }
+  AllModule: { faculty: union(["", ...Object.keys(MODULE_FACULTY)]) },
+  CourseOffering: { faculty: union(["", ...Object.keys(MODULE_FACULTY)]) }
 }
 
 type Shape = string | { [key: string]: Shape }

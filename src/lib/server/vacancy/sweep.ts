@@ -116,6 +116,8 @@ export function retryAfterMs(header: string | null, now: number): number {
 
 export interface SweepDeps {
   db: D1Database
+  /** The courses with classes in that semester. */
+  codes: () => Promise<string[]>
   /** Semester to read, as "2026_2". Default: the site's current one. */
   sem?: string
   fetch?: typeof fetch
@@ -154,7 +156,6 @@ const TAKE_LEASE_SQL = `INSERT INTO vacancy_state (key, value) VALUES ('lease', 
   WHERE CAST(vacancy_state.value AS INTEGER) < ?2`
 const RELEASE_LEASE_SQL =
   "DELETE FROM vacancy_state WHERE key = 'lease' AND value = ?1"
-const CODES_SQL = "SELECT DISTINCT code FROM class_indexes WHERE sem = ?1"
 const PREVIOUS_SQL = `SELECT code, data FROM vacancy_latest
   WHERE sem = ?1 AND code IN (SELECT value FROM json_each(?2))`
 const SAVE_LATEST_SQL = `INSERT INTO vacancy_latest (sem, code, at, data) VALUES (?1, ?2, ?3, ?4)
@@ -307,12 +308,8 @@ async function sweepSlice(
   const clock = deps.clock ?? Date.now
   const slice = Math.floor(now / 60_000) % interval
 
-  const { results: rows = [] } = await db
-    .prepare(CODES_SQL)
-    .bind(sem)
-    .all<{ code: string }>()
   const codes = shuffle(
-    rows.map((r) => r.code).filter((code) => inSlice(code, now, interval)),
+    (await deps.codes()).filter((code) => inSlice(code, now, interval)),
     random
   )
   if (!codes.length) return { status: "done", sem, slice, fetched: 0 }

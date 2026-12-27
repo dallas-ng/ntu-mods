@@ -60,18 +60,18 @@ class Formats(unittest.TestCase):
 
             for folder in ("src/data/api", "public/data/api"):
                 write(f"{folder}/exams/2026_1.json", {})
-            write("public/data/api/module-codes.json", ["SC1003"])
-            with patch.dict(formats.FORMATS, {"files": {"public/data/api/module-codes.json": NAMES}}):
+            write("public/data/api/vacancy-codes.json", ["SC1003"])
+            with patch.dict(formats.FORMATS, {"files": {"public/data/api/vacancy-codes.json": NAMES}}):
                 self.assertEqual(formats.check_built(root), [])
 
-                write("public/data/api/module-codes.json", ["SC1003", 7])
+                write("public/data/api/vacancy-codes.json", ["SC1003", 7])
                 write("public/data/api/exams/2026_1.json", {"SC1003": {}})
                 write("public/data/api/extra.json", {})
                 write("src/data/api/exams/2026_2.json", {})
                 self.assertEqual(
                     formats.check_built(root),
                     [
-                        "module-codes.json[1]: 7 is not string",
+                        "vacancy-codes.json[1]: 7 is not string",
                         "exams/2026_1.json: differs from src/data/api/exams/2026_1.json. Run pnpm data",
                         "extra.json: not in pipelines/formats.json",
                         "exams/2026_2.json: missing. Run pnpm data",

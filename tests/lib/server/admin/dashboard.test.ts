@@ -201,7 +201,6 @@ describe("words", () => {
     expect(said).toMatchObject({
       courses: "Daily, 8:00 am",
       calendar: "Mondays, 8:30 am",
-      publish: "After each merge",
       vacancies: "Daily, 9:00 am to 10:00 pm",
       terrain: "By hand"
     })
@@ -210,8 +209,7 @@ describe("words", () => {
     expect(
       describeSchedule({
         runsOn: "github",
-        schedule: "30 20 * * 6",
-        approval: "none"
+        schedule: "30 20 * * 6"
       })
     ).toBe("Sundays, 4:30 am")
   })
@@ -232,8 +230,8 @@ describe("views", () => {
       "overview"
     ])
     expect(viewUrl("overview")).toBe("/cmd")
-    expect(viewUrl("data", { notice: "published" })).toBe(
-      "/cmd?view=data&notice=published"
+    expect(viewUrl("data", { notice: "run-started" })).toBe(
+      "/cmd?view=data&notice=run-started"
     )
   })
 })
@@ -253,6 +251,40 @@ describe("cached", () => {
   })
 })
 
+describe("numbers from the build", () => {
+  const original = env.ASSETS
+  afterEach(() => {
+    env.ASSETS = original
+    vi.useRealTimers()
+  })
+
+  it("lists the newest semesters first, from what the build wrote", async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(Date.now() + 12 * HOUR)
+    const files: Record<string, unknown> = {
+      "/semester-versions.json": {
+        "2026_1": { counts: { courses: 5, indexes: 9, exams: 0 } },
+        "2026_2": { counts: { courses: 7, indexes: 11, exams: 3 } }
+      },
+      "/data-version.json": { version: "abc" }
+    }
+    env.ASSETS = {
+      fetch: async (url: string) => {
+        const file = files[new URL(url).pathname]
+        return file ? Response.json(file) : new Response(null, { status: 404 })
+      }
+    } as unknown as typeof env.ASSETS
+    expect(await getDataStats()).toEqual({
+      semesters: [
+        { sem: "2026_2", courses: 7, indexes: 11, exams: 3 },
+        { sem: "2026_1", courses: 5, indexes: 9, exams: 0 }
+      ],
+      updated: null,
+      dataVersion: "abc"
+    })
+  })
+})
+
 describe("numbers from the database", () => {
   afterEach(() => {
     delete env.DB
@@ -269,24 +301,12 @@ describe("numbers from the database", () => {
     for (const file of readdirSync("db/migrations").sort())
       sqlite.exec(readFileSync(`db/migrations/${file}`, "utf8"))
     sqlite.exec(`
-      INSERT INTO semesters (sem, code, year, semester, name, sort_key) VALUES
-        ('2026_2', '2026;2', '2026', '2', 'S2', 2),
-        ('2026_1', '2026;1', '2026', '1', 'S1', 1);
-      INSERT INTO loads (sem, scope, loaded_at, source_hash, row_counts) VALUES
-        ('2026_1', 'courses', '2026-08-01T00:00:00Z', 'a', '{"offerings":5,"class_indexes":9}'),
-        ('2026_2', 'courses', '2026-12-01T00:00:00Z', 'b', '{"offerings":7,"class_indexes":11}'),
-        ('2026_2', 'exams', '2026-12-02T00:00:00Z', 'c', '{"exams":3}');
       INSERT INTO article_views (slug, visitor_id) VALUES ('cgpa', '1'), ('cgpa', '2'), ('exams', '1');
       INSERT INTO vacancy_latest (sem, code, at, data) VALUES ('2026_2', 'SC1003', 42, '{}');
     `)
     env.DB = d1(sqlite)
     vi.advanceTimersByTime(61_000)
 
-    const { semesters } = await getDataStats()
-    expect(semesters).toMatchObject([
-      { sem: "2026_2", offerings: 7, indexes: 11, exams: 3 },
-      { sem: "2026_1", offerings: 5, indexes: 9, examsLoadedAt: null }
-    ])
     const stats = await getSystemStats()
     if ("error" in stats) throw new Error(stats.error)
     expect(stats.vacancy).toMatchObject({
@@ -298,8 +318,7 @@ describe("numbers from the database", () => {
       { slug: "cgpa", views: 2 },
       { slug: "exams", views: 1 }
     ])
-    expect(stats.tables[0]).toEqual({ name: "class_indexes", rows: 20 })
-    expect(stats.tables.find((t) => t.name === "offerings")?.rows).toBe(12)
+    expect(stats.tables[0]).toEqual({ name: "article_views", rows: 3 })
     sqlite.close()
   })
 })

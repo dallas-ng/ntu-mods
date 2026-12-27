@@ -8,8 +8,8 @@
  * quality to search engines. How: fetches the sampled pages and all articles
  * once (JS off, documents only) and shares the HTML between tests. Module links
  * are checked against the data and every built HTML file instead of by request.
- * Needs: `pnpm build`, a running server and a seeded local D1. Sample:
- * SEO_SAMPLE pages per kind (semester capped at 5), all articles.
+ * Needs: `pnpm build`, a running server and a local D1. Sample: SEO_SAMPLE
+ * pages per kind (semester capped at 5), all articles.
  */
 
 import fs from "node:fs"

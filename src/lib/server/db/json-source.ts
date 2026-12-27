@@ -1,9 +1,7 @@
 /**
- * In-memory reader over src/data/api, the canonical data source for everything
- * except the on-demand historic-snapshot route (which reads D1 live instead —
- * see edge/get-module-snapshot.ts). Used by db/repo.ts and by the two build
- * scripts (build-static-data.mts, build-sitemap.mts) so there is exactly one
- * place that walks the JSON tree.
+ * In-memory reader over src/data/api, the canonical course data. Used by
+ * db/repo.ts and the build scripts, so there is exactly one place that walks
+ * the JSON tree.
  *
  * Each semester file is read and parsed once, then cached for the life of the
  * process — a full build touches every semester anyway (getStaticPaths alone
@@ -15,7 +13,12 @@ import path from "path"
 
 import { courseFields } from "@/lib/course-fields"
 import { deriveCategories, deriveFaculty } from "@/lib/course-rules"
-import { MODULE_CODE_RE } from "@/lib/module-code"
+import {
+  getModulePrefix,
+  groupByPrefix,
+  MODULE_CODE_RE,
+  relatedModules
+} from "@/lib/module-code"
 import {
   type SemesterKey,
   CURRENT_SEM,
@@ -30,6 +33,7 @@ import type {
   DbModule,
   DbPrerequisiteNode
 } from "@/lib/server/db/types"
+import type { CourseFile } from "@/types/data"
 
 const SRC = path.join(process.cwd(), "src/data/api")
 
@@ -144,7 +148,7 @@ let moduleSemestersCache: Map<string, SemesterKey[]> | null = null
 /**
  * Every code's list of offered semesters, in semestersWithOfferings() order.
  * `list[0]` is that module's latest offering everywhere below (the current one
- * when it runs now, else its newest), matching newestFirst in queries.ts.
+ * when it runs now, else its newest).
  */
 function moduleSemestersIndex(): Map<string, SemesterKey[]> {
   if (moduleSemestersCache) return moduleSemestersCache
@@ -204,9 +208,7 @@ export function latestOfferings(): LatestOffering[] {
 
 /**
  * Every offering of every module, sorted by semester newest first then code —
- * the getStaticPaths set for /mods/[module]/[year]/[semester]. Grouping by
- * semester keeps parallel prerender workers on contiguous blocks of the same
- * semester JSON, instead of every worker walking all 46 semesters.
+ * the pages scripts/build-offering-pages.mjs writes.
  */
 export function allOfferings() {
   const offerings = [...moduleSemestersIndex()].flatMap(([code, semesters]) =>
@@ -226,7 +228,7 @@ export function allOfferings() {
 
 /**
  * Every offering from `yearCutoff` onwards, excluding each module's latest
- * offering — mirrors SITEMAP_VERSIONED_OFFERINGS_SQL (`rn > 1`).
+ * offering.
  */
 export function versionedOfferings(
   yearCutoff: number
@@ -317,45 +319,87 @@ export function getSemesterExamsData(
   return readExams(semKey(year, semester))
 }
 
+let prerequisiteGraphCache: Record<string, DbPrerequisiteNode> | null = null
 /**
  * Each module's prerequisites as of its latest offering, plus the inverse
- * edges. Only prerequisite items that resolve to a module code become edges;
- * the rest are free text and are dropped here (unlike the D1 path, nothing
- * keeps the free text — this only ever fed the graph). Modules with no edges in
- * either direction are omitted.
+ * edges. Only prerequisite items that are module codes become edges, the rest
+ * are free text. Modules with no edges in either direction are omitted.
  */
-export function getPrerequisiteGraph(): Record<string, DbPrerequisiteNode> {
-  const info = new Map<string, { title: string; requires: Set<string> }>()
-  for (const [code, sems] of moduleSemestersIndex()) {
-    const raw = readMetadata(sems[0].sem)[code]
-    if (!raw) continue
-    const requires = new Set<string>()
-    for (const group of raw.prerequisite ?? []) {
-      for (const item of group)
-        if (MODULE_CODE_RE.test(item)) requires.add(item)
-    }
-    info.set(code, { title: raw.title, requires })
-  }
-
+function prerequisiteGraph(): Record<string, DbPrerequisiteNode> {
+  if (prerequisiteGraphCache) return prerequisiteGraphCache
   const requiredBy = new Map<string, Set<string>>()
-  for (const [code, { requires }] of info) {
-    for (const req of requires) {
-      if (!requiredBy.has(req)) requiredBy.set(req, new Set())
-      requiredBy.get(req)!.add(code)
+  const requires = new Map<string, Set<string>>()
+  for (const { code, raw } of latestOfferings()) {
+    const codes = new Set(
+      (raw.prerequisite ?? [])
+        .flat()
+        .filter((item) => MODULE_CODE_RE.test(item))
+    )
+    requires.set(code, codes)
+    for (const required of codes) {
+      if (!requiredBy.has(required)) requiredBy.set(required, new Set())
+      requiredBy.get(required)!.add(code)
     }
   }
 
   const graph: Record<string, DbPrerequisiteNode> = {}
-  for (const code of Array.from(info.keys()).sort()) {
-    const { title, requires } = info.get(code)!
-    const by = requiredBy.get(code) ?? new Set<string>()
-    if (requires.size > 0 || by.size > 0) {
-      graph[code] = {
-        title,
-        requires: Array.from(requires).sort(),
-        requiredBy: Array.from(by).sort()
-      }
-    }
+  for (const { code, raw } of latestOfferings()) {
+    const from = [...requires.get(code)!].sort()
+    const by = [...(requiredBy.get(code) ?? [])].sort()
+    if (from.length > 0 || by.length > 0)
+      graph[code] = { title: raw.title, requires: from, requiredBy: by }
   }
+  prerequisiteGraphCache = graph
   return graph
+}
+
+const prefixGroupsCache = new Map<string, Map<string, DbModule[]>>()
+/** A semester's modules by the letters of their code, once per semester. */
+function prefixGroups({ year, semester, sem }: SemesterKey) {
+  let groups = prefixGroupsCache.get(sem)
+  if (!groups) {
+    groups = groupByPrefix(Object.values(getAllModuleMetadata(year, semester)))
+    prefixGroupsCache.set(sem, groups)
+  }
+  return groups
+}
+
+/**
+ * All we have on one module: `courses/{code}.json` for the Worker, and what the
+ * build itself renders its pages from. course-file.ts reads it.
+ */
+export function getCourse(code: string): CourseFile | null {
+  const semesters = getModuleSemesters(code)
+  if (!semesters.length) return null
+  const graph = prerequisiteGraph()
+  const { requires = [], requiredBy = [] } = graph[code] ?? {}
+  const linked = [...new Set([...requires, ...requiredBy])].sort()
+  return {
+    offerings: semesters.map(({ year, semester, sem }) => {
+      const {
+        faculty = "",
+        categories = [],
+        ...course
+      } = getAllModuleMetadata(year, semester)[code]
+      const exam = readExams(sem)[code]
+      return {
+        year,
+        semester,
+        course,
+        faculty,
+        categories,
+        indexes: readIndexes(sem)[code] ?? {},
+        ...(exam && { exam })
+      }
+    }),
+    requires,
+    requiredBy,
+    titles: Object.fromEntries(
+      linked.flatMap((c) => (graph[c] ? [[c, graph[c].title]] : []))
+    ),
+    related: relatedModules(
+      prefixGroups(semesters[0]).get(getModulePrefix(code)) ?? [],
+      code
+    ).map(({ code, title }) => ({ code, title }))
+  }
 }

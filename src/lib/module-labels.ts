@@ -9,7 +9,7 @@
 
 import type { AllModule } from "@/types/mods"
 
-/** The list payload keeps a flag; the course files and D1 keep NTU's "true". */
+/** The list payload keeps a flag; the course files keep NTU's "true". */
 type BdeFields = {
   categories?: ModuleType[]
   notOfferedAsBde?: boolean | string

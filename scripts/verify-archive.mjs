@@ -5,11 +5,15 @@
  * Node scripts/verify-archive.mjs [--url https://ntumods.com]
  *
  * Checks that a real archived offering is served from the archive worker
- * (X-Archive-Hit), that its HTML has no D1 fallback marker
- * (X-Archive-Fallback), that its /_astro/* assets resolve, and that the
- * Markdown twin is served. Zero npm dependencies so it can run in a minimal CI
- * job.
+ * (X-Archive-Hit), that its HTML has no fallback marker (X-Archive-Fallback),
+ * that its /_astro/* assets resolve, that the Markdown twin is served, and
+ * that the website and the archive were both built from the course data in this
+ * checkout. Zero npm dependencies so it can run in a minimal CI job.
  */
+
+import { execFileSync } from "node:child_process"
+
+import { semesterVersions } from "./semester-versions.mjs"
 
 const DEFAULT_ORIGIN = "https://ntumods.com"
 
@@ -28,6 +32,9 @@ function parseOrigin(argv) {
   if (!value) throw new Error("Missing value for --url")
   return value.replace(/\/+$/, "")
 }
+
+/** The builds of a merge take up to this long. */
+const BUILD_MS = 60 * 60_000
 
 const results = []
 
@@ -51,6 +58,41 @@ async function fetchWithCheck(name, url, init) {
     check(name, true, `${res.status}`)
   }
   return res
+}
+
+/** Semesters whose data in `built` is not what this checkout has. */
+function outOfDate(built) {
+  if (!built) return ["every semester"]
+  const main = semesterVersions()
+  return [...new Set([...Object.keys(main), ...Object.keys(built)])].filter(
+    (sem) =>
+      main[sem]?.courses !== built[sem]?.courses ||
+      main[sem]?.exams !== built[sem]?.exams
+  )
+}
+
+/** Whether what is live was built from main's course data. */
+async function verifyData(origin, archive) {
+  const committed = execFileSync("git", ["log", "-1", "--format=%ct"], {
+    encoding: "utf8"
+  })
+  if (Date.now() - Number(committed) * 1000 < BUILD_MS) {
+    console.log("SKIP  course data: main changed within the hour")
+    return
+  }
+  const res = await fetch(`${origin}/semester-versions.json`)
+  const website = res.ok ? await res.json() : null
+  for (const [name, built] of [
+    ["website", website],
+    ["old course pages", archive]
+  ]) {
+    const old = outOfDate(built)
+    check(
+      `${name} built from main's course data`,
+      old.length === 0,
+      old.length ? `not for ${old.join(", ")}` : ""
+    )
+  }
 }
 
 async function main() {
@@ -129,6 +171,9 @@ async function main() {
       contentType
     )
   }
+
+  // 4. The course data itself.
+  await verifyData(origin, health.archive.semesters)
 
   const failed = results.filter((r) => !r.ok)
   console.log(

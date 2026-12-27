@@ -12,8 +12,6 @@ import {
 import {
   matchSemesters,
   mismatchText,
-  readLoads,
-  type Load,
   type SemesterMatch,
   type Versions
 } from "@/lib/server/pipelines/match"
@@ -36,7 +34,7 @@ const HOUR = 3_600_000
 const PR_WAIT_MS = 24 * HOUR
 /** GitHub has short outages; only a long one is worth an email. */
 const GITHUB_DOWN_MS = 3 * HOUR
-/** The builds and the load after a merge finish at different times. */
+/** The two builds after a merge finish at different times. */
 const MISMATCH_MS = HOUR
 /** How often to ask GitHub when each pipeline's data last changed. */
 const DATA_TIMES_MS = 6 * HOUR
@@ -64,7 +62,7 @@ export interface Health {
     | "ntu-down"
     | "failed"
     | "stale"
-    /** The website, the archive and the database hold different data. */
+    /** The website and the archive hold different data. */
     | "mismatch"
     /** Nothing to check now: paused for the season, or never run yet. */
     | "waiting"
@@ -360,27 +358,24 @@ async function checkWalks(
   }
 }
 
-/** Whether what was published is what the site shows. */
+/** Whether new and old course pages show the same data. */
 async function checkMatch(
-  { db, versions }: WatchdogDeps,
+  { versions }: WatchdogDeps,
   previous: WatchdogState | null,
   now: number
-): Promise<Pick<WatchdogState, "match" | "mismatchSince"> & { loads: Load[] }> {
-  const loads = await readLoads(db)
+): Promise<Pick<WatchdogState, "match" | "mismatchSince">> {
   try {
     const { website, archive } = await versions()
     // Not a deployed build, so there is nothing to compare.
-    if (!website) return { loads, match: [], mismatchSince: null }
-    const match = matchSemesters(website, archive, loads)
+    if (!website) return { match: [], mismatchSince: null }
+    const match = matchSemesters(website, archive)
     const wrong = match.some((m) => m.state === "different")
     return {
-      loads,
       match,
       mismatchSince: wrong ? (previous?.mismatchSince ?? now) : null
     }
   } catch {
     return {
-      loads,
       match: previous?.match ?? [],
       mismatchSince: previous?.mismatchSince ?? null
     }
@@ -520,7 +515,7 @@ export async function runWatchdog(
   }
   const before = previous?.problems ?? []
   const problems: Omit<Problem, "since">[] = []
-  const { loads, match, mismatchSince } = await checkMatch(deps, previous, now)
+  const { match, mismatchSince } = await checkMatch(deps, previous, now)
 
   const health = await Promise.all(
     pipelines.map(async (pipeline): Promise<Health> => {
@@ -549,7 +544,7 @@ export async function runWatchdog(
         }
         const mismatch = mismatchText(match)
         if (
-          id === "publish" &&
+          id === "live-check" &&
           checked.health.state !== "off" &&
           !checked.problem &&
           mismatch &&
@@ -603,12 +598,6 @@ export async function runWatchdog(
       // Tried again at the next check.
     }
   }
-  const loadedAt = loads.map((load) => Date.parse(load.loaded_at))
-  if (loadedAt.length)
-    data = {
-      ...data,
-      changed: { ...data.changed, publish: Math.max(...loadedAt) }
-    }
 
   const githubFailingSince = githubError
     ? (previous?.githubFailingSince ?? now)

@@ -21,7 +21,7 @@ concurrency:
 
 # On a PR (or a dispatch) `checks` and `ci` run in parallel on separate 4-core
 # runners so static checks never contend with the build or E2E suite. On main
-# `ci` only warms the caches PRs restore (dependencies and seeded D1).
+# `ci` only warms the caches PRs restore (dependencies).
 # PR runs use ubuntu-24.04's pre-installed Node 22 + node_modules/.bin directly
 # on a cache hit, skipping setup-node and corepack completely.
 jobs:
@@ -217,7 +217,7 @@ jobs:
     timeout-minutes: 15
     env:
       # Prerender an evenly spread subset of module pages (20 codes and 20
-      # offerings); the rest render on demand from the seeded D1 through
+      # offerings); the rest render on demand from the course files through
       # 404.astro, matching production.
       PRERENDER_MODULE_LIMIT: 20
       # Small fixed sample, so a failing run reproduces locally.
@@ -276,36 +276,8 @@ jobs:
           corepack enable pnpm
           pnpm install --frozen-lockfile --prefer-offline --ignore-scripts
 
-      # The seeded local D1 is a pure function of the data, migrations and
-      # seed scripts, so reuse it until one of them changes.
-      - name: Restore seeded local D1
+      - name: Build
         if: steps.changes.outputs.code == 'true' && github.event_name != 'push'
-        id: d1
-        uses: actions/cache/restore@v5
-        with:
-          path: .wrangler/state
-          key: d1-${{ runner.os }}-${{ hashFiles('src/data/api/**', 'db/migrations/**', 'scripts/db/**', 'wrangler.jsonc', 'pnpm-lock.yaml') }}
-
-      - name: Cache seeded local D1
-        if: steps.changes.outputs.code == 'true' && github.event_name == 'push'
-        id: d1-main
-        uses: actions/cache@v5
-        with:
-          path: .wrangler/state
-          key: d1-${{ runner.os }}-${{ hashFiles('src/data/api/**', 'db/migrations/**', 'scripts/db/**', 'wrangler.jsonc', 'pnpm-lock.yaml') }}
-
-      # main: warm the D1 cache only (skipped when hit). PRs use the runner's
-      # pre-installed Google Chrome, so Playwright browsers do not need caching.
-      - name: Seed D1 cache
-        if: steps.changes.outputs.code == 'true' && github.event_name == 'push' && steps.d1-main.outputs.cache-hit != 'true'
-        run: |
-          corepack enable pnpm
-          pnpm db:seed-local
-
-      - name: Build and seed D1
-        if: steps.changes.outputs.code == 'true' && github.event_name != 'push'
-        env:
-          D1_CACHED: ${{ steps.d1.outputs.cache-hit }}
         run: |
           export PATH="$PWD/node_modules/.bin:$PATH"
           pids=""
@@ -323,9 +295,7 @@ jobs:
           fi
 
           (tsx scripts/build-static-data.mts && ASTRO_REACT_SSR_CACHE=1 astro build --silent && node scripts/build-post.mjs) & pids="$pids $!"
-          if [ "$D1_CACHED" != "true" ]; then
-            (corepack enable pnpm && pnpm db:seed-local) & pids="$pids $!"
-          fi
+          wrangler d1 migrations apply DB --local & pids="$pids $!"
           for p in $pids; do wait "$p"; done
 
       # Start one preview server and run HTTP specs (4 workers) alongside the

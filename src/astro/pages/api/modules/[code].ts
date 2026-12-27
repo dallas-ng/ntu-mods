@@ -1,9 +1,9 @@
 import type { APIRoute } from "astro"
 
 import { ON_DEMAND_CACHE_CONTROL } from "@/lib/edge-cache"
+import { latestOffering } from "@/lib/course-file"
 import { toModuleJson } from "@/lib/module-json"
-import { getLatestModuleSnapshot } from "@/lib/server/edge/get-module-snapshot"
-import { getKnownCodes } from "@/lib/server/edge/known-codes"
+import { readCourse } from "@/lib/server/edge/built-file"
 import { rateLimit } from "@/lib/server/guard"
 import {
   json,
@@ -20,12 +20,12 @@ export const prerender = false
  * One module as JSON: the record behind /mods/CODE. Read by the WebMCP
  * get_module tool and listed in ai-catalog.json. Read-only, no personal data.
  *
- * Public and built on by third parties, and a cold request costs about a dozen
- * D1 queries, so it is hardened: one canonical URL per module (uppercase code,
- * no query string) so the edge cache key cannot be varied to force misses, a
- * format check before any query, cached 404s, a per-IP limit on what does reach
- * the worker, and a 503 rather than an uncaught error if D1 fails. Edge cache
- * hits never reach here, so metrics see misses only.
+ * Public and built on by third parties, so it is hardened: one canonical URL
+ * per module (uppercase code, no query string) so the edge cache key cannot be
+ * varied to force misses, cached 404s, a per-IP limit on what does reach the
+ * worker, and a 503 rather than an uncaught error if the read fails. A miss is
+ * one read of the course's own file. Edge cache hits never reach here, so
+ * metrics see misses only.
  */
 export const GET: APIRoute = ({ params, url, request }) =>
   withApiMetric("module_api", "get_module", request, () =>
@@ -60,29 +60,22 @@ async function serve(raw: string, url: URL, request: Request) {
     })
   }
 
-  // Made-up codes stop here without a D1 query, so D1 work is capped at one
-  // lookup per real module (then cached), however fast someone guesses codes.
-  const codes = await getKnownCodes(url.origin)
-  if (codes && !codes.has(code)) {
-    return jsonError(`No module ${code}`, 404, PUBLIC_MISS_HEADERS)
-  }
-
-  let snapshot
+  let course
   try {
-    snapshot = await getLatestModuleSnapshot(code)
+    course = await readCourse(code)
   } catch (error) {
-    console.error("[api/modules] snapshot failed", error)
+    console.error("[api/modules] read failed", error)
     return jsonError("Temporarily unavailable", 503, {
       ...PUBLIC_API_HEADERS,
       "Retry-After": "30"
     })
   }
 
-  if (!snapshot) {
+  if (!course) {
     return jsonError(`No module ${code}`, 404, PUBLIC_MISS_HEADERS)
   }
 
-  return json(toModuleJson(snapshot), 200, {
+  return json(toModuleJson(latestOffering(course)), 200, {
     ...PUBLIC_API_HEADERS,
     "Cache-Control": ON_DEMAND_CACHE_CONTROL
   })

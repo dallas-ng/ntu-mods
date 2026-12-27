@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  additionalInfo,
-  COURSE_COLUMNS,
-  courseFields,
-  courseFieldsFromRow,
-  toCourseColumns
-} from "@/lib/course-fields"
+import { additionalInfo, courseFields } from "@/lib/course-fields"
 import type { CourseRecord } from "@/lib/server/db/types"
 
 const course: CourseRecord = {
@@ -23,12 +17,7 @@ const course: CourseRecord = {
 }
 
 describe("course fields", () => {
-  it("come back from the database as NTU wrote them", () => {
-    const row = Object.fromEntries(
-      toCourseColumns(course).map((value, i) => [COURSE_COLUMNS[i], value])
-    )
-
-    expect(courseFieldsFromRow(row)).toEqual(courseFields(course))
+  it("keep every field NTU gives", () => {
     const { code, title, au, searchKeys } = course
     expect({ code, title, au, searchKeys, ...courseFields(course) }).toEqual(
       course
@@ -43,17 +32,6 @@ describe("course fields", () => {
       searchKeys: []
     }
     expect(courseFields(bare)).toEqual({})
-    expect(new Set(toCourseColumns(bare))).toEqual(new Set([null]))
-  })
-
-  it("names every column after its field", () => {
-    const record = Object.fromEntries(
-      COURSE_COLUMNS.map((column) => [column, column === "extras" ? "{}" : "1"])
-    )
-    const names = Object.keys(courseFieldsFromRow(record)).map((name) =>
-      name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
-    )
-    expect(names).toEqual(COURSE_COLUMNS)
   })
 })
 

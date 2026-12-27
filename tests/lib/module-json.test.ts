@@ -1,32 +1,28 @@
 import { describe, expect, it } from "vitest"
 
+import { latestOffering, type LatestOffering } from "@/lib/course-file"
 import { toModuleJson } from "@/lib/module-json"
 import { buildOpenApi } from "@/lib/openapi"
 import { currentSemester, currentYear } from "@/lib/semesters"
-import type { ModuleFullSnapshot } from "@/lib/server/edge/get-module-snapshot"
 
+import { testCourse, testOffering } from "../fixtures/course-file"
 import { PAST, UPCOMING } from "../fixtures/module"
 
 const CURRENT = { year: currentYear, semester: currentSemester }
 
-const snapshot = (over: Partial<ModuleFullSnapshot> = {}) =>
-  ({
-    moduleData: { code: "SC1003", title: "Intro to CS", au: "3.0" },
-    indexes: { "10001": [], "10002": [] },
-    exam: null,
-    ...CURRENT,
-    latest: CURRENT,
-    otherSemesters: [{ year: "2025", semester: "1" }],
-    prereqNode: null,
-    prereqGraph: {},
-    related: [],
-    knownCodes: [],
-    ...over
-  }) as unknown as ModuleFullSnapshot
+const latest = (over: Partial<LatestOffering> = {}): LatestOffering => ({
+  ...latestOffering(
+    testCourse([
+      testOffering({ indexes: { "10001": [], "10002": [] } }),
+      testOffering({ year: "2025", semester: "1" })
+    ])
+  ),
+  ...over
+})
 
 describe("toModuleJson", () => {
   it("returns the public record shape", () => {
-    expect(toModuleJson(snapshot())).toEqual({
+    expect(toModuleJson(latest())).toEqual({
       code: "SC1003",
       title: "Intro to CS",
       au: 3,
@@ -63,7 +59,7 @@ describe("toModuleJson", () => {
       examSemester: "2026_2"
     }).components.schemas
     const names = (value: object) => Object.keys(value).sort()
-    const module = toModuleJson(snapshot())
+    const module = toModuleJson(latest())
     expect(names(module)).toEqual(names(Module.properties))
     for (const part of ["restrictions", "latestOffering"] as const) {
       expect(names(module[part])).toEqual(
@@ -75,7 +71,7 @@ describe("toModuleJson", () => {
   it.each([PAST, UPCOMING])(
     "says a module last or next offered in %j does not run now",
     (offering) => {
-      expect(toModuleJson(snapshot(offering)).latestOffering).toMatchObject({
+      expect(toModuleJson(latest(offering)).latestOffering).toMatchObject({
         ...offering,
         isCurrentSemester: false
       })
@@ -85,14 +81,14 @@ describe("toModuleJson", () => {
   it("keeps NTU's GLOAD tag and says separately whether it is a BDE", () => {
     const bde = (notOfferedAsBde?: string) =>
       toModuleJson(
-        snapshot({
+        latest({
           moduleData: {
             code: "AB5601",
             title: "Leading Team Performance",
             au: "3.0",
             categories: ["CORE", "GLOAD"],
             ...(notOfferedAsBde && { notOfferedAsBde })
-          } as ModuleFullSnapshot["moduleData"]
+          } as LatestOffering["moduleData"]
         })
       )
     expect(bde()).toMatchObject({ isBde: true })
@@ -104,7 +100,7 @@ describe("toModuleJson", () => {
 
   it("passes prerequisite graph edges, school and restrictions through", () => {
     const json = toModuleJson(
-      snapshot({
+      latest({
         moduleData: {
           code: "SC2001",
           title: "Algorithms",
@@ -114,12 +110,8 @@ describe("toModuleJson", () => {
           categories: ["CORE"],
           prerequisite: [["SC1003", "SC1004"]],
           notAvailableAsPeToProgramme: "CS"
-        } as ModuleFullSnapshot["moduleData"],
-        prereqNode: {
-          title: "Algorithms",
-          requires: ["SC1003"],
-          requiredBy: []
-        }
+        } as LatestOffering["moduleData"],
+        requires: ["SC1003"]
       })
     )
     expect(json).toMatchObject({

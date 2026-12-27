@@ -1,12 +1,11 @@
 import { PIPELINES, type Pipeline } from "@/lib/pipelines"
 
-export type PipelineAction = "on" | "off" | "run" | "publish"
+export type PipelineAction = "on" | "off" | "run"
 
 export interface PipelineEvent {
   at: number
   pipeline: string
   action: PipelineAction
-  detail: string | null
 }
 
 /** The newest on or off event per pipeline. */
@@ -30,7 +29,7 @@ export async function readSwitches(db: D1Database): Promise<Switches> {
 export async function readSwitchLog(db: D1Database): Promise<PipelineEvent[]> {
   const { results = [] } = await db
     .prepare(
-      `SELECT at, pipeline, action, detail FROM pipeline_events
+      `SELECT at, pipeline, action FROM pipeline_events
   WHERE action IN ('on', 'off') ORDER BY id DESC LIMIT 200`
     )
     .all<PipelineEvent>()
@@ -60,9 +59,9 @@ export async function recordEvent(
 ): Promise<void> {
   await db
     .prepare(
-      "INSERT INTO pipeline_events (at, pipeline, action, detail) VALUES (?1, ?2, ?3, ?4)"
+      "INSERT INTO pipeline_events (at, pipeline, action) VALUES (?1, ?2, ?3)"
     )
-    .bind(event.at, event.pipeline, event.action, event.detail)
+    .bind(event.at, event.pipeline, event.action)
     .run()
 }
 
@@ -72,7 +71,7 @@ export async function recentEvents(
 ): Promise<PipelineEvent[]> {
   const { results = [] } = await db
     .prepare(
-      "SELECT at, pipeline, action, detail FROM pipeline_events ORDER BY id DESC LIMIT ?1"
+      "SELECT at, pipeline, action FROM pipeline_events ORDER BY id DESC LIMIT ?1"
     )
     .bind(limit)
     .all<PipelineEvent>()

@@ -311,13 +311,6 @@ const rpcError = `{
           href="/developers/freshness">data freshness</TextLink
         >. Each answer names its semester.
       </li>
-      <li>
-        Module records and class indexes come from the database. They are kept
-        in a cache per module at the edge and in each worker. The cache key
-        includes the current data version, so a data refresh starts new copies
-        straight away. Even so, right after a refresh they can briefly lag the
-        search and exam tools by a few minutes.
-      </li>
     </ul>
 
     <DocHeading id="safety" label="Safety and privacy" />

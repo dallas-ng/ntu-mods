@@ -60,7 +60,7 @@ describe("ModsPrerequisiteGraph measurement", () => {
           createElement(ModsPrerequisiteGraph, {
             moduleCode: "CS1000",
             node: NODE,
-            graph: {}
+            titles: {}
           })
         )
       )

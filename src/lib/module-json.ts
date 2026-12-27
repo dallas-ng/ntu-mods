@@ -1,6 +1,6 @@
 import { siteConfig } from "@/config/site"
+import type { LatestOffering } from "@/lib/course-file"
 import { isBde } from "@/lib/module-labels"
-import type { ModuleFullSnapshot } from "@/lib/server/edge/get-module-snapshot"
 import { isCurrentSemester } from "@/lib/semester-terms"
 
 /**
@@ -13,9 +13,10 @@ export function toModuleJson({
   exam,
   year,
   semester,
-  prereqNode,
+  requires,
+  requiredBy,
   otherSemesters
-}: ModuleFullSnapshot) {
+}: LatestOffering) {
   return {
     code: moduleData.code,
     title: moduleData.title,
@@ -28,8 +29,8 @@ export function toModuleJson({
     isBde: isBde(moduleData),
     // Groups: every group must be met, and any module in a group meets it.
     prerequisites: moduleData.prerequisite ?? [],
-    requires: prereqNode?.requires ?? [],
-    requiredBy: prereqNode?.requiredBy ?? [],
+    requires,
+    requiredBy,
     mutuallyExclusiveWith: moduleData.mutuallyExclusiveWith ?? [],
     restrictions: {
       notAvailableToProgramme: moduleData.notAvailableToProgramme ?? null,

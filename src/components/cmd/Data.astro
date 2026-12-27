@@ -12,16 +12,14 @@ import Tile from "@/components/cmd/Tile.astro"
 import { buttonVariants } from "@/components/ui/button"
 import { getScrapeStatus, type RunOutcome } from "@/lib/server/admin/scrapes"
 import { getDataStats } from "@/lib/server/admin/stats"
-import {
-  pipelineRows,
-  type loadPipelineStatus
-} from "@/lib/server/pipelines/status"
+import type { loadPipelineStatus } from "@/lib/server/pipelines/status"
 import {
   formatSemesterLong,
   currentSemester,
   currentYear
 } from "@/lib/semesters"
 import { formatCount } from "@/lib/format"
+import { parseSem } from "@/lib/semester-terms"
 
 interface Props {
   pipelines: Awaited<ReturnType<typeof loadPipelineStatus>>
@@ -29,48 +27,33 @@ interface Props {
 
 const { pipelines } = Astro.props
 const [stats, scrapes] = await Promise.all([getDataStats(), getScrapeStatus()])
-const semesters = "error" in stats.semesters ? [] : stats.semesters
-const semestersError = "error" in stats.semesters ? stats.semesters.error : null
 const pull =
   scrapes.pullRequest && !("error" in scrapes.pullRequest)
     ? scrapes.pullRequest
     : null
 const runs = "error" in scrapes.runs ? [] : scrapes.runs
-const lastLoad = Math.max(
-  0,
-  ...semesters.map((row) => Date.parse(row.coursesLoadedAt ?? "") || 0)
-)
-const canPublish =
-  pipelines.canRun &&
-  pipelineRows(pipelines).some((row) => row.pipeline.id === "publish" && row.on)
-
-const ODD = {
-  website: "Website behind",
-  database: "Database behind",
-  archive: "Old pages behind"
-}
 const copies = (sem: string): Cell => {
   const match = pipelines.state?.match?.find((entry) => entry.sem === sem)
   if (match?.state === "same") return { text: "In step", tone: "good" }
-  if (match?.state === "different")
-    return { text: match.odd ? ODD[match.odd] : "All differ", tone: "bad" }
+  if (match?.state === "different") return { text: "Different", tone: "bad" }
   return { text: "Not checked", tone: "idle" }
 }
-const semesterRows = semesters.map((row) => [
-  row.name,
-  copies(row.sem),
-  formatCount(row.offerings),
-  formatCount(row.indexes),
-  formatCount(row.exams),
-  row.coursesLoadedAt ? dateOnly(row.coursesLoadedAt) : "Not loaded",
-  row.examsLoadedAt ? dateOnly(row.examsLoadedAt) : "Not loaded",
-  {
-    text: "Publish again",
-    label: `Publish ${row.name} again`,
-    post: { intent: "publish", pipeline: "publish", semester: row.sem },
-    disabled: !canPublish
-  }
-])
+const matches = pipelines.state?.match ?? []
+const bothBuilds = matches.some((entry) => entry.state === "different")
+  ? "Different"
+  : matches.some((entry) => entry.state === "same")
+    ? "In step"
+    : "Not checked"
+const semesterRows = stats.semesters.map((row) => {
+  const { year, semester } = parseSem(row.sem)
+  return [
+    formatSemesterLong(year, semester),
+    copies(row.sem),
+    formatCount(row.courses),
+    formatCount(row.indexes),
+    formatCount(row.exams)
+  ]
+})
 const OUTCOMES: Record<RunOutcome, [string, Tone]> = {
   changed: ["Found new data", "good"],
   "no-change": ["No change", "good"],
@@ -113,21 +96,21 @@ const runRows = runs.map((run) => {
     sub="When the course files last changed"
   />
   <Tile
-    label="Database last loaded"
-    value={lastLoad ? dateOnly(lastLoad) : "Unknown"}
-    sub={lastLoad ? dateTime(lastLoad) : undefined}
-  />
-  <Tile
     label="Next refresh"
     value={dateTime(scrapes.nextRunAt)}
     sub="Compares NTU with the site"
+  />
+  <Tile
+    label="Website and old pages"
+    value={bothBuilds}
+    sub="Two builds of the same data"
   />
 </dl>
 {
   pull && (
     <Panel
       title={`Waiting for you: #${pull.number}`}
-      text="What the last refresh found, compared with the live data. Merging the pull request publishes it.">
+      text="What the last refresh found, compared with the live data. Merging the pull request puts it on the site.">
       <a
         slot="actions"
         class={buttonVariants({ size: "sm" })}
@@ -147,19 +130,9 @@ const runRows = runs.map((run) => {
 <Panel
   plain
   title="Semesters"
-  text="In step means the website, the database and the old course pages hold the same data. Publish again loads a semester from main once more."
-  error={semestersError}>
+  text="In step means the website and the old course pages, two separate builds, hold the same data.">
   <Table
-    columns={[
-      "Semester",
-      "Copies",
-      "Courses",
-      "Indexes",
-      "Exams",
-      "Courses loaded",
-      "Exams loaded",
-      "Publish"
-    ]}
+    columns={["Semester", "Both builds", "Courses", "Indexes", "Exams"]}
     rows={semesterRows}
   />
 </Panel>

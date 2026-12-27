@@ -72,8 +72,7 @@ export const RELATED_LIMIT = 9
 
 /**
  * The modules a module page links to: the first ones with the same prefix, in
- * code order. `samePrefix` is one `groupByPrefix` list. The database reads the
- * same ones with LATEST_RELATED_SQL.
+ * code order. `samePrefix` is one `groupByPrefix` list.
  */
 export const relatedModules = <T extends { code: string }>(
   samePrefix: T[],

@@ -1,10 +1,36 @@
 /** The data files under /data/api. `pnpm data` writes them. */
 
+import type { CourseRecord } from "@/lib/server/db/types"
 import type { AllModule } from "@/types/mods"
 
 /** `modules.json`: every course, from its latest offering. */
 export interface ModulesFile {
   modules: AllModule[]
+}
+
+/** One semester of a course, in its file. */
+export interface CourseOffering {
+  year: string
+  semester: string
+  course: CourseRecord
+  faculty: ModuleFaculty | ""
+  categories: ModuleType[]
+  indexes: Record<string, Index[]>
+  exam?: Exam
+}
+
+/** `courses/{code}.json`: all we have on one course, for the Worker. */
+export interface CourseFile {
+  /** The offering /mods/CODE shows first, then the newest first. */
+  offerings: CourseOffering[]
+  /** Course codes its latest prerequisites name. */
+  requires: string[]
+  /** Courses whose latest prerequisites name it. */
+  requiredBy: string[]
+  /** The title of each code in the two lists above that has a page. */
+  titles: Record<string, string>
+  /** Courses with the same letters in their code. */
+  related: { code: string; title: string }[]
 }
 
 /** `exams/{semester}.json`: every course's exam. */

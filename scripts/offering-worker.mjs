@@ -1,7 +1,8 @@
-import { mkdirSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { parentPort, workerData } from "node:worker_threads"
 
+import { moduleOffering } from "../src/lib/course-file.ts"
 import {
   breadcrumbListJsonLd,
   courseInstanceJsonLd
@@ -14,28 +15,22 @@ import {
   getOfferingHeadMeta,
   renderOfferingBodyHtml
 } from "../src/lib/render-offering-html.ts"
-import { semKey, termNameLong } from "../src/lib/semester-terms.ts"
+import { termNameLong } from "../src/lib/semester-terms.ts"
 import { formatAcademicYear } from "../src/lib/semesters.ts"
-import {
-  getAllModuleMetadata,
-  readExams,
-  readIndexes
-} from "../src/lib/server/db/json-source.ts"
-import { snapshotFingerprint } from "../src/lib/sitemap-policy.ts"
 
 import { normaliseMarkdown } from "./markdown/normalise.mjs"
 import { markdownDocument } from "./markdown/output.mjs"
 
-// One of build-offering-pages.mjs's workers. Shards are whole semesters, so
-// each semester's metadata, indexes and exams JSON is parsed once per worker
-// that owns it, then stamped into HTML and Markdown for every offering in it.
+// One of build-offering-pages.mjs's workers. Each course's file holds all of its
+// semesters, so it is read once and stamped into HTML and Markdown for each of
+// the offerings wanted.
 const {
-  shards,
+  courses,
+  coursesDir,
   outDir,
   site,
   htmlOrigin,
   lastUpdated,
-  moduleLatest,
   literals,
   slots
 } = workerData
@@ -43,47 +38,16 @@ const {
 const createdDirs = new Set()
 let written = 0
 
-for (const shard of shards) {
-  const { year, semester, offerings } = shard
-  const metadata = getAllModuleMetadata(year, semester)
-  const indexesByCode = readIndexes(semKey(year, semester))
-  const examsByCode = readExams(semKey(year, semester))
+for (const [code, offerings] of courses) {
+  const course = JSON.parse(readFileSync(join(coursesDir, `${code}.json`)))
 
-  for (const { code } of offerings) {
-    const rawModule = metadata[code]
-    if (!rawModule)
-      throw new Error(
-        `Missing module data for /mods/${code}/${year}/${semester}`
-      )
-    const latest = moduleLatest.get(code)
-    if (!latest)
-      throw new Error(
-        `Missing latest module data for /mods/${code}/${year}/${semester}`
-      )
-
-    const indexes = indexesByCode[code] ?? {}
-    const exam = examsByCode[code] ?? null
-    // A semester page declares /mods/CODE canonical when it is the module's
-    // latest offering or reads the same as it, matching module-pages.mjs.
-    const canonicalToLatest =
-      (year === latest.year && semester === latest.semester) ||
-      snapshotFingerprint(rawModule) === latest.fingerprint
-
+  for (const { year, semester } of offerings) {
     const page = `/mods/${code}/${year}/${semester}`
-    const htmlModuleData = { ...rawModule }
-    delete htmlModuleData.prerequisite
-    const props = {
-      code,
-      year,
-      semester,
-      moduleData: htmlModuleData,
-      indexes,
-      exam,
-      latest,
-      canonicalToLatest
-    }
-    const meta = getOfferingHeadMeta(props)
-    const bodyHtml = renderOfferingBodyHtml(props)
+    const offering = moduleOffering(course, year, semester)
+    if (!offering) throw new Error(`Missing module data for ${page}`)
+    const { moduleData, canonicalToLatest } = offering
+    const meta = getOfferingHeadMeta(offering)
+    const bodyHtml = renderOfferingBodyHtml(offering)
     const values = [
       escapeHtml(meta.title),
       escapeAttr(meta.title),
@@ -125,24 +89,18 @@ for (const shard of shards) {
             code,
             year,
             semester,
-            name: `${rawModule.title} (${semLabel})`
+            name: `${moduleData.title} (${semLabel})`
           })
     ].filter(Boolean)
     const markdownBody = renderModuleMarkdown({
-      moduleData: rawModule,
-      indexes,
-      exam,
-      year,
-      semester,
-      latest,
-      otherSemesters: [],
+      ...offering,
       origin: url.origin
     })
     const markdown = markdownDocument({
       frontmatter: {
-        title: `${code} ${rawModule.title}`,
+        title: `${code} ${moduleData.title}`,
         description:
-          rawModule.description ??
+          moduleData.description ??
           `Module details and class indexes for ${code}.`,
         url: new URL(canonicalPath, site).href,
         lastUpdated: lastUpdated.get(page)

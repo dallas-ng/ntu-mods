@@ -1,4 +1,5 @@
 import { TABLE_SETTINGS } from "@/config/table-settings"
+import type { ModuleOffering } from "@/lib/course-file"
 import { formatExam, formatTitle, shortDayName } from "@/lib/format"
 import {
   generateTimetableMatrix,
@@ -20,17 +21,10 @@ import { shownCategories } from "@/lib/module-labels"
 import { getModuleUrl, getModuleVersionUrl } from "@/lib/module-url"
 import { moduleImageAlt, offeringImageUrl } from "@/lib/og/image-url"
 import { formatAcademicYear, termNameLong } from "@/lib/semesters"
-import type { ModuleOffering } from "@/lib/server/db/repo"
 import { formatRemarks } from "@/lib/teaching-weeks"
 import { cn } from "@/lib/utils"
 import { additionalInfo } from "@/lib/course-fields"
 import { isCurrentSemester, semesterStatus } from "@/lib/semester-terms"
-
-export type OfferingPageProps = ModuleOffering & {
-  code: string
-  year: string
-  semester: string
-}
 
 export interface OfferingHeadMeta {
   title: string
@@ -66,10 +60,9 @@ export const escapeAttr = (value: unknown): string => {
 const attr = (name: string, value: unknown): string =>
   ` ${name}="${escapeAttr(value)}"`
 
-export function getOfferingHeadMeta(
-  props: OfferingPageProps
-): OfferingHeadMeta {
-  const { code, year, semester, moduleData, canonicalToLatest } = props
+export function getOfferingHeadMeta(props: ModuleOffering): OfferingHeadMeta {
+  const { year, semester, moduleData, canonicalToLatest } = props
+  const { code } = moduleData
   const semName = termNameLong(semester)
   return {
     title: `${code} ${moduleData.title} | ${formatAcademicYear(year)} ${semName}`,
@@ -294,9 +287,8 @@ function renderIndexTable(indexes: Record<string, Index[]>): string {
   return `<div class="${escapeAttr(CLASSES.relative)}">${scrollWrapper}<table class="${escapeAttr(tableClass)}"><thead>${tableHead}</thead><tbody>${tableBody}</tbody></table></div><div aria-hidden="true" style="background:linear-gradient(to right, hsl(var(--background)), transparent)" class="${escapeAttr(CLASSES.fadeLeft)}"></div><div aria-hidden="true" style="background:linear-gradient(to left, hsl(var(--background)) 15%, transparent)" class="${escapeAttr(CLASSES.fadeRight)}">${FADE_ICON_SVG}</div></div>`
 }
 
-export function renderOfferingBodyHtml(props: OfferingPageProps): string {
+export function renderOfferingBodyHtml(props: ModuleOffering): string {
   const {
-    code,
     year,
     semester,
     moduleData,
@@ -305,6 +297,7 @@ export function renderOfferingBodyHtml(props: OfferingPageProps): string {
     latest,
     canonicalToLatest
   } = props
+  const { code } = moduleData
   const status = semesterStatus(year, semester)
   const runsNow = isCurrentSemester(latest.year, latest.semester)
   const categories = shownCategories(moduleData)

@@ -30,9 +30,6 @@ const CONSTANTS = "src/lib/module-constants.ts"
 const MODULE_CODE = "src/lib/module-code.ts"
 const LABELS = "src/lib/module-labels.ts"
 
-const INDEPENDENT =
-  "checks the shared readers, so it reads the files on its own"
-
 const RULES: Rule[] = [
   {
     name: "a semester key put together or taken apart",
@@ -41,8 +38,7 @@ const RULES: Rule[] = [
     home: [SEMESTER_TERMS],
     use: `semKey, semCode, codeToSem, semToCode, parseSem or parseSemesterCode from ${SEMESTER_TERMS}`,
     allow: {
-      "src/lib/course-rules.ts": "NTU's programme keys, such as CSC;;1;F",
-      "scripts/db/verify-readers.mts": INDEPENDENT
+      "src/lib/course-rules.ts": "NTU's programme keys, such as CSC;;1;F"
     },
     catches: [
       "const sem = `${year}_${semester}`",
@@ -77,9 +73,7 @@ const RULES: Rule[] = [
       "src/components/module-card.tsx": "passes on the flag from modules.json",
       "src/components/mods/mods-view-tracker.tsx": "a name in our analytics",
       "src/lib/mcp/student-tools.ts": "picks the calendar of the current year",
-      "scripts/og/sample-timetable.ts":
-        "draws a semester whose classes are out",
-      "scripts/db/verify-readers.mts": INDEPENDENT
+      "scripts/og/sample-timetable.ts": "draws a semester whose classes are out"
     },
     catches: [
       "const latest = json.semestersWithOfferings()[0]",

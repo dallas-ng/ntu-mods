@@ -89,14 +89,10 @@ export function runDays(
   })
 }
 
-// Three questions cover every pipeline: what the clock started, what a person
-// started, and publishing, which a merge starts. Asking for all runs instead
-// would mostly return the checks on pull requests.
-const SOURCES = [
-  "/actions/runs?event=schedule&",
-  "/actions/runs?event=workflow_dispatch&",
-  "/actions/workflows/data-publish.yml/runs?"
-]
+// Two questions cover every pipeline: what the clock started and what a person
+// started. Asking for all runs instead would mostly return the checks on pull
+// requests.
+const EVENTS = ["schedule", "workflow_dispatch"]
 
 export const getRunHistory = cached<RunHistory>(2 * 60_000, async () => {
   const since = sgDay(Date.now() - (HISTORY_DAYS - 1) * 24 * HOUR)
@@ -104,9 +100,9 @@ export const getRunHistory = cached<RunHistory>(2 * 60_000, async () => {
   try {
     const [log, ...pages] = await Promise.all([
       env.DB ? readSwitchLog(env.DB) : [],
-      ...SOURCES.map((source) =>
+      ...EVENTS.map((event) =>
         githubGet<{ workflow_runs?: WorkflowRun[] }>(
-          `${source}branch=main&per_page=100&created=${from}`
+          `/actions/runs?event=${event}&branch=main&per_page=100&created=${from}`
         )
       )
     ])

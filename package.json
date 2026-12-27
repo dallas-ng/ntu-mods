@@ -8,16 +8,12 @@
     "build:archive": "node scripts/build-archive.mjs",
     "build:production": "pnpm install --prod --frozen-lockfile && node scripts/deploy-checks.mjs && pnpm build",
     "data": "tsx scripts/build-static-data.mts",
-    "db:build": "node scripts/db/sync-db.mjs --from json",
-    "db:dump": "node scripts/db/reseed-d1.mjs",
-    "db:pull": "node scripts/db/sync-db.mjs --from d1",
-    "db:seed-local": "node scripts/db/ensure-local.mjs --reseed",
+    "db:migrate": "CI=1 wrangler d1 migrations apply DB --local",
     "db:seed-walks": "npx tsx scripts/db/seed-walks.mts",
-    "db:verify": "node scripts/db/verify-parity.mjs && npx tsx scripts/db/verify-readers.mts",
     "deploy": "node scripts/deploy.mjs",
     "deploy:archive": "wrangler deploy --config archive/wrangler.jsonc",
     "deploy:preview": "npx wrangler preview --config dist/server/wrangler.json",
-    "dev": "pnpm data && node scripts/db/ensure-local.mjs && astro dev --port ${PORT:-4321}",
+    "dev": "pnpm data && pnpm db:migrate && astro dev --port ${PORT:-4321}",
     "format:check": "prettier --check \"**/*.{ts,tsx,mdx,astro}\" package.json --cache",
     "format:staged": "git diff --cached --name-only --diff-filter=ACMR -z -- '*.ts' '*.tsx' '*.mdx' '*.astro' 'package.json' | xargs -0 -r prettier --write --ignore-unknown",
     "format:write": "prettier --write \"**/*.{ts,tsx,mdx,astro}\" package.json --cache",
@@ -99,5 +95,5 @@
   "engines": {
     "node": ">=22.18"
   },
-  "//engines": "the db: scripts run under plain node, which needs node:sqlite for publishing to D1 and, from 22.18, imports src/lib/*.ts files directly. See also .node-version, which is what Cloudflare Workers Builds reads."
+  "//engines": "scripts that run under plain node import src/lib/*.ts files directly, which needs 22.18. See also .node-version, which is what Cloudflare Workers Builds reads."
 }

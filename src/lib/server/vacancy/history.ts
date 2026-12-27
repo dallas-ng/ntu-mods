@@ -1,3 +1,4 @@
+import { readSession } from "@/lib/server/db/read-session"
 import type { HistoryRow } from "@/lib/vacancy/history"
 
 // One query, one D1 round trip: the newest semester the sweep read, joined to
@@ -29,7 +30,7 @@ export async function readVacancyHistory(
     waitlist: number | null
   }[]
   try {
-    const response = await db.prepare(HISTORY_SQL).bind(code).all<{
+    const response = await readSession(db).prepare(HISTORY_SQL).bind(code).all<{
       sem: string
       index_key: string | null
       at: number | null

@@ -136,7 +136,7 @@ function getModuleRoutes() {
     }))
 
   // An older snapshot matching the module's latest offering canonicalises to
-  // /mods/CODE (see isSameAsLatest in get-module-snapshot.ts), so listing it
+  // /mods/CODE (see canonicalToLatest in course-file.ts), so listing it
   // only produces GSC "Alternate page with proper canonical tag".
   const snapshotKey = (code, year, semester) =>
     snapshotFingerprint(json.getModuleMetadata(code, year, semester))

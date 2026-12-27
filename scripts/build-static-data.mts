@@ -14,7 +14,8 @@
  *   public/data/api/search/{sem}.json    lazy non-code module search
  *   public/data/api/random-samples.json  the settings preview
  *   public/data/api/status.json          the menus
- *   public/data/api/module-codes.json    the module API only
+ *   public/data/api/courses/{code}.json  everything on one course, for the Worker (edge/built-file.ts)
+ *   public/data/api/vacancy-codes.json   the vacancy sweep only
  *   public/data/api/calendar.json        open data only (/developers/api/files)
  *   public/data/api/programme-au/*.json  open data only (/developers/api/files)
  *   src/data/site-changes.json           the changelog and the change counts (build-changes.mts)
@@ -73,8 +74,7 @@ const write = (p: string, value: unknown) => fs.writeFile(p, JSON.stringify(valu
  * filter pass to work out faculty and category — both are computed once here
  * instead.
  *
- * The full record is still available per module: prerendered into the page
- * by getModuleMetadata, or queried from D1 by the snapshot route.
+ * The full record is still available per module, in courses/{code}.json.
  *
  * The objective flags below are present only when true or set, so a missing
  * field means "not known to be true". They are worked out here so the client
@@ -258,9 +258,10 @@ async function main() {
   // random samples instead of reading and parsing the metadata file again.
   const currentMetadata = json.getAllModuleMetadata(current.year, current.semester)
 
-  await fs.mkdir(path.join(PUBLIC_DATA, "indexes"), { recursive: true })
-  await fs.mkdir(path.join(PUBLIC_DATA, "exams"), { recursive: true })
-  await fs.mkdir(path.join(PUBLIC_DATA, "search"), { recursive: true })
+  // From nothing, so a file for a course or semester that is gone cannot stay.
+  await fs.rm(PUBLIC_DATA, { recursive: true, force: true })
+  for (const folder of ["indexes", "exams", "search", "courses"])
+    await fs.mkdir(path.join(PUBLIC_DATA, folder), { recursive: true })
 
   for (const sem of allSems) {
     // Not a straight file copy: src/data/api is space-formatted (Python's
@@ -275,11 +276,16 @@ async function main() {
   await write(path.join(PUBLIC_DATA, "modules.json"), modules)
   console.log(`  Built modules.json (${modules.modules.length} modules)`)
 
-  // Codes only, for the module API to reject made-up codes before querying D1.
-  await write(
-    path.join(PUBLIC_DATA, "module-codes.json"),
-    modules.modules.map((m) => m.code).sort()
-  )
+  for (const { code } of modules.modules)
+    await write(path.join(PUBLIC_DATA, "courses", `${code}.json`), json.getCourse(code))
+  console.log(`  Wrote ${modules.modules.length} courses/*.json`)
+
+  // Only courses with classes: NTU has no vacancies for the rest.
+  const vacancyCodes = Object.entries(json.readIndexes(current.sem))
+    .filter(([, indexes]) => Object.keys(indexes).length > 0)
+    .map(([code]) => code)
+    .sort()
+  await write(path.join(PUBLIC_DATA, "vacancy-codes.json"), vacancyCodes)
 
   // The academic calendar, as open data (the /calendar page reads it from src).
   await write(

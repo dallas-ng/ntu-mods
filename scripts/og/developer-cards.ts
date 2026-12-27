@@ -38,11 +38,11 @@ import { auLabel, type CardNode } from "@/lib/og/cards"
 import { formatSemesterSlash } from "@/lib/semesters"
 import { getLastDataUpdate } from "@/lib/server/data-updates"
 import {
+  getCourse,
   getModuleExamData,
   getModuleIndexesData,
   getModuleMetadata,
   getModuleSemesters,
-  getPrerequisiteGraph,
   getSemesterExamsData,
   semestersWithExams
 } from "@/lib/server/db/json-source"
@@ -137,7 +137,7 @@ const ANSWERS = {
     }
   },
   requiredBy: (): Exchange => {
-    const codes = getPrerequisiteGraph().SC1004?.requiredBy ?? []
+    const codes = getCourse("SC1004")?.requiredBy ?? []
     const more = codes.length - 5
     return {
       question: "Which modules list SC1004 as a prerequisite?",
@@ -379,7 +379,7 @@ console.log(module.title, module.au)`
     const { module: m, exam } = sample("SC2001")
     const list = (codes: string[]) =>
       codes.map((code) => `"${code}"`).join(", ")
-    const requiredBy = getPrerequisiteGraph().SC2001?.requiredBy ?? []
+    const requiredBy = getCourse("SC2001")?.requiredBy ?? []
     return {
       title: "Module API",
       facts: ["One module record as JSON"],

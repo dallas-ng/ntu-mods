@@ -20,17 +20,9 @@ import { Worker } from "node:worker_threads"
 import { prerenderSample } from "../src/astro/lib/prerender-sample.ts"
 import { siteConfig } from "../src/config/site.ts"
 import { markdownPath } from "../src/lib/markdown/metadata.ts"
-import {
-  allOfferings,
-  latestOfferings
-} from "../src/lib/server/db/json-source.ts"
-import { snapshotFingerprint } from "../src/lib/sitemap-policy.ts"
-import { semesterVersions } from "./db/lib/versions.mjs"
-import {
-  CURRENT_SEM,
-  isCurrentSemester,
-  semKey
-} from "../src/lib/semester-terms.ts"
+import { allOfferings } from "../src/lib/server/db/json-source.ts"
+import { semesterVersions } from "./semester-versions.mjs"
+import { CURRENT_SEM, isCurrentSemester } from "../src/lib/semester-terms.ts"
 
 const assets = "dist/client"
 const site = new URL(process.env.SITE_URL || siteConfig.url)
@@ -179,17 +171,6 @@ for (const name of readdirSync(assets).filter((file) =>
 const shell = readShell()
 const { literals, slots } = tokenizeShell(shellTemplate(shell))
 
-const moduleLatest = new Map(
-  latestOfferings().map((entry) => [
-    entry.code,
-    {
-      year: entry.year,
-      semester: entry.semester,
-      fingerprint: snapshotFingerprint(entry.raw)
-    }
-  ])
-)
-
 const offerings =
   process.env.PRERENDER_MODULE_LIMIT !== undefined
     ? prerenderSample(allOfferings())
@@ -206,51 +187,38 @@ if (customOutDir) {
   cpSync("public/_headers", join(outDir, "_headers"))
 }
 
-const semesterShards = new Map()
-for (const offering of offerings) {
-  const key = semKey(offering.year, offering.semester)
-  let shard = semesterShards.get(key)
-  if (!shard) {
-    shard = {
-      year: offering.year,
-      semester: offering.semester,
-      offerings: []
-    }
-    semesterShards.set(key, shard)
-  }
-  shard.offerings.push(offering)
+const offeringsByCode = new Map()
+for (const { code, year, semester } of offerings) {
+  const list = offeringsByCode.get(code)
+  if (list) list.push({ year, semester })
+  else offeringsByCode.set(code, [{ year, semester }])
 }
 
 const requestedWorkers =
   parsePositiveInt(process.env.ASTRO_PRERENDER_WORKERS) ??
   availableParallelism()
-const shardList = [...semesterShards.values()]
-const workerCount = Math.max(1, Math.min(requestedWorkers, shardList.length))
-const workerShards = Array.from({ length: workerCount }, () => [])
-const workerLoads = Array.from({ length: workerCount }, () => 0)
-for (const shard of [...shardList].sort(
-  (a, b) => b.offerings.length - a.offerings.length
-)) {
-  let target = 0
-  for (let i = 1; i < workerCount; i++)
-    if (workerLoads[i] < workerLoads[target]) target = i
-  workerShards[target].push(shard)
-  workerLoads[target] += shard.offerings.length
-}
+const workerCount = Math.max(
+  1,
+  Math.min(requestedWorkers, offeringsByCode.size)
+)
+// Dealt out in turn: courses with many semesters come up all through the list.
+const workerCourses = Array.from({ length: workerCount }, () => [])
+for (const [i, course] of [...offeringsByCode].entries())
+  workerCourses[i % workerCount].push(course)
 
-function runOfferingWorker(shards) {
-  if (shards.length === 0) return Promise.resolve(0)
+function runOfferingWorker(courses) {
+  if (courses.length === 0) return Promise.resolve(0)
   return new Promise((resolve, reject) => {
     const worker = new Worker(
       new URL("./offering-worker.mjs", import.meta.url),
       {
         workerData: {
-          shards,
+          courses,
+          coursesDir: join(assets, "data", "api", "courses"),
           outDir,
           site: site.href,
           htmlOrigin: siteConfig.url,
           lastUpdated,
-          moduleLatest,
           literals,
           slots
         }
@@ -265,7 +233,7 @@ function runOfferingWorker(shards) {
   })
 }
 
-const counts = await Promise.all(workerShards.map(runOfferingWorker))
+const counts = await Promise.all(workerCourses.map(runOfferingWorker))
 const written = counts.reduce((total, count) => total + count, 0)
 console.log(
   `[Offering pages] Generated ${written} offering pages (HTML + Markdown) on ${workerCount} threads`

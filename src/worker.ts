@@ -1,6 +1,7 @@
 import astro from "@astrojs/cloudflare/entrypoints/server"
 
 import { CURRENT_SEM, TERM_PATTERN } from "@/lib/semester-terms"
+import { readBuiltFile } from "@/lib/server/edge/built-file"
 import { githubGet } from "@/lib/server/pipelines/github"
 import { sendAlert } from "@/lib/server/pipelines/status"
 import { readVersions } from "@/lib/server/pipelines/match"
@@ -81,7 +82,7 @@ async function checkPipelines(db: D1Database, env: WorkerEnv, now: number) {
         send: sendAlert,
         sem: CURRENT_SEM,
         vacancySweepDisabled: Boolean(env.VACANCY_SWEEP_DISABLED),
-        versions: () => readVersions(env),
+        versions: () => readVersions(env.ARCHIVE),
         checkRouter
       },
       now
@@ -104,10 +105,17 @@ async function clearOldWalks(db: D1Database) {
   }
 }
 
+/** The current semester's courses with classes (scripts/build-static-data.mts). */
+async function vacancyCodes() {
+  const codes = await readBuiltFile<string[]>("/data/api/vacancy-codes.json")
+  if (!codes) throw new Error("vacancy-codes.json is missing from this build")
+  return codes
+}
+
 async function sweepVacancies(db: D1Database, now: number) {
   try {
     const result = (await isPipelineOn(db, "vacancies"))
-      ? await runVacancySweep({ db }, now)
+      ? await runVacancySweep({ db, codes: vacancyCodes }, now)
       : { status: "switched-off" as const }
     const line = JSON.stringify({ vacancySweep: result })
     // An alert is a standing problem, not routine: Workers Logs shows it
@@ -187,7 +195,7 @@ export default {
           })
         )
       }
-      // Fall through to Astro/D1 below.
+      // Fall through to Astro below.
     }
     const response = await astro.fetch(request, env, ctx)
     if (archiveFallback && isOfferingPath) {

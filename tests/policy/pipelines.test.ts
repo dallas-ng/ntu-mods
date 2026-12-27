@@ -56,9 +56,24 @@ const OTHER_TABLES = [
   "pipeline_events"
 ]
 
+/**
+ * The copy of the course data the site used to read. Nothing reads or writes
+ * these now. They can be dropped from production once the site that stopped
+ * using them is live.
+ */
+const UNUSED_TABLES = [
+  "class_indexes",
+  "class_slots",
+  "exams",
+  "loads",
+  "offering_programmes",
+  "offerings",
+  "prerequisites",
+  "programmes",
+  "semesters"
+]
+
 const WRITERS = [
-  "scripts/db/lib/rows.mjs",
-  "scripts/db/load-semester.mjs",
   "scripts/db/seed-walks.mts",
   "src/astro/pages/api/article-views.ts",
   "src/astro/pages/api/walk.ts",
@@ -189,7 +204,11 @@ describe("the pipeline registry", () => {
   })
 
   it("lists every table, and every file that writes to one", () => {
-    const listed = [...owned("tables"), ...OTHER_TABLES].sort()
+    const listed = [
+      ...owned("tables"),
+      ...OTHER_TABLES,
+      ...UNUSED_TABLES
+    ].sort()
     const tables = files
       .filter((file) => file.startsWith("db/migrations/"))
       .flatMap((file) => [...read(file).matchAll(/^CREATE TABLE (\w+)/gm)])
@@ -207,20 +226,13 @@ describe("the pipeline registry", () => {
     expect(writers.sort()).toEqual(WRITERS)
   })
 
-  it("loads the live database in one place, on GitHub only", () => {
-    const loaders = files.filter(
+  it("reaches the live database from one script, which only reads", () => {
+    const remote = files.filter(
       (file) =>
-        /^(src|scripts|scraper)\//.test(file) &&
-        isCode(file) &&
-        code(file).includes('"--remote"') &&
-        code(file).includes('"--file"')
+        /^(src|scripts|scraper|\.github)\//.test(file) &&
+        /--remote\b/.test(code(file))
     )
-    expect(loaders).toEqual(["scripts/db/load-semester.mjs"])
-    expect(read(loaders[0])).toContain('process.env.GITHUB_ACTIONS !== "true"')
-    const callers = files.filter(
-      (file) =>
-        file.startsWith(WORKFLOWS) && read(file).includes("load-semester.mjs")
-    )
-    expect(callers).toEqual([`${WORKFLOWS}data-publish.yml`])
+    expect(remote).toEqual(["scripts/deploy-checks.mjs"])
+    expect(code(remote[0])).not.toMatch(/--file\b/)
   })
 })

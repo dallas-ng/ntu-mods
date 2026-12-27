@@ -8,8 +8,7 @@ Scrape one semester (or all) from the NTU portals, convert, check, publish.
                             data/exams/exams-YYYY-YYYY-sN.csv
     convert  convert.py  -> data/03_mdata_YYYY_S.json, 04_indexes_YYYY_S.json, 05_exams_YYYY_S.json
     check    check.py    -> refuses to publish a broken or suspiciously shrunken semester
-    publish  --upsync    -> src/data/api; merging that into main updates the site and,
-                            through data-publish.yml, the database
+    publish  --upsync    -> src/data/api; merging that into main updates the site
 
 Semesters are independent: one that fails is reported and the rest carry on.
 data/run.json holds each result. Exit 0 = all fine, 75 = NTU's site is down,

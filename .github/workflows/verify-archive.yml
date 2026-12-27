@@ -2,7 +2,7 @@ name: Live site check
 
 on:
   # Workers Builds reports each deploy as a check run. Verify as soon as the
-  # archive worker finishes deploying from main, which a data publish triggers.
+  # archive worker finishes deploying from main, which every data merge triggers.
   check_run:
     types: [completed]
   # Daily backstop for code-only deploys. GitHub can start schedules hours late.

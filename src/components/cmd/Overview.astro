@@ -49,8 +49,7 @@ const nameOf = (id: string) =>
 const EVENTS = {
   on: "Switched on",
   off: "Switched off",
-  run: "Started by hand",
-  publish: "Published again"
+  run: "Started by hand"
 }
 const every = VACANCY_INTERVAL_MINUTES[reading.mode]
 ---
@@ -87,13 +86,13 @@ const every = VACANCY_INTERVAL_MINUTES[reading.mode]
       : "Paused outside registration and term"}
   />
   <Tile
-    label="Site, database, old pages"
+    label="New and old pages"
     value={outOfStep ? "Out of step" : inStep ? "In step" : "Not checked"}
     sub={outOfStep
       ? outOfStep === 1
         ? "1 semester differs"
         : `${outOfStep} semesters differ`
-      : "Whether all three hold the same data"}
+      : "Whether both hold the same data"}
     tone={outOfStep ? "bad" : inStep ? "good" : "idle"}
   />
 </dl>
@@ -176,7 +175,6 @@ const every = VACANCY_INTERVAL_MINUTES[reading.mode]
                 {nameOf(event.pipeline)}
                 <span class="text-muted-foreground block text-xs">
                   {EVENTS[event.action]}
-                  {event.detail && ` (${event.detail})`}
                 </span>
               </span>
               <span class="text-muted-foreground text-xs">

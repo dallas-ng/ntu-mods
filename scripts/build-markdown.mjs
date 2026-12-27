@@ -16,14 +16,12 @@ import {
 } from "../src/lib/agent-search.ts"
 import {
   getModuleMetadata,
-  getModuleSemesters,
   latestOfferings
 } from "../src/lib/server/db/json-source.ts"
-import { snapshotFingerprint } from "../src/lib/sitemap-policy.ts"
 
 import { prepareDocument, renderDocument } from "./markdown/document.mjs"
 import { MODULE_PAGE_PATH } from "../src/lib/module-url.ts"
-import { semKey, termNameLong } from "../src/lib/semester-terms.ts"
+import { termNameLong } from "../src/lib/semester-terms.ts"
 import { formatAcademicYear } from "../src/lib/semesters.ts"
 import { renderPage } from "./markdown/pages.mjs"
 import { normaliseMarkdown } from "./markdown/normalise.mjs"
@@ -111,18 +109,6 @@ function indexPage({ url, title, description, text }) {
 const latestModules = new Map(
   latestOfferings().map((entry) => [entry.code, entry])
 )
-// Each code's latest offering, with the fingerprint repo.getModuleOffering
-// compares, computed here so workers never have to load every semester.
-const moduleLatest = new Map(
-  [...latestModules].map(([code, entry]) => [
-    code,
-    {
-      year: entry.year,
-      semester: entry.semester,
-      fingerprint: snapshotFingerprint(entry.raw)
-    }
-  ])
-)
 const modulePages = []
 const otherPages = []
 for (const [page, source] of pageSources) {
@@ -144,37 +130,6 @@ for (const [page, source] of pageSources) {
   }
 }
 
-// Group module pages by the semester whose JSON they read (/mods/CODE uses
-// the module's latest offering), then give whole semesters to workers,
-// balancing total pages per worker. Each semester's files are parsed by one
-// worker instead of every worker.
-const semesterShards = new Map()
-const moduleOtherSemesters = new Map()
-for (const entry of modulePages) {
-  const [page] = entry
-  const [, code, year, semester] = MODULE_PAGE_PATH.exec(page)
-  const latest = moduleLatest.get(code)
-  const key = year
-    ? semKey(year, semester)
-    : latest
-      ? semKey(latest.year, latest.semester)
-      : ""
-  let shard = semesterShards.get(key)
-  if (!shard) semesterShards.set(key, (shard = []))
-  shard.push(entry)
-  if (year || moduleOtherSemesters.has(code)) continue
-  moduleOtherSemesters.set(
-    code,
-    latest
-      ? getModuleSemesters(code)
-          .map(({ year: y, semester: s }) => ({ year: y, semester: s }))
-          .filter(
-            (s) => s.year !== latest.year || s.semester !== latest.semester
-          )
-      : []
-  )
-}
-
 const requestedWorkers = (() => {
   const raw = process.env.ASTRO_PRERENDER_WORKERS?.trim()
   if (raw && /^\d+$/.test(raw)) {
@@ -189,40 +144,16 @@ const workerCount =
     availableParallelism(),
     Math.max(1, Math.ceil(modulePages.length / 250))
   )
-const workerPages = Array.from({ length: workerCount }, () => [])
-const workerLoads = Array.from({ length: workerCount }, () => 0)
-for (const pages of [...semesterShards.values()].sort(
-  (a, b) => b.length - a.length
-)) {
-  let target = 0
-  for (let i = 1; i < workerCount; i++)
-    if (workerLoads[i] < workerLoads[target]) target = i
-  for (const page of pages) workerPages[target].push(page)
-  workerLoads[target] += pages.length
-}
+const workerPages = Array.from({ length: workerCount }, (_, worker) =>
+  modulePages.filter((_, i) => i % workerCount === worker)
+)
 
 /** Writes `pages`' Markdown on a worker thread; resolves to how many. */
 function runModuleWorker(pages) {
-  const latestByCode = new Map()
-  const otherSemestersByCode = new Map()
-  for (const [page] of pages) {
-    const [, code, year] = MODULE_PAGE_PATH.exec(page)
-    if (!latestByCode.has(code))
-      latestByCode.set(code, moduleLatest.get(code) ?? null)
-    if (!year && moduleOtherSemesters.has(code))
-      otherSemestersByCode.set(code, moduleOtherSemesters.get(code))
-  }
   return new Promise((resolve, reject) => {
     const worker = new Worker(
       new URL("./markdown/module-worker.mjs", import.meta.url),
-      {
-        workerData: {
-          pages,
-          site: site.href,
-          latestByCode,
-          otherSemestersByCode
-        }
-      }
+      { workerData: { pages, site: site.href } }
     )
     worker.once("message", resolve)
     worker.once("error", reject)

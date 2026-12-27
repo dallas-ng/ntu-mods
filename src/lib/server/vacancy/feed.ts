@@ -1,5 +1,5 @@
 import { VACANCY_CACHE_CONTROL } from "@/lib/edge-cache"
-import { readSession } from "@/lib/server/db/queries"
+import { readSession } from "@/lib/server/db/read-session"
 import { json, PUBLIC_API_HEADERS } from "@/lib/server/json"
 import type { VacancyFeed } from "@/lib/vacancy/feed"
 import type { VacancyCounts } from "@/lib/vacancy/parse"

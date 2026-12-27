@@ -9,7 +9,6 @@ import {
   readSwitches,
   recordEvent
 } from "@/lib/server/pipelines/switches"
-import { parseSemesterCode, semToCode } from "@/lib/semester-terms"
 
 /** What /cmd says after a button was used, by the code in its URL. */
 export const NOTICES: Record<string, { text: string; failed?: boolean }> = {
@@ -47,7 +46,7 @@ export async function runAdminAction(
     const pipeline = PIPELINES.find((p) => p.id === form.get("pipeline"))
     if (!pipeline || !hasSwitch(pipeline)) return "action-failed"
     const on = isOn(pipeline, await readSwitches(db))
-    const event = { at: Date.now(), pipeline: pipeline.id, detail: null }
+    const event = { at: Date.now(), pipeline: pipeline.id }
 
     if (intent === "switch-on" || intent === "switch-off") {
       const action = intent === "switch-on" ? "on" : "off"
@@ -55,21 +54,12 @@ export async function runAdminAction(
       return `switched-${action}`
     }
 
-    if ((intent === "run" || intent === "publish") && pipeline.workflow && on) {
-      const semester = String(form.get("semester") ?? "")
-      const inputs: Record<string, string> = {}
-      if (intent === "publish") {
-        if (pipeline.id !== "publish" || !parseSemesterCode(semester))
-          return "action-failed"
-        inputs.semester = semToCode(semester)
-      }
-      await startWorkflow(pipeline.workflow, inputs)
+    if (intent === "run" && pipeline.workflow && on) {
+      await startWorkflow(pipeline.workflow)
       // It has started, so a failure to log it must not say that nothing did.
-      await recordEvent(db, {
-        ...event,
-        action: intent,
-        detail: inputs.semester ?? null
-      }).catch((error) => console.error("[cmd] not logged", intent, error))
+      await recordEvent(db, { ...event, action: "run" }).catch((error) =>
+        console.error("[cmd] not logged", intent, error)
+      )
       return "run-started"
     }
   } catch (error) {

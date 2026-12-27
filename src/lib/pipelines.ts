@@ -16,7 +16,7 @@ export interface Pipeline {
   /** Alert when the last good run is older than this. */
   maxAgeHours: number | null
   command: string[] | null
-  approval: "pull-request" | "merged-data" | "none"
+  approval: "pull-request" | "none"
   /** The branch its pull requests come from. */
   branch: string | null
   hosts: string[]
@@ -35,16 +35,11 @@ const clock = (minutes: number) => {
 /** The registry's schedule, a cron in UTC, in words and Singapore time. */
 export function describeSchedule({
   runsOn,
-  schedule,
-  approval
-}: Pick<Pipeline, "runsOn" | "schedule" | "approval">): string {
+  schedule
+}: Pick<Pipeline, "runsOn" | "schedule">): string {
   if (runsOn === "manual") return "By hand"
   if (schedule === null)
-    return approval === "merged-data"
-      ? "After each merge"
-      : runsOn === "worker"
-        ? "When a student needs it"
-        : "Not scheduled"
+    return runsOn === "worker" ? "When a student needs it" : "Not scheduled"
   const fixed = /^(\d+) (\d+) \* \* (\*|[0-6])$/.exec(schedule)
   if (fixed) {
     const minutes = Number(fixed[2]) * 60 + Number(fixed[1]) + 8 * 60

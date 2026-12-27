@@ -6,40 +6,27 @@
 // description, canonical URL and JSON-LD from module-meta/json-ld. No HTML is
 // read and no DOM is parsed. Runs in worker threads; see build-markdown.mjs.
 
-import { writeFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
 
+import { latestOffering } from "../../src/lib/course-file.ts"
 import { breadcrumbListJsonLd, courseJsonLd } from "../../src/lib/json-ld.ts"
 import { renderModuleMarkdown } from "../../src/lib/markdown/module.ts"
 import { buildModuleMeta } from "../../src/lib/module-meta.ts"
 import { getModuleUrl, MODULE_PAGE_PATH } from "../../src/lib/module-url.ts"
 import { isCurrentSemester } from "../../src/lib/semester-terms.ts"
-import {
-  getModuleExamData,
-  getModuleIndexesData,
-  getModuleMetadata
-} from "../../src/lib/server/db/repo.ts"
 
 import { normaliseMarkdown } from "./normalise.mjs"
 import { markdownDocument, markdownFile } from "./output.mjs"
 
-export async function renderModulePage({
-  page,
-  site,
-  lastUpdated,
-  moduleLatest,
-  otherSemesters = []
-}) {
+export function renderModulePage(page, { site, lastUpdated }) {
   const url = new URL(page, site)
   const [, code] = MODULE_PAGE_PATH.exec(page)
-  if (!moduleLatest) throw new Error(`Missing module data for ${page}`)
-
-  const { year, semester } = moduleLatest
-  const [moduleData, indexes, exam] = await Promise.all([
-    getModuleMetadata(code, year, semester),
-    getModuleIndexesData(code, year, semester),
-    getModuleExamData(code, year, semester)
-  ])
-  if (!moduleData) throw new Error(`Missing module data for ${page}`)
+  const offering = latestOffering(
+    JSON.parse(
+      readFileSync(`dist/client/data/api/courses/${code}.json`, "utf8")
+    )
+  )
+  const { moduleData, year, semester } = offering
 
   const canonicalPath = getModuleUrl(code)
 
@@ -58,16 +45,7 @@ export async function renderModulePage({
     ])
   ].filter(Boolean)
 
-  const body = renderModuleMarkdown({
-    moduleData,
-    indexes,
-    exam,
-    year,
-    semester,
-    latest: moduleLatest,
-    otherSemesters,
-    origin: url.origin
-  })
+  const body = renderModuleMarkdown({ ...offering, origin: url.origin })
   const markdown = markdownDocument({
     frontmatter: {
       title: `${code} ${moduleData.title}`,

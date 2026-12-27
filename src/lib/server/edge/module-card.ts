@@ -1,8 +1,9 @@
 import { ON_DEMAND_CACHE_CONTROL } from "@/lib/edge-cache"
 import { moduleCard } from "@/lib/og/cards"
 import type { ModuleCardData } from "@/lib/og/image-url"
+import type { CourseFile } from "@/types/data"
 import { drawCard } from "@/lib/server/edge/draw-card"
-import { getKnownCodes } from "@/lib/server/edge/known-codes"
+import { readCourse } from "@/lib/server/edge/built-file"
 import { rateLimit } from "@/lib/server/guard"
 import { jsonError, PUBLIC_MISS_HEADERS } from "@/lib/server/json"
 import { MODULE_CODE_INPUT } from "@/lib/module-code"
@@ -10,16 +11,16 @@ import { MODULE_CODE_INPUT } from "@/lib/module-code"
 const VERSION = /^\?v=[a-z0-9]{1,7}$/
 
 /**
- * A module's social card, drawn from D1 on the first request and then kept at
- * the edge. There are over 30,000 with the single semesters, so the build does
- * not write them. `v` only makes a changed card a new URL (image-url.ts); any
- * other query string is dropped so it cannot force a fresh drawing each time.
+ * A module's social card, drawn on the first request and then kept at the edge.
+ * There are over 30,000 with the single semesters, so the build does not write
+ * them. `v` only makes a changed card a new URL (image-url.ts); any other query
+ * string is dropped so it cannot force a fresh drawing each time.
  */
 export async function moduleCardResponse(
   request: Request,
   url: URL,
   code: string,
-  load: () => Promise<ModuleCardData | null>
+  toCard: (course: CourseFile) => ModuleCardData | null
 ) {
   const limited = await rateLimit("CARD_LIMITER", request)
   if (limited) return limited
@@ -36,13 +37,10 @@ export async function moduleCardResponse(
       }
     })
   }
-  const codes = await getKnownCodes(url.origin)
-  if (codes && !codes.has(code)) {
-    return jsonError(`No module ${code}`, 404, PUBLIC_MISS_HEADERS)
-  }
 
   try {
-    const data = await load()
+    const course = await readCourse(code)
+    const data = course && toCard(course)
     if (!data) return jsonError("No such card", 404, PUBLIC_MISS_HEADERS)
     return await drawCard(url.origin, ON_DEMAND_CACHE_CONTROL, (logo) =>
       moduleCard({ ...data, logo })

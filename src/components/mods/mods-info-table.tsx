@@ -10,20 +10,20 @@ import { formatExam } from "@/lib/format"
 interface Props {
   module: DbModule
   exam?: DbExam | null
-  /** Codes that have a module page; prerequisites outside it stay plain text. */
-  knownCodes?: string[]
+  /** By code, the courses with a page. Prerequisites outside it stay plain text. */
+  pages?: Record<string, string>
 }
 
 /** Each prerequisite code once, linked when it has a page. */
 function prerequisiteLinks(
   prerequisite: DbModule["prerequisite"],
-  knownCodes?: ReadonlySet<string>
+  pages?: Record<string, string>
 ) {
   const codes = [...new Set(prerequisite?.flat())]
   if (codes.length === 0) return "None"
   return codes.map((code, i) => (
     <span key={code}>
-      {MODULE_CODE_RE.test(code) && (!knownCodes || knownCodes.has(code)) ? (
+      {MODULE_CODE_RE.test(code) && (!pages || pages[code]) ? (
         <TextLink href={`/mods/${code}`}>{code}</TextLink>
       ) : (
         code
@@ -49,19 +49,7 @@ const moduleLabelsFor = ({ prerequisite, gradeType }: DbModule) =>
       : id === "passFail" && gradeType === "Pass/Fail"
   )
 
-// Prerendering 4,420 /mods/[module] pages passes the same knownCodes array
-// each time; cache its Set so we don't rebuild 4,420 entries per page.
-const knownCodeSets = new WeakMap<readonly string[], Set<string>>()
-function knownCodeSet(knownCodes: readonly string[]): Set<string> {
-  let set = knownCodeSets.get(knownCodes)
-  if (!set) {
-    set = new Set(knownCodes)
-    knownCodeSets.set(knownCodes, set)
-  }
-  return set
-}
-
-const ModsInfoTable = ({ module, exam, knownCodes }: Props) => {
+const ModsInfoTable = ({ module, exam, pages }: Props) => {
   const labels = moduleLabelsFor(module)
 
   return (
@@ -80,10 +68,7 @@ const ModsInfoTable = ({ module, exam, knownCodes }: Props) => {
         <div className={ROW_CLASS}>
           <dt className="text-muted-foreground">Prerequisite</dt>
           <dd className="min-w-0 break-words">
-            {prerequisiteLinks(
-              module.prerequisite,
-              knownCodes && knownCodeSet(knownCodes)
-            )}
+            {prerequisiteLinks(module.prerequisite, pages)}
           </dd>
         </div>
 

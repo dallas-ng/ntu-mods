@@ -40,32 +40,6 @@
       "tables": []
     },
     {
-      "id": "publish",
-      "name": "Publish to the database",
-      "source": "src/data/api on main",
-      "enabled": true,
-      "runsOn": "github",
-      "workflow": "data-publish.yml",
-      "schedule": null,
-      "maxAgeHours": null,
-      "command": null,
-      "approval": "merged-data",
-      "branch": null,
-      "hosts": [],
-      "writes": [],
-      "tables": [
-        "class_indexes",
-        "class_slots",
-        "exams",
-        "loads",
-        "offering_programmes",
-        "offerings",
-        "prerequisites",
-        "programmes",
-        "semesters"
-      ]
-    },
-    {
       "id": "live-check",
       "name": "Live site check",
       "source": "ntumods.com",

@@ -71,15 +71,12 @@ export const githubGet: GithubGet = async <T>(path: string): Promise<T> =>
   (await (await callGithub(path, env.GITHUB_READ_TOKEN)).json()) as T
 
 /** Starts a workflow on main. Its own token, so reading never needs write. */
-export async function startWorkflow(
-  workflow: string,
-  inputs: Record<string, string> = {}
-): Promise<void> {
+export async function startWorkflow(workflow: string): Promise<void> {
   if (!env.GITHUB_RUN_TOKEN) throw new Error("GITHUB_RUN_TOKEN is not set.")
   await callGithub(
     `/actions/workflows/${workflow}/dispatches`,
     env.GITHUB_RUN_TOKEN,
-    { method: "POST", body: JSON.stringify({ ref: "main", inputs }) }
+    { method: "POST", body: JSON.stringify({ ref: "main" }) }
   )
 }
 

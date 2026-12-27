@@ -83,12 +83,13 @@
       "minItems": 1,
       "items": { "$ref": "#/$defs/RandomSample" }
     },
-    "public/data/api/module-codes.json": {
-      "description": "Every course code with a page.",
+    "public/data/api/vacancy-codes.json": {
+      "description": "The courses the vacancy sweep asks NTU about.",
       "type": "array",
       "minItems": 1,
       "items": { "type": "string", "pattern": "^[A-Z0-9]+$" }
-    }
+    },
+    "public/data/api/courses/*.json": { "$ref": "#/$defs/CourseFile" }
   },
   "$defs": {
     "SemesterCode": {
@@ -820,6 +821,83 @@
         "latestYear": { "type": "string", "pattern": "^[0-9]{4}$" },
         "latestSemester": { "type": "string", "pattern": "^[0-9A-Z]$" },
         "isCurrentSemester": { "type": "boolean" }
+      }
+    },
+    "CourseFile": {
+      "description": "One course with every semester it ran, the latest first.",
+      "type": "object",
+      "required": ["offerings", "requires", "requiredBy", "titles", "related"],
+      "additionalProperties": false,
+      "properties": {
+        "offerings": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/CourseOffering" }
+        },
+        "requires": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Z0-9]+$" }
+        },
+        "requiredBy": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Z0-9]+$" }
+        },
+        "titles": {
+          "description": "Course code to title, for the two lists above.",
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Z0-9]+$" },
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        },
+        "related": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["code", "title"],
+            "additionalProperties": false,
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z0-9]+$" },
+              "title": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "CourseOffering": {
+      "type": "object",
+      "required": [
+        "year",
+        "semester",
+        "course",
+        "faculty",
+        "categories",
+        "indexes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "year": { "type": "string", "pattern": "^[0-9]{4}$" },
+        "semester": { "type": "string", "pattern": "^[0-9A-Z]$" },
+        "course": { "$ref": "#/$defs/CourseRecord" },
+        "faculty": {
+          "description": "A key of MODULE_FACULTY, or empty.",
+          "type": "string",
+          "pattern": "^[A-Z]*$"
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["CORE", "GLOAD", "MLOAD", "GERP", "CNY", "USP"]
+          }
+        },
+        "indexes": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[0-9]+$" },
+          "additionalProperties": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/Index" }
+          }
+        },
+        "exam": { "$ref": "#/$defs/Exam" }
       }
     },
     "SearchDescriptions": {

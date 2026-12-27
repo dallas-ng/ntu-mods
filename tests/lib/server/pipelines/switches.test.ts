@@ -129,44 +129,29 @@ describe("the switch on /cmd", () => {
   })
 })
 
-describe("Run now and Publish again", () => {
+describe("Run now", () => {
   const sent = () => {
     const [url, init] = upstream.mock.calls[0]
     return { url, body: JSON.parse(init.body), headers: init.headers }
   }
 
-  it("start the workflow with the run token and log it", async () => {
+  it("starts the workflow with the run token and logs it", async () => {
     env.GITHUB_RUN_TOKEN = "run-token"
     expect(await press("run", { pipeline: "courses" })).toBe("run-started")
     expect(sent().url).toMatch(/\/workflows\/data-refresh\.yml\/dispatches$/)
-    expect(sent().body).toEqual({ ref: "main", inputs: {} })
+    expect(sent().body).toEqual({ ref: "main" })
     expect(sent().headers.Authorization).toBe("Bearer run-token")
-    upstream.mockClear()
-    const semester = "2026_2"
-    expect(await press("publish", { pipeline: "publish", semester })).toBe(
-      "run-started"
-    )
-    expect(sent().body).toEqual({
-      ref: "main",
-      inputs: { semester: "2026;2" }
-    })
     expect(await recentEvents(d1(sqlite), 10)).toMatchObject([
-      { pipeline: "publish", action: "publish", detail: "2026;2" },
-      { pipeline: "courses", action: "run", detail: null }
+      { pipeline: "courses", action: "run" }
     ])
   })
 
-  it("start nothing when off, without a token, or for a bad semester", async () => {
+  it("starts nothing when off, or without a token", async () => {
     expect(await press("run", { pipeline: "courses" })).toBe("action-failed")
     env.GITHUB_RUN_TOKEN = "run-token"
     await press("switch-off", { pipeline: "courses" })
     expect(await press("run", { pipeline: "courses" })).toBe("action-failed")
     expect(await press("run", { pipeline: "vacancies" })).toBe("action-failed")
-    for (const fields of [
-      { pipeline: "publish", semester: "2026;2; rm" },
-      { pipeline: "calendar", semester: "2026_2" }
-    ])
-      expect(await press("publish", fields)).toBe("action-failed")
     expect(upstream).not.toHaveBeenCalled()
   })
 })

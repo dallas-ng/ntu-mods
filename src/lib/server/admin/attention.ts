@@ -63,7 +63,7 @@ export function attention(
   if (!canRun)
     items.push({
       name: "Run buttons",
-      text: "GITHUB_RUN_TOKEN is not set, so Run now and Publish again do not work.",
+      text: "GITHUB_RUN_TOKEN is not set, so Run now does not work.",
       broken: false
     })
   return items.sort((a, b) => Number(b.broken) - Number(a.broken))

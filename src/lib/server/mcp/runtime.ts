@@ -1,11 +1,6 @@
 import { env, waitUntil } from "cloudflare:workers"
 
-import { ON_DEMAND_CACHE_CONTROL } from "@/lib/edge-cache"
-import {
-  getLatestModuleSnapshot,
-  getModuleIndexes
-} from "@/lib/server/edge/get-module-snapshot"
-import { getKnownCodes } from "@/lib/server/edge/known-codes"
+import { readBuiltFile, readCourse } from "@/lib/server/edge/built-file"
 import { createMcpEndpoint } from "@/lib/server/mcp/endpoint"
 import { createMcpHandlers } from "@/lib/server/mcp/handlers"
 import { readVacancyFeed, vacancyFeedResponse } from "@/lib/server/vacancy/feed"
@@ -71,8 +66,8 @@ const createVacancyFeedReader = (origin: string) => {
 }
 
 // Built lazily per origin so non-MCP traffic pays nothing on cold start,
-// interleaved hosts cannot cross-contaminate ASSETS/cache keys, and memoised
-// data files survive between MCP calls.
+// interleaved hosts cannot cross-contaminate cache keys, and memoised data files
+// survive between MCP calls.
 const endpoints = new Map<string, ReturnType<typeof createMcpEndpoint>>()
 const MAX_ENDPOINTS = 8
 const getEndpoint = (origin: string) => {
@@ -84,41 +79,9 @@ const getEndpoint = (origin: string) => {
     }
     hit = createMcpEndpoint(
       createMcpHandlers({
-        async loadAsset(path) {
-          const res = await env.ASSETS.fetch(`${origin}${path}`)
-          if (res.status === 404) return null
-          if (!res.ok) throw new Error(`${path} ${res.status}`)
-          return res.json()
-        },
-        getKnownCodes: () => getKnownCodes(origin),
-        getLatestModuleSnapshot,
-        getModuleIndexes,
-        getVacancyFeed: createVacancyFeedReader(origin),
-        cache: {
-          async get(key) {
-            try {
-              const hit = await caches.default.match(key)
-              return hit ? await hit.json() : undefined
-            } catch (error) {
-              console.error("[mcp] cache read failed", error)
-              return undefined
-            }
-          },
-          async put(key, value, cacheControl = ON_DEMAND_CACHE_CONTROL) {
-            waitUntil(
-              caches.default
-                .put(
-                  key,
-                  new Response(JSON.stringify(value), {
-                    headers: { "Cache-Control": cacheControl }
-                  })
-                )
-                .catch((error) => {
-                  console.error("[mcp] cache write failed", error)
-                })
-            )
-          }
-        }
+        loadAsset: readBuiltFile,
+        readCourse,
+        getVacancyFeed: createVacancyFeedReader(origin)
       })
     )
     endpoints.set(origin, hit)

@@ -16,9 +16,8 @@ const { nextBreaker, readVacancyFeed, retryAfterMs, runVacancySweep } =
 
 // A morning in the registration window of that semester, a 10-minute cycle.
 const NOW = Date.parse("2030-12-04T10:00:00+08:00")
-const CODES = Array.from({ length: 40 }, (_, i) => `XX${1000 + i}`).filter(
-  (code) => inSlice(code, NOW, 10)
-)
+const ALL_CODES = Array.from({ length: 40 }, (_, i) => `XX${1000 + i}`)
+const CODES = ALL_CODES.filter((code) => inSlice(code, NOW, 10))
 
 const page = (indexes: Record<string, [number, number]>, sem = "2030 2") =>
   `<b>Check Vacancies, ${sem}</b><table>` +
@@ -32,11 +31,6 @@ let db: D1Database
 
 beforeEach(() => {
   sqlite = new DatabaseSync(":memory:")
-  sqlite.exec(`
-    CREATE TABLE class_indexes (code TEXT, sem TEXT, index_key TEXT);
-  `)
-  for (const code of Array.from({ length: 40 }, (_, i) => `XX${1000 + i}`))
-    sqlite.exec(`INSERT INTO class_indexes VALUES ('${code}', '2030_2', '1')`)
   sqlite.exec(
     readFileSync(
       path.join(__dirname, "../../../../db/migrations/0005_vacancies.sql"),
@@ -54,6 +48,7 @@ const deps = (
 ) => ({
   db,
   sem: "2030_2",
+  codes: async () => ALL_CODES,
   // A fixed daytime clock, so the opening-hours check does not depend on when
   // the tests run. Tests that move time pass their own.
   clock: () => NOW,
@@ -354,8 +349,7 @@ describe("runVacancySweep", () => {
 
   it("starts no request after 45 seconds, so a run never overlaps the next", async () => {
     // A large slice, so slow replies cannot all fit in the minute.
-    for (let i = 0; i < 400; i++)
-      sqlite.exec(`INSERT INTO class_indexes VALUES ('YY${i}', '2030_2', '1')`)
+    const many = Array.from({ length: 400 }, (_, i) => `YY${i}`)
     let t = NOW
     const starts: number[] = []
     const result = await runVacancySweep(
@@ -365,6 +359,7 @@ describe("runVacancySweep", () => {
           t += 4_900 // slow, but not slow enough to stop the run
           return new Response(page({ "10001": [5, 0] }))
         }),
+        codes: async () => [...ALL_CODES, ...many],
         clock: () => t,
         sleep: async (ms: number) => {
           t += ms

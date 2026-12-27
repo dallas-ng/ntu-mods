@@ -45,10 +45,10 @@ const walks = pipeline({
   maxAgeHours: null,
   branch: null
 })
-const publish = pipeline({
-  id: "publish",
-  name: "Publish",
-  approval: "merged-data",
+const liveCheck = pipeline({
+  id: "live-check",
+  name: "Live check",
+  approval: "none",
   maxAgeHours: null,
   branch: null
 })
@@ -125,7 +125,6 @@ beforeEach(() => {
   sqlite.exec(
     `CREATE TABLE vacancy_state (key TEXT PRIMARY KEY, value TEXT);
      CREATE TABLE vacancy_latest (at INTEGER);
-     CREATE TABLE loads (sem TEXT, scope TEXT, loaded_at TEXT, source_hash TEXT);
      ${readFileSync("db/migrations/0007_pipeline_events.sql", "utf8")}`
   )
   emails = []
@@ -163,8 +162,7 @@ const flip = (id: string, on: boolean, at: number) =>
   recordEvent(d1(sqlite), {
     at,
     pipeline: id,
-    action: on ? "on" : "off",
-    detail: null
+    action: on ? "on" : "off"
   })
 
 const readAt = (at: number) =>
@@ -271,7 +269,7 @@ describe("a GitHub pipeline", () => {
     expect(emails[0]).toContain("No good run for")
   })
 
-  it("is confirmed off by a publish stopped at its gate", async () => {
+  it("is confirmed off by a run stopped at its gate", async () => {
     await flip("courses", false, NOW - 2 * HOUR)
     const step = "Check that this pipeline is on"
     const gated = github({ failure: iso(1), step })
@@ -381,72 +379,43 @@ describe("the vacancy sweep", () => {
   })
 })
 
-describe("the match of website, archive and database", () => {
-  const only = [publish]
+describe("the match of website and old course pages", () => {
+  const only = [liveCheck]
   const good = github({ success: iso(1) })
   const holds = (courses: string): Versions => ({
-    "2030_2": { courses: `2:${courses}`, exams: "2:none" }
+    "2030_2": { courses, exams: "none" }
   })
-  const loaded = (hash: string) =>
-    sqlite.exec(`DELETE FROM loads;
-      INSERT INTO loads VALUES ('2030_2', 'courses', '${iso(1)}', '${hash}')`)
 
-  it("is fine when all three hold the same data", async () => {
+  it("is fine when both hold the same data", async () => {
     website = archive = holds("a")
-    loaded("2:a")
     const state = await tick(good, NOW, only)
     expect(state.match).toEqual([{ sem: "2030_2", state: "same" }])
-    expect(state.data.changed.publish).toBe(NOW - HOUR)
     await tick(good, NOW + 9 * HOUR, only)
     expect(emails).toEqual([])
   })
 
   it("emails about a difference that lasts an hour, and its end", async () => {
-    website = archive = holds("b")
-    loaded("2:a")
+    website = holds("b")
+    archive = holds("a")
     const { health } = await tick(good, NOW, only)
     expect(health[0].state).toBe("ok")
     expect(emails).toEqual([])
     const late = await tick(good, NOW + HOUR, only)
     expect(late.health[0].state).toBe("mismatch")
     expect(emails[0]).toContain(
-      'The database is out of step with main for 2030;2. Use "Publish again"'
+      "The website and the old course pages hold different data for 2030;2."
     )
-    loaded("2:b")
+    archive = holds("b")
     await tick(good, NOW + 2 * HOUR, only)
     expect(emails).toHaveLength(2)
-    expect(emails[1]).toContain("NTUMods fixed: Publish")
+    expect(emails[1]).toContain("NTUMods fixed: Live check")
   })
 
-  it.each([
-    ["b", "a", "2:a", "The website is out of step"],
-    ["a", "b", "2:a", "The old course pages are out of step"],
-    ["a", "b", "2:c", "all differ for 2030;2"]
-  ])("names the odd one out of %s, %s and %s", async (web, old, db, text) => {
-    website = holds(web)
-    archive = holds(old)
-    loaded(db)
-    await tick(good, NOW, only)
-    await tick(good, NOW + HOUR, only)
-    expect(emails[0]).toContain(text)
-  })
-
-  it("says nothing about a load or a build from before it was added", async () => {
+  it("says nothing about old course pages from before it was added", async () => {
     website = holds("b")
-    loaded("0123456789abcdef")
     await tick(good, NOW, only)
     const { match } = await tick(good, NOW + 2 * HOUR, only)
     expect(match).toEqual([{ sem: "2030_2", state: "unknown" }])
-    expect(emails).toEqual([])
-  })
-
-  it("does not alert while publishing is switched off", async () => {
-    website = archive = holds("b")
-    loaded("2:a")
-    await flip("publish", false, NOW - HOUR)
-    await tick(good, NOW, only)
-    const { match } = await tick(good, NOW + 2 * HOUR, only)
-    expect(match[0].state).toBe("different")
     expect(emails).toEqual([])
   })
 })

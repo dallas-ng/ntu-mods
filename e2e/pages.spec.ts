@@ -8,8 +8,8 @@
  * pages. How: fetches each page over plain HTTP and parses the raw HTML, so
  * what is checked is what crawlers that skip JS see. One test per page runs
  * every check as a soft assertion, so a failure names the page and each check.
- * Needs: `pnpm build`, a running server and a seeded local D1. Sample: every
- * static page, SEO_SAMPLE per article and module, 5 semesters.
+ * Needs: `pnpm build`, a running server and a local D1. Sample: every static
+ * page, SEO_SAMPLE per article and module, 5 semesters.
  */
 
 import { expect, test } from "@playwright/test"

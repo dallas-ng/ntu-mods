@@ -1,10 +1,10 @@
 /**
- * Cache-Control for D1-rendered responses: module pages that fall back to
- * 404.astro, module Markdown, /api/modules/:code and MCP lookups. Workers Cache
- * is on (wrangler.jsonc), so the edge honours it. A cold render costs 1-6s, so
- * keep the edge copy for a day and serve it stale while a fresh one is fetched.
- * Deploys purge the Cloudflare cache when course data changes (see
- * scripts/deploy.mjs), so this lifetime is only a safety cap.
+ * Cache-Control for what the Worker renders on request: module pages that fall
+ * back to 404.astro, module Markdown and /api/modules/:code. Workers Cache is
+ * on (wrangler.jsonc), so the edge honours it: a copy is kept for a day and
+ * served stale while a fresh one is made. Deploys purge the Cloudflare cache
+ * when course data changes (see scripts/deploy.mjs), so this lifetime is only a
+ * safety cap.
  */
 export const ON_DEMAND_BROWSER_MAX_AGE_SECONDS = 3600
 export const ON_DEMAND_EDGE_MAX_AGE_SECONDS = 86400
