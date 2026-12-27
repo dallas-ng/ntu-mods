@@ -27,7 +27,7 @@ export function toModuleJson({
     // NTU's own tags. GLOAD alone does not make a module a BDE: isBde does.
     categories: moduleData.categories ?? [],
     isBde: isBde(moduleData),
-    // Groups: every group must be met, and any module in a group meets it.
+    // Groups: any one group is enough, and it needs every module in it.
     prerequisites: moduleData.prerequisite ?? [],
     requires,
     requiredBy,

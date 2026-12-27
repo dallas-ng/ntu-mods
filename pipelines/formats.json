@@ -115,7 +115,7 @@
           "items": { "type": "string", "minLength": 1 }
         },
         "prerequisite": {
-          "description": "Every group must be met, by any one course in it.",
+          "description": "Any one group is enough, with every course in it: NTU's \"A & B OR C\" is [[A, B], [C]].",
           "type": "array",
           "items": { "type": "array", "items": { "type": "string" } }
         },

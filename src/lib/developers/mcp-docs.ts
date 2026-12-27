@@ -113,7 +113,7 @@ export const mcpToolNotes: Record<
     ask: "What are the prerequisites for SC2001?",
     returns:
       "The full module record: description, AU, grade type, prerequisite groups, requires, requiredBy, mutually exclusive modules, restrictions, semesters offered and the exam. It matches the REST API record. An unknown code returns { code, found: false, note } as a normal result.",
-    tip: "Prerequisites are groups. Every group must be met, and any one module in a group meets it."
+    tip: "Prerequisites are groups. Any one group is enough, and it needs every module in it."
   },
   get_module_indexes: {
     ask: "What indexes does SC1004 have, and when are the labs?",

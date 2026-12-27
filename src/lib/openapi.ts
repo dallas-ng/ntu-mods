@@ -718,7 +718,7 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
               type: "array",
               items: { type: "array", items: { type: "string" } },
               description:
-                "Groups of module codes. Every group must be met, and any one module in a group meets it."
+                "Groups of module codes. Any one group is enough, and it needs every module in it."
             },
             requires: {
               type: "array",
