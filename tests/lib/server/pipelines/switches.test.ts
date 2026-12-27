@@ -60,18 +60,17 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const press = (intent: string, fields: Record<string, string>) => {
-  const form = new FormData()
-  for (const [name, value] of Object.entries(fields)) form.set(name, value)
-  return runAdminAction(intent, form)
-}
+const press = (intent: string, fields: Record<string, string>) =>
+  runAdminAction(intent, new URLSearchParams(fields))
 
 /** Whether the pipeline does any work, started the way it is in production. */
 async function works(id: string): Promise<boolean> {
   const pipeline = PIPELINES.find((p) => p.id === id)
   if (pipeline?.runsOn === "github") {
     const get = async () =>
-      getPipelines({} as Parameters<typeof getPipelines>[0])
+      getPipelines({
+        request: new Request("https://ntumods.com/api/pipelines")
+      } as Parameters<typeof getPipelines>[0])
     if (!pipeline.command) return (await gate(id, { get })) === 0
     const exec = vi.fn(() => ({ status: 0 }))
     await run(id, [], { get, exec })

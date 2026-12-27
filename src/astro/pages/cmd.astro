@@ -14,6 +14,7 @@ import { sideNavItem } from "@/components/ui/side-nav"
 import { NOTICES } from "@/lib/server/admin/actions"
 import { attention } from "@/lib/server/admin/attention"
 import * as auth from "@/lib/server/admin/auth"
+import { forgetCached } from "@/lib/server/admin/cache"
 import { viewFrom, VIEWS, viewUrl, type View } from "@/lib/server/admin/views"
 import { loadPipelineStatus } from "@/lib/server/pipelines/status"
 // As text, so it stays in this page's code. A normal import would put it in
@@ -34,6 +35,8 @@ const signedIn = await auth.isSignedIn(Astro.request)
 const loginFailed = Astro.url.searchParams.get("error") === "1"
 const notice = NOTICES[Astro.url.searchParams.get("notice") ?? ""]
 const view = viewFrom(Astro.url.searchParams.get("view"))
+// After a button, and for the Refresh link.
+if (signedIn && (notice || Astro.url.searchParams.has("fresh"))) forgetCached()
 const pipelines = signedIn ? await loadPipelineStatus() : null
 const items = pipelines ? attention(pipelines, Date.now()) : []
 const ICONS = { overview: LayoutDashboard, data: Database, system: Server }
@@ -78,7 +81,7 @@ const nav = (Object.keys(VIEWS) as View[]).map((id) => ({
             <Header title={VIEWS[view]} />
             <div class="flex items-center gap-2">
               <a
-                href={viewUrl(view)}
+                href={viewUrl(view, { fresh: "1" })}
                 class={buttonVariants({ variant: "outline", size: "sm" })}>
                 <RefreshCw aria-hidden />
                 Refresh

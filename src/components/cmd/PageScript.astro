@@ -1,8 +1,10 @@
 <script is:inline>
   {
-    // A reload must not repeat the message about the last button.
+    // A reload must not repeat the message about the last button, nor skip the
+    // answers that are kept for a minute.
     const url = new URL(location.href)
     url.searchParams.delete("notice")
+    url.searchParams.delete("fresh")
     history.replaceState(null, "", url)
 
     // One press, one run. After the submit, so the form is sent first.

@@ -2,7 +2,11 @@ import { env } from "cloudflare:workers"
 
 import { PIPELINES } from "@/lib/pipelines"
 import { cached } from "@/lib/server/admin/cache"
-import { githubGet, type WorkflowRun } from "@/lib/server/pipelines/github"
+import {
+  githubGet,
+  workflowOf,
+  type WorkflowRun
+} from "@/lib/server/pipelines/github"
 import {
   readSwitchLog,
   type PipelineEvent
@@ -44,7 +48,7 @@ const wasOff = (log: PipelineEvent[], pipeline: string, at: number) =>
 export function toRuns(raw: WorkflowRun[], log: PipelineEvent[]): Run[] {
   const seen = new Map<number, Run>()
   for (const run of raw) {
-    const file = run.path.split("/").pop()
+    const file = workflowOf(run)
     const pipeline = PIPELINES.find((p) => p.workflow === file)?.id
     const done = run.status === "completed"
     if (
@@ -59,11 +63,11 @@ export function toRuns(raw: WorkflowRun[], log: PipelineEvent[]): Run[] {
       url: run.html_url,
       result: !done
         ? "running"
-        : wasOff(log, pipeline, startedAt)
-          ? "off"
-          : run.conclusion === "success"
-            ? "finished"
-            : "failed",
+        : run.conclusion !== "success"
+          ? "failed"
+          : wasOff(log, pipeline, startedAt)
+            ? "off"
+            : "finished",
       byHand: run.event === "workflow_dispatch",
       startedAt,
       durationMs: done ? Date.parse(run.updated_at) - startedAt : null
@@ -89,10 +93,16 @@ export function runDays(
   })
 }
 
-// Two questions cover every pipeline: what the clock started and what a person
-// started. Asking for all runs instead would mostly return the checks on pull
-// requests.
-const EVENTS = ["schedule", "workflow_dispatch"]
+// Everything that starts a pipeline. Asking for all runs instead would mostly
+// return the checks on pull requests, and the live site check is skipped on
+// every check that is not a deploy.
+const QUESTIONS = [
+  "event=schedule",
+  "event=workflow_dispatch",
+  "event=push",
+  "event=check_run&status=success",
+  "event=check_run&status=failure"
+]
 
 export const getRunHistory = cached<RunHistory>(2 * 60_000, async () => {
   const since = sgDay(Date.now() - (HISTORY_DAYS - 1) * 24 * HOUR)
@@ -100,9 +110,9 @@ export const getRunHistory = cached<RunHistory>(2 * 60_000, async () => {
   try {
     const [log, ...pages] = await Promise.all([
       env.DB ? readSwitchLog(env.DB) : [],
-      ...EVENTS.map((event) =>
+      ...QUESTIONS.map((question) =>
         githubGet<{ workflow_runs?: WorkflowRun[] }>(
-          `/actions/runs?event=${event}&branch=main&per_page=100&created=${from}`
+          `/actions/runs?${question}&branch=main&per_page=100&created=${from}`
         )
       )
     ])

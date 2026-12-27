@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { duration } from "@/components/cmd/format"
 import { PIPELINES, describeSchedule } from "@/lib/pipelines"
 import { attention } from "@/lib/server/admin/attention"
-import { cached } from "@/lib/server/admin/cache"
+import { cached, forgetCached } from "@/lib/server/admin/cache"
 import { runDays, toRuns } from "@/lib/server/admin/history"
 import { getDataStats, getSystemStats } from "@/lib/server/admin/stats"
 import { viewFrom, viewUrl } from "@/lib/server/admin/views"
@@ -83,6 +83,8 @@ describe("run history", () => {
       [
         workflowRun("2026-12-24T00:10:00Z"),
         workflowRun("2026-12-25T00:10:00Z"),
+        // It could not ask whether it is on.
+        workflowRun("2026-12-25T01:10:00Z", { conclusion: "failure" }),
         workflowRun("2026-12-26T00:10:00Z")
       ],
       [
@@ -92,6 +94,7 @@ describe("run history", () => {
     )
     expect(runs.map((run) => run.result)).toEqual([
       "finished",
+      "failed",
       "off",
       "finished"
     ])
@@ -248,6 +251,24 @@ describe("cached", () => {
     expect([await get(), await get()]).toEqual([1, 1])
     vi.advanceTimersByTime(1000)
     expect(await get()).toBe(2)
+    forgetCached()
+    expect([await get(), await get()]).toEqual([3, 3])
+  })
+
+  it("does not keep an answer with an error in it", async () => {
+    let calls = 0
+    const once = (failed: object, good: object) => {
+      calls = 0
+      return cached(1000, async () => (calls++ ? good : failed))
+    }
+    const whole = once({ runs: [], error: "GitHub 502" }, { error: null })
+    expect(await whole()).toMatchObject({ error: "GitHub 502" })
+    expect(await whole()).toEqual({ error: null })
+    const part = once({ runs: { error: "GitHub 502" } }, { runs: [] })
+    await part()
+    expect(await part()).toEqual({ runs: [] })
+    expect(await part()).toEqual({ runs: [] })
+    expect(calls).toBe(2)
   })
 })
 

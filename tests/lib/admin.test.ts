@@ -76,6 +76,15 @@ describe("handleAdminPost", () => {
     expect(res.headers.get("set-cookie")).toBeNull()
     expectHeaders(res)
   })
+  it("stops reading a body that is too large", async () => {
+    // Streamed, so no Content-Length says how large it is.
+    const body = new Blob(["password=", "a".repeat(5000)]).stream()
+    const res = await handleAdminPost(
+      new Request(URL_, { method: "POST", body, duplex: "half" } as RequestInit)
+    )
+    expect(res.status).toBe(413)
+    expectHeaders(res)
+  })
   it("clears the cookie on logout", async () => {
     const res = await post(new URLSearchParams({ intent: "logout" }).toString())
     expect(res.status).toBe(303)

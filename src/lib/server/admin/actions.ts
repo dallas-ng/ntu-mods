@@ -35,7 +35,7 @@ export const NOTICES: Record<string, { text: string; failed?: boolean }> = {
 /** Runs a signed-in /cmd button and returns the notice to show. */
 export async function runAdminAction(
   intent: string,
-  form: FormData
+  form: URLSearchParams
 ): Promise<keyof typeof NOTICES> {
   const db = env.DB
   if (!db) return "action-failed"
