@@ -156,6 +156,13 @@ describe("current data", () => {
         ).toBeGreaterThanOrEqual(3)
         continue
       }
+      // A new semester has no exam timetable for its first weeks.
+      if (
+        page.selector.kind === "bde-label" &&
+        page.selector.label === "noExam" &&
+        Object.keys(exams).length === 0
+      )
+        continue
       expect(
         selectLandingModules(page.selector, currentModules, entries).length,
         page.path

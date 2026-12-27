@@ -58,7 +58,7 @@ def exams_end(acadsem: str, api_dir: Path = API_DIR) -> date | None:
     calendar = api_dir / "calendar.json"
     if calendar.exists():
         dates = json.loads(calendar.read_text()).get(year, {}).get("semesters", {}).get(acadsem)
-        if dates:
+        if dates and "revisionAndExams" in dates:
             days.append(date.fromisoformat(dates["revisionAndExams"]["end"]))
     exams = api_dir / "exams" / f"{acadsem.replace(';', '_')}.json"
     if exams.exists():

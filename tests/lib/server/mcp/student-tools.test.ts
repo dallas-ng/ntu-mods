@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { cgpa, optimise } from "@/lib/fgo-optimise"
 import { generateCombinations } from "@/lib/generate-timetable-combinations"
 import { DEFAULT_GENERATION_CONFIG } from "@/lib/generation-config"
-import { academicCalendarResult } from "@/lib/mcp/student-tools"
 import { MCP_TOOLS } from "@/lib/mcp/tools"
 import { getProgrammeAuCohort } from "@/lib/programme-au"
 
+import { withTestCalendar } from "../../../fixtures/calendar"
 import { course, exam, setup, slot } from "./fixtures"
 
 const CS = "single-major/computer-science-pi"
@@ -235,11 +235,18 @@ describe("programme tools", () => {
 })
 
 describe("get_academic_calendar", () => {
-  it("says which teaching week it is in Singapore", () => {
-    const result = academicCalendarResult(new Date("2027-01-20T04:00:00Z"))
-    expect(result.today).toBe("2027-01-20")
-    expect(result.now.headline).toContain("Week")
-    expect(result.semesters.length).toBeGreaterThan(0)
+  it("says which teaching week it is in Singapore", async () => {
+    const { academicCalendarResult } = await withTestCalendar(
+      () => import("@/lib/mcp/student-tools")
+    )
+    // Already Tuesday the 21st in Singapore.
+    const result = academicCalendarResult(new Date("2031-01-20T17:00:00Z"))
+    expect(result.today).toBe("2031-01-21")
+    expect(result.now.headline).toContain("Week 2")
+    expect(result.semesters.map((sem) => sem.code)).toEqual([
+      "2030;1",
+      "2030;2"
+    ])
   })
 })
 
