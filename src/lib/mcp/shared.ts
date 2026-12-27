@@ -135,7 +135,7 @@ export function searchModuleList(
       title: m.title,
       au: parseFloat(m.au),
       school: m.faculty || null,
-      categories: m.categories ?? [],
+      categories: m.categories,
       isBde: isBde(m),
       labels: getModuleLabels(m).map((l) => l.id),
       offeredThisSemester: m.isCurrentSemester,

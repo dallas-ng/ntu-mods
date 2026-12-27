@@ -95,9 +95,8 @@ export const ModuleCardDetail = ({
   year,
   semester
 }: ModuleCardDetailProps) => {
-  const { isCurrentSemester } = moduleData
+  const { faculty, isCurrentSemester } = moduleData
   const categories = shownCategories(moduleData)
-  const faculty = moduleData.faculty ?? ""
 
   return (
     <div
@@ -206,9 +205,8 @@ export const ModuleListRow = ({
   semester,
   landingPage
 }: ModuleCardDetailProps) => {
-  const { isCurrentSemester } = moduleData
+  const { faculty, isCurrentSemester } = moduleData
   const categories = shownCategories(moduleData)
-  const faculty = moduleData.faculty ?? ""
   const categoryChips = categories.map((category, i) => (
     <span key={i} className={cn(chipBase, "bg-background")}>
       {MODULE_CATEGORY[category]}

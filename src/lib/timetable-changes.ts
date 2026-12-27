@@ -9,8 +9,8 @@ import {
 } from "@/lib/accepted-classes"
 import { timeslotsOverlap } from "@/lib/generate-timetable-combinations"
 import {
+  formatWeeks,
   parseTeachingWeeks,
-  TOTAL_TEACHING_WEEKS,
   weeksOverlap
 } from "@/lib/teaching-weeks"
 import { shortDayName } from "@/lib/format"
@@ -216,19 +216,6 @@ export function findClashes(
 
 const timeOf = (day: number, time: string) =>
   day ? `${shortDayName(day)} ${time}` : "Online"
-
-/** [1, 2, 3, 5] to "Wk1-3, 5". */
-export const formatWeeks = (weeks: number[]) => {
-  if (weeks.length === 0) return "Outside teaching weeks"
-  if (weeks.length === TOTAL_TEACHING_WEEKS) return "Every week"
-  const ranges: [number, number][] = []
-  for (const week of weeks) {
-    const last = ranges.at(-1)
-    if (last && week === last[1] + 1) last[1] = week
-    else ranges.push([week, week])
-  }
-  return `Wk${ranges.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(", ")}`
-}
 
 /** One class as a student thinks of it: NTU lists it once per venue. */
 interface ClassSummary {

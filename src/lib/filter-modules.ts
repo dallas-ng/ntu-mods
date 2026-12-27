@@ -123,9 +123,7 @@ export function filterModulesWithMatches(
     filtered = filtered.filter((m) =>
       types.some((t) =>
         // GLOAD means BDE, which is isBde's call, not a raw category check.
-        t === "GLOAD"
-          ? isBde(m)
-          : (m.categories ?? []).includes(t as ModuleType)
+        t === "GLOAD" ? isBde(m) : m.categories.includes(t as ModuleType)
       )
     )
   }
@@ -140,7 +138,7 @@ export function filterModulesWithMatches(
 
   const faculties = parseFilterList(opts.moduleFaculty)
   if (faculties.length > 0) {
-    filtered = filtered.filter((m) => faculties.includes(m.faculty ?? ""))
+    filtered = filtered.filter((m) => faculties.includes(m.faculty))
   }
 
   const levels = parseFilterList(opts.moduleLevel)

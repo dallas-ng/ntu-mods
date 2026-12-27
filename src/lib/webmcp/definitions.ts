@@ -17,7 +17,7 @@ import {
   MCP_SEARCH_DEFAULT_LIMIT,
   MCP_SEARCH_MAX_LIMIT
 } from "@/lib/mcp/limits"
-import { MODULE_LEVELS } from "@/lib/module-code"
+import { MODULE_CODE_RAW_INPUT, MODULE_LEVELS } from "@/lib/module-code"
 import { MODULE_TOPICS } from "@/lib/module-topics"
 import { PROGRAMME_CATEGORIES } from "@/lib/programme-au-categories"
 
@@ -27,7 +27,7 @@ import { TERM_CODES } from "@/lib/semester-terms"
 
 const CODE = {
   type: "string",
-  pattern: "^\\s*[A-Za-z0-9]{2,12}\\s*$",
+  pattern: MODULE_CODE_RAW_INPUT.source,
   description: "NTU module code, e.g. SC1003. Case-insensitive."
 } as const
 

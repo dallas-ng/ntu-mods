@@ -26,8 +26,6 @@ export const RESULTS: Record<RunResult, [string, Tone]> = {
   off: ["Off, did nothing", "warn"]
 }
 
-export const num = (value: number) => value.toLocaleString("en-SG")
-
 const sg = (options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("en-SG", {
     timeZone: SINGAPORE_TIME_ZONE,

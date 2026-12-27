@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { packModules, unpackModules } from "@/lib/packed-modules"
+import type { AllModule } from "@/types/mods"
 
 import { testModule } from "../fixtures/module"
 
@@ -27,6 +28,29 @@ describe("packModules", () => {
     ]
 
     expect(unpackModules(packModules(modules))).toEqual(modules)
+  })
+
+  // A new field on AllModule fails to compile here until it is added, and then
+  // fails the test until it is packed or listed as left out.
+  it("leaves out only what no list row reads", () => {
+    const everything: Required<AllModule> = {
+      ...testModule(),
+      faculty: "CSC",
+      categories: ["CORE"],
+      notAvailableToProgramme: "ACBS",
+      notOfferedAsBde: true,
+      noExam: true,
+      hasExam: true,
+      noPrerequisites: true,
+      gradeType: "Pass/Fail"
+    }
+    const [unpacked] = unpackModules(packModules([everything]))
+    const leftOut = Object.keys(everything).filter(
+      (field) => !(field in unpacked)
+    )
+    expect(leftOut).toEqual(["notAvailableToProgramme"])
+    const { notAvailableToProgramme: _, ...packed } = everything
+    expect(unpacked).toEqual(packed)
   })
 
   it("keeps a title with a separator in it on one row", () => {

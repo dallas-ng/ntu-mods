@@ -19,8 +19,8 @@ export interface AllModule {
    * `searchKeys` array that used to ship to the browser and be re-parsed on
    * every card render and every filter pass.
    */
-  faculty?: ModuleFaculty | ""
-  categories?: ModuleType[]
+  faculty: ModuleFaculty | ""
+  categories: ModuleType[]
   notAvailableToProgramme?: string
   /** Raw `notOfferedAsBde` was "true": NTU does not count this module as a BDE. */
   notOfferedAsBde?: true

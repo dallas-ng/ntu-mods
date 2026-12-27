@@ -59,6 +59,19 @@ export const formatRemarks = (remarks: string): string =>
     })
     .join(", ")
 
+/** [1, 2, 3, 5] to "Wk1-3, 5". */
+export const formatWeeks = (weeks: number[]) => {
+  if (weeks.length === 0) return "Outside teaching weeks"
+  if (weeks.length === TOTAL_TEACHING_WEEKS) return "Every week"
+  const ranges: [number, number][] = []
+  for (const week of weeks) {
+    const last = ranges.at(-1)
+    if (last && week === last[1] + 1) last[1] = week
+    else ranges.push([week, week])
+  }
+  return `Wk${ranges.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(", ")}`
+}
+
 /** True when two week lists share at least one teaching week. */
 export const weeksOverlap = (a: number[], b: number[]): boolean => {
   if (!a.length || !b.length) return false

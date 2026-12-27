@@ -4,7 +4,6 @@ import {
   dateOnly,
   dateTime,
   duration,
-  num,
   type Tone
 } from "@/components/cmd/format"
 import Panel from "@/components/cmd/Panel.astro"
@@ -22,6 +21,7 @@ import {
   currentSemester,
   currentYear
 } from "@/lib/semesters"
+import { formatCount } from "@/lib/format"
 
 interface Props {
   pipelines: Awaited<ReturnType<typeof loadPipelineStatus>>
@@ -59,9 +59,9 @@ const copies = (sem: string): Cell => {
 const semesterRows = semesters.map((row) => [
   row.name,
   copies(row.sem),
-  num(row.offerings),
-  num(row.indexes),
-  num(row.exams),
+  formatCount(row.offerings),
+  formatCount(row.indexes),
+  formatCount(row.exams),
   row.coursesLoadedAt ? dateOnly(row.coursesLoadedAt) : "Not loaded",
   row.examsLoadedAt ? dateOnly(row.examsLoadedAt) : "Not loaded",
   {

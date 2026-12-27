@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { toModuleJson } from "@/lib/module-json"
+import { buildOpenApi } from "@/lib/openapi"
 import { currentSemester, currentYear } from "@/lib/semesters"
 import type { ModuleFullSnapshot } from "@/lib/server/edge/get-module-snapshot"
 
@@ -54,6 +55,21 @@ describe("toModuleJson", () => {
       exam: null,
       url: "https://ntumods.com/mods/SC1003"
     })
+  })
+
+  it("has the fields the public API document lists", () => {
+    const { Module } = buildOpenApi({
+      indexSemester: "2026_2",
+      examSemester: "2026_2"
+    }).components.schemas
+    const names = (value: object) => Object.keys(value).sort()
+    const module = toModuleJson(snapshot())
+    expect(names(module)).toEqual(names(Module.properties))
+    for (const part of ["restrictions", "latestOffering"] as const) {
+      expect(names(module[part])).toEqual(
+        names(Module.properties[part].properties)
+      )
+    }
   })
 
   it.each([PAST, UPCOMING])(

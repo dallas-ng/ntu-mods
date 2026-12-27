@@ -1,5 +1,5 @@
 ---
-import { num } from "@/components/cmd/format"
+import { formatCount } from "@/lib/format"
 
 interface Props {
   /** What the numbers count, for screen readers: "rows". */
@@ -28,7 +28,7 @@ const max = Math.max(1, ...rows.map((row) => row.value))
           <span style={`width:${(value / max) * 100}%`} />
         </span>
         <span class="text-right font-medium tabular-nums">
-          {num(value)}
+          {formatCount(value)}
           <span class="sr-only"> {unit}</span>
         </span>
       </li>

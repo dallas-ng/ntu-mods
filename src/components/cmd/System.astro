@@ -1,7 +1,7 @@
 ---
 import Action from "@/components/cmd/Action.astro"
 import Bars from "@/components/cmd/Bars.astro"
-import { dateTime, num, relativeTime } from "@/components/cmd/format"
+import { dateTime, relativeTime } from "@/components/cmd/format"
 import Panel from "@/components/cmd/Panel.astro"
 import Tile from "@/components/cmd/Tile.astro"
 import { Button } from "@/components/ui/button"
@@ -13,6 +13,7 @@ import {
   VACANCY_INTERVAL_MINUTES,
   vacancyMode
 } from "@/lib/vacancy/schedule"
+import { formatCount } from "@/lib/format"
 
 interface Props {
   pipelines: Awaited<ReturnType<typeof loadPipelineStatus>>
@@ -43,8 +44,8 @@ const facts = vacancy
           : "None yet"
       ],
       ["Reads every", every ? `${every} min, 9am to 10pm` : "Paused for now"],
-      ["Courses followed", num(vacancy.courses)],
-      ["Failures in a row", num(breaker?.failures ?? 0)],
+      ["Courses followed", formatCount(vacancy.courses)],
+      ["Failures in a row", formatCount(breaker?.failures ?? 0)],
       [
         "Pause after failures",
         paused && breaker
@@ -83,7 +84,7 @@ const facts = vacancy
   />
   <Tile
     label="Database rows"
-    value={num(tables.reduce((sum, table) => sum + table.rows, 0))}
+    value={formatCount(tables.reduce((sum, table) => sum + table.rows, 0))}
     sub={`In ${tables.length} tables`}
   />
 </dl>

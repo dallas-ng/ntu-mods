@@ -1,8 +1,8 @@
 ---
-import { num } from "@/components/cmd/format"
 import StatusIcon from "@/components/cmd/StatusIcon.astro"
 import Table from "@/components/cmd/Table.astro"
 import type { CheckReportSemester } from "@/lib/server/admin/scrapes"
+import { formatCount } from "@/lib/format"
 
 interface Props {
   semester: CheckReportSemester
@@ -34,11 +34,11 @@ const lists = [
         columns={["Dataset", "Live", "New", "Added", "Removed", "Changed"]}
         rows={diffs.map((diff) => [
           DATASETS[diff.kind] ?? diff.kind,
-          num(diff.live),
-          num(diff.next),
-          num(diff.added),
-          num(diff.removed),
-          num(diff.changed)
+          formatCount(diff.live),
+          formatCount(diff.next),
+          formatCount(diff.added),
+          formatCount(diff.removed),
+          formatCount(diff.changed)
         ])}
       />
     )
@@ -54,13 +54,15 @@ const lists = [
         {items.length + more > SHOWN && (
           <details>
             <summary class="text-primary font-semibold">
-              Show all {num(items.length + more)} {name}
+              Show all {formatCount(items.length + more)} {name}
             </summary>
             <ul class="mt-1 list-disc space-y-1 pl-5">
               {items.slice(SHOWN).map((item) => (
                 <li>{item}</li>
               ))}
-              {more > 0 && <li>{num(more)} more in the pull request</li>}
+              {more > 0 && (
+                <li>{formatCount(more)} more in the pull request</li>
+              )}
             </ul>
           </details>
         )}

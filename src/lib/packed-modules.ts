@@ -32,8 +32,8 @@ export function packModules(modules: AllModule[]): string {
         // Neither separator appears in NTU titles today; keep it that way.
         m.title.replaceAll(FIELD, "/").replaceAll(ROW, " "),
         m.au,
-        m.faculty ?? "",
-        (m.categories ?? []).join(","),
+        m.faculty,
+        m.categories.join(","),
         FLAGS.filter(([key]) => m[key])
           .map(([, letter]) => letter)
           .join(""),

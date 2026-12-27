@@ -130,6 +130,8 @@ jobs:
           start test vitest run
           # The committed course data, whoever changed it. Standard library only.
           start data python3 scraper/check.py --committed
+          # The files the build above made from it.
+          start built python3 scraper/formats.py --built
           if [ "$SCRAPER" = "true" ]; then
             # Same packages as data-refresh.yml: the tests need nothing else.
             start scraper bash -c '

@@ -123,6 +123,7 @@ describe("current data", () => {
       code: module.code,
       title: module.title,
       au: module.au,
+      faculty: module.faculty ?? "",
       categories: module.categories ?? [],
       latestYear: year,
       latestSemester: semester,

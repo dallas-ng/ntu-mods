@@ -4,12 +4,13 @@ import path from "node:path"
 import ts from "typescript"
 import { describe, expect, it } from "vitest"
 
+import { MODULE_FACULTY } from "@/lib/module-constants"
 import { buildOpenApi } from "@/lib/openapi"
 
 /**
  * Pipelines/formats.json is the one description of every data file.
- * scraper/check.py holds the files to it. Here the site's types and the public
- * API document are held to it, so none of them can drift from the data.
+ * scraper/formats.py holds the files to it. Here the site's types and the
+ * public API document are held to it, so none of them can drift from the data.
  */
 
 const ROOT = path.resolve(__dirname, "../..")
@@ -37,7 +38,9 @@ const TYPE_FILES = [
   "src/lib/programme-au-categories.ts",
   "src/lib/server/data-updates.ts",
   "src/lib/server/db/types.ts",
-  "src/lib/venue-map.ts"
+  "src/lib/venue-map.ts",
+  "src/types/data.ts",
+  "src/types/mods.ts"
 ]
 
 /**
@@ -62,20 +65,21 @@ const SITE_ONLY: Record<string, string[]> = {
 /** What a type leaves out on purpose. */
 const KNOWN_DIFFERENCES: Record<string, Record<string, Shape>> = {
   // Classes up to 2025 Semester 1 can hold null, which every reader treats as 0.
-  Index: { day: "number" }
+  Index: { day: "number" },
+  // The list of schools stays in MODULE_FACULTY.
+  AllModule: { faculty: union(["", ...Object.keys(MODULE_FACULTY)]) }
 }
 
 type Shape = string | { [key: string]: Shape }
 
 /** Both sides in one notation: "string", "a | b", { list: … }, { "field?": … }. */
-const union = (shapes: Shape[]): Shape => {
-  const [first, ...rest] = shapes
-  if (rest.length === 0) return first
-  return [...new Set(shapes.map((s) => JSON.stringify(s)))].sort().join(" | ")
+function union(shapes: Shape[]): Shape {
+  const parts = [...new Set(shapes.map((s) => JSON.stringify(s)))].sort()
+  return parts.length === 1 ? shapes[0] : parts.join(" | ")
 }
 
 function schemaShape(schema: Schema): Shape {
-  if (schema.$ref) return schemaShape(formats.$defs[schema.$ref.split("/")[2]])
+  if (schema.$ref) return definitionShape(schema.$ref.split("/")[2])
   const words = schema.enum ?? schema.examples
   if (words) return union(words)
   if (Array.isArray(schema.type)) {
@@ -92,6 +96,13 @@ function schemaShape(schema: Schema): Shape {
       schemaShape(field)
     ])
   )
+}
+
+function definitionShape(name: string): Shape {
+  const shape = schemaShape(formats.$defs[name])
+  return typeof shape === "string"
+    ? shape
+    : { ...shape, ...KNOWN_DIFFERENCES[name] }
 }
 
 const program = ts.createProgram(
@@ -123,7 +134,7 @@ function typeNamed(name: string): ts.Type | undefined {
   }
 }
 
-function typeShape(type: ts.Type, siteOnly: string[] = []): Shape {
+function typeShape(type: ts.Type): Shape {
   if (type.isUnion()) {
     const parts = type.types.filter((t) => !(t.flags & ts.TypeFlags.Undefined))
     const booleans = parts.filter((t) => t.flags & ts.TypeFlags.BooleanLiteral)
@@ -134,17 +145,18 @@ function typeShape(type: ts.Type, siteOnly: string[] = []): Shape {
     ])
   }
   if (type.isStringLiteral()) return type.value
-  if (checker.isArrayType(type))
-    return {
-      list: typeShape(checker.getTypeArguments(type as ts.TypeReference)[0])
-    }
+  if (checker.isArrayType(type) || checker.isTupleType(type)) {
+    const items = checker.getTypeArguments(type as ts.TypeReference)
+    return { list: union(items.map(typeShape)) }
+  }
   const key = type.getStringIndexType()
   if (key) return { "any key": typeShape(key) }
   if (!(type.flags & ts.TypeFlags.Object)) return checker.typeToString(type)
+  const siteOnly = SITE_ONLY[type.getSymbol()?.name ?? ""]
   return Object.fromEntries(
     type
       .getProperties()
-      .filter((field) => !siteOnly.includes(field.name))
+      .filter((field) => !siteOnly?.includes(field.name))
       .map((field) => [
         field.flags & ts.SymbolFlags.Optional ? `${field.name}?` : field.name,
         typeShape(checker.getTypeOfSymbol(field))
@@ -160,7 +172,9 @@ describe("pipelines/formats.json", () => {
     })
       .split("\n")
       .filter((file) => file.endsWith(".json"))
-    const patterns = Object.keys(formats.files)
+    const patterns = Object.keys(formats.files).filter((pattern) =>
+      pattern.startsWith("src/")
+    )
     const owners = (file: string) =>
       patterns.filter((pattern) =>
         new RegExp(
@@ -179,9 +193,7 @@ describe("pipelines/formats.json", () => {
     (name) => {
       const type = typeNamed(name)
       expect(type, `no type called ${name} in TYPE_FILES`).toBeDefined()
-      const shape = typeShape(type as ts.Type, SITE_ONLY[name])
-      const inFiles = schemaShape(formats.$defs[name]) as Record<string, Shape>
-      expect(shape).toEqual({ ...inFiles, ...KNOWN_DIFFERENCES[name] })
+      expect(typeShape(type as ts.Type)).toEqual(definitionShape(name))
     }
   )
 })
@@ -196,15 +208,24 @@ describe("the public API document", () => {
     Object.fromEntries(
       Object.entries(schema.properties ?? {}).map(([name, field]) => [
         name,
-        schemaShape({ ...field, examples: undefined })
+        schemaShape({
+          ...field,
+          examples: undefined,
+          items: field.items && { ...field.items, enum: undefined }
+        })
       ])
     )
+  const lists = {
+    ...schemas,
+    ModuleListItem: schemas.ModuleList.properties.modules.items
+  }
 
   it.each([
     ["ClassSlot", "Index"],
     ["Exam", "Exam"],
+    ["ModuleListItem", "AllModule"],
     ["ProgrammeAuCohort", "ProgrammeAuCohortMeta"]
   ] as const)("describes %s as the files hold it", (documented, name) => {
-    expect(fields(schemas[documented])).toEqual(fields(formats.$defs[name]))
+    expect(fields(lists[documented])).toEqual(fields(formats.$defs[name]))
   })
 })

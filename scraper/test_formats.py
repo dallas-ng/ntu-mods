@@ -1,10 +1,15 @@
 """Run: python3 -m unittest test_formats (from scraper/)"""
 
+import json
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 import formats
 
 NUMBER = {"type": "number", "minimum": 0, "maximum": 7}
+NAMES = {"type": "array", "items": {"type": "string"}}
 
 
 def wrong(schema: dict, value: object) -> list[str]:
@@ -44,6 +49,34 @@ class Formats(unittest.TestCase):
             wrong({"type": "string", "maxLength": 3}, "x")
         with self.assertRaisesRegex(ValueError, "put the rule in the definition"):
             wrong({"$ref": "#/$defs/IsoDate", "minLength": 3}, "x")
+
+    def test_a_built_file_is_described_or_an_exact_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def write(path: str, data: object) -> None:
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(json.dumps(data))
+
+            for folder in ("src/data/api", "public/data/api"):
+                write(f"{folder}/exams/2026_1.json", {})
+            write("public/data/api/module-codes.json", ["SC1003"])
+            with patch.dict(formats.FORMATS, {"files": {"public/data/api/module-codes.json": NAMES}}):
+                self.assertEqual(formats.check_built(root), [])
+
+                write("public/data/api/module-codes.json", ["SC1003", 7])
+                write("public/data/api/exams/2026_1.json", {"SC1003": {}})
+                write("public/data/api/extra.json", {})
+                write("src/data/api/exams/2026_2.json", {})
+                self.assertEqual(
+                    formats.check_built(root),
+                    [
+                        "module-codes.json[1]: 7 is not string",
+                        "exams/2026_1.json: differs from src/data/api/exams/2026_1.json. Run pnpm data",
+                        "extra.json: not in pipelines/formats.json",
+                        "exams/2026_2.json: missing. Run pnpm data",
+                    ],
+                )
 
     def test_every_format_is_readable(self):
         for schema in [*formats.FORMATS["files"].values(), *formats.FORMATS["$defs"].values()]:

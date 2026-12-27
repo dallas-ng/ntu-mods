@@ -23,6 +23,9 @@ export const MODULE_CODE_RE = new RegExp(`^${MODULE_CODE_PATTERN}$`)
  */
 export const MODULE_CODE_INPUT = /^[A-Z0-9]{2,12}$/
 
+/** The same before it is trimmed and made upper case, as an AI tool takes it. */
+export const MODULE_CODE_RAW_INPUT = /^\s*[A-Za-z0-9]{2,12}\s*$/
+
 /** Letters before the digits ("SC1003" -> "SC"); "#" if none. */
 export const getModulePrefix = (code: string): string =>
   /^[A-Z]+/.exec(code)?.[0] ?? "#"

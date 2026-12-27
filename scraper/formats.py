@@ -3,10 +3,11 @@ formats.py
 ==========
 
 Checks data files against pipelines/formats.json, the one description of every
-file in src/data. That file is standard JSON Schema; this reads the few keywords
-it uses with the standard library only, and refuses any other keyword.
+data file. That file is standard JSON Schema; this reads the few keywords it uses
+with the standard library only, and refuses any other keyword.
 
-    python3 formats.py    # every file in src/data
+    python3 formats.py            # every file in src/data
+    python3 formats.py --built    # every file pnpm data wrote to public/data/api
 
 ``check.py`` uses it on a new scrape, ``scripts/pipeline.mjs`` after every run,
 and CI on every change.
@@ -22,6 +23,8 @@ from typing import Any, Callable, Iterator
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FORMATS = json.loads((REPO_ROOT / "pipelines" / "formats.json").read_text())
+
+SOURCE, COPIED, BUILT = "src/data/", "src/data/api/", "public/data/api/"
 
 Check = Callable[[Any, str], Iterator[str]]
 
@@ -111,19 +114,41 @@ def problems(data: Any, files: str, name: str) -> list[str]:
     return list(_compile(FORMATS["files"][files])(data, name))
 
 
-def check_files(root: Path = REPO_ROOT) -> list[str]:
-    """Every data file, whoever wrote it."""
+def check_files(root: Path = REPO_ROOT, folder: str = SOURCE) -> list[str]:
+    """Every data file in ``folder`` that has a format, whoever wrote it."""
     found: list[str] = []
     for files in FORMATS["files"]:
+        if not files.startswith(folder):
+            continue
         paths = sorted(root.glob(files))
         if not paths:
             found.append(f"{files}: no such file")
         for path in paths:
-            name = path.relative_to(root / "src" / "data").as_posix()
+            name = path.relative_to(root / folder).as_posix()
             try:
                 found += problems(json.loads(path.read_text()), files, name)
             except ValueError as e:
                 found.append(f"{name}: not JSON ({e})")
+    return found
+
+
+def check_built(root: Path = REPO_ROOT) -> list[str]:
+    """Every file the site serves under /data/api: it has a format of its own, or it
+    is an exact copy of the file it came from, which check_files covers."""
+    built, source = root / BUILT, root / COPIED
+    described = {path for files in FORMATS["files"] for path in root.glob(files)}
+    copies = sorted(p.relative_to(built) for p in built.rglob("*") if p.is_file() and p not in described)
+    found = check_files(root, BUILT)
+    for name in copies:
+        if not (source / name).is_file():
+            found.append(f"{name.as_posix()}: not in pipelines/formats.json")
+        elif json.loads((built / name).read_text()) != json.loads((source / name).read_text()):
+            found.append(f"{name.as_posix()}: differs from {COPIED}{name.as_posix()}. Run pnpm data")
+    for folder in sorted({name.parent for name in copies if name.parent.name}):
+        for original in sorted((source / folder).glob("*.json")):
+            name = original.relative_to(source)
+            if not (built / name).is_file():
+                found.append(f"{name.as_posix()}: missing. Run pnpm data")
     return found
 
 
@@ -137,4 +162,4 @@ def report(found: list[str]) -> bool:
 
 
 if __name__ == "__main__":
-    sys.exit(0 if report(check_files()) else 1)
+    sys.exit(0 if report(check_built() if "--built" in sys.argv[1:] else check_files()) else 1)

@@ -1,9 +1,8 @@
 import { parseTimeNumber, parseTimeRange } from "@/lib/parse-time"
-import { parseTeachingWeeks } from "@/lib/teaching-weeks"
+import { formatWeeks, parseTeachingWeeks } from "@/lib/teaching-weeks"
 import {
   compareClasses,
   compareExams,
-  formatWeeks,
   type ClassChange,
   type TimetableChange
 } from "@/lib/timetable-changes"
