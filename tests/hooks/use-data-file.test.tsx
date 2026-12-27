@@ -7,7 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { dataFile, type DataFile } from "@/lib/data-file"
 import { useDataFile } from "@/hooks/use-data-file"
 
-const { reportError } = vi.hoisted(() => ({ reportError: vi.fn() }))
+const { reportError } = vi.hoisted(() => {
+  // Test files share modules, so an earlier one may have loaded the real thing.
+  vi.resetModules()
+  return { reportError: vi.fn() }
+})
 vi.mock("@/lib/analytics", () => ({ reportError }))
 
 type List = string[]
