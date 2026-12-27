@@ -71,7 +71,8 @@ const facts = [
       </span>
       <span class="cmd-pipe-state">
         <span class="flex items-center gap-1.5">
-          <StatusIcon tone={tone} />
+          {/* Off in the registry is meant, not a switch someone forgot. */}
+          <StatusIcon tone={pipeline.enabled ? tone : "idle"} />
           {label}
         </span>
         {
