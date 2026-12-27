@@ -30,6 +30,15 @@ export async function getLatestExamSemester(): Promise<{
   return latest ? { year: latest.year, semester: latest.semester } : null
 }
 
+/** The first semester with exams. Every file before it is empty. */
+export async function getEarliestExamSemester(): Promise<{
+  year: string
+  semester: string
+} | null> {
+  const earliest = json.semestersWithExams().at(-1)
+  return earliest ? { year: earliest.year, semester: earliest.semester } : null
+}
+
 /**
  * Every semester with exams in the newest academic year that has any, oldest
  * first. The exam page shows these together, so semester 1 exams still running

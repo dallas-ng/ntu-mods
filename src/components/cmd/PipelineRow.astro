@@ -3,7 +3,6 @@ import { ChevronRight } from "lucide-react"
 import Action from "@/components/cmd/Action.astro"
 import {
   dateTime,
-  describeSchedule,
   duration,
   relativeTime,
   RESULTS,
@@ -14,6 +13,7 @@ import StatusIcon from "@/components/cmd/StatusIcon.astro"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { TextLink } from "@/components/ui/text-link"
+import { describeSchedule } from "@/lib/pipelines"
 import type { Run } from "@/lib/server/admin/history"
 import type { PipelineRow } from "@/lib/server/pipelines/status"
 import { hasSwitch } from "@/lib/server/pipelines/switches"

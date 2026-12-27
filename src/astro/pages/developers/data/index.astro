@@ -5,8 +5,12 @@ import StaticCode from "@/astro/components/StaticCode.astro"
 import DevDocsLayout from "@/astro/layouts/DevDocsLayout.astro"
 import Term from "@/astro/components/Term.astro"
 import { TextLink } from "@/components/ui/text-link"
+import { formatSemesterLong } from "@/lib/semesters"
+import { getEarliestExamSemester } from "@/lib/server/db/repo"
 
 export const prerender = true
+
+const earliestExams = await getEarliestExamSemester()
 
 const sample = {
   module: `{
@@ -132,7 +136,10 @@ const sample = {
       <li>
         The current semester and the newest one with an exam timetable are often
         different. Exams come out later, so a new semester's exam file can be
-        empty (<code>{"{}"}</code>).
+        empty (<code>{"{}"}</code>).{
+          earliestExams &&
+            ` Exam data starts at ${formatSemesterLong(earliestExams.year, earliestExams.semester)}, so earlier exam files are empty too.`
+        }
       </li>
     </ul>
 
@@ -225,12 +232,13 @@ const sample = {
         <code>type</code> is <code>LEC</code>, <code>TUT</code>, <code>LAB</code
         >, <code>SEM</code> or a rarer kind such as <code>PRJ</code> or <code
           >DES</code
-        >.
+        >. Older files write <code>LEC/STUDIO</code> instead of <code>LEC</code
+        >, and a few slots have no type.
       </li>
       <li>
         <code>day</code> counts from <code>1</code> for Monday to <code>6</code> for
-        Saturday. A few slots use <code>0</code>, which means the class is
-        online or its time is still to be announced.
+        Saturday. A few slots use <code>0</code>, or <code>null</code> in older semesters,
+        which means the class has no set day, such as an online course.
       </li>
       <li>
         <code>time</code> is <code>HHMM-HHMM</code> on a 24-hour clock, with no colon

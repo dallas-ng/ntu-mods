@@ -1,7 +1,5 @@
-import type { Pipeline } from "@/lib/pipelines"
 import type { RunResult } from "@/lib/server/admin/history"
 import type { Health } from "@/lib/server/pipelines/watchdog"
-import { dayName } from "@/lib/format"
 import { SINGAPORE_TIME_ZONE } from "@/lib/singapore-time"
 
 /** How /cmd colours a status. The icon and the words always say it too. */
@@ -67,38 +65,4 @@ export function duration(ms: number): string {
   return mins % 60
     ? `${Math.floor(mins / 60)} hr ${mins % 60} min`
     : `${mins / 60} hr`
-}
-
-/** 510 -> "8:30 am" */
-const clock = (minutes: number) => {
-  const hour = Math.floor(minutes / 60) % 24
-  return `${hour % 12 || 12}:${String(minutes % 60).padStart(2, "0")} ${hour < 12 ? "am" : "pm"}`
-}
-
-/** The registry's schedule, a cron in UTC, in words and Singapore time. */
-export function describeSchedule({
-  runsOn,
-  schedule,
-  approval
-}: Pick<Pipeline, "runsOn" | "schedule" | "approval">): string {
-  if (runsOn === "manual") return "By hand"
-  if (schedule === null)
-    return approval === "merged-data"
-      ? "After each merge"
-      : runsOn === "worker"
-        ? "When a student needs it"
-        : "Not scheduled"
-  const fixed = /^(\d+) (\d+) \* \* (\*|[0-6])$/.exec(schedule)
-  if (fixed) {
-    const minutes = Number(fixed[2]) * 60 + Number(fixed[1]) + 8 * 60
-    const day =
-      fixed[3] === "*"
-        ? "Daily"
-        : `${dayName((Number(fixed[3]) + Math.floor(minutes / 1440)) % 7 || 7)}s`
-    return `${day}, ${clock(minutes % 1440)}`
-  }
-  const hours = /^\* (\d+)-(\d+) \* \* \*$/.exec(schedule)
-  if (hours)
-    return `Daily, ${clock((Number(hours[1]) + 8) * 60)} to ${clock((Number(hours[2]) + 9) * 60)}`
-  return schedule
 }

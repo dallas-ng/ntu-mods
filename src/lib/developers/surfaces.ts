@@ -224,9 +224,9 @@ export const PUBLIC_SURFACES = [
     },
     caching: {
       readsFrom:
-        "Both: the files for search, exams and the latest indexes, the database for the rest.",
+        "The files for search and exams, the database for module records, class indexes and vacancies. The academic calendar and programme AU are built in.",
       summary:
-        "Lookups share the module API cache, and list answers come from the files. The two sources can disagree for a few minutes after a refresh, and every answer names its semester.",
+        "Module and index lookups last as long as a Module API copy, and vacancies as long as a Vacancies API copy. The files and the database can disagree for a few minutes after a refresh, and every answer names its semester.",
       cacheControl: null
     },
     freshnessStat: null,
@@ -410,7 +410,7 @@ export const INTERNAL_API_ROUTES: Readonly<Record<string, string>> = {
  */
 export const INTERNAL_DATA_FILES: Readonly<Record<string, string>> = {
   "module-codes.json":
-    "Code list used by /api/modules and /api/vacancy-history to reject unknown codes before querying D1.",
+    "Code list the Worker uses to reject unknown codes before querying D1.",
   "random-samples.json": "Sampled timetable slots for the settings preview.",
   search: "Lazy non-code module search descriptions for /mods and MCP.",
   "status.json": "Site coverage counts for the navbar semester status popover."
