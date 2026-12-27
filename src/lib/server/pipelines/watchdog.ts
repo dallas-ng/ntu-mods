@@ -1,14 +1,16 @@
-import { PIPELINES, type Pipeline } from "@/lib/pipelines"
+import { alreadyRan, PIPELINES, type Pipeline } from "@/lib/pipelines"
 import { ntuVacancyPageOpen, vacancyMode } from "@/lib/vacancy/schedule"
 import {
+  didNothing,
   didWork,
   failedSteps,
   headLabel,
-  wasSwitchedOff,
+  startedAt,
   workflowOf,
   type GithubGet,
   type Jobs,
   type PullRequest,
+  type Runs,
   type WorkflowRun
 } from "@/lib/server/pipelines/github"
 import {
@@ -18,6 +20,12 @@ import {
   type Versions
 } from "@/lib/server/pipelines/match"
 import {
+  newClassesText,
+  startPipelines,
+  type StartDeps,
+  type Starts
+} from "@/lib/server/pipelines/start"
+import {
   isOn,
   readSwitches,
   type Switches
@@ -25,10 +33,11 @@ import {
 import type { Breaker } from "@/lib/server/vacancy/sweep"
 
 /**
- * Checks every pipeline in pipelines/registry.json and emails once when one
- * breaks and once when it recovers. Runs from the Worker's cron, so it does not
- * depend on GitHub Actions; the daily live site check on GitHub makes sure it
- * is still running.
+ * Checks every pipeline in pipelines/registry.json, starts the ones that are
+ * due (start.ts), and emails when one breaks, once a week while it stays broken
+ * and when it recovers. Runs from the Worker's cron, so it does not depend on
+ * GitHub Actions; the daily live site check on GitHub makes sure it is still
+ * running.
  */
 
 const HOUR = 3_600_000
@@ -38,6 +47,10 @@ const PR_WAIT_MS = 24 * HOUR
 const GITHUB_DOWN_MS = 3 * HOUR
 /** The two builds after a merge finish at different times. */
 const MISMATCH_MS = HOUR
+/** One failed start is tried again half an hour later. */
+const START_FAILING_MS = HOUR
+/** Whatever is still open this long after the last email is listed again. */
+const REMIND_MS = 7 * 24 * HOUR
 /** How often to ask GitHub when each pipeline's data last changed. */
 const DATA_TIMES_MS = 6 * HOUR
 /** A sweep already reading NTU's page when switched off still finishes. */
@@ -115,16 +128,15 @@ export interface WatchdogState {
   /** When each pipeline was first checked, so a new one is not overdue. */
   firstSeen: Record<string, number>
   githubFailingSince: number | null
+  starts: Starts
+  /** When the last alert went out, or when checking began. */
+  emailedAt: number
   emailError: string | null
 }
 
-export interface WatchdogDeps {
-  db: D1Database
-  github: GithubGet
+export interface WatchdogDeps extends StartDeps {
   /** Throws when the email could not be sent. */
   send: (subject: string, text: string) => Promise<void>
-  /** The semester the vacancy sweep reads, as "2026_2". */
-  sem: string
   vacancySweepDisabled: boolean
   /** Which data the website and the archive were built from. */
   versions: () => Promise<{
@@ -161,6 +173,8 @@ const errorMessage = (error: unknown) =>
 
 const hours = (ms: number) => {
   const n = Math.floor(ms / HOUR)
+  if (n < 1) return "less than an hour"
+  if (n === 1) return "1 hour"
   return n < 48 ? `${n} hours` : `${Math.floor(n / 24)} days`
 }
 
@@ -180,13 +194,6 @@ export async function saveWatchdogState(
   state: WatchdogState
 ): Promise<void> {
   await db.prepare(SAVE_STATE_SQL).bind(JSON.stringify(state)).run()
-}
-
-const startedAt = (run: WorkflowRun | undefined) =>
-  run ? Date.parse(run.run_started_at) : 0
-
-interface Runs {
-  workflow_runs?: WorkflowRun[]
 }
 
 // Both ask for one result at a time: the live site check is skipped on every
@@ -246,23 +253,25 @@ async function checkWorkflow(
     newestGood(github, workflow),
     badRuns().then((runs) => runs.get(workflow))
   ])
-  // Runs from before it was switched on may have passed by doing nothing.
+  // GitHub's own late run passes by doing nothing when the site was first.
+  const goodAt =
+    good?.event === "schedule" &&
+    alreadyRan(pipeline, known.lastOkAt, startedAt(good))
+      ? (known.lastOkAt ?? 0)
+      : startedAt(good)
+  // Runs from before it was switched on may have done the same.
   const lastOkAt =
-    good && startedAt(good) > known.switchedAt
-      ? startedAt(good)
+    goodAt > known.switchedAt
+      ? goodAt
       : known.switchedAt
         ? known.lastOkAt
         : null
-  if (
-    bad &&
-    startedAt(bad) > startedAt(good) &&
-    startedAt(bad) > known.switchedAt
-  ) {
+  if (bad && startedAt(bad) > goodAt && startedAt(bad) > known.switchedAt) {
     const jobs = await github<Jobs>(`/actions/runs/${bad.id}/jobs`)
     const step = failedSteps(jobs)[0]?.name
     const siteDown = SITE_DOWN_STEP.exec(step ?? "")?.[1]
     const text = siteDown
-      ? `${siteDown} was down, so there is no new data. It tries again at the next run.`
+      ? `${siteDown} was down for some or all of the last run. It tries again at the next run.`
       : (REASONS[step ?? ""] ??
         ENDINGS[bad.conclusion ?? ""] ??
         `The last run failed${step ? ` at "${step}"` : ""}.`)
@@ -315,7 +324,7 @@ async function checkOff(
     const run = startedAt(bad) > startedAt(good) ? bad : good
     if (run && startedAt(run) > switchedAt) {
       const jobs = await github<Jobs>(`/actions/runs/${run.id}/jobs`)
-      if (wasSwitchedOff(jobs))
+      if (didNothing(jobs))
         return off("Confirmed. The last run did nothing.", run.html_url)
       if (run.conclusion === "success" || didWork(jobs))
         return ranAnyway(run.html_url)
@@ -495,10 +504,15 @@ async function dataTimes(
 
 const isWaiting = (problem: Problem) => problem.key.endsWith(":pr")
 
-/** The email for what changed since the last one, or null for nothing new. */
+/**
+ * The email for what changed since the last one, or null for nothing new. It
+ * also lists what is still open, which is all a reminder has to say.
+ */
 export function alertEmail(
   notified: Problem[],
-  current: Problem[]
+  current: Problem[],
+  now: number,
+  remind = false
 ): { subject: string; text: string } | null {
   const known = new Set(notified.map((p) => p.key))
   const open = new Set(current.map((p) => p.key))
@@ -511,21 +525,32 @@ export function alertEmail(
   const fixed = notified.filter(
     (p) => !open.has(p.key) && !isWaiting(p) && !broken.has(p.pipeline)
   )
-  if (!fresh.length && !fixed.length) return null
+  const still = current.filter((p) => known.has(p.key))
+  const news = fresh.length + fixed.length > 0
+  if (!news && !(remind && still.length)) return null
   const names = (problems: Problem[]) =>
     [...new Set(problems.map((p) => p.name))].join(", ")
   const lines = [
     ...fresh.flatMap((p) => [`${p.name}: ${p.text}`, p.url ?? "", ""]),
     ...fixed.map((p) => `${p.name}: working again.`),
     "",
+    ...(still.length ? ["Still open:", ""] : []),
+    ...still.flatMap((p) => [
+      // A waiting pull request says how long itself.
+      `${p.name}: ${p.text}${isWaiting(p) ? "" : ` Open for ${hours(now - p.since)}.`}`,
+      p.url ?? "",
+      ""
+    ]),
     "All pipelines: https://ntumods.com/cmd"
   ]
   return {
-    subject: fresh.every(isWaiting)
-      ? fresh.length
-        ? `NTUMods data is waiting for you: ${names(fresh)}`
-        : `NTUMods fixed: ${names(fixed)}`
-      : `NTUMods problem: ${names(fresh)}`,
+    subject: !news
+      ? `NTUMods still needs you: ${names(still)}`
+      : !fresh.length
+        ? `NTUMods fixed: ${names(fixed)}`
+        : fresh.every(isWaiting)
+          ? `NTUMods data is waiting for you: ${names(fresh)}`
+          : `NTUMods problem: ${names(fresh)}`,
     text: lines.join("\n").replace(/\n{3,}/g, "\n\n")
   }
 }
@@ -641,6 +666,29 @@ export async function runWatchdog(
     }
   }
 
+  const starts = await startPipelines(
+    { ...deps, github },
+    pipelines,
+    switches,
+    Object.fromEntries(
+      health
+        .filter((h) => h.state !== "unknown")
+        .map((h) => [h.id, h.lastOkAt ?? firstSeen[h.id]])
+    ),
+    previous?.starts,
+    now
+  )
+  const courses = health.find((h) => h.id === "courses" && h.state === "ok")
+  if (courses) courses.detail = newClassesText(starts)
+  if (starts.failing && now - starts.failing.since >= START_FAILING_MS) {
+    problems.push({
+      key: "starts:failed",
+      pipeline: "starts",
+      name: "Automatic starts",
+      text: `The site cannot start pipelines, so they wait for GitHub's own schedule, which runs hours late. ${starts.failing.error}`
+    })
+  }
+
   const githubFailingSince = githubError
     ? (previous?.githubFailingSince ?? now)
     : null
@@ -667,13 +715,21 @@ export async function runWatchdog(
     mismatchSince,
     firstSeen,
     githubFailingSince,
+    starts,
+    emailedAt: previous?.emailedAt ?? now,
     emailError: previous?.emailError ?? null
   }
-  const email = alertEmail(state.notified, state.problems)
+  const email = alertEmail(
+    state.notified,
+    state.problems,
+    now,
+    now - state.emailedAt >= REMIND_MS
+  )
   if (email) {
     try {
       await deps.send(email.subject, email.text)
       state.emailError = null
+      state.emailedAt = now
     } catch (error) {
       // Not marked as sent, so the next check tries again.
       state.emailError = errorMessage(error)

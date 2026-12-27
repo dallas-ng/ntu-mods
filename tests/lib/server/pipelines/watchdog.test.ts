@@ -63,6 +63,10 @@ const vacancies = pipeline({
 
 interface Github {
   success?: string
+  /** What started the good run. */
+  event?: string
+  /** When the newest run of any kind started. */
+  newest?: string
   failure?: string
   /** How GitHub ended the bad run. */
   ending?: string
@@ -73,7 +77,7 @@ interface Github {
   committed?: string
 }
 
-const run = (at: string | undefined, conclusion: string) =>
+const run = (at: string | undefined, conclusion: string, event?: string) =>
   at
     ? [
         {
@@ -81,6 +85,7 @@ const run = (at: string | undefined, conclusion: string) =>
           html_url: "https://run",
           path: ".github/workflows/courses.yml",
           run_started_at: at,
+          event,
           conclusion
         }
       ]
@@ -89,6 +94,8 @@ const run = (at: string | undefined, conclusion: string) =>
 const github =
   ({
     success,
+    event,
+    newest,
     failure,
     ending = "failure",
     step,
@@ -118,10 +125,12 @@ const github =
             }
           : {
               workflow_runs: path.includes("status=success")
-                ? run(success, "success")
+                ? run(success, "success", event)
                 : path.includes(`status=${ending}&`)
                   ? run(failure, ending)
-                  : []
+                  : path.includes("status=")
+                    ? []
+                    : run(newest, "")
             }
     return answer as T
   }
@@ -134,17 +143,22 @@ let mailWorks: boolean
 let website: Versions | null
 let archive: Versions | null
 let routerError: string | null
+/** The workflows the site started, or null without a token for it. */
+let started: string[] | null
+let startError: string | null
+let classes: Record<string, Record<string, unknown>> | null
 
 beforeEach(() => {
   sqlite = new DatabaseSync(":memory:")
   sqlite.exec(
     `CREATE TABLE vacancy_state (key TEXT PRIMARY KEY, value TEXT);
-     CREATE TABLE vacancy_latest (at INTEGER);
+     CREATE TABLE vacancy_latest (sem TEXT, code TEXT, at INTEGER, data TEXT);
      ${readFileSync("db/migrations/0007_pipeline_events.sql", "utf8")}`
   )
   emails = []
   mailWorks = true
   website = archive = routerError = null
+  started = startError = classes = null
 })
 afterEach(() => sqlite.close())
 
@@ -168,6 +182,13 @@ const tick = (
       checkRouter: async () => {
         if (routerError) throw new Error(routerError)
       },
+      start: started
+        ? async (workflow) => {
+            if (startError) throw new Error(startError)
+            started?.push(workflow)
+          }
+        : undefined,
+      classes: async () => classes,
       pipelines
     },
     now
@@ -182,7 +203,7 @@ const flip = (id: string, on: boolean, at: number) =>
 
 const readAt = (at: number) =>
   sqlite.exec(`DELETE FROM vacancy_latest;
-    INSERT INTO vacancy_latest VALUES (${at})`)
+    INSERT INTO vacancy_latest VALUES ('2030_2', 'AB1000', ${at}, '{}')`)
 
 describe("a GitHub pipeline", () => {
   it("is fine after a good run, and says so without an email", async () => {
@@ -280,7 +301,10 @@ describe("a GitHub pipeline", () => {
       lastOkAt: NOW - 5 * HOUR,
       detail: expect.stringContaining("Not confirmed yet")
     })
-    const idle = github({ success: iso(-3), step: "Switched off, nothing ran" })
+    const idle = github({
+      success: iso(-3),
+      step: "Nothing ran: off, or already done"
+    })
     const { health } = await tick(idle, NOW + 90 * HOUR)
     expect(health[0]).toMatchObject({
       state: "off",
@@ -486,4 +510,139 @@ it("sends the alert again when the email did not go out", async () => {
   mailWorks = true
   expect((await tick(broken, NOW + HOUR)).emailError).toBeNull()
   expect(emails).toHaveLength(1)
+})
+
+describe("starting pipelines on time", () => {
+  // Due at 8 am. NOW is noon.
+  const DUE = NOW - 4 * HOUR
+  const yesterday = { success: iso(24), newest: iso(24) }
+  const listed = (code: string, ...indexes: string[]) =>
+    sqlite
+      .prepare("INSERT INTO vacancy_latest VALUES ('2030_2', ?, ?, ?)")
+      .run(
+        code,
+        NOW,
+        JSON.stringify(Object.fromEntries(indexes.map((i) => [i, [1, 0]])))
+      )
+
+  beforeEach(() => {
+    started = []
+  })
+
+  it("starts one that is due, once", async () => {
+    await tick(github(yesterday), DUE - HOUR)
+    expect(started).toEqual([])
+    const state = await tick(github(yesterday))
+    expect(started).toEqual(["courses.yml"])
+    expect(state.starts.at).toEqual({ courses: NOW })
+    // Still running, or failed: not again until tomorrow.
+    await tick(github(yesterday), NOW + HOUR)
+    expect(started).toHaveLength(1)
+    await tick(github({ ...yesterday, success: iso(0) }), NOW + 21 * HOUR)
+    expect(started).toHaveLength(2)
+  })
+
+  it("leaves one that GitHub has already started", async () => {
+    await tick(github({ ...yesterday, newest: iso(1) }))
+    await tick(github({ success: iso(1), newest: iso(1) }), NOW + HOUR)
+    expect(started).toEqual([])
+  })
+
+  it("starts nothing that is off, or while GitHub cannot be read", async () => {
+    await tick(down)
+    await tick(github(yesterday), NOW, [pipeline({ enabled: false })])
+    await tick(github(yesterday), NOW, [liveCheck, walks])
+    await flip("courses", false, NOW - HOUR)
+    await tick(github(yesterday))
+    expect(started).toEqual([])
+  })
+
+  it("does not take GitHub's own late run for a second refresh", async () => {
+    await tick(github({ success: iso(3), event: "workflow_dispatch" }))
+    // It passed two hours later by doing nothing.
+    const late = { success: iso(1), event: "schedule" }
+    const { health } = await tick(github(late), NOW + HOUR)
+    expect(health[0].lastOkAt).toBe(NOW - 3 * HOUR)
+    // The first run of the day did the work, whoever started it.
+    const next = github({ success: iso(-22), event: "schedule" })
+    const tomorrow = await tick(next, NOW + 23 * HOUR)
+    expect(tomorrow.health[0].lastOkAt).toBe(NOW + 22 * HOUR)
+  })
+
+  it("emails when it could not start them for an hour", async () => {
+    startError = "GitHub 401: Bad credentials"
+    await tick(github(yesterday))
+    expect(emails).toEqual([])
+    await tick(github(yesterday), NOW + HOUR)
+    expect(emails).toHaveLength(1)
+    expect(emails[0]).toContain("NTUMods problem: Automatic starts")
+    expect(emails[0]).toContain("GitHub 401: Bad credentials")
+    // GitHub's own run came round, which does not mend the token.
+    const ran = github({ success: iso(-1), newest: iso(-1) })
+    await tick(ran, NOW + 2 * HOUR)
+    expect(emails).toHaveLength(1)
+    startError = null
+    await tick(ran, NOW + 21 * HOUR)
+    expect(started).toEqual(["courses.yml"])
+    expect(emails[1]).toContain("NTUMods fixed: Automatic starts")
+  })
+
+  it("refreshes the courses once when NTU adds an index", async () => {
+    classes = { AB1000: { "10001": {} } }
+    listed("AB1000", "10001")
+    // Dropped by NTU, so not new.
+    listed("CD2000", "20001")
+    const today = { success: iso(4), newest: iso(4) }
+    const before = await tick(github(today))
+    expect(before.starts.newClasses).toEqual({})
+    expect(before.health[0].detail).toBeUndefined()
+
+    sqlite.exec("DELETE FROM vacancy_latest")
+    listed("AB1000", "10001", "10002")
+    const state = await tick(github(today), NOW + HOUR)
+    expect(started).toEqual(["courses.yml"])
+    expect(state.starts.newClasses).toEqual({ "AB1000:10002": NOW + HOUR })
+    expect(state.health[0].detail).toContain("in AB1000.")
+    // Found, and waiting in a pull request, or not in NTU's schedule at all.
+    const refreshed = github({ success: iso(-1) })
+    await tick(refreshed, NOW + 9 * HOUR)
+    expect(started).toHaveLength(1)
+    classes.AB1000["10002"] = {}
+    const live = await tick(refreshed, NOW + 10 * HOUR)
+    expect(live.starts.newClasses).toEqual({})
+    // Not read since yesterday, so it may be gone by now.
+    delete classes.AB1000["10002"]
+    const old = await tick(refreshed, NOW + 25 * HOUR)
+    expect(old.starts.newClasses).toEqual({})
+  })
+})
+
+describe("a problem that stays", () => {
+  const broken = github({ failure: iso(1), step: "Checkout" })
+  const DAY = 24 * HOUR
+
+  it("is sent again each week until it is fixed", async () => {
+    await tick(broken)
+    await tick(broken, NOW + 6 * DAY)
+    expect(emails).toHaveLength(1)
+    await tick(broken, NOW + 7 * DAY)
+    expect(emails).toHaveLength(2)
+    expect(emails[1]).toContain("NTUMods still needs you: Courses")
+    expect(emails[1]).toContain('failed at "Checkout"')
+    expect(emails[1]).toContain("Open for 7 days.")
+    await tick(broken, NOW + 13 * DAY)
+    expect(emails).toHaveLength(2)
+    await tick(broken, NOW + 14 * DAY)
+    expect(emails).toHaveLength(3)
+  })
+
+  it("is listed in an email about something else", async () => {
+    await tick(broken)
+    routerError = "MazeMap 503"
+    const both = [pipeline({}), walks]
+    await tick(broken, NOW + HOUR, both)
+    await tick(broken, NOW + 2 * HOUR, both)
+    expect(emails[1]).toContain("NTUMods problem: Walking routes")
+    expect(emails[1]).toMatch(/Still open:\s+Courses: .* Open for 2 hours\./)
+  })
 })

@@ -15,6 +15,14 @@ export interface WorkflowRun {
   updated_at: string
 }
 
+export interface Runs {
+  workflow_runs?: WorkflowRun[]
+}
+
+/** 0 when there is no run. */
+export const startedAt = (run: WorkflowRun | undefined) =>
+  run ? Date.parse(run.run_started_at) : 0
+
 export interface WorkflowStep {
   name?: string
   conclusion?: string | null
@@ -101,12 +109,13 @@ export const didWork = (jobs: Jobs | undefined): boolean =>
   )
 
 /**
- * Whether this run did nothing because the pipeline was switched off: it either
- * passed with the marker step, or stopped at the gate.
+ * Whether this run did nothing, because the pipeline was switched off or had
+ * already run: it either passed with the marker step, or stopped at the gate.
  */
-export const wasSwitchedOff = (jobs: Jobs | undefined): boolean =>
+export const didNothing = (jobs: Jobs | undefined): boolean =>
   stepsOf(jobs).some(
     ({ name, conclusion }) =>
-      (name === "Switched off, nothing ran" && conclusion === "success") ||
+      (name === "Nothing ran: off, or already done" &&
+        conclusion === "success") ||
       (name === GATE_STEP && conclusion === "failure")
   )

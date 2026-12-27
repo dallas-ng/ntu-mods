@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro"
 import { env } from "cloudflare:workers"
 
+import { alreadyRan } from "@/lib/pipelines"
 import { rateLimit } from "@/lib/server/guard"
 import { json, jsonError, NOINDEX_HEADER } from "@/lib/server/json"
 import { getPipelineStatus, pipelineRows } from "@/lib/server/pipelines/status"
@@ -26,6 +27,8 @@ export const GET: APIRoute = async ({ request }) => {
           id: row.pipeline.id,
           enabled: row.on,
           state: row.state,
+          // GitHub's late schedule then has nothing left to do.
+          alreadyRan: alreadyRan(row.pipeline, row.lastOkAt, Date.now()),
           lastOkAt: row.lastOkAt ? new Date(row.lastOkAt).toISOString() : null
         }))
       },

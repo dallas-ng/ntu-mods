@@ -8,9 +8,11 @@
 //                                   does its own work
 //
 // `run` and `gate` ask the live site whether the pipeline is switched on in
-// /cmd, and do nothing when that cannot be read. In GitHub Actions `run` also
-// writes a `status` output: ok, ntu-down, failed or off. Zero npm
-// dependencies, so a workflow can call it before any install.
+// /cmd, and do nothing when that cannot be read. The site starts the refreshes
+// itself, so `run` also does nothing when GitHub's schedule comes round after a
+// good run. In GitHub Actions it writes a `status` output: ok, ntu-down, failed
+// or nothing. Zero npm dependencies, so a workflow can call it before any
+// install.
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
@@ -61,16 +63,19 @@ async function readSite(get, pauseMs) {
   }
 }
 
-/** Where it was switched off, or null when it is on. */
-async function offIn(pipeline, get, pauseMs) {
-  if (!pipeline.enabled) return "pipelines/registry.json"
+/** Why nothing should run now, or null when it should. */
+async function whyNot(pipeline, get, pauseMs) {
+  if (!pipeline.enabled) return "off in pipelines/registry.json"
   const live = (await readSite(get, pauseMs)).pipelines.find(
     (p) => p.id === pipeline.id
   )
   // A pipeline added in this commit is not on the live site until it deploys.
   if (live && typeof live.enabled !== "boolean")
     throw new Error(`${SITE}/api/pipelines does not say if it is on.`)
-  return live?.enabled === false ? "/cmd" : null
+  if (live?.enabled === false) return "off in /cmd"
+  return process.env.GITHUB_EVENT_NAME === "schedule" && live?.alreadyRan
+    ? "done: the site already started it, and it worked"
+    : null
 }
 
 function report(status) {
@@ -106,10 +111,10 @@ export async function run(
   if (!pipeline.command) {
     throw new Error(`${pipeline.name} has no command: it runs inside the site.`)
   }
-  const off = await offIn(pipeline, get, pauseMs)
-  if (off) {
-    console.log(`${pipeline.name} is off in ${off}. Nothing ran.`)
-    report("off")
+  const reason = await whyNot(pipeline, get, pauseMs)
+  if (reason) {
+    console.log(`${pipeline.name} is ${reason}. Nothing ran.`)
+    report("nothing")
     return 0
   }
   const [bin, ...rest] = pipeline.command
@@ -135,10 +140,10 @@ export async function run(
  */
 export async function gate(id, { get = fetch, pauseMs = 5000 } = {}) {
   const pipeline = findPipeline(id)
-  const off = await offIn(pipeline, get, pauseMs)
-  if (!off) return 0
+  const reason = await whyNot(pipeline, get, pauseMs)
+  if (!reason) return 0
   console.error(
-    `${pipeline.name} is off in ${off}. Nothing ran. After switching it on, use "Run now" on /cmd.`
+    `${pipeline.name} is ${reason}. Nothing ran. After switching it on, use "Run now" on /cmd.`
   )
   return 1
 }

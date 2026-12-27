@@ -43,6 +43,40 @@ export const PIPELINES = (registry.pipelines as RegistryEntry[]).map(
   }
 )
 
+/** A cron at one time of the day, every day or on one weekday. */
+const FIXED_TIME = /^(\d+) (\d+) \* \* (\*|[0-6])$/
+
+/** When such a schedule last came round, or null for any other. */
+export function lastDue(schedule: string | null, now: number): number | null {
+  const fixed = FIXED_TIME.exec(schedule ?? "")
+  if (!fixed) return null
+  const [, minute, hour, weekday] = fixed
+  const due = new Date(now)
+  due.setUTCHours(Number(hour), Number(minute), 0, 0)
+  while (
+    due.getTime() > now ||
+    (weekday !== "*" && due.getUTCDay() !== Number(weekday))
+  )
+    due.setUTCDate(due.getUTCDate() - 1)
+  return due.getTime()
+}
+
+/** Whether the site starts it (src/lib/server/pipelines/start.ts). */
+export const startedBySite = (pipeline: Pipeline): boolean =>
+  pipeline.workflow !== null &&
+  pipeline.schedule !== null &&
+  pipeline.approval === "pull-request"
+
+/** Whether a run the site starts has worked since it was last due. */
+export function alreadyRan(
+  pipeline: Pipeline,
+  lastOkAt: number | null,
+  now: number
+): boolean {
+  const due = startedBySite(pipeline) ? lastDue(pipeline.schedule, now) : null
+  return due !== null && (lastOkAt ?? 0) >= due
+}
+
 /** 510 -> "8:30 am" */
 const clock = (minutes: number) => {
   const hour = Math.floor(minutes / 60) % 24
@@ -57,7 +91,7 @@ export function describeSchedule({
   if (runsOn === "manual") return "By hand"
   if (schedule === null)
     return runsOn === "worker" ? "When a student needs it" : "Not scheduled"
-  const fixed = /^(\d+) (\d+) \* \* (\*|[0-6])$/.exec(schedule)
+  const fixed = FIXED_TIME.exec(schedule)
   if (fixed) {
     const minutes = Number(fixed[2]) * 60 + Number(fixed[1]) + 8 * 60
     const day =

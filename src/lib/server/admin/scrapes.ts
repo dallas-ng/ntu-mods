@@ -4,7 +4,7 @@ import {
   githubGet,
   headLabel,
   stepsOf,
-  wasSwitchedOff,
+  didNothing,
   type Jobs,
   type PullRequest,
   type WorkflowRun,
@@ -14,7 +14,7 @@ import {
 export type RunOutcome =
   | "changed"
   | "no-change"
-  | "off"
+  | "nothing"
   | "check-failed"
   | "failed"
   /** It passed, but its steps could not be read. */
@@ -90,7 +90,7 @@ function classifyRun(
   if (run.conclusion !== "success")
     return { outcome: "failed", failedStep: null }
   if (!jobs) return { outcome: "finished", failedStep: null }
-  if (wasSwitchedOff(jobs)) return { outcome: "off", failedStep: null }
+  if (didNothing(jobs)) return { outcome: "nothing", failedStep: null }
   const pr = stepsOf(jobs).find(
     (step) => step.name === "Open or update pull request"
   )

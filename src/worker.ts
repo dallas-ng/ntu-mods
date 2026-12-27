@@ -2,7 +2,7 @@ import astro from "@astrojs/cloudflare/entrypoints/server"
 
 import { CURRENT_SEM, TERM_PATTERN } from "@/lib/semester-terms"
 import { readBuiltFile } from "@/lib/server/edge/built-file"
-import { githubGet } from "@/lib/server/pipelines/github"
+import { githubGet, startWorkflow } from "@/lib/server/pipelines/github"
 import { sendAlert } from "@/lib/server/pipelines/status"
 import { readVersions } from "@/lib/server/pipelines/match"
 import { isPipelineOn } from "@/lib/server/pipelines/switches"
@@ -16,8 +16,8 @@ import { checkRouter, clearOldRoutes } from "@/lib/server/walks"
  * assets, which are proxied to the `ntu-mods-archive` worker via the ARCHIVE
  * service binding when present. This file also adds the cron trigger, which
  * runs one slice of the vacancy sweep a minute while NTU's vacancy page is
- * open, and each half hour checks every data pipeline and deletes walking
- * routes saved under an older map.
+ * open, and each half hour checks every data pipeline, starts the ones that are
+ * due and deletes walking routes saved under an older map.
  */
 
 const ARCHIVE_OFFERING_PATH = new RegExp(
@@ -82,13 +82,15 @@ async function checkPipelines(db: D1Database, env: WorkerEnv, now: number) {
         send: sendAlert,
         sem: CURRENT_SEM,
         vacancySweepDisabled: Boolean(env.VACANCY_SWEEP_DISABLED),
+        start: env.GITHUB_RUN_TOKEN ? startWorkflow : undefined,
+        classes: () => readBuiltFile(`/data/api/indexes/${CURRENT_SEM}.json`),
         versions: () => readVersions(env.ARCHIVE),
         checkRouter
       },
       now
     )
-    const { problems, emailError } = state
-    const line = JSON.stringify({ watchdog: { problems, emailError } })
+    const { problems, emailError, starts } = state
+    const line = JSON.stringify({ watchdog: { problems, emailError, starts } })
     if (problems.length || emailError) console.error(line)
     else console.log(line)
   } catch (error) {

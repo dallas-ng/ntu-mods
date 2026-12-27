@@ -72,7 +72,26 @@ describe("pipeline run", () => {
     const exec = exits(0)
     expect(await run("courses", [], { ...off, exec })).toBe(0)
     expect(exec).not.toHaveBeenCalled()
-    expect(readFileSync(output, "utf8")).toBe("status=off\n")
+    expect(readFileSync(output, "utf8")).toBe("status=nothing\n")
+  })
+
+  it("leaves out GitHub's late run when the site was first", async () => {
+    const exec = exits(0)
+    const ran = {
+      get: site({
+        pipelines: [{ id: "courses", enabled: true, alreadyRan: true }]
+      }),
+      pauseMs: 0
+    }
+    vi.stubEnv("GITHUB_EVENT_NAME", "schedule")
+    expect(await run("courses", [], { ...ran, exec })).toBe(0)
+    expect(exec).not.toHaveBeenCalled()
+    expect(readFileSync(output, "utf8")).toBe("status=nothing\n")
+    // Started by hand or by the site, it always runs.
+    vi.stubEnv("GITHUB_EVENT_NAME", "workflow_dispatch")
+    ran.get.mockClear()
+    await run("courses", [], { ...ran, exec })
+    expect(exec).toHaveBeenCalled()
   })
 
   it("runs nothing when the switch cannot be read", async () => {
@@ -92,7 +111,7 @@ describe("pipeline run", () => {
       const exec = exits(0)
       expect(await run("courses", [], { ...on, exec })).toBe(0)
       expect(exec).not.toHaveBeenCalled()
-      expect(readFileSync(output, "utf8")).toBe("status=off\n")
+      expect(readFileSync(output, "utf8")).toBe("status=nothing\n")
     } finally {
       courses.enabled = true
     }

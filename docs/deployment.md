@@ -15,7 +15,7 @@ Only the settings that live outside this repository. Everything else is in `pack
 
 `pipelines/registry.json` lists every way data gets into the site, and `pnpm pipelines list` prints it. `/cmd` turns each one on or off and starts it. Adding a pipeline or changing its schedule, source or checks takes a pull request.
 
-- The buttons that start a run need a Worker secret, `GITHUB_RUN_TOKEN`: a fine-grained token for this repository with read and write access to Actions, nothing else.
+- The site starts the refreshes at its first check after they are due, and once more when NTU's vacancy page lists new indexes. That and the "Run now" buttons need a Worker secret, `GITHUB_RUN_TOKEN`: a fine-grained token for this repository with read and write access to Actions, nothing else. Without it GitHub's own schedule starts them, hours late.
 - Each run first asks `ntumods.com/api/pipelines` if it is on, and does nothing when that cannot be read.
 
 ## Undoing bad data
@@ -27,7 +27,7 @@ Course data on `/cmd` says In step for each semester once everything is back, wi
 
 ## Pipeline alerts
 
-Every half hour from 9am to 10pm the site checks each pipeline in `pipelines/registry.json` and emails what broke. It needs three Worker secrets, set with `npx wrangler secret put <NAME>`:
+Every half hour from 9am to 10pm the site checks each pipeline in `pipelines/registry.json` and emails what broke, then again each week until it is fixed. It needs three Worker secrets, set with `npx wrangler secret put <NAME>`:
 
 - `RESEND_KEY`: also used by the feedback form.
 - `ALERT_EMAIL`: where alerts go.

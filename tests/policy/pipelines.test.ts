@@ -3,7 +3,12 @@ import { readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { PIPELINES, type Pipeline } from "@/lib/pipelines"
+import {
+  lastDue,
+  PIPELINES,
+  startedBySite,
+  type Pipeline
+} from "@/lib/pipelines"
 
 /**
  * No data pipeline exists outside pipelines/registry.json: every workflow,
@@ -139,18 +144,22 @@ describe("the pipeline registry", () => {
     )
   )("$id: its workflow follows the registry and its switch", (p) => {
     let source = read(WORKFLOWS + p.workflow)
+    if (startedBySite(p)) {
+      expect(source).toContain("workflow_dispatch:")
+      expect(lastDue(p.schedule, Date.now()), "one fixed time").not.toBeNull()
+    }
     expect(source).toMatch(new RegExp(`^name: ${p.name}\n`))
     expect(crons(source)).toEqual(p.schedule ? [p.schedule] : [])
     if (source.includes(`uses: ./${WORKFLOWS}${SHARED_WORKFLOW}\n`)) {
       expect(source).toContain(`      pipeline: ${p.id}\n`)
       source = read(WORKFLOWS + SHARED_WORKFLOW).replace('"$PIPELINE"', p.id)
     }
-    // The watchdog reads these step names to tell that it is off.
+    // The watchdog reads these step names to tell that it did nothing.
     if (source.includes(`scripts/pipeline.mjs gate ${p.id}\n`))
       expect(source).toContain("name: Check that this pipeline is on\n")
     else {
       expect(source).toContain(`scripts/pipeline.mjs run ${p.id}`)
-      expect(source).toContain("name: Switched off, nothing ran\n")
+      expect(source).toContain('name: "Nothing ran: off, or already done"\n')
     }
     // The reasons it gives in an alert.
     if (p.approval === "pull-request") {

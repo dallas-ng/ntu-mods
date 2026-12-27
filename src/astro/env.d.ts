@@ -69,8 +69,8 @@ interface WorkerEnv {
   // Fine-grained read-only GitHub token (PAT) for /cmd's workflow and pull
   // request reads; without it requests are anonymous (60 an hour).
   GITHUB_READ_TOKEN?: string
-  // Fine-grained token with write access to Actions only, for "Run now" and
-  // "Publish again" on /cmd. Both are disabled without it.
+  // Fine-grained token with write access to Actions only, to start pipelines on
+  // time and for "Run now" on /cmd. Without it GitHub starts them, hours late.
   GITHUB_RUN_TOKEN?: string
   // Any value turns /mcp off (503). A secret, so deploys keep it.
   MCP_DISABLED?: string

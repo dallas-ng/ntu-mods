@@ -133,6 +133,8 @@ describe("what needs attention", () => {
     mismatchSince: null,
     firstSeen: {},
     githubFailingSince: null,
+    starts: { at: {}, newClasses: {}, failing: null },
+    emailedAt: NOW,
     emailError: null,
     ...extra
   })
@@ -183,7 +185,7 @@ describe("what needs attention", () => {
       ["Courses", false],
       ["New data", false],
       ["Alert emails", false],
-      ["Run buttons", false]
+      ["Starting pipelines", false]
     ])
   })
 

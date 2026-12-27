@@ -45,8 +45,8 @@ jobs:
         continue-on-error: true
         run: node scripts/pipeline.mjs run "$PIPELINE"
 
-      - name: Switched off, nothing ran
-        if: steps.compare.outputs.status == 'off'
+      - name: "Nothing ran: off, or already done"
+        if: steps.compare.outputs.status == 'nothing'
         run: exit 0
 
       - name: Open or update pull request

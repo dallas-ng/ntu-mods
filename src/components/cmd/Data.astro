@@ -57,7 +57,7 @@ const semesterRows = stats.semesters.map((row) => {
 const OUTCOMES: Record<RunOutcome, [string, Tone]> = {
   changed: ["Found new data", "good"],
   "no-change": ["No change", "good"],
-  off: ["Switched off, did nothing", "warn"],
+  nothing: ["Off or already done, did nothing", "idle"],
   "check-failed": ["Did not pass its checks", "bad"],
   failed: ["Failed", "bad"],
   // GitHub did not say more than that it passed.

@@ -58,13 +58,13 @@ jobs:
           set -o pipefail
           node scripts/pipeline.mjs run courses $ACCEPT_DROP 2>&1 | tee scrape-report.txt
 
-      - name: Switched off, nothing ran
-        if: steps.scrape.outputs.status == 'off'
+      - name: "Nothing ran: off, or already done"
+        if: steps.scrape.outputs.status == 'nothing'
         run: exit 0
 
       - name: Detect data changes
         id: changes
-        if: steps.scrape.outputs.status != 'off'
+        if: steps.scrape.outputs.status != 'nothing'
         env:
           GH_TOKEN: ${{ github.token }}
           SCRAPE: ${{ steps.scrape.outcome }}

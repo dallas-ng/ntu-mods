@@ -62,8 +62,8 @@ export function attention(
     })
   if (!canRun)
     items.push({
-      name: "Run buttons",
-      text: "GITHUB_RUN_TOKEN is not set, so Run now does not work.",
+      name: "Starting pipelines",
+      text: "GITHUB_RUN_TOKEN is not set, so Run now does not work and the refreshes start hours late.",
       broken: false
     })
   return items.sort((a, b) => Number(b.broken) - Number(a.broken))
