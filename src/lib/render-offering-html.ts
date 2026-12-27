@@ -23,6 +23,7 @@ import { formatAcademicYear, termNameLong } from "@/lib/semesters"
 import type { ModuleOffering } from "@/lib/server/db/repo"
 import { formatRemarks } from "@/lib/teaching-weeks"
 import { cn } from "@/lib/utils"
+import { additionalInfo } from "@/lib/course-fields"
 
 export type OfferingPageProps = ModuleOffering & {
   code: string
@@ -365,35 +366,12 @@ export function renderOfferingBodyHtml(props: OfferingPageProps): string {
     html += "</div></td></tr>"
   }
 
-  const optionalRows: Array<[string, string | undefined]> = [
-    ["Grade Type", moduleData.gradeType],
-    ["Not Available To Programme", moduleData.notAvailableToProgramme],
-    [
-      "Not Available To All Programme With",
-      moduleData.notAvailableToAllProgrammeWith
-    ],
-    [
-      "Not Available As BDE/UE To Programme",
-      moduleData.notAvailableAsBdeueToProgramme
-    ],
-    [
-      "Not Available As Core To Programme",
-      moduleData.notAvailableAsCoreToProgramme
-    ],
-    ["Not Available As PE To Programme", moduleData.notAvailableAsPeToProgramme]
+  const optionalRows = [
+    { label: "Grade Type", value: moduleData.gradeType },
+    ...additionalInfo(moduleData)
   ]
-  for (const [label, value] of optionalRows) {
+  for (const { label, value } of optionalRows) {
     if (value) {
-      html += `<tr><td>${label}</td><td>${escapeHtml(value)}</td></tr>`
-    }
-  }
-
-  if (moduleData.mutuallyExclusiveWith) {
-    html += `<tr><td>Mutually Exclusive With</td><td>${escapeHtml(moduleData.mutuallyExclusiveWith.join(", "))}</td></tr>`
-  }
-
-  if (moduleData.extras) {
-    for (const [label, value] of Object.entries(moduleData.extras)) {
       html += `<tr><td>${escapeHtml(label)}</td><td>${escapeHtml(value)}</td></tr>`
     }
   }

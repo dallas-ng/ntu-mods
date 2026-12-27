@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers"
 
+import { COURSE_COLUMNS } from "@/lib/course-fields"
 import {
   LATEST_EXAM_SQL,
   LATEST_INDEX_KEYS_SQL,
@@ -106,11 +107,7 @@ export async function getModuleSnapshot(
         .prepare(
           includeDetails
             ? OFFERING_SQL
-            : `SELECT code, title, au, faculty, categories, description, grade_type,
-                     not_offered_as_bde,
-                     not_available_to_programme, not_available_to_all_programme_with,
-                     not_available_as_bdeue_to_programme, not_available_as_core_to_programme,
-                     not_available_as_pe_to_programme, mutually_exclusive_with, extras
+            : `SELECT code, title, au, faculty, categories, ${COURSE_COLUMNS.join(", ")}
                 FROM offerings WHERE code = ? AND sem = ?`
         )
         .bind(code, sem)

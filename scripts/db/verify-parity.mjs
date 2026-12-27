@@ -13,12 +13,15 @@ import fs from "fs"
 import path from "path"
 import { DatabaseSync } from "node:sqlite"
 
+import { courseFieldsFromRow } from "../../src/lib/course-fields.ts"
 import { deriveCategories, deriveFaculty } from "../../src/lib/course-rules.ts"
 import { d1Query } from "./lib/d1.mjs"
 import { ROOT, readJson } from "./lib/files.mjs"
 
 const SRC = path.join(ROOT, "src/data/api")
 const DB = path.join(ROOT, "db/ntu-mods.sqlite")
+
+const CHECKED_APART = new Set(["code", "title", "au", "searchKeys", "prerequisite"])
 
 let failures = 0
 const MAX_REPORTED = 20
@@ -90,26 +93,12 @@ function verifySemester(db, sem) {
     }
     if (o.title !== m.title) fail(`${sem} ${code} title`)
     if (o.au !== m.au) fail(`${sem} ${code} au`)
-    if (!same(o.description, m.description)) fail(`${sem} ${code} description`)
-    if (!same(o.grade_type, m.gradeType)) fail(`${sem} ${code} gradeType`)
-    if (!same(o.not_available_to_programme, m.notAvailableToProgramme))
-      fail(`${sem} ${code} notAvailableToProgramme`)
-    if (!same(o.not_available_to_all_programme_with, m.notAvailableToAllProgrammeWith))
-      fail(`${sem} ${code} notAvailableToAllProgrammeWith`)
-    if (!same(o.not_available_as_bdeue_to_programme, m.notAvailableAsBdeueToProgramme))
-      fail(`${sem} ${code} notAvailableAsBdeueToProgramme`)
-    if (!same(o.not_available_as_core_to_programme, m.notAvailableAsCoreToProgramme))
-      fail(`${sem} ${code} notAvailableAsCoreToProgramme`)
-    if (!same(o.not_available_as_pe_to_programme, m.notAvailableAsPeToProgramme))
-      fail(`${sem} ${code} notAvailableAsPeToProgramme`)
-    if (!same(o.not_offered_as_bde, m.notOfferedAsBde)) fail(`${sem} ${code} notOfferedAsBde`)
-    if (!same(o.not_offered_as_ue, m.notOfferedAsUe)) fail(`${sem} ${code} notOfferedAsUe`)
-
-    const mex = o.mutually_exclusive_with ? JSON.parse(o.mutually_exclusive_with) : null
-    if (!same(mex, m.mutuallyExclusiveWith ?? null)) fail(`${sem} ${code} mutuallyExclusiveWith`)
-
-    const extras = o.extras ? JSON.parse(o.extras) : null
-    if (!same(extras, m.extras ?? null)) fail(`${sem} ${code} extras`)
+    // Every other field of the record, so one the loader does not know fails too.
+    const rebuilt = courseFieldsFromRow(o)
+    for (const field of new Set([...Object.keys(rebuilt), ...Object.keys(m)])) {
+      if (!CHECKED_APART.has(field) && !same(rebuilt[field], m[field]))
+        fail(`${sem} ${code} ${field}`)
+    }
 
     // searchKeys must round-trip through the normalised many-to-many, in order.
     const keys = progByCode.get(code) ?? []

@@ -6,6 +6,14 @@ import type { DbExam, DbModule } from "@/lib/server/db/types"
 
 import { escapeMarkdown, markdownTable } from "./format"
 import { dayName, formatExam } from "@/lib/format"
+import { additionalInfo } from "@/lib/course-fields"
+
+/**
+ * "Not Available As BDE/UE To Programme" -> "Not available as BDE/UE to
+ * programme".
+ */
+const sentenceCase = (label: string) =>
+  label.replace(/ [A-Z](?=[a-z])/g, (start) => start.toLowerCase())
 
 interface ModuleMarkdownData {
   moduleData: DbModule
@@ -38,24 +46,9 @@ export function renderModuleMarkdown({
         .join(", ")
     ],
     ["Prerequisites", [...new Set(moduleData.prerequisite?.flat())].join(", ")],
-    ["Mutually exclusive with", moduleData.mutuallyExclusiveWith?.join(", ")],
-    ["Not available to programme", moduleData.notAvailableToProgramme],
-    [
-      "Not available to all programme with",
-      moduleData.notAvailableToAllProgrammeWith
-    ],
-    [
-      "Not available as BDE/UE to programme",
-      moduleData.notAvailableAsBdeueToProgramme
-    ],
-    [
-      "Not available as core to programme",
-      moduleData.notAvailableAsCoreToProgramme
-    ],
-    [
-      "Not available as PE to programme",
-      moduleData.notAvailableAsPeToProgramme
-    ],
+    ...additionalInfo({ ...moduleData, extras: undefined }).map(
+      ({ label, value }) => [sentenceCase(label), value]
+    ),
     ["Exam", exam && formatExam(exam)],
     ...Object.entries(moduleData.extras ?? {})
   ].flatMap(([label, value]) =>

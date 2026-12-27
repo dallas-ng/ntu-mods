@@ -14,6 +14,7 @@
  * scrape ever run.
  */
 
+import { COURSE_COLUMNS, toCourseColumns } from "../../../src/lib/course-fields.ts"
 import {
   deriveCategories,
   deriveFaculty,
@@ -39,12 +40,8 @@ function prepareAll(db) {
   return {
     offering: db.prepare(
       `INSERT INTO offerings (
-         code, sem, title, au, faculty, categories, description, grade_type,
-         not_available_to_programme, not_available_to_all_programme_with,
-         not_available_as_bdeue_to_programme, not_available_as_core_to_programme,
-         not_available_as_pe_to_programme, not_offered_as_bde, not_offered_as_ue,
-         mutually_exclusive_with, extras
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         code, sem, title, au, faculty, categories, ${COURSE_COLUMNS.join(", ")}
+       ) VALUES (?, ?, ?, ?, ?, ?${", ?".repeat(COURSE_COLUMNS.length)})`
     ),
     programme: db.prepare(
       `INSERT OR IGNORE INTO programmes (key, faculty, is_core) VALUES (?, ?, ?)`
@@ -140,17 +137,7 @@ export function writeCourses(db, sem, { metadata, indexes }, { stmts, conflicts 
       m.au ?? "0",
       deriveFaculty(searchKeys) || null,
       JSON.stringify(deriveCategories(searchKeys)),
-      m.description ?? null,
-      m.gradeType ?? null,
-      m.notAvailableToProgramme ?? null,
-      m.notAvailableToAllProgrammeWith ?? null,
-      m.notAvailableAsBdeueToProgramme ?? null,
-      m.notAvailableAsCoreToProgramme ?? null,
-      m.notAvailableAsPeToProgramme ?? null,
-      m.notOfferedAsBde ?? null,
-      m.notOfferedAsUe ?? null,
-      m.mutuallyExclusiveWith ? JSON.stringify(m.mutuallyExclusiveWith) : null,
-      m.extras ? JSON.stringify(m.extras) : null
+      ...toCourseColumns(m)
     )
     counts.offerings++
 

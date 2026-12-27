@@ -13,6 +13,7 @@
 import fs from "fs"
 import path from "path"
 
+import { courseFields } from "@/lib/course-fields"
 import { deriveCategories, deriveFaculty } from "@/lib/course-rules"
 import { MODULE_CODE_RE } from "@/lib/module-code"
 import {
@@ -255,33 +256,9 @@ function shapeModule(raw: CourseRecord): DbModule {
     title: raw.title,
     au: raw.au,
     faculty: deriveFaculty(searchKeys),
-    categories: deriveCategories(searchKeys)
+    categories: deriveCategories(searchKeys),
+    ...courseFields(raw)
   }
-  if (raw.description !== undefined) module.description = raw.description
-  if (raw.gradeType !== undefined) module.gradeType = raw.gradeType
-  if (raw.notAvailableToProgramme !== undefined) {
-    module.notAvailableToProgramme = raw.notAvailableToProgramme
-  }
-  if (raw.notAvailableToAllProgrammeWith !== undefined) {
-    module.notAvailableToAllProgrammeWith = raw.notAvailableToAllProgrammeWith
-  }
-  if (raw.notAvailableAsBdeueToProgramme !== undefined) {
-    module.notAvailableAsBdeueToProgramme = raw.notAvailableAsBdeueToProgramme
-  }
-  if (raw.notAvailableAsCoreToProgramme !== undefined) {
-    module.notAvailableAsCoreToProgramme = raw.notAvailableAsCoreToProgramme
-  }
-  if (raw.notAvailableAsPeToProgramme !== undefined) {
-    module.notAvailableAsPeToProgramme = raw.notAvailableAsPeToProgramme
-  }
-  if (raw.notOfferedAsBde !== undefined)
-    module.notOfferedAsBde = raw.notOfferedAsBde
-  if (raw.notOfferedAsUe !== undefined)
-    module.notOfferedAsUe = raw.notOfferedAsUe
-  if (raw.mutuallyExclusiveWith !== undefined) {
-    module.mutuallyExclusiveWith = raw.mutuallyExclusiveWith
-  }
-  if (raw.extras !== undefined) module.extras = raw.extras
   if (raw.prerequisite !== undefined) module.prerequisite = raw.prerequisite
   return module
 }

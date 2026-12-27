@@ -8,26 +8,18 @@
  * byte-identical to the JSON it replaces.
  */
 
+import { courseFieldsFromRow, type CourseColumn } from "@/lib/course-fields"
 import type { DbExam, DbModule } from "@/lib/server/db/types"
 
-export interface DbOfferingRow {
+export interface DbOfferingRow extends Partial<
+  Record<CourseColumn, string | null>
+> {
   code: string
   sem: string
   title: string
   au: string
   faculty: string | null
   categories: string | null
-  description: string | null
-  grade_type: string | null
-  not_available_to_programme: string | null
-  not_available_to_all_programme_with: string | null
-  not_available_as_bdeue_to_programme: string | null
-  not_available_as_core_to_programme: string | null
-  not_available_as_pe_to_programme: string | null
-  not_offered_as_bde: string | null
-  not_offered_as_ue: string | null
-  mutually_exclusive_with: string | null
-  extras: string | null
   search_keys?: string | null
 }
 
@@ -70,18 +62,6 @@ export interface DbSemesterRow {
 const parseJson = <T>(value: string | null | undefined): T | undefined =>
   value == null ? undefined : (JSON.parse(value) as T)
 
-/**
- * Absent optional fields are left unset rather than set to undefined, matching
- * the original JSON where the key simply was not present.
- */
-function setOptional<K extends keyof DbModule>(
-  target: DbModule,
-  key: K,
-  value: DbModule[K] | null | undefined
-) {
-  if (value !== null && value !== undefined) target[key] = value
-}
-
 export function toDbModule(
   row: DbOfferingRow,
   prerequisites: DbPrerequisiteRow[]
@@ -90,45 +70,13 @@ export function toDbModule(
     searchKeys: parseJson<string[]>(row.search_keys) ?? [],
     code: row.code,
     title: row.title,
-    au: row.au
+    au: row.au,
+    // Precomputed at load. Callers use these rather than re-deriving them from
+    // searchKeys — see src/lib/course-rules.ts.
+    faculty: (row.faculty ?? "") as DbModule["faculty"],
+    categories: parseJson<ModuleType[]>(row.categories) ?? [],
+    ...courseFieldsFromRow(row)
   }
-
-  // Precomputed at load. Callers use these rather than re-deriving them from
-  // searchKeys — see src/lib/course-rules.ts.
-  module.faculty = (row.faculty ?? "") as DbModule["faculty"]
-  module.categories = parseJson<ModuleType[]>(row.categories) ?? []
-
-  setOptional(module, "description", row.description)
-  setOptional(module, "gradeType", row.grade_type)
-  setOptional(module, "notAvailableToProgramme", row.not_available_to_programme)
-  setOptional(
-    module,
-    "notAvailableToAllProgrammeWith",
-    row.not_available_to_all_programme_with
-  )
-  setOptional(
-    module,
-    "notAvailableAsBdeueToProgramme",
-    row.not_available_as_bdeue_to_programme
-  )
-  setOptional(
-    module,
-    "notAvailableAsCoreToProgramme",
-    row.not_available_as_core_to_programme
-  )
-  setOptional(
-    module,
-    "notAvailableAsPeToProgramme",
-    row.not_available_as_pe_to_programme
-  )
-  setOptional(module, "notOfferedAsBde", row.not_offered_as_bde)
-  setOptional(module, "notOfferedAsUe", row.not_offered_as_ue)
-  setOptional(
-    module,
-    "mutuallyExclusiveWith",
-    parseJson<string[]>(row.mutually_exclusive_with)
-  )
-  setOptional(module, "extras", parseJson<Record<string, string>>(row.extras))
 
   if (prerequisites.length > 0) {
     const groups: string[][] = []
