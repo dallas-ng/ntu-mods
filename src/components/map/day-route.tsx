@@ -72,22 +72,23 @@ export const useDayRoute = (
     [data, timetable, day]
   )
 
-  // Walking legs between consecutive classes at different places, one at a
-  // time so a cold day stays well under the route rate limit.
+  // Walking legs between consecutive classes at different places, asked for
+  // together: a day has a handful, far below the route rate limit.
   useEffect(() => {
     if (!data) return
     let live = true
-    ;(async () => {
-      for (let i = 1; i < stops.length; i++) {
-        const a = stops[i - 1]
-        const b = stops[i]
-        if (!a.venue || !b.venue || a.venueKey === b.venueKey) continue
-        if (!weeksOverlap(a.physicalWeeks, b.physicalWeeks)) continue
-        const gap = b.start - a.end
-        if (gap < 0 || gap > MAX_GAP) continue
-        const walk = await fetchWalk(a.venue, b.venue)
+    for (let i = 1; i < stops.length; i++) {
+      const a = stops[i - 1]
+      const b = stops[i]
+      const from = a.venue
+      const to = b.venue
+      if (!from || !to || a.venueKey === b.venueKey) continue
+      if (!weeksOverlap(a.physicalWeeks, b.physicalWeeks)) continue
+      const gap = b.start - a.end
+      if (gap < 0 || gap > MAX_GAP) continue
+      void fetchWalk(from, to).then((walk) => {
         if (!live) return
-        const w = walk ?? estimateWalk(a.venue, b.venue)
+        const w = walk ?? estimateWalk(from, to)
         const walkMin = Math.max(1, Math.ceil(w.seconds / 60))
         setLegs((prev) => ({
           ...prev,
@@ -99,8 +100,8 @@ export const useDayRoute = (
             status: legStatus(gap, walkMin)
           }
         }))
-      }
-    })()
+      })
+    }
     return () => {
       live = false
     }
