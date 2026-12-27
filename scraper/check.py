@@ -39,8 +39,18 @@ WARN_KEEP = 0.95
 MIN_PROGRAMME = 3
 #: Committed semesters older than this predate the current converter.
 COMMITTED_FROM = ("2025", "2")
-#: More than this share of surviving courses losing a content-portal field means step 2b failed.
+#: More than this share of surviving courses or indexes losing a field means the scrape failed.
 MAX_FIELD_LOSS = 0.05
+#: Real semesters: courses without an index are at most 0.5%.
+MAX_NO_INDEX = 0.1
+#: Real semesters: classes with no time, day or type are at most 1.2%.
+MAX_MISSING_FIELD = 0.1
+#: Real semesters: the busiest weekday holds at most 35% of classes.
+MAX_BUSIEST_DAY = 0.6
+#: Real refreshes change the day or time of at most 37.5% of surviving indexes.
+MAX_TIMETABLE_CHANGE = 0.5
+#: Tiny special terms have fewer classes; skip the share checks above.
+MIN_SLOTS_FOR_CHECKS = 100
 #: A dozen exams or so are for courses nobody can register for. More than this
 #: share means the codes do not match, or it is another school's timetable.
 MAX_ORPHAN_EXAMS = 0.1
@@ -127,6 +137,8 @@ def check(
     if indexes and empty:
         notes.append(f"{len(empty)} courses with zero indexes (may be distance learning): {empty[:10]}")
 
+    shrunk += _local_index_checks(mdata, indexes, scope)
+
     # --- diff against live ------------------------------------------------
     if live is None:
         notes.append("no live data for this semester yet — first publish, diff skipped")
@@ -139,10 +151,11 @@ def check(
         common = set(new) & set(old)
         changed = sum(new[k] != old[k] for k in common)
         notes.append(f"{kind}: live {len(old)} -> new {len(new)} | +{len(set(new) - set(old))} -{len(set(old) - set(new))} ~{changed}")
-        if old and len(new) < len(old) * MIN_KEEP:
-            shrunk.append(f"{kind}: new total {len(new)} is below {MIN_KEEP:.0%} of live {len(old)} — looks like a portal failure")
-        elif old and len(new) < len(old) * WARN_KEEP:
-            notes.append(f"WARNING {kind}: {len(old) - len(new)} fewer than live ({len(old)} -> {len(new)}), check it is real")
+        _check_total(kind, len(old), len(new), shrunk, notes)
+        if kind == "indexes":
+            blocks, index_notes = _index_checks(old, new)
+            shrunk += blocks
+            notes += index_notes
         if kind == "mdata":
             before, after = programme_sizes(old), programme_sizes(new)
             gone = sorted(p for p, n in before.items() if n and not after[p])
@@ -158,6 +171,76 @@ def check(
                 if f != "prerequisite" and common and len(lost) > len(common) * MAX_FIELD_LOSS:
                     problems.append(f"mdata: {len(lost)}/{len(common)} surviving courses lost {f} — content scrape (step 2b) failed")
     return problems, notes
+
+
+def _local_index_checks(mdata: dict, indexes: dict, scope: str | None) -> list[str]:
+    """Blocking messages for a scrape that kept courses but lost class details."""
+    if scope == "exams":
+        return []
+    slots = [s for by_index in indexes.values() for group in by_index.values() for s in group]
+    if len(slots) < MIN_SLOTS_FOR_CHECKS:
+        return []
+    blocking = []
+    without_index = sum(1 for c in mdata if not indexes.get(c))
+    if mdata and without_index > len(mdata) * MAX_NO_INDEX:
+        blocking.append(f"indexes: {without_index} of {len(mdata)} courses have no index")
+    for field, count in (
+        ("time", sum(not s["time"] for s in slots)),
+        ("day", sum(not s["day"] for s in slots)),
+        ("type", sum(not s["type"] for s in slots)),
+    ):
+        if count > len(slots) * MAX_MISSING_FIELD:
+            blocking.append(f"indexes: {count} of {len(slots)} classes have no {field}")
+    days = Counter(s["day"] for s in slots if s["day"])
+    if days:
+        day, count = days.most_common(1)[0]
+        if count > sum(days.values()) * MAX_BUSIEST_DAY:
+            blocking.append(f"indexes: {count} of {sum(days.values())} classes are on day {day}")
+    return blocking
+
+
+def _check_total(kind: str, old: int, new: int, shrunk: list[str], notes: list[str]) -> None:
+    """Block or warn when a total falls below the live one."""
+    if old and new < old * MIN_KEEP:
+        shrunk.append(f"{kind}: new total {new} is below {MIN_KEEP:.0%} of live {old} — looks like a portal failure")
+    elif old and new < old * WARN_KEEP:
+        notes.append(f"WARNING {kind}: {old - new} fewer than live ({old} -> {new}), check it is real")
+
+
+def _has_field(slots: list[dict], field: str) -> bool:
+    return any(s[field] for s in slots)
+
+
+def _index_checks(old: dict, new: dict) -> tuple[list[str], list[str]]:
+    """Blocking messages and notes for a new indexes file against the live one."""
+    blocking: list[str] = []
+    notes: list[str] = []
+    old_indexes = sum(len(by_index) for by_index in old.values())
+    new_indexes = sum(len(by_index) for by_index in new.values())
+    old_classes = sum(len(slots) for by_index in old.values() for slots in by_index.values())
+    new_classes = sum(len(slots) for by_index in new.values() for slots in by_index.values())
+    _check_total("indexes", old_indexes, new_indexes, blocking, notes)
+    _check_total("indexes classes", old_classes, new_classes, blocking, notes)
+    notes.append(f"indexes: live {old_indexes} -> new {new_indexes} | classes live {old_classes} -> new {new_classes}")
+    surviving = [(c, i) for c, by_index in old.items() for i in by_index if i in new.get(c, {})]
+    if not surviving:
+        return blocking, notes
+
+    for field in ("venue", "time", "day", "type"):
+        lost = [f"{c}/{i}" for c, i in surviving if _has_field(old[c][i], field) and not _has_field(new[c][i], field)]
+        if lost and len(lost) > len(surviving) * MAX_FIELD_LOSS:
+            blocking.append(f"indexes: {len(lost)}/{len(surviving)} surviving indexes lost {field}: class scrape failed")
+        elif lost:
+            notes.append(f"indexes: {len(lost)} surviving indexes lost {field}: {sorted(lost)[:10]}")
+
+    timetable_changed = sum(
+        {(s["day"], s["time"]) for s in old[c][i]} != {(s["day"], s["time"]) for s in new[c][i]} for c, i in surviving
+    )
+    if timetable_changed > len(surviving) * MAX_TIMETABLE_CHANGE:
+        blocking.append(
+            f"indexes: {timetable_changed}/{len(surviving)} surviving indexes changed day/time: looks like a parsing failure"
+        )
+    return blocking, notes
 
 
 def programme_sizes(mdata: dict) -> Counter[str]:

@@ -15,9 +15,9 @@ def course(code: str, *programmes: str) -> dict:
     return {"code": code, "title": f"Course {code}", "au": "3.0", "searchKeys": list(programmes)}
 
 
-def slot(index: str) -> dict:
+def slot(index: str, day: int = 1) -> dict:
     return {
-        "key": index, "type": "LEC", "group": "LE", "day": 1, "time": "0930-1020",
+        "key": index, "type": "LEC", "group": "LE", "day": day, "time": "0930-1020",
         "venue": "LT1", "remarks": "", "duration": 2,
     }
 
@@ -34,7 +34,7 @@ def semester(n: int = 100) -> dict[str, dict]:
     codes = [f"AA{i:04d}" for i in range(n)]
     return {
         "mdata": {c: course(c, f"P{i // 10};;1;F") for i, c in enumerate(codes)},
-        "indexes": {c: {f"{i:05d}": [slot(f"{i:05d}")]} for i, c in enumerate(codes)},
+        "indexes": {c: {f"{i:05d}": [slot(f"{i:05d}", i % 5 + 1)]} for i, c in enumerate(codes)},
         "exams": {c: exam(c) for c in codes},
     }
 
@@ -144,6 +144,169 @@ class Check(unittest.TestCase):
     def test_a_day_that_is_not_a_number_is_a_problem(self):
         self.live["indexes"]["AA0000"]["00000"][0]["day"] = None
         self.assertTrue(any("day=None" in p for p in run(self.live, None)[0]))
+
+
+    def test_blocks_courses_without_an_index(self):
+        new = semester(200)
+        for i in range(21):
+            del new["indexes"][f"AA{i:04d}"]
+        problems, _ = run(new, None)
+        self.assertIn("indexes: 21 of 200 courses have no index", problems)
+
+    def test_blocks_classes_missing_time_day_or_type(self):
+        for field, value in (("time", ""), ("day", 0), ("type", "")):
+            with self.subTest(field):
+                new = copy.deepcopy(self.live)
+                for i in range(11):
+                    new["indexes"][f"AA{i:04d}"][f"{i:05d}"][0][field] = value
+                problems, _ = run(new, None)
+                self.assertIn(f"indexes: 11 of 100 classes have no {field}", problems)
+
+    def test_blocks_a_weekday_with_more_than_60_percent_of_classes(self):
+        new = copy.deepcopy(self.live)
+        for i in range(100):
+            new["indexes"][f"AA{i:04d}"][f"{i:05d}"][0]["day"] = 1 if i < 61 else 2
+        problems, _ = run(new, None)
+        self.assertIn("indexes: 61 of 100 classes are on day 1", problems)
+
+    def test_a_share_just_under_the_limit_does_not_block(self):
+        new = semester(200)
+        for i in range(20):
+            del new["indexes"][f"AA{i:04d}"]
+        self.assertEqual(run(new, None)[0], [])
+
+        new = copy.deepcopy(self.live)
+        for i in range(10):
+            new["indexes"][f"AA{i:04d}"][f"{i:05d}"][0]["time"] = ""
+        self.assertEqual(run(new, None)[0], [])
+
+        new = copy.deepcopy(self.live)
+        for i in range(100):
+            new["indexes"][f"AA{i:04d}"][f"{i:05d}"][0]["day"] = 1 if i < 60 else 2
+        self.assertEqual(run(new, None)[0], [])
+
+    def test_a_small_special_term_on_one_day_passes(self):
+        new = semester(5)
+        for by_index in new["indexes"].values():
+            for slots in by_index.values():
+                for s in slots:
+                    s["day"] = 1
+        self.assertEqual(run(new, None)[0], [])
+
+    def test_blocks_a_drop_in_total_indexes(self):
+        live = semester()
+        for i, c in enumerate(live["indexes"]):
+            day = i % 5 + 1
+            live["indexes"][c][f"{i:05d}"] = [slot(f"{i:05d}", day)] * 5
+            live["indexes"][c]["99999"] = [slot("99999", day)]
+        new = copy.deepcopy(live)
+        for i in range(41):
+            del new["indexes"][f"AA{i:04d}"]["99999"]
+        problems, notes = run(new, live)
+        self.assertTrue(any("indexes: new total 159 is below 80% of live 200" in p for p in problems), problems)
+        self.assertFalse(any("indexes classes: new total" in p for p in problems), problems)
+        self.assertTrue(any(n.startswith("WARNING indexes classes: 41 fewer") for n in notes), notes)
+
+    def test_blocks_a_drop_in_total_classes(self):
+        live = semester()
+        for i, c in enumerate(live["indexes"]):
+            day = i % 5 + 1
+            live["indexes"][c][f"{i:05d}"] = [slot(f"{i:05d}", day)] * 5
+        new = copy.deepcopy(live)
+        for by_index in new["indexes"].values():
+            for slots in by_index.values():
+                del slots[3:]
+        problems, _ = run(new, live)
+        self.assertTrue(any("indexes classes: new total 300 is below 80% of live 500" in p for p in problems), problems)
+        self.assertFalse(any(p.startswith("indexes: new total") for p in problems), problems)
+
+    def test_a_small_drop_in_indexes_is_a_warning_note(self):
+        live = semester()
+        for i, c in enumerate(live["indexes"]):
+            live["indexes"][c]["99999"] = [slot("99999", i % 5 + 1)]
+        new = copy.deepcopy(live)
+        for i in range(11):
+            del new["indexes"][f"AA{i:04d}"]["99999"]
+        problems, notes = run(new, live)
+        self.assertEqual(problems, [])
+        self.assertTrue(any(n.startswith("WARNING indexes: 11 fewer than live (200 -> 189)") for n in notes), notes)
+
+    def test_blocks_surviving_indexes_losing_a_field(self):
+        for field, value in (("venue", ""), ("time", ""), ("day", 0), ("type", "")):
+            with self.subTest(field):
+                new = copy.deepcopy(self.live)
+                for i in range(6):
+                    new["indexes"][f"AA{i:04d}"][f"{i:05d}"][0][field] = value
+                problems, _ = run(new, self.live)
+                self.assertTrue(any(f"indexes: 6/100 surviving indexes lost {field}" in p for p in problems), problems)
+
+    def test_a_few_indexes_losing_a_field_is_a_note(self):
+        new = copy.deepcopy(self.live)
+        for i in range(5):
+            new["indexes"][f"AA{i:04d}"][f"{i:05d}"][0]["venue"] = ""
+        problems, notes = run(new, self.live)
+        self.assertEqual(problems, [])
+        self.assertTrue(any("indexes: 5 surviving indexes lost venue" in n for n in notes), notes)
+
+    def test_blocks_timetable_changing_in_more_than_half_of_indexes(self):
+        new = copy.deepcopy(self.live)
+        for i in range(51):
+            new["indexes"][f"AA{i:04d}"][f"{i:05d}"][0]["time"] = "1000-1050"
+        problems, _ = run(new, self.live)
+        self.assertTrue(
+            any("51/100 surviving indexes changed day/time: looks like a parsing failure" in p for p in problems), problems
+        )
+
+    def test_timetable_changing_in_half_of_indexes_does_not_block(self):
+        new = copy.deepcopy(self.live)
+        for i in range(50):
+            new["indexes"][f"AA{i:04d}"][f"{i:05d}"][0]["time"] = "1000-1050"
+        problems, _ = run(new, self.live)
+        self.assertEqual(problems, [])
+
+    def test_notes_indexes_and_classes_totals(self):
+        _, notes = run(copy.deepcopy(self.live), self.live)
+        self.assertTrue(
+            any(n.startswith("indexes: live 100 -> new 100 | classes live 100 -> new 100") for n in notes), notes
+        )
+
+    def test_accept_drop_turns_the_new_checks_into_notes(self):
+        cases = []
+        live = semester(200)
+        new = copy.deepcopy(live)
+        for i in range(21):
+            del new["indexes"][f"AA{i:04d}"]
+        cases.append((new, live, "indexes: 21 of 200 courses have no index"))
+
+        new = copy.deepcopy(self.live)
+        for i in range(100):
+            new["indexes"][f"AA{i:04d}"][f"{i:05d}"][0]["day"] = 1 if i < 61 else 2
+        cases.append((new, None, "indexes: 61 of 100 classes are on day 1"))
+
+        live = semester()
+        for i, c in enumerate(live["indexes"]):
+            live["indexes"][c][f"{i:05d}"] = [slot(f"{i:05d}", i % 5 + 1)] * 5
+        new = copy.deepcopy(live)
+        for by_index in new["indexes"].values():
+            for slots in by_index.values():
+                del slots[3:]
+        cases.append((new, live, "indexes classes: new total 300 is below 80% of live 500"))
+
+        new = copy.deepcopy(self.live)
+        for i in range(6):
+            new["indexes"][f"AA{i:04d}"][f"{i:05d}"][0]["venue"] = ""
+        cases.append((new, self.live, "indexes: 6/100 surviving indexes lost venue"))
+
+        new = copy.deepcopy(self.live)
+        for i in range(51):
+            new["indexes"][f"AA{i:04d}"][f"{i:05d}"][0]["time"] = "1000-1050"
+        cases.append((new, self.live, "51/100 surviving indexes changed day/time"))
+
+        for new, live, words in cases:
+            with self.subTest(words):
+                problems, notes = run(new, live, accept_drop=True)
+                self.assertEqual(problems, [])
+                self.assertTrue(any(words in n for n in notes), notes)
 
 
 class Committed(unittest.TestCase):
