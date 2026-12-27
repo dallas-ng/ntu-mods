@@ -8,7 +8,14 @@
       "runsOn": "github",
       "schedule": "0 0 * * *",
       "maxAgeHours": 36,
-      "command": ["python3", "scraper/courses.py", "--refetch", "--upsync", "--workers", "2"],
+      "command": [
+        "python3",
+        "scraper/courses.py",
+        "--refetch",
+        "--upsync",
+        "--workers",
+        "2"
+      ],
       "approval": "pull-request",
       "hosts": ["wish.wis.ntu.edu.sg", "wis.ntu.edu.sg"],
       "writes": [
@@ -62,6 +69,20 @@
       "hosts": ["wish.wis.ntu.edu.sg"],
       "writes": [],
       "tables": ["vacancy_history", "vacancy_latest", "vacancy_state"]
+    },
+    {
+      "id": "vacancy-backup",
+      "name": "Vacancy history backup",
+      "source": "ntumods.com",
+      "enabled": true,
+      "runsOn": "github",
+      "schedule": "23 15 * * 0",
+      "maxAgeHours": 192,
+      "command": ["node", "scripts/vacancy-backup.mjs"],
+      "approval": "none",
+      "hosts": ["ntumods.com"],
+      "writes": [],
+      "tables": []
     },
     {
       "id": "walks",
@@ -119,7 +140,11 @@
       "maxAgeHours": null,
       "command": ["python3", "scraper/terrain.py"],
       "approval": "pull-request",
-      "hosts": ["overpass-api.de", "overpass.kumi.systems", "overpass.private.coffee"],
+      "hosts": [
+        "overpass-api.de",
+        "overpass.kumi.systems",
+        "overpass.private.coffee"
+      ],
       "writes": ["src/data/venues/terrain.json"],
       "tables": []
     },
@@ -131,7 +156,13 @@
       "runsOn": "github",
       "schedule": null,
       "maxAgeHours": null,
-      "command": ["python3", "scraper/courses.py", "--refetch", "--workers", "2"],
+      "command": [
+        "python3",
+        "scraper/courses.py",
+        "--refetch",
+        "--workers",
+        "2"
+      ],
       "approval": "none",
       "hosts": ["wish.wis.ntu.edu.sg", "wis.ntu.edu.sg"],
       "writes": [],

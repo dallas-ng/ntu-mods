@@ -86,6 +86,8 @@ const UNUSED_TABLES = [
 
 const WRITERS = [
   "scripts/db/seed-walks.mts",
+  // Only prints the SQL that puts a backup back.
+  "scripts/vacancy-backup.mjs",
   "src/astro/pages/api/article-views.ts",
   "src/astro/pages/api/walk.ts",
   "src/lib/server/pipelines/switches.ts",

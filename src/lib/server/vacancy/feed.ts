@@ -105,3 +105,37 @@ export async function readCourseVacancies(
     course.timeToFull = timeToFull((history.results ?? []) as HistoryRow[])
   return feed
 }
+
+const PAGE_ROWS = 10_000
+const PAGE_SQL = `SELECT sem, code, index_key, at, vacancies, waitlist
+  FROM vacancy_history WHERE (sem, code, index_key, at) > (?1, ?2, ?3, ?4)
+  ORDER BY sem, code, index_key, at LIMIT ${PAGE_ROWS}`
+
+/** The history after one row, as "sem,code,index,at", with where to go on. */
+export async function readHistoryPage(
+  db: D1Database,
+  after: string
+): Promise<{ rows: string[]; next: string | null }> {
+  const [sem = "", code = "", index = "", at] = after.split(",")
+  const { results = [] } = await db
+    .prepare(PAGE_SQL)
+    .bind(sem, code, index, Number(at) || 0)
+    .all<{ sem: string; code: string; index_key: string } & HistoryRow>()
+  const rows = results.map((row) =>
+    [
+      row.sem,
+      row.code,
+      row.index_key,
+      row.at,
+      row.vacancies,
+      row.waitlist
+    ].join(",")
+  )
+  return {
+    rows,
+    next:
+      rows.length === PAGE_ROWS
+        ? (rows.at(-1) ?? "").split(",").slice(0, 4).join(",")
+        : null
+  }
+}
