@@ -24,8 +24,10 @@ const files = execFileSync(
   .filter(Boolean)
 
 const WORKFLOWS = ".github/workflows/"
+/** The steps some pipelines share. It only runs when their workflow calls it. */
+const SHARED_WORKFLOW = "refresh.yml"
 /** Tests and releases: neither fetches or publishes data. */
-const OTHER_WORKFLOWS = ["ci.yml", "mcp-publish.yml"]
+const OTHER_WORKFLOWS = ["ci.yml", "mcp-publish.yml", SHARED_WORKFLOW]
 
 /** Services and links that are not a source of data. */
 const OTHER_HOSTS = [
@@ -122,6 +124,9 @@ describe("the pipeline registry", () => {
       expect(crons(read(WORKFLOWS + file)), `${file} has a schedule`).toEqual(
         []
       )
+    expect(read(WORKFLOWS + SHARED_WORKFLOW)).toMatch(
+      /\non:\n {2}workflow_call:\n(?: {4}.*\n)+\njobs:\n/
+    )
   })
 
   it.each(
@@ -129,9 +134,13 @@ describe("the pipeline registry", () => {
       (p): p is Pipeline & { workflow: string } => p.workflow !== null
     )
   )("$id: its workflow follows the registry and its switch", (p) => {
-    const source = read(WORKFLOWS + p.workflow)
+    let source = read(WORKFLOWS + p.workflow)
     expect(source).toMatch(new RegExp(`^name: ${p.name}\n`))
     expect(crons(source)).toEqual(p.schedule ? [p.schedule] : [])
+    if (source.includes(`uses: ./${WORKFLOWS}${SHARED_WORKFLOW}\n`)) {
+      expect(source).toContain(`      pipeline: ${p.id}\n`)
+      source = read(WORKFLOWS + SHARED_WORKFLOW).replace('"$PIPELINE"', p.id)
+    }
     // The watchdog reads these step names to tell that it is off.
     if (source.includes(`scripts/pipeline.mjs gate ${p.id}\n`))
       expect(source).toContain("name: Check that this pipeline is on\n")

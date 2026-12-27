@@ -3,9 +3,10 @@
 # command ran. The branch is data/<pipeline id>, and the files come from
 # pipelines/registry.json.
 #
-#   GH_TOKEN=... bash scripts/ci/open-data-pr.sh <pipeline id> <title> <file with the body>
+#   GH_TOKEN=... bash scripts/ci/open-data-pr.sh <pipeline id> <title> <body>
 #
-# "{diff}" on a line of its own in the body becomes the diff of the files.
+# On a line of its own in the body, "{diff}" becomes the diff of the files, and
+# "{changes}" what the pipeline's script says it changed.
 set -euo pipefail
 
 id="$1" title="$2" body="$3"
@@ -34,12 +35,12 @@ fi
 
 text=$(mktemp)
 while IFS= read -r line || [ -n "$line" ]; do
-  if [ "$line" = "{diff}" ]; then
-    printf '```diff\n%s\n```\n' "$(git diff --cached -- "${files[@]}")"
-  else
-    printf '%s\n' "$line"
-  fi
-done < "$body" > "$text"
+  case "$line" in
+    "{diff}") printf '```diff\n%s\n```\n' "$(git diff --cached -- "${files[@]}")" ;;
+    "{changes}") python3 "$(jq -r '.command[1]' <<< "$entry")" --changes < /dev/null ;;
+    *) printf '%s\n' "$line" ;;
+  esac
+done <<< "$body" > "$text"
 
 git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

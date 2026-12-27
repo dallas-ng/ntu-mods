@@ -22,47 +22,12 @@ concurrency:
 
 jobs:
   refresh:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: main
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install --disable-pip-version-check -q -r scraper/requirements.txt
+    uses: ./.github/workflows/refresh.yml
+    with:
+      pipeline: venues
+      site: MazeMap's or NTU's
+      title: "chore(data): update the campus maps (automated)"
+      body: |
+        The campus maps changed, and the new ones passed the scraper's checks. Open a few of the venues below on [the campus map](https://ntumods.com/maps) before merging.
 
-      # Nothing is written when a site is down or a check fails; the last steps
-      # then fail the run.
-      - name: Compare with MazeMap and NTU
-        id: compare
-        continue-on-error: true
-        run: node scripts/pipeline.mjs run venues
-
-      - name: Switched off, nothing ran
-        if: steps.compare.outputs.status == 'off'
-        run: exit 0
-
-      - name: Open or update pull request
-        if: steps.compare.outputs.status == 'ok'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          {
-            cat <<'EOF'
-          The campus maps changed, and the new ones passed the scraper's checks. Open a few of the venues below on [the campus map](https://ntumods.com/maps) before merging.
-
-          EOF
-            python3 scraper/venues.py --changes
-          } > "$RUNNER_TEMP/body.md"
-          bash scripts/ci/open-data-pr.sh venues "chore(data): update the campus maps (automated)" "$RUNNER_TEMP/body.md"
-
-      # The watchdog and /cmd read these step names.
-      - name: "Scrape failed: MazeMap's or NTU's site is down"
-        if: steps.compare.outputs.status == 'ntu-down'
-        run: exit 1
-
-      - name: "Scrape failed: new data was blocked"
-        if: steps.compare.outcome == 'failure' && steps.compare.outputs.status != 'ntu-down'
-        run: exit 1
+        {changes}
