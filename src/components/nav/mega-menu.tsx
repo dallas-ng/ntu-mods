@@ -2,17 +2,13 @@
 
 import { NavigationMenu } from "radix-ui"
 
+import type { DataStatus } from "@/types/data"
 import { track } from "@/lib/analytics"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ExternalLinkIcon, LinkArrow } from "@/components/ui/text-link"
 import { NewBadge } from "@/components/new-dot"
 
-import {
-  formatCount,
-  useDataStatus,
-  useSemesterWeek,
-  type DataStatus
-} from "./data-status"
+import { formatCount, useDataStatus, useSemesterWeek } from "./data-status"
 import type { CardMenu, ListMenu, Menu, MenuAside, MenuLink } from "./menus"
 
 const linkProps = (

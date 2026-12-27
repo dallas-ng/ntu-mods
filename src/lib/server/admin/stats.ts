@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers"
 
+import type { DataStatus } from "@/types/data"
 import { CURRENT_SEM } from "@/lib/semester-terms"
 import { cached } from "@/lib/server/admin/cache"
 import { latestReading } from "@/lib/server/pipelines/watchdog"
@@ -128,7 +129,7 @@ async function readAsset<T>(path: string): Promise<T | null> {
 export const getDataStats = cached<DataStats>(60_000, async () => {
   const [semesters, status, version] = await Promise.all([
     withDb(readSemesters),
-    readAsset<{ updated?: string | null }>("/data/api/status.json"),
+    readAsset<DataStatus>("/data/api/status.json"),
     readAsset<{ version?: string }>("/data-version.json")
   ])
   return {

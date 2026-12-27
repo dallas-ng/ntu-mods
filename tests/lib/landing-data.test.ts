@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest"
 
+import type { SearchDescriptions } from "@/types/data"
 import type { AllModule } from "@/types/mods"
 import { LANDING_PAGES, getChildPages } from "@/config/landing-pages"
-import {
-  selectLandingModules,
-  type SearchEntries
-} from "@/lib/server/landing-data"
+import { selectLandingModules } from "@/lib/server/landing-data"
 import * as json from "@/lib/server/db/json-source"
 
 const modules: AllModule[] = [
@@ -65,7 +63,7 @@ const modules: AllModule[] = [
   }
 ]
 
-const search: SearchEntries = {
+const search: SearchDescriptions = {
   AI1001: ["AI Basics", "An introduction to artificial intelligence"],
   LK5001: ["Korean Language Level 1", ""],
   SC1005: [
@@ -150,7 +148,7 @@ describe("current data", () => {
         module.code,
         [module.title, module.description ?? ""]
       ])
-    ) as SearchEntries
+    ) as SearchDescriptions
 
     for (const page of LANDING_PAGES) {
       if (page.hub) {

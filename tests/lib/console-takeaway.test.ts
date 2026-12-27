@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { serveTakeaway } from "@/astro/lib/console-takeaway"
-import { fetchAllModules } from "@/hooks/use-all-modules"
+import { modulesFile } from "@/lib/data-files"
 import type { AllModule } from "@/types/mods"
 
-vi.mock("@/hooks/use-all-modules", () => ({ fetchAllModules: vi.fn() }))
+vi.mock("@/lib/data-files", () => ({ modulesFile: { load: vi.fn() } }))
 
 const MODULES = [
   { code: "OLD100", title: "Retired", au: "3.0", isCurrentSemester: false },
@@ -24,7 +24,7 @@ describe("takeaway()", () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.stubGlobal("location", { origin: "https://example.test" })
-    vi.mocked(fetchAllModules).mockResolvedValue(MODULES)
+    vi.mocked(modulesFile.load).mockResolvedValue(MODULES)
     log = vi.spyOn(console, "log").mockImplementation(() => {})
   })
 

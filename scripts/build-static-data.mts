@@ -6,15 +6,17 @@
  * timetable generator genuinely needs a whole semester's index set in the
  * browser at once — so these stay bulk static artifacts.
  *
- * Emitted (all consumed by client code — see the fetch call sites named below):
- *   public/data/api/indexes/{sem}.json   use-season-indexes.ts
- *   public/data/api/exams/{sem}.json     use-season-exams.ts, timetable-overview.tsx
- *   public/data/api/modules.json         use-all-modules.ts
+ * Emitted. The browser reads its files through src/lib/data-files.ts, and
+ * src/types/data.ts has their types:
+ *   public/data/api/indexes/{sem}.json
+ *   public/data/api/exams/{sem}.json
+ *   public/data/api/modules.json
  *   public/data/api/search/{sem}.json    lazy non-code module search
- *   public/data/api/random-samples.json  settings/table-settings.tsx
+ *   public/data/api/random-samples.json  the settings preview
+ *   public/data/api/status.json          the menus
+ *   public/data/api/module-codes.json    the module API only
  *   public/data/api/calendar.json        open data only (/developers/api/files)
  *   public/data/api/programme-au/*.json  open data only (/developers/api/files)
- *   public/data/api/status.json          nav/semester-status.tsx, nav/mega-menu.tsx
  *   src/data/site-changes.json           the changelog and the change counts (build-changes.mts)
  *   src/data/api/semesters.json          bundled by src/lib/semesters.ts and exams/index.astro
  *
@@ -37,7 +39,18 @@ import { getLastDataUpdate } from "../src/lib/server/data-updates.ts"
 import { deriveCategories, deriveFaculty } from "../src/lib/course-rules.ts"
 import * as json from "../src/lib/server/db/json-source.ts"
 import { shownCategories } from "../src/lib/module-labels.ts"
-import { codeToSem, portalSemesterName } from "../src/lib/semester-terms.ts"
+import {
+  codeToSem,
+  portalSemesterName,
+  type SemesterKey
+} from "../src/lib/semester-terms.ts"
+import type {
+  DataStatus,
+  ModulesFile,
+  RandomSample,
+  SearchDescriptions,
+  SearchFile
+} from "../src/types/data.ts"
 import type { AllModule } from "../src/types/mods.ts"
 
 const ROOT = path.join(import.meta.dirname, "..")
@@ -68,10 +81,10 @@ const write = (p: string, value: unknown) => fs.writeFile(p, JSON.stringify(valu
  * `categories.includes("GLOAD") && !notOfferedAsBde`, defined once in
  * src/lib/module-labels.ts.
  */
-function buildModules(latestSem: string) {
+function buildModules(latestSem: string): ModulesFile {
   const modules = json.latestOfferings().map((o) => {
     const searchKeys = o.raw.searchKeys ?? []
-    const module: Record<string, unknown> = {
+    const module: AllModule = {
       code: o.code,
       title: o.raw.title,
       au: o.raw.au,
@@ -108,8 +121,8 @@ function buildModules(latestSem: string) {
 function buildSearchIndex(
   sem: string,
   metadata: Record<string, { title: string; description?: string }>
-) {
-  const modules: Record<string, [title: string, description: string]> = {}
+): SearchFile {
+  const modules: SearchDescriptions = {}
   for (const code of Object.keys(metadata).sort()) {
     const entry = metadata[code]
     modules[code] = [entry.title, entry.description ?? ""]
@@ -140,7 +153,7 @@ function buildRandomSamples(
   }
 
   const codes = [...byCode.keys()].sort(() => Math.random() - 0.5)
-  const samples = []
+  const samples: RandomSample[] = []
   for (const code of codes) {
     if (samples.length >= 200) break
     const list = byCode.get(code)!
@@ -165,7 +178,10 @@ function buildRandomSamples(
  * `categories` counts this semester's modules per type (BDE, core...) for the
  * navbar's Mods menu, matching what /mods shows for that filter.
  */
-function buildStatus(latest: json.SemesterEntry, modules: AllModule[]) {
+function buildStatus(
+  latest: SemesterKey,
+  modules: AllModule[]
+): DataStatus {
   const categories: Record<string, number> = {}
   for (const m of modules) {
     if (!m.isCurrentSemester) continue
@@ -308,7 +324,7 @@ async function main() {
   await write(path.join(PUBLIC_DATA, "random-samples.json"), samples)
   console.log(`  Built random-samples.json (${samples.length} samples)`)
 
-  const status = buildStatus(latest, modules.modules as unknown as AllModule[])
+  const status = buildStatus(latest, modules.modules)
   await write(path.join(PUBLIC_DATA, "status.json"), status)
   console.log(
     `  Built status.json (${status.modules} modules, ${status.indexes} indexes, ${status.exams.length} exam semesters)`

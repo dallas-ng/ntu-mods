@@ -1,10 +1,10 @@
+import type { SearchDescriptions, SeasonIndexes } from "@/types/data"
 import type { AllModule, ModsGroupBy } from "@/types/mods"
 import { getModuleLevel } from "@/lib/module-code"
 import { MODULE_LABELS, isBde, shownCategories } from "@/lib/module-labels"
 import { MODULE_CATEGORY, MODULE_FACULTY } from "@/lib/module-constants"
 import { searchModules, type SearchMatch } from "@/lib/module-search"
 import { parseTimeNumber } from "@/lib/parse-time"
-import type { SeasonIndexes } from "@/hooks/use-season-indexes"
 
 export const TYPE_PRIORITY: ModuleType[] = [
   "CNY",
@@ -97,7 +97,7 @@ export interface FilterModulesOptions {
    * Code to [title, description] for the newest semester, from the lazy search
    * file. Without it, search covers codes and titles only.
    */
-  descriptions?: Record<string, [string, string]>
+  descriptions?: SearchDescriptions
 }
 
 /**

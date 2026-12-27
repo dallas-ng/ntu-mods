@@ -378,14 +378,25 @@ describe("data tools", () => {
       h.get_exam({ code: "AA1001", year: "1999", semester: "1" })
     ).rejects.toThrow(/No data for 1999;1/)
 
+    // Fresh modules: files that loaded earlier are still in memory.
+    vi.resetModules()
+    localStorage.setItem("ntumods-consent", "denied")
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response("error", { status: 503 }))
     )
-    await expect(h.get_exam({ code: "AA1001" })).rejects.toThrow(/unavailable/)
-    await expect(h.get_module_indexes({ code: "AA1001" })).rejects.toThrow(
+    const { webMcpHandlers: fresh } = await import("@/lib/webmcp/handlers")
+    const args = { code: "AA1001" }
+    await expect(fresh.get_exam(args)).rejects.toThrow(/exams.*unavailable/)
+    await expect(fresh.get_module_indexes(args)).rejects.toThrow(
+      /indexes.*unavailable/
+    )
+    // Not "no module AA1001 exists" or an empty plan.
+    await expect(fresh.add_module_to_timetable(args)).rejects.toThrow(
       /unavailable/
     )
+    await expect(fresh.get_timetable({})).rejects.toThrow(/unavailable/)
+    localStorage.removeItem("ntumods-consent")
   })
 
   it("rejects an unknown topic", async () => {

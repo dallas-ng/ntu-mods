@@ -293,7 +293,7 @@ describe("filterModules", () => {
     const indexes = {
       A: { A1: [{ day: 1 }, { day: 3 }] },
       B: { B1: [{ day: 6 }] }
-    } as unknown as import("@/hooks/use-season-indexes").SeasonIndexes
+    } as unknown as import("@/types/data").SeasonIndexes
     const result = filterModules(modules, {
       ...baseOpts,
       allowedDays: [1, 3],
@@ -307,7 +307,7 @@ describe("filterModules", () => {
     const result = filterModules(modules, {
       ...baseOpts,
       allowedDays: [1],
-      indexes: {} as import("@/hooks/use-season-indexes").SeasonIndexes
+      indexes: {} as import("@/types/data").SeasonIndexes
     })
     expect(result.map((m) => m.code)).toEqual(["A"])
   })
@@ -317,7 +317,7 @@ describe("filterModules", () => {
     const indexes = {
       A: { A1: [{ time: "0900-1000" }] },
       B: { B1: [{ time: "0700-0800" }] }
-    } as unknown as import("@/hooks/use-season-indexes").SeasonIndexes
+    } as unknown as import("@/types/data").SeasonIndexes
     const result = filterModules(modules, {
       ...baseOpts,
       timeStart: 800,

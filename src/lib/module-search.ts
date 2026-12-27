@@ -7,6 +7,7 @@
  * searched, which is what the in-memory MCP list has.
  */
 
+import type { SearchDescriptions } from "@/types/data"
 import type { AllModule } from "@/types/mods"
 
 export type SearchableModule = Pick<AllModule, "code" | "title">
@@ -123,14 +124,14 @@ function queryTerms(query: string): QueryTerm[] {
 
 function titleFor(
   module: SearchableModule,
-  descriptions?: Record<string, [string, string]>
+  descriptions?: SearchDescriptions
 ): string {
   return module.title || descriptions?.[module.code]?.[0] || ""
 }
 
 function descriptionFor(
   module: SearchableModule,
-  descriptions?: Record<string, [string, string]>
+  descriptions?: SearchDescriptions
 ): string {
   return descriptions?.[module.code]?.[1] ?? ""
 }
@@ -151,7 +152,7 @@ function descriptionFor(
 export function searchModules<T extends SearchableModule>(
   modules: T[],
   query: string,
-  descriptions?: Record<string, [string, string]>
+  descriptions?: SearchDescriptions
 ): { results: T[]; matchedBy: Record<string, SearchMatch> } {
   const trimmed = query.trim()
   if (!trimmed) return { results: [], matchedBy: {} }

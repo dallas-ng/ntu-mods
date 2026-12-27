@@ -59,9 +59,12 @@ import {
 } from "@/lib/timetable-share"
 import type { VacancyFeed } from "@/lib/vacancy/feed"
 import { VACANCY_CADENCE_SHORT } from "@/lib/vacancy/format"
-import { fetchAllModules } from "@/hooks/use-all-modules"
-import { fetchSeasonExams } from "@/hooks/use-season-exams"
-import { fetchSeasonIndexes } from "@/hooks/use-season-indexes"
+import {
+  examsFile,
+  indexesFile,
+  modulesFile,
+  searchFile
+} from "@/lib/data-files"
 
 import { isToolError, ToolError, type ToolHandler } from "./core"
 import type { WebMcpToolName } from "./definitions"
@@ -105,69 +108,31 @@ function confirmWithUser(message: string) {
 
 // ─── data ───────────────────────────────────────────────────────────────────
 
-const loadModules = fetchAllModules
-const loadLatestIndexes = () => fetchSeasonIndexes(latestYear, latestSemester)
-
 /**
- * Strict season file loader for WebMCP read tools: a 404 means no file exists
- * yet (empty map), while a 5xx or network error throws ToolError instead of
- * silently reporting "not offered" or "no exam".
+ * A file that failed is an error the agent hears about: read as empty, it would
+ * say "not offered" or "no exam". A semester with no file yet is empty.
  */
-async function loadSeasonData<T>(
-  kind: "indexes" | "exams",
-  year: string,
-  semester: string
-): Promise<T> {
-  let res: Response
-  try {
-    res = await fetch(`/data/api/${kind}/${semKey(year, semester)}.json`)
-  } catch {
+const orUnavailable = <T>(kind: string, data: Promise<T>): Promise<T> =>
+  data.catch(() => {
     throw new ToolError(
       `The ${kind} service is unavailable. Try again shortly.`
     )
-  }
-  if (res.status === 404) return {} as T
-  if (!res.ok) {
-    throw new ToolError(
-      `The ${kind} service is unavailable. Try again shortly.`
-    )
-  }
-  return (await res.json()) as T
-}
+  })
 
-type SearchDescriptions = Record<string, [string, string]>
+const loadModules = () => orUnavailable("module", modulesFile.load())
 
-let searchDescriptions: Promise<SearchDescriptions | undefined> | null = null
+const loadIndexes = (year = latestYear, semester = latestSemester) =>
+  orUnavailable("indexes", indexesFile.load(semKey(year, semester)))
 
-/**
- * The lazy search file: code -> [title, description], about 0.75 MB raw. Loaded
- * on the first non-code query or topic filter, then memoised. Without it,
- * search still matches codes and titles.
- */
-function loadSearchDescriptions(): Promise<SearchDescriptions | undefined> {
-  if (!searchDescriptions) {
-    searchDescriptions = fetch(`/data/api/search/${CURRENT_SEM}.json`)
-      .then((res) => {
-        // 404: `pnpm data` has not written the file. Fall back to titles.
-        if (res.status === 404) return null
-        if (!res.ok) throw new Error(`search ${res.status}`)
-        return res.json() as Promise<{ modules: SearchDescriptions }>
-      })
-      .then((data) => data?.modules)
-      .catch(() => {
-        // A missing file only costs description matching. Retry next call.
-        searchDescriptions = null
-        return undefined
-      })
-  }
-  return searchDescriptions
-}
+const loadExams = (year = latestYear, semester = latestSemester) =>
+  orUnavailable("exams", examsFile.load(semKey(year, semester)))
+
+/** Optional: without descriptions, search still matches codes and titles. */
+const loadSearchDescriptions = () =>
+  searchFile.load(CURRENT_SEM).catch(() => undefined)
 
 async function requireOffered(code: string) {
-  const [modules, indexes] = await Promise.all([
-    loadModules(),
-    loadLatestIndexes()
-  ])
+  const [modules, indexes] = await Promise.all([loadModules(), loadIndexes()])
   const found = modules.find((m) => m.code === code)
   if (!found) throw new ToolError(`No module ${code} exists in the NTU data.`)
   const moduleIndexes = indexes[code]
@@ -200,10 +165,7 @@ interface PlanEntry {
 }
 
 async function loadPlan(planIndex: number) {
-  const [modules, indexes] = await Promise.all([
-    loadModules(),
-    loadLatestIndexes()
-  ])
+  const [modules, indexes] = await Promise.all([loadModules(), loadIndexes()])
   const state = store()
   const timetable = state.timetables[planIndex] ?? {}
   const customCourses = state.customCourses[planIndex] ?? []
@@ -275,7 +237,7 @@ function findClashes(entries: PlanEntry[]) {
 async function describePlan(planIndex: number) {
   const [plan, seasonExams] = await Promise.all([
     loadPlan(planIndex),
-    fetchSeasonExams(latestYear, latestSemester)
+    loadExams()
   ])
   const { exams, clashes: examClashes } = findExamClashes(
     seasonExams,
@@ -534,11 +496,7 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
   get_module_indexes: async (args) => {
     const code = moduleCode(args)
     const { year, semester } = semesterOf(args)
-    const all = await loadSeasonData<Record<string, Record<string, Index[]>>>(
-      "indexes",
-      year,
-      semester
-    )
+    const all = await loadIndexes(year, semester)
     return moduleIndexesResult(code, semCode(year, semester), all[code])
   },
 
@@ -598,19 +556,13 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
   get_exam: async (args) => {
     const code = moduleCode(args)
     const { year, semester } = semesterOf(args)
-    const all = await loadSeasonData<Record<string, Exam>>(
-      "exams",
-      year,
-      semester
-    )
+    const all = await loadExams(year, semester)
     return examResult(code, semCode(year, semester), all[code])
   },
 
   list_exams: async (args) => {
     const { year, semester } = semesterOf(args)
-    const all = Object.values(
-      await loadSeasonData<Record<string, Exam>>("exams", year, semester)
-    )
+    const all = Object.values(await loadExams(year, semester))
     return {
       semester: semCode(year, semester),
       ...filterExams(all, {
@@ -980,13 +932,8 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
     (await studentTools()).academicCalendarResult(),
   plan_timetable: async (args) =>
     (await studentTools()).planTimetableResult(args, {
-      loadIndexes: async (code) => (await loadLatestIndexes())[code],
-      loadExams: () =>
-        loadSeasonData<Record<string, Exam>>(
-          "exams",
-          latestYear,
-          latestSemester
-        )
+      loadIndexes: async (code) => (await loadIndexes())[code],
+      loadExams: () => loadExams()
     }),
 
   optimise_fgo: async (args) => {

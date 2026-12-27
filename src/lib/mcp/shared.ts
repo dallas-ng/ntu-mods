@@ -1,5 +1,6 @@
 import SEMESTERS from "@/data/api/semesters.json"
 
+import type { SearchDescriptions } from "@/types/data"
 import type { AllModule } from "@/types/mods"
 import { filterModules } from "@/lib/filter-modules"
 import { programmeAuArgs, type Args } from "@/lib/mcp/validate"
@@ -95,7 +96,7 @@ export function searchModuleList(
   modules: AllModule[],
   args: SearchArgs,
   base = "",
-  descriptions?: Record<string, [string, string]>
+  descriptions?: SearchDescriptions
 ) {
   let results = filterModules(modules, {
     searchTerm: args.query.trim(),

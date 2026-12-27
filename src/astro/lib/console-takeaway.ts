@@ -1,7 +1,7 @@
 // Just for fun: takeaway() in the browser console serves a random NTU module,
 // takeaway("SC1003") a chosen one. Loaded on the first call only.
 import { ACCENT, BADGE, LOGO, MUTED, PLAIN } from "@/astro/lib/console-theme"
-import { fetchAllModules } from "@/hooks/use-all-modules"
+import { modulesFile } from "@/lib/data-files"
 import type { AllModule } from "@/types/mods"
 
 const STEP_MS = 700
@@ -40,7 +40,7 @@ export const serveTakeaway = async (order?: unknown) => {
   nextSteps = (nextSteps + 1) % ORDER_STEPS.length
 
   // Loads while the order is being packed. Resolves to [] on failure.
-  const loading = fetchAllModules()
+  const loading = modulesFile.load().catch((): AllModule[] => [])
   console.log(`%c${first}`, MUTED)
   await wait(STEP_MS)
   console.log(`%c${second}`, MUTED)

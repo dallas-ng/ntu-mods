@@ -9,7 +9,7 @@ import {
   MCP_SEARCH_DEFAULT_LIMIT,
   MCP_SEARCH_MAX_LIMIT
 } from "@/lib/mcp/limits"
-import type { AllModule } from "@/types/mods"
+import type { ModulesFile, SearchFile, SeasonExams } from "@/types/data"
 import {
   examResult,
   filterExams,
@@ -95,16 +95,13 @@ export function createMcpHandlers(deps: McpDeps) {
   }
 
   const loadModules = async () => {
-    const data = await memo<{ modules: AllModule[] } | null>(
-      "/data/api/modules.json",
-      false
-    )
+    const data = await memo<ModulesFile | null>("/data/api/modules.json", false)
     if (!data) throw new ToolError("The module list is unavailable.")
     return data.modules
   }
 
   const loadExams = async (year: string, semester: string) =>
-    (await memo<Record<string, Exam> | null>(
+    (await memo<SeasonExams | null>(
       `/data/api/exams/${semKey(year, semester)}.json`
     )) ?? {}
 
@@ -114,10 +111,7 @@ export function createMcpHandlers(deps: McpDeps) {
   const loadDescriptions = async () => {
     try {
       return (
-        await memo<{
-          semester: string
-          modules: Record<string, [string, string]>
-        } | null>(`/data/api/search/${CURRENT_SEM}.json`)
+        await memo<SearchFile | null>(`/data/api/search/${CURRENT_SEM}.json`)
       )?.modules
     } catch (error) {
       console.error("[mcp] search descriptions unavailable", error)

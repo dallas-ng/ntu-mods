@@ -14,24 +14,18 @@
 import { readFile } from "node:fs/promises"
 import path from "node:path"
 
+import type {
+  DataStatus,
+  ModulesFile,
+  SearchDescriptions,
+  SearchFile
+} from "@/types/data"
 import type { AllModule } from "@/types/mods"
 import type { LandingPage, LandingSelector } from "@/config/landing-pages"
 import { getChildPages } from "@/config/landing-pages"
 import { isBde, MODULE_LABELS } from "@/lib/module-labels"
 import { getTopic, matchesTopic, MODULE_TOPICS } from "@/lib/module-topics"
 import { semKey } from "@/lib/semester-terms"
-
-export type SearchEntries = Record<string, [title: string, description: string]>
-
-interface SearchFile {
-  semester: string
-  modules: SearchEntries
-}
-
-interface StatusFile {
-  year: string
-  semester: string
-}
 
 export interface LandingModules {
   modules: AllModule[]
@@ -71,7 +65,7 @@ async function readJson<T>(file: string): Promise<T> {
 export function selectLandingModules(
   selector: LandingSelector,
   modules: AllModule[],
-  search: SearchEntries
+  search: SearchDescriptions
 ): AllModule[] {
   const current = modules.filter((m) => m.isCurrentSemester)
 
@@ -105,7 +99,7 @@ export function selectLandingModules(
 
 let staticData: Promise<{
   modules: AllModule[]
-  search: SearchEntries
+  search: SearchDescriptions
   year: string
   semester: string
 }> | null = null
@@ -115,8 +109,8 @@ function loadStaticData() {
   if (!staticData) {
     staticData = (async () => {
       const [status, moduleFile] = await Promise.all([
-        readJson<StatusFile>("status.json"),
-        readJson<{ modules: AllModule[] }>("modules.json")
+        readJson<DataStatus>("status.json"),
+        readJson<ModulesFile>("modules.json")
       ])
       const search = await readJson<SearchFile>(
         `search/${semKey(status.year, status.semester)}.json`

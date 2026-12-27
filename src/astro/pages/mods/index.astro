@@ -1,7 +1,7 @@
 ---
 import { readFile } from "node:fs/promises"
 
-import type { AllModule } from "@/types/mods"
+import type { ModulesFile } from "@/types/data"
 import { siteConfig } from "@/config/site"
 import { formatCount } from "@/lib/format"
 import { collectionPageJsonLd } from "@/lib/json-ld"
@@ -37,7 +37,7 @@ const coverage = `${formatSemesterLong(year, semester)} with ${moduleCount} modu
 const INITIAL_CARDS = 12
 const { modules: allModules } = JSON.parse(
   await readFile("public/data/api/modules.json", "utf-8")
-) as { modules: AllModule[] }
+) as ModulesFile
 const initialModules = allModules
   .filter((m) => m.isCurrentSemester)
   .slice(0, INITIAL_CARDS)
