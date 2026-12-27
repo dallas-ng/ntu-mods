@@ -32,8 +32,8 @@ import type {
   DbModule,
   DbPrerequisiteNode
 } from "@/lib/server/db/types"
-import { getModulePrefix } from "@/lib/module-code"
-import { CURRENT_SEM } from "@/lib/semester-terms"
+import { MODULE_CODE_INPUT, getModulePrefix } from "@/lib/module-code"
+import { CURRENT_SEM, parseSemesterCode, semKey } from "@/lib/semester-terms"
 import { snapshotFingerprint } from "@/lib/sitemap-policy"
 
 /**
@@ -52,9 +52,8 @@ import { snapshotFingerprint } from "@/lib/sitemap-policy"
  * do. The MODULE_DATA namespace itself is untouched and can be re-bound if this
  * needs reverting.
  */
-const YEAR = /^\d{4}$/ // e.g. "2026"
-const SEMESTER = /^[12ST]$/ // e.g. "1", "2", "S" or "T"
-const CODE = /^[A-Z0-9]{2,12}$/ // e.g. "SC1001"
+const isSemester = (year: string, semester: string) =>
+  parseSemesterCode(semKey(year, semester)) !== null
 
 /**
  * Run a group of independent reads in one D1 round trip. Local test mocks do
@@ -91,14 +90,14 @@ export async function getModuleSnapshot(
   // These come straight off the URL. They are bound as query parameters rather
   // than interpolated, so this is not an injection guard — it rejects
   // nonsense cheaply before spending five D1 round trips on it.
-  if (!YEAR.test(year) || !SEMESTER.test(semester)) return null
-  if (!CODE.test(code)) return null
+  if (!isSemester(year, semester)) return null
+  if (!MODULE_CODE_INPUT.test(code)) return null
 
   const db = env.DB
   if (!db) return null
 
   const session = readSession(db)
-  const sem = `${year}_${semester}`
+  const sem = semKey(year, semester)
 
   const statements: D1PreparedStatement[] = []
   const offeringIdx =
@@ -178,12 +177,11 @@ export async function getModuleIndexes(
   year: string,
   semester: string
 ): Promise<Record<string, Index[]> | null> {
-  if (!CODE.test(code) || !YEAR.test(year) || !SEMESTER.test(semester))
-    return null
+  if (!MODULE_CODE_INPUT.test(code) || !isSemester(year, semester)) return null
   const db = env.DB
   if (!db) return null
   const session = readSession(db)
-  const sem = `${year}_${semester}`
+  const sem = semKey(year, semester)
   const [keysResult, slotsResult] = await runBatch(session, [
     session.prepare(OFFERING_INDEX_KEYS_SQL).bind(code, sem),
     session.prepare(OFFERING_SLOTS_SQL).bind(code, sem)
@@ -246,7 +244,7 @@ export interface ModuleFullSnapshot extends ModuleSnapshot {
 export async function getLatestModuleSnapshot(
   code: string
 ): Promise<ModuleFullSnapshot | null> {
-  if (!CODE.test(code)) return null
+  if (!MODULE_CODE_INPUT.test(code)) return null
 
   const db = env.DB
   if (!db) return null
@@ -271,7 +269,7 @@ export async function getLatestModuleSnapshot(
   const latest = (results[0]?.results?.[0] as DbSemesterRow | undefined) ?? null
   if (!latest) return null
 
-  const sem = `${latest.year}_${latest.semester}`
+  const sem = semKey(latest.year, latest.semester)
   const offering =
     (results[1]?.results?.[0] as DbOfferingRow | undefined) ?? null
   if (!offering) return null

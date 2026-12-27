@@ -31,6 +31,7 @@ import ArticleCard from "@/astro/components/ArticleCard.astro"
 import AssistantCta from "@/astro/components/AssistantCta.astro"
 import JsonLd from "@/astro/components/JsonLd.astro"
 import { getAllArticles } from "@/astro/lib/articles"
+import { semKey } from "@/lib/semester-terms"
 
 // Shared body for the /mods/[module] "current offering" view — used by both
 // the static build (active-semester codes) and the on-demand fallback in
@@ -240,7 +241,7 @@ const jsonLd = [
     <ModsIndexes
       client:idle
       moduleKey={moduleKey}
-      semester={`${year}_${semester}`}
+      semester={semKey(year, semester)}
       indexes={indexes}
       showVacancies={isCurrentOffering}>
       <ModsIndexTable

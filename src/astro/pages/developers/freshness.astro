@@ -29,6 +29,7 @@ import { VACANCY_CADENCE_SHORT } from "@/lib/vacancy/format"
 import { UpdatedRelative } from "@/components/developers/updated-relative"
 import Term from "@/astro/components/Term.astro"
 import { TextLink } from "@/components/ui/text-link"
+import { semKey } from "@/lib/semester-terms"
 
 export const prerender = true
 
@@ -37,7 +38,7 @@ const [facts, { year, semester }, currentExamSemesters] = await Promise.all([
   getLatestSemester(),
   getCurrentYearExamSemesters()
 ])
-const sem = `${year}_${semester}`
+const sem = semKey(year, semester)
 const n = (value: number) => value.toLocaleString("en-US")
 
 // Exams of the newest academic year with any, so Semester 1 stays listed
@@ -45,7 +46,7 @@ const n = (value: number) => value.toLocaleString("en-US")
 const examSemesters = await Promise.all(
   currentExamSemesters.map(async (s) => ({
     ...s,
-    file: `${s.year}_${s.semester}`,
+    file: semKey(s.year, s.semester),
     count: Object.keys(await getSemesterExamsData(s.year, s.semester)).length
   }))
 )

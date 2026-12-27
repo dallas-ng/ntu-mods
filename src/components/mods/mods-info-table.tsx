@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils"
 import { cardVariants } from "@/components/ui/card"
 import { TextLink } from "@/components/ui/text-link"
 import { ModuleLabelChips } from "@/components/mods/module-label-chips"
+import { formatExam } from "@/lib/format"
 
 interface Props {
   module: DbModule
@@ -125,11 +126,7 @@ const ModsInfoTable = ({ module, exam, knownCodes }: Props) => {
 
         <div className={ROW_CLASS}>
           <dt className="text-muted-foreground">Exam</dt>
-          <dd>
-            {exam
-              ? `${exam.date}, ${exam.start_time} - ${exam.end_time}`
-              : "None"}
-          </dd>
+          <dd>{exam ? formatExam(exam) : "None"}</dd>
         </div>
       </dl>
 

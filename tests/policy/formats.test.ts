@@ -105,7 +105,7 @@ const program = ts.createProgram(
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
-    noResolve: true
+    paths: { "@/*": [path.join(ROOT, "src/*")] }
   }
 )
 const checker = program.getTypeChecker()

@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers"
 
 import { json } from "@/lib/server/json"
 import type { Versions } from "@/lib/server/pipelines/match"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { CURRENT_SEM } from "@/lib/semester-terms"
 
 export const prerender = false
 
@@ -223,7 +223,7 @@ export async function checkArchiveHealth(
 }
 
 export const GET: APIRoute = async () => {
-  const expectedLatestSemester = `${latestYear}_${latestSemester}`
+  const expectedLatestSemester = CURRENT_SEM
   const health = await checkArchiveHealth(env.ARCHIVE, expectedLatestSemester)
   return json(health, health.status, { "Cache-Control": "no-store" })
 }

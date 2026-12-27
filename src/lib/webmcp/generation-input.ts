@@ -5,6 +5,7 @@ import { GENERATION_LIST_LIMITS } from "@/lib/mcp/limits"
 import { hhmmToMinutes } from "@/lib/parse-time"
 
 import { ToolError } from "./core"
+import { INDEX_TYPES } from "@/lib/module-constants"
 
 export const isValidHhmm = (value: unknown): value is number =>
   Number.isInteger(value) &&
@@ -84,7 +85,7 @@ export function sanitiseGenerationConfig(
   }
   if (Array.isArray(c.skippableTypes)) {
     out.skippableTypes = c.skippableTypes.filter((t): t is IndexType =>
-      ["LEC", "TUT", "LAB", "SEM", "DES", "PRJ"].includes(t as string)
+      INDEX_TYPES.includes(t as IndexType)
     )
   }
   if (Array.isArray(c.avoidBackToBackTypes)) {

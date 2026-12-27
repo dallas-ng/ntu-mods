@@ -1,6 +1,8 @@
 import type { Pipeline } from "@/lib/pipelines"
 import type { RunResult } from "@/lib/server/admin/history"
 import type { Health } from "@/lib/server/pipelines/watchdog"
+import { dayName } from "@/lib/format"
+import { SINGAPORE_TIME_ZONE } from "@/lib/singapore-time"
 
 /** How /cmd colours a status. The icon and the words always say it too. */
 export type Tone = "good" | "bad" | "warn" | "idle"
@@ -27,7 +29,10 @@ export const RESULTS: Record<RunResult, [string, Tone]> = {
 export const num = (value: number) => value.toLocaleString("en-SG")
 
 const sg = (options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("en-SG", { timeZone: "Asia/Singapore", ...options })
+  new Intl.DateTimeFormat("en-SG", {
+    timeZone: SINGAPORE_TIME_ZONE,
+    ...options
+  })
 const DATE_TIME = sg({
   day: "numeric",
   month: "short",
@@ -66,16 +71,6 @@ export function duration(ms: number): string {
     : `${mins / 60} hr`
 }
 
-const WEEKDAYS = [
-  "Sundays",
-  "Mondays",
-  "Tuesdays",
-  "Wednesdays",
-  "Thursdays",
-  "Fridays",
-  "Saturdays"
-]
-
 /** 510 -> "8:30 am" */
 const clock = (minutes: number) => {
   const hour = Math.floor(minutes / 60) % 24
@@ -101,7 +96,7 @@ export function describeSchedule({
     const day =
       fixed[3] === "*"
         ? "Daily"
-        : WEEKDAYS[(Number(fixed[3]) + Math.floor(minutes / 1440)) % 7]
+        : `${dayName((Number(fixed[3]) + Math.floor(minutes / 1440)) % 7 || 7)}s`
     return `${day}, ${clock(minutes % 1440)}`
   }
   const hours = /^\* (\d+)-(\d+) \* \* \*$/.exec(schedule)

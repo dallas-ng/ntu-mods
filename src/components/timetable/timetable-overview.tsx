@@ -13,6 +13,7 @@ import { useAllModules } from "@/hooks/use-all-modules"
 import { useSeasonExams } from "@/hooks/use-season-exams"
 import { useTimetable } from "@/hooks/use-timetable"
 import { ExternalLinkIcon, TextLink } from "@/components/ui/text-link"
+import { formatExam } from "@/lib/format"
 
 interface TimetableOverviewProps {
   hideProgrammeCue?: boolean
@@ -88,9 +89,7 @@ const TimetableOverview = ({
               const moduleTitle = meta?.title ?? ""
               const au = meta?.au ?? "0"
               const exam = examMap[moduleKey]
-              const examDisplay = exam
-                ? `${exam.date}, ${exam.start_time} - ${exam.end_time}`
-                : "-"
+              const examDisplay = exam ? formatExam(exam) : "-"
 
               return (
                 <tr key={moduleKey}>

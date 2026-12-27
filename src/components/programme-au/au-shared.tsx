@@ -8,6 +8,7 @@ import type {
 import { cn } from "@/lib/utils"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ExternalLinkIcon, TextLink } from "@/components/ui/text-link"
+import { formatAcademicYear } from "@/lib/semesters"
 
 export const fmtAu = (value: number) =>
   Number.isInteger(value) ? String(value) : value.toFixed(1)
@@ -119,7 +120,7 @@ export function OlderIntakeNotice({
   ) {
     return null
   }
-  const intakeLabel = `AY${admissionYear}-${String(admissionYear + 1).slice(2)}`
+  const intakeLabel = formatAcademicYear(String(admissionYear), "cohort")
   return (
     <Alert variant="warning" role="note">
       <Info />

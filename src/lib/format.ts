@@ -31,6 +31,32 @@ export const MONTHS = [
   "December"
 ]
 
+export const SHORT_MONTHS = MONTHS.map((month) => month.slice(0, 3))
+
+/** By NTU's day number: 1 is Monday, and 0 is a class with no fixed day. */
+export const DAYS = [
+  "",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday"
+]
+
+export const SHORT_DAYS = DAYS.map((day) => day.slice(0, 3))
+
+/** 1 -> "Monday", or "" for a class with no fixed day. */
+export const dayName = (day: number | null | undefined) => DAYS[day ?? 0] ?? ""
+
+/** 1 -> "Mon", or "" for a class with no fixed day. */
+export const shortDayName = (day: number | null | undefined) =>
+  SHORT_DAYS[day ?? 0] ?? ""
+
+/** NTU's day number for a UTC date, whose own week starts on Sunday as 0. */
+export const dayNumber = (date: Date) => date.getUTCDay() || 7
+
 /**
  * Reads the YYYY-MM-DD prefix as written rather than through Date, so the
  * prerendered HTML and the browser agree whatever the visitor's timezone or ICU
@@ -40,9 +66,9 @@ export const MONTHS = [
  */
 const formatDate = (date: string, short: boolean) => {
   const match = ISO_DATE.exec(date)
-  const month = match && MONTHS[Number(match[2]) - 1]
+  const month = match && (short ? SHORT_MONTHS : MONTHS)[Number(match[2]) - 1]
   if (!month) return date
-  return `${Number(match[3])} ${short ? month.slice(0, 3) : month} ${match[1]}`
+  return `${Number(match[3])} ${month} ${match[1]}`
 }
 
 /** "2026-09-03" -> "3 Sep 2026" */
@@ -54,16 +80,6 @@ export const formatLongDate = (date: string) => formatDate(date, false)
 /** "2026-09-03" -> "September 2026" */
 export const formatMonthYear = (date: string) =>
   formatLongDate(date).replace(/^\d+ /, "")
-
-const WEEKDAYS = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday"
-]
 
 const MONTH_INDEX = new Map<string, number>(
   MONTHS.flatMap((name, i) => [
@@ -88,7 +104,7 @@ const parseDisplayDateParts = (dateStr: string) => {
   ) {
     return null
   }
-  return { day, monthIdx, year, ms, weekday: WEEKDAYS[d.getUTCDay()] }
+  return { day, monthIdx, year, ms, weekday: dayName(dayNumber(d)) }
 }
 
 /**
@@ -109,11 +125,28 @@ export const formatDisplayDateShort = (
 ): string => {
   const parts = parseDisplayDateParts(dateStr)
   if (!parts) return dateStr
-  const shortMonth = MONTHS[parts.monthIdx].slice(0, 3)
+  const shortMonth = SHORT_MONTHS[parts.monthIdx]
   return withYear
     ? `${parts.day} ${shortMonth} ${parts.year}`
     : `${parts.day} ${shortMonth}`
 }
+
+interface ExamTimes {
+  date: string
+  start_time: string
+  end_time: string
+}
+
+/** "1.00 pm to 3.00 pm" */
+export const formatExamTime = (exam: Omit<ExamTimes, "date">) =>
+  `${exam.start_time} to ${exam.end_time}`
+
+/**
+ * "27 April 2027, 1.00 pm - 3.00 pm". Browsers save this text to notice when an
+ * exam moves (accepted-classes.ts), so changing it reads as a moved exam.
+ */
+export const formatExam = (exam: ExamTimes) =>
+  `${exam.date}, ${exam.start_time} - ${exam.end_time}`
 
 /**
  * Code-point string comparison. Unlike bare `localeCompare`, this never shifts

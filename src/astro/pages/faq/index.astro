@@ -2,7 +2,11 @@
 import { siteConfig } from "@/config/site"
 import { faqPageJsonLd } from "@/lib/json-ld"
 import { pageImageUrl } from "@/lib/og/image-url"
-import { formatSemesterLong, termNameLong } from "@/lib/semesters"
+import {
+  formatSemesterList,
+  formatSemesterLong,
+  termNameLong
+} from "@/lib/semesters"
 import {
   getCurrentYearExamSemesters,
   getLatestSemester,
@@ -57,7 +61,7 @@ const dataStatus: DataStatusItem[] = [
     label: "Exams",
     coverage:
       examSemesters.length > 0
-        ? `AY${examSemesters[0].year} ${examSemesters.map((s) => termNameLong(s.semester)).join(" and ")}`
+        ? formatSemesterList(examSemesters)
         : "Not released yet",
     detail:
       examSemesters.length > 0

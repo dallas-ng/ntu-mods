@@ -1,11 +1,11 @@
 import { ON_DEMAND_CACHE_CONTROL } from "@/lib/edge-cache"
-import { MODULE_CODE } from "@/lib/mcp/limits"
 import { moduleCard } from "@/lib/og/cards"
 import type { ModuleCardData } from "@/lib/og/image-url"
 import { drawCard } from "@/lib/server/edge/draw-card"
 import { getKnownCodes } from "@/lib/server/edge/known-codes"
 import { rateLimit } from "@/lib/server/guard"
 import { jsonError, PUBLIC_MISS_HEADERS } from "@/lib/server/json"
+import { MODULE_CODE_INPUT } from "@/lib/module-code"
 
 const VERSION = /^\?v=[a-z0-9]{1,7}$/
 
@@ -24,7 +24,7 @@ export async function moduleCardResponse(
   const limited = await rateLimit("CARD_LIMITER", request)
   if (limited) return limited
 
-  if (!MODULE_CODE.test(code)) {
+  if (!MODULE_CODE_INPUT.test(code)) {
     return jsonError("Invalid module code", 400, PUBLIC_MISS_HEADERS)
   }
   if (url.search && !VERSION.test(url.search)) {

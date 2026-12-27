@@ -2,7 +2,6 @@ import { TIMETABLE_STYLE_PRESETS } from "@/config/appearance-settings"
 import { getIndexColorKey } from "@/lib/get-index-type"
 import {
   BLUE,
-  DAYS,
   el,
   hsl,
   INK,
@@ -29,6 +28,7 @@ import {
   type Header
 } from "./docs-designs"
 import type { TimetableBlock } from "./sample-timetable"
+import { SHORT_DAYS } from "@/lib/format"
 
 /** A planned week, unnamed: five days as lanes, over the hours it uses. */
 const lanes = (blocks: TimetableBlock[], width: number, height: number) => {
@@ -40,7 +40,7 @@ const lanes = (blocks: TimetableBlock[], width: number, height: number) => {
   const y = (minute: number) =>
     head + ((minute - from) / (to - from)) * (height - head - 8)
   return el({ position: "relative", width, height }, [
-    ...DAYS.slice(1, 6).map((day, i) =>
+    ...SHORT_DAYS.slice(1, 6).map((day, i) =>
       at(
         i * (lane + gap),
         0,

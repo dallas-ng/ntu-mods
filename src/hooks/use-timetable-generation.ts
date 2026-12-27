@@ -24,6 +24,7 @@ import { withoutFullIndexes } from "@/lib/vacancy/filter"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import { useTimetable } from "@/hooks/use-timetable"
 import { fetchVacancies } from "@/hooks/use-vacancies"
+import { CURRENT_SEM } from "@/lib/semester-terms"
 
 const RESULT_LIMIT = 60
 const TIME_BUDGET_MS = 300
@@ -240,7 +241,7 @@ export function useTimetableGeneration() {
           ? withoutFullIndexes(
               allIndexes,
               await fetchVacancies(),
-              `${latestYear}_${latestSemester}`,
+              CURRENT_SEM,
               lockedModules
             )
           : allIndexes

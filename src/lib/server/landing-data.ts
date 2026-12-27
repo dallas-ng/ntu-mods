@@ -19,6 +19,7 @@ import type { LandingPage, LandingSelector } from "@/config/landing-pages"
 import { getChildPages } from "@/config/landing-pages"
 import { isBde, MODULE_LABELS } from "@/lib/module-labels"
 import { getTopic, matchesTopic, MODULE_TOPICS } from "@/lib/module-topics"
+import { semKey } from "@/lib/semester-terms"
 
 export type SearchEntries = Record<string, [title: string, description: string]>
 
@@ -118,7 +119,7 @@ function loadStaticData() {
         readJson<{ modules: AllModule[] }>("modules.json")
       ])
       const search = await readJson<SearchFile>(
-        `search/${status.year}_${status.semester}.json`
+        `search/${semKey(status.year, status.semester)}.json`
       )
       return {
         modules: moduleFile.modules,

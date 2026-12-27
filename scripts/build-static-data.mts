@@ -37,7 +37,7 @@ import { getLastDataUpdate } from "../src/lib/server/data-updates.ts"
 import { deriveCategories, deriveFaculty } from "../src/lib/course-rules.ts"
 import * as json from "../src/lib/server/db/json-source.ts"
 import { shownCategories } from "../src/lib/module-labels.ts"
-import { portalSemesterName } from "../src/lib/semester-terms.ts"
+import { codeToSem, portalSemesterName } from "../src/lib/semester-terms.ts"
 import type { AllModule } from "../src/types/mods.ts"
 
 const ROOT = path.join(import.meta.dirname, "..")
@@ -217,7 +217,7 @@ function buildSemesters() {
     fsSync.readFileSync(path.join(SRC_DATA, "semesters.json"), "utf-8")
   ) as Array<{ code: string; name: string }>
   const namesBySem = new Map(
-    existing.map((s) => [s.code.replace(";", "_"), s.name])
+    existing.map((s) => [codeToSem(s.code), s.name])
   )
 
   return json.semestersWithOfferings().map((s) => ({

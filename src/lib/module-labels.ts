@@ -33,8 +33,10 @@ export function shownCategories(m: BdeFields): ModuleType[] {
   return isBde(m) ? categories : categories.filter((c) => c !== "GLOAD")
 }
 
+export type ModuleLabelId = "noExam" | "noPrerequisites" | "passFail"
+
 export interface ModuleLabel {
-  id: "noExam" | "noPrerequisites" | "passFail"
+  id: ModuleLabelId
   label: string
   /** Where the label comes from, for the chip's tooltip. */
   description: string

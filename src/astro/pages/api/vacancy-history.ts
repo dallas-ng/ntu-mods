@@ -1,13 +1,13 @@
 import type { APIRoute } from "astro"
 import { env, waitUntil } from "cloudflare:workers"
 
-import { MODULE_CODE } from "@/lib/mcp/limits"
 import { getKnownCodes } from "@/lib/server/edge/known-codes"
 import { rateLimit } from "@/lib/server/guard"
 import { json, jsonError, NOINDEX_HEADER } from "@/lib/server/json"
 import { type MetricContext, withApiMetric } from "@/lib/server/metrics"
 import { readVacancyHistory } from "@/lib/server/vacancy/history"
 import { timeToFull } from "@/lib/vacancy/history"
+import { MODULE_CODE_INPUT } from "@/lib/module-code"
 
 export const prerender = false
 
@@ -26,7 +26,7 @@ export const GET: APIRoute = ({ url, request }) =>
 async function serve(url: URL, request: Request, metric: MetricContext) {
   // One canonical cache key per module, whatever the query string's case.
   const code = (url.searchParams.get("code") ?? "").trim().toUpperCase()
-  if (!MODULE_CODE.test(code))
+  if (!MODULE_CODE_INPUT.test(code))
     return jsonError("Invalid module code", 400, NOINDEX_HEADER)
 
   const cacheKey = new Request(`${url.origin}/api/vacancy-history?code=${code}`)

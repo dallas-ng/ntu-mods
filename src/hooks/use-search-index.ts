@@ -5,7 +5,7 @@ import { useEffect, useState } from "react"
 import { reportError } from "@/lib/analytics"
 import { fetchCachedJson } from "@/lib/data-cache"
 import { CODE_QUERY_RE } from "@/lib/module-search"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { CURRENT_SEM } from "@/lib/semester-terms"
 
 export type SearchIndex = Record<string, [string, string]>
 
@@ -32,7 +32,7 @@ export function fetchSearchIndex(): Promise<SearchIndex> {
   if (cache) return Promise.resolve(cache)
   if (pending) return pending
 
-  const semester = `${latestYear}_${latestSemester}`
+  const semester = CURRENT_SEM
   pending = fetchCachedJson<{ modules?: SearchIndex }>(
     `/data/api/search/${semester}.json`,
     {

@@ -6,7 +6,7 @@
 // worker requests"). An untagged fetch is served from the edge cache like any
 // other request and honours the long Cache-Control on prerendered pages.
 const seen = new Set<string>()
-const moduleSnapshotPath = /^\/mods\/[^/]+\/\d{4}\/[12ST]\/?$/i
+const moduleSnapshotPath = /^\/mods\/[^/]+\/\d{4}\/[^/]+\/?$/i
 // Prefetching would compete with the page's own requests on a slow link.
 const slowEffectiveTypes = new Set(["slow-2g", "2g"])
 let timer: number | undefined

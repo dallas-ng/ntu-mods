@@ -1,4 +1,3 @@
-import { TRUN_DAY_MAP } from "@/lib/module-constants"
 import { parseTimeNumber, parseTimeRange } from "@/lib/parse-time"
 import { parseTeachingWeeks } from "@/lib/teaching-weeks"
 import {
@@ -8,6 +7,8 @@ import {
   type ClassChange,
   type TimetableChange
 } from "@/lib/timetable-changes"
+import { SHORT_DAYS, dayName, shortDayName } from "@/lib/format"
+import { getIndexType } from "@/lib/get-index-type"
 
 /** Puts what NTU changed into sentences a student can read at a glance. */
 
@@ -29,16 +30,6 @@ const ORDER: ChangeText["about"][] = [
   "group"
 ]
 
-const DAYS: Record<string, string> = {
-  Mon: "Monday",
-  Tue: "Tuesday",
-  Wed: "Wednesday",
-  Thu: "Thursday",
-  Fri: "Friday",
-  Sat: "Saturday",
-  Sun: "Sunday"
-}
-
 /** "1330" to "1.30 pm", the way NTU writes exam times. */
 const clock = (hhmm: number) => {
   if (Number.isNaN(hhmm)) return ""
@@ -51,7 +42,11 @@ const clock = (hhmm: number) => {
 const parseTime = (time: string) => {
   const [day, hours = ""] = time.split(" ")
   const { startTime, endTime } = parseTimeNumber({ time: hours })
-  return { day: DAYS[day], start: clock(startTime), end: clock(endTime) }
+  return {
+    day: dayName(SHORT_DAYS.indexOf(day)),
+    start: clock(startTime),
+    end: clock(endTime)
+  }
 }
 
 const when = (time: string) => {
@@ -225,7 +220,7 @@ export function groupIntoSteps(changes: TimetableChange[]) {
 
 type Slots = Pick<Index, "type" | "day" | "time" | "remarks">[]
 
-const isLecture = ({ type }: Slots[number]) => type.includes("LEC")
+const isLecture = ({ type }: Slots[number]) => getIndexType(type) === "LEC"
 
 /** Tutorials and labs, or the lectures when there is nothing else. */
 const ownClasses = (slots: Slots) => {
@@ -249,7 +244,7 @@ const byStart = (slots: Slots) => {
     const { startTime, endTime } = parseTimeNumber({ time })
     const start = day ? clock(startTime) : "Online"
     const end = day ? clock(endTime) : ""
-    const name = (TRUN_DAY_MAP as Record<number, string>)[day] ?? ""
+    const name = shortDayName(day)
     const label = day ? `${name} ${start}` : start
     const entry = classes.get(label) ?? {
       day: name,

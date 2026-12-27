@@ -8,7 +8,6 @@ import { track } from "@/lib/analytics"
 import { resolveBestIndex } from "@/lib/resolve-best-index"
 import { cn } from "@/lib/utils"
 import { useBoundState } from "@/state/bound.state"
-import { CURRENT_SEMESTER_CODE } from "@/state/timetable.state"
 import { acceptClass } from "@/lib/accepted-classes"
 import { usePlanNames } from "@/hooks/use-plan-names"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
@@ -24,6 +23,7 @@ import {
   PopoverContent,
   PopoverTrigger
 } from "@/components/ui/popover"
+import { CURRENT_SEMESTER_CODE, semCode } from "@/lib/semester-terms"
 
 interface Props {
   moduleKey: string
@@ -145,7 +145,7 @@ const ModsAddToTimetableButton = ({
       updateTimetable({ ...plan, [moduleKey]: bestIndex }, planIndex)
       // The timetable page may not be opened for days, and must still be able
       // to tell what has moved since.
-      if (`${year};${semester}` === CURRENT_SEMESTER_CODE)
+      if (semCode(year, semester) === CURRENT_SEMESTER_CODE)
         useBoundState.getState().acceptAddedClass(
           planIndex,
           moduleKey,

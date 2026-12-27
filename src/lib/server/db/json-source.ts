@@ -16,10 +16,11 @@ import path from "path"
 import { deriveCategories, deriveFaculty } from "@/lib/course-rules"
 import { MODULE_CODE_RE } from "@/lib/module-code"
 import {
+  type SemesterKey,
   currentFirst,
   parseSem,
-  semesterSortKey,
-  type SemesterKey
+  semKey,
+  semesterSortKey
 } from "@/lib/semester-terms"
 import type {
   CourseRecord,
@@ -302,7 +303,7 @@ export function getAllModuleMetadata(
   year: string,
   semester: string
 ): Record<string, DbModule> {
-  const sem = `${year}_${semester}`
+  const sem = semKey(year, semester)
   let shaped = allModuleMetadataCache.get(sem)
   if (!shaped) {
     shaped = Object.fromEntries(
@@ -321,7 +322,7 @@ export function getModuleIndexesData(
   year: string,
   semester: string
 ): Record<string, Index[]> {
-  return readIndexes(`${year}_${semester}`)[code] ?? {}
+  return readIndexes(semKey(year, semester))[code] ?? {}
 }
 
 export function getModuleExamData(
@@ -329,14 +330,14 @@ export function getModuleExamData(
   year: string,
   semester: string
 ): DbExam | null {
-  return readExams(`${year}_${semester}`)[code] ?? null
+  return readExams(semKey(year, semester))[code] ?? null
 }
 
 export function getSemesterExamsData(
   year: string,
   semester: string
 ): Record<string, DbExam> {
-  return readExams(`${year}_${semester}`)
+  return readExams(semKey(year, semester))
 }
 
 /**

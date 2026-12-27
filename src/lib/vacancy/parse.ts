@@ -1,4 +1,6 @@
 /** [vacancies, waitlist length] for one index. */
+import { TERM_PATTERN, semKey } from "@/lib/semester-terms"
+
 export type VacancyCounts = [number, number]
 
 export type VacancyPage =
@@ -15,7 +17,9 @@ export type VacancyPage =
   /** Anything else: a changed layout, an error page, a login wall. */
   | { kind: "unknown" }
 
-const HEADER = /Check Vacancies,\s*(\d{4})\s+([12ST])\b/
+const HEADER = new RegExp(
+  `Check Vacancies,\\s*(\\d{4})\\s+(${TERM_PATTERN})\\b`
+)
 const NOT_OFFERED = /Invalid Course or Course not offered/
 const CLOSED = /Check Vacancies is only available from/
 const CELL = /<td[^>]*>([\s\S]*?)<\/td>/gi
@@ -48,5 +52,5 @@ export function parseVacancyPage(html: string): VacancyPage {
     if (!Number.isInteger(vacancies) || !Number.isInteger(waitlist)) continue
     indexes[cells[0]] = [vacancies, waitlist]
   }
-  return { kind: "ok", semester: `${header[1]}_${header[2]}`, indexes }
+  return { kind: "ok", semester: semKey(header[1], header[2]), indexes }
 }

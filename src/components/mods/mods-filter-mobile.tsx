@@ -9,7 +9,6 @@ import {
 } from "lucide-react"
 
 import { parseFilterList } from "@/lib/filter-modules"
-import { TRUN_DAY_MAP } from "@/lib/module-constants"
 import { LATEST_SEMESTER_LABEL_COMPACT } from "@/lib/semesters"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -38,6 +37,7 @@ import {
   type ModsFilterProps,
   type Option
 } from "./mods-filter-shared"
+import { shortDayName } from "@/lib/format"
 
 type DrawerView = "all" | "types"
 
@@ -387,7 +387,7 @@ export const ModsFilterDrawer = ({
                     value={f.days.map(String)}
                     options={DAYS.map((d) => ({
                       value: String(d),
-                      label: TRUN_DAY_MAP[d as keyof typeof TRUN_DAY_MAP]
+                      label: shortDayName(d)
                     }))}
                     onValueChange={(next) =>
                       f.setParam("moduleDay", next.map(Number).sort().join(","))

@@ -8,6 +8,7 @@ import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { Skeleton } from "@/components/ui/skeleton"
 import InfoTip from "@/components/timetable/info-tip"
 import { useWalkDay } from "@/components/timetable/use-walk-day"
+import { shortDayName } from "@/lib/format"
 
 // The dialog's contents load only once it is opened.
 const Panel = lazy(() => import("@/components/timetable/timetable-day-panel"))
@@ -15,7 +16,6 @@ const Panel = lazy(() => import("@/components/timetable/timetable-day-panel"))
 // rather than with the timetable page. The skeleton holds the box meanwhile.
 const CampusMap = lazy(() => import("@/components/map/campus-map"))
 
-const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 const NO_CATS = new Set<never>()
 
 // A still picture of the day. It loads the map and walks only when scrolled
@@ -80,7 +80,7 @@ const Preview = () => {
       {busyDays.size > 0 && (
         <div className="pt-2 text-left">
           <p className="text-muted-foreground text-xs">
-            {DAY_NAMES[day]} · {stops.length} classes
+            {shortDayName(day)} · {stops.length} classes
             {warn && <span className="text-destructive"> · {warn}</span>}
           </p>
         </div>

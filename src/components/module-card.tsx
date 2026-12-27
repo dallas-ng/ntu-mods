@@ -9,6 +9,7 @@ import ModsFavouriteButton from "@/components/mods/mods-favourite-button"
 import { ModuleLabelChips } from "@/components/mods/module-label-chips"
 
 import { Skeleton } from "./ui/skeleton"
+import { formatAcademicYear } from "@/lib/semesters"
 
 function highlightText(text: string, query: string) {
   if (!query) return <>{text}</>
@@ -53,7 +54,7 @@ function getHref(moduleData: AllModule, code: string) {
 
 const lastOffered = (m: AllModule) =>
   m.latestYear
-    ? `Last offered AY${m.latestYear.slice(2)}/${String(parseInt(m.latestYear) + 1).slice(2)}`
+    ? `Last offered ${formatAcademicYear(m.latestYear, "compact")}`
     : "Not offered"
 
 /** The quiet icon actions a card or list row carries. */

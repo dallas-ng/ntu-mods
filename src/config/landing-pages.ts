@@ -10,14 +10,12 @@
  * over when the data refreshes.
  */
 
-import { MODULE_LABELS } from "@/lib/module-labels"
+import type { ModuleLabelId } from "@/lib/module-labels"
 import {
   formatSemesterSlash,
   latestSemester,
   latestYear
 } from "@/lib/semesters"
-
-export type ModuleLabelId = (typeof MODULE_LABELS)[number]["id"]
 
 /**
  * What a page lists. BDE pages start from `isBde` and the current semester;

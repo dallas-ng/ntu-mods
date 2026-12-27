@@ -8,8 +8,7 @@
  */
 
 import { TIMETABLE_STYLE_PRESETS } from "@/config/appearance-settings"
-import { MONTHS } from "@/lib/format"
-import { TRUN_DAY_MAP } from "@/lib/module-constants"
+import { MONTHS, SHORT_DAYS, shortDayName } from "@/lib/format"
 import type { WeekKind } from "@/lib/academic-calendar-days"
 import { getIndexType } from "@/lib/get-index-type"
 import { ownSessions } from "@/lib/own-sessions"
@@ -158,8 +157,6 @@ export const TYPE_COLOURS: Record<string, [background: string, text: string]> =
     ])
   )
 const OTHER_TYPE: [string, string] = [PANEL, INK]
-/** By NTU's day number: 1 is Monday. */
-export const DAYS = ["", ...Object.values(TRUN_DAY_MAP)]
 
 const MAX_INDEXES = 3
 const MAX_SESSIONS = 2
@@ -183,7 +180,7 @@ export interface ModuleCardInput {
 const session = (s: Index) => {
   const type = getIndexType(s.type)
   const [backgroundColor, color] = TYPE_COLOURS[type] ?? OTHER_TYPE
-  const timed = Boolean(s.time && DAYS[s.day])
+  const timed = Boolean(s.time && shortDayName(s.day))
   return el({ alignItems: "center", width: 372 }, [
     el(
       {
@@ -198,7 +195,7 @@ const session = (s: Index) => {
       type
     ),
     ...(timed
-      ? [el({ width: 78, marginLeft: 18 }, DAYS[s.day]), el({}, s.time)]
+      ? [el({ width: 78, marginLeft: 18 }, shortDayName(s.day)), el({}, s.time)]
       : [el({ marginLeft: 18, color: MUTED }, "No fixed time")])
   ])
 }
@@ -820,7 +817,7 @@ export const timetableCard = (input: {
           fontSize: 20
         },
         [
-          ...DAYS.slice(1, 6).flatMap((day, i) => [
+          ...SHORT_DAYS.slice(1, 6).flatMap((day, i) => [
             at(TIMES + i * DAY, 0, {
               width: 2,
               height: HEAD + HOUR * count,

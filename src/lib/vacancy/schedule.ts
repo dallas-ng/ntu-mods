@@ -4,6 +4,7 @@ import {
 } from "@/lib/academic-calendar"
 import { addIsoDays } from "@/lib/academic-calendar-events"
 import { ADD_DROP_WEEKS } from "@/lib/semesters"
+import { semToCode } from "@/lib/semester-terms"
 
 /**
  * How often the sweep reads NTU's vacancy page, by where we are in the
@@ -55,7 +56,7 @@ export function ntuVacancyPageOpen(now: number): boolean {
 
 /** "2026_2" -> the cadence for that semester right now. */
 export const vacancyMode = (now: number, sem: string): VacancyMode =>
-  vacancyModeFor(now, getSemesterCalendar(sem.replace("_", ";")))
+  vacancyModeFor(now, getSemesterCalendar(semToCode(sem)))
 
 /** FNV-1a: a stable, well-spread number for a course code. */
 export function hashCode(code: string): number {

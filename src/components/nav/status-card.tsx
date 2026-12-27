@@ -7,6 +7,7 @@ import { TextLink } from "@/components/ui/text-link"
 import { formatUpdatedTooltip } from "@/lib/freshness"
 import {
   LATEST_SEMESTER_LABEL,
+  formatSemesterList,
   latestYear,
   termNameShort
 } from "@/lib/semesters"
@@ -79,9 +80,7 @@ export const StatusCard = () => {
       ? formatCount(exams.reduce((sum, e) => sum + e.count, 0))
       : "Not out yet"
   const examsDetail =
-    exams.length > 0
-      ? `AY${exams[0].year} ${exams.map((e) => termNameShort(e.semester)).join(" and ")}`
-      : undefined
+    exams.length > 0 ? formatSemesterList(exams, termNameShort) : undefined
 
   return (
     <>
@@ -110,7 +109,10 @@ export const StatusCard = () => {
             label="Exams"
             value={examsValue}
             detail={examsDetail}
-            pendingDetail={`AY${latestYear} S1 and S2`}
+            pendingDetail={formatSemesterList(
+              ["1", "2"].map((semester) => ({ year: latestYear, semester })),
+              termNameShort
+            )}
           />
         </dl>
       )}

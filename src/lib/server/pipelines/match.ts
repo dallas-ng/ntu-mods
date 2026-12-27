@@ -3,6 +3,7 @@
  * the same course data. Each keeps a hash per semester, made by
  * scripts/db/lib/versions.mjs from the files it was built or loaded from.
  */
+import { semToCode } from "@/lib/semester-terms"
 
 type Scope = "courses" | "exams"
 
@@ -105,7 +106,7 @@ export function mismatchText(matches: SemesterMatch[]): string | null {
     .map((odd) => {
       const sems = matches
         .filter((match) => match.state === "different" && match.odd === odd)
-        .map((match) => match.sem.replace("_", ";"))
+        .map((match) => semToCode(match.sem))
       if (!sems.length) return ""
       return odd
         ? `${COPIES[odd]} out of step with main for ${sems.join(", ")}. ${FIXES[odd]}`

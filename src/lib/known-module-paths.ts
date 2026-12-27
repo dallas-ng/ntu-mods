@@ -11,10 +11,14 @@ import {
   latestOfferings,
   versionedOfferings
 } from "@/lib/server/db/json-source"
+import {
+  MODULE_PAGE_PATH,
+  getModuleUrl,
+  getModuleVersionUrl
+} from "@/lib/module-url"
 
 const SITE = process.env.SITE_URL || "https://ntumods.com"
 const ORIGIN = new URL(SITE).origin
-const MODULE_PATH = /^\/mods\/[A-Z0-9]+(\/\d{4}\/[12ST])?$/
 
 let knownPathsCache: Set<string> | null = null
 
@@ -22,11 +26,11 @@ function knownPaths(): Set<string> {
   if (knownPathsCache) return knownPathsCache
   const known = new Set<string>()
   for (const o of latestOfferings()) {
-    known.add(`/mods/${o.code}`)
-    known.add(`/mods/${o.code}/${o.year}/${o.semester}`)
+    known.add(getModuleUrl(o.code))
+    known.add(getModuleVersionUrl(o.code, o.year, o.semester))
   }
   for (const o of versionedOfferings(0))
-    known.add(`/mods/${o.code}/${o.year}/${o.semester}`)
+    known.add(getModuleVersionUrl(o.code, o.year, o.semester))
   knownPathsCache = known
   return known
 }
@@ -49,6 +53,6 @@ function internalPath(href: string): string | null {
 
 export function isKnownModulePath(href: string): boolean {
   const path = internalPath(href)
-  if (!path || !MODULE_PATH.test(path)) return true
+  if (!path || !MODULE_PAGE_PATH.test(path)) return true
   return knownPaths().has(path)
 }

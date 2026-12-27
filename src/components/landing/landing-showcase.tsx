@@ -4,6 +4,7 @@ import { CUSTOM_BLOCK_STYLE } from "@/lib/custom-course-colors"
 import { getIndexTypeStyle } from "@/lib/get-index-type-style"
 
 import LandingCarouselControls from "./landing-carousel-controls"
+import { SHORT_DAYS } from "@/lib/format"
 
 // [day 0-4, start hour, hours long, index type, optional custom block name]
 type Block = [number, number, number, string, string?]
@@ -195,7 +196,7 @@ const VARIATIONS: {
   }
 ]
 
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+const WEEKDAYS = SHORT_DAYS.slice(1, 6)
 const CYCLE_MS = 5000
 
 // The planner's constraints, cycled through as weeks drawn with the same
@@ -262,7 +263,7 @@ const LandingShowcase = () => {
         aria-hidden="true"
         className="bg-background rounded-2xl p-3 sm:p-4 md:p-5">
         <div className="mb-3 grid grid-cols-5 sm:pl-12">
-          {DAYS.map((d) => (
+          {WEEKDAYS.map((d) => (
             <p
               key={d}
               className="text-center text-sm font-semibold sm:px-2 sm:text-left">
@@ -286,7 +287,7 @@ const LandingShowcase = () => {
 
           <div className="bg-muted/50 h-full rounded-md p-1">
             <div className="relative grid h-full grid-cols-5">
-              {DAYS.map((d, day) => (
+              {WEEKDAYS.map((d, day) => (
                 <div key={d} className="relative">
                   {v.blocks
                     .filter((b) => b[0] === day)

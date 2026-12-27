@@ -4,7 +4,6 @@ import { useRef, useState } from "react"
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 
 import { getIndexTypeStyle } from "@/lib/get-index-type-style"
-import { TRUN_DAY_MAP } from "@/lib/module-constants"
 import { cn } from "@/lib/utils"
 import {
   VACANCY_TONE_CLASS,
@@ -24,6 +23,7 @@ import { Skeleton } from "../ui/skeleton"
 import { textLinkVariants } from "../ui/text-link"
 import { ClassSlotTooltip, IndexDetailsTooltip } from "./class-slot-tooltip"
 import { NoMatchingIndexes } from "./mods-index-filters"
+import { shortDayName } from "@/lib/format"
 
 /** Rows shown before "Show all". */
 const COLLAPSED_ROWS = 10
@@ -41,9 +41,6 @@ interface Props {
   vacanciesLoading: boolean
   fillTimes: Record<string, number> | null
 }
-
-const dayName = (day: number) =>
-  TRUN_DAY_MAP[day as keyof typeof TRUN_DAY_MAP] ?? ""
 
 type SortKey = "index" | "vacancies"
 
@@ -248,7 +245,7 @@ const ModsIndexesTable = ({
                                     )}>
                                     {s.type}
                                   </span>
-                                  <span>{dayName(s.day)}</span>
+                                  <span>{shortDayName(s.day)}</span>
                                   <span>{s.time}</span>
                                 </TooltipTrigger>
                                 <TooltipContent

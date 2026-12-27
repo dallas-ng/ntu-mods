@@ -26,6 +26,7 @@ import type { DbModule } from "@/lib/server/db/types"
 import ModsModulePage from "@/astro/components/ModsModulePage.astro"
 import BaseLayout from "@/astro/layouts/BaseLayout.astro"
 import { prerenderSample } from "@/astro/lib/prerender-sample"
+import { semKey } from "@/lib/semester-terms"
 
 // Fully static — Cloudflare Workers have no runtime filesystem, so this can't
 // read module data per-request like it used to. Case-sensitive as a result:
@@ -44,7 +45,7 @@ function getRelatedModules(
   semester: string,
   moduleKey: string
 ) {
-  const sem = `${year}_${semester}`
+  const sem = semKey(year, semester)
   let groups = prefixGroups.get(sem)
   if (!groups) {
     groups = groupByPrefix(Object.values(allMeta))

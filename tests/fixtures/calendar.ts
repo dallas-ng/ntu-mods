@@ -79,16 +79,14 @@ export const withTestCalendar = async <T>(load: () => Promise<T>) => {
   vi.doMock("@/data/api/calendar.json", () => ({
     default: { "2030": calendar }
   }))
-  vi.doMock("@/lib/semesters", async (importOriginal) => ({
-    ...(await importOriginal<typeof import("@/lib/semesters")>()),
-    latestYear: "2030",
-    latestSemester: "2"
+  vi.doMock("@/data/api/current-semester.json", () => ({
+    default: { code: "2030;2" }
   }))
   try {
     return await load()
   } finally {
     vi.doUnmock("@/data/api/calendar.json")
-    vi.doUnmock("@/lib/semesters")
+    vi.doUnmock("@/data/api/current-semester.json")
     vi.resetModules()
   }
 }

@@ -26,7 +26,13 @@ import fs from "fs"
 import path from "path"
 import { DatabaseSync } from "node:sqlite"
 
-import { parseSem, portalSemesterName } from "../../src/lib/semester-terms.ts"
+import {
+  TERM_PATTERN,
+  codeToSem,
+  parseSem,
+  portalSemesterName,
+  semToCode
+} from "../../src/lib/semester-terms.ts"
 import { d1Query } from "./lib/d1.mjs"
 import { ROOT, readJson } from "./lib/files.mjs"
 import {
@@ -65,7 +71,6 @@ const batched = (db, table, where, params) =>
     maxRows: MAX_STMT_ROWS,
   })
 
-const semKey = (code) => code.replace(";", "_")
 
 /**
  * Blind replace plus automation is how a semester gets wiped: if the portal
@@ -225,7 +230,7 @@ function buildSql(sem, scopes, sources, semesterLabel) {
 }
 
 function loadOne(semCode, scopes) {
-  const sem = semKey(semCode)
+  const sem = codeToSem(semCode)
   console.log(`\n${sem}  scopes=${scopes.join(",")}`)
 
   const sources = { versions: {} }
@@ -284,7 +289,7 @@ function loadOne(semCode, scopes) {
 function semesterLabelFor(sem) {
   const p = path.join(SCRAPER_DATA, "01_semesters.json")
   if (!fs.existsSync(p)) return undefined
-  const code = sem.replace("_", ";")
+  const code = semToCode(sem)
   return readJson(p).find((s) => s.code === code)?.name
 }
 
@@ -325,9 +330,10 @@ function main() {
     // by sort_key, never by the portal's list position — that list is not
     // self-consistent (AY2025 lists 2,1,S while AY2024 lists 1,2,S), which is
     // what made `main.py --from` silently skip semesters.
+    const courseFile = new RegExp(`^03_mdata_(\\d{4}_(?:${TERM_PATTERN}))\\.json$`)
     semesters = fs
       .readdirSync(SCRAPER_DATA)
-      .map((f) => /^03_mdata_(\d{4}_[12ST])\.json$/.exec(f)?.[1])
+      .map((f) => courseFile.exec(f)?.[1])
       .filter(Boolean)
       .map((sem) => parseSem(sem))
       .sort((a, b) => a.sortKey - b.sortKey)
@@ -335,9 +341,9 @@ function main() {
 
     const from = arg("from")
     if (from) {
-      const cutoff = parseSem(semKey(from)).sortKey
+      const cutoff = parseSem(codeToSem(from)).sortKey
       semesters = semesters.filter(
-        (code) => parseSem(semKey(code)).sortKey >= cutoff
+        (code) => parseSem(codeToSem(code)).sortKey >= cutoff
       )
     }
     console.log(`${semesters.length} semester(s) to load`)

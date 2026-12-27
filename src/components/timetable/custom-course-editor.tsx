@@ -6,8 +6,12 @@ import { Plus, Trash2, X } from "lucide-react"
 
 import { track } from "@/lib/analytics"
 import { CUSTOM_LUNCH_TYPE } from "@/lib/custom-course-colors"
-import { formatHhmm } from "@/lib/format"
-import { STARS_TIMESLOTS, TRUN_DAY_MAP } from "@/lib/module-constants"
+import { formatHhmm, shortDayName } from "@/lib/format"
+import {
+  COURSE_TYPE,
+  INDEX_TYPES,
+  STARS_TIMESLOTS
+} from "@/lib/module-constants"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -34,12 +38,10 @@ const END_TIME_OPTIONS = STARS_TIMESLOTS.filter(
 ).map((t) => ({ value: String(t.end), label: formatHhmm(t.end) }))
 
 const PRESET_TYPES = [
-  { value: "LEC", label: "Lecture" },
-  { value: "TUT", label: "Tutorial" },
-  { value: "LAB", label: "Lab" },
-  { value: "SEM", label: "Seminar" },
-  { value: "DES", label: "Design" },
-  { value: "PRJ", label: "Project" },
+  ...INDEX_TYPES.map((type) => ({
+    value: type as string,
+    label: COURSE_TYPE[type] as string
+  })),
   { value: CUSTOM_LUNCH_TYPE, label: "Lunch" }
 ]
 
@@ -284,7 +286,7 @@ const SessionRowEditor = ({
                     ? "bg-foreground text-background border-transparent"
                     : "text-muted-foreground hover:bg-accent hover:text-foreground"
                 )}>
-                {TRUN_DAY_MAP[day as keyof typeof TRUN_DAY_MAP]}
+                {shortDayName(day)}
               </button>
             )
           })}

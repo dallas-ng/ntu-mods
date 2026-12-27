@@ -2,14 +2,13 @@ import { StateCreator } from "zustand"
 
 import { cloneCustomCourse } from "@/lib/custom-course-migrate"
 import { DEFAULT_GENERATION_CONFIG } from "@/lib/generation-config"
-import { latestSemester, latestYear } from "@/lib/semesters"
 import type { AcceptedClass, AcceptedClasses } from "@/lib/accepted-classes"
+import { CURRENT_SEMESTER_CODE } from "@/lib/semester-terms"
 
 /**
  * The semester the site currently shows, e.g. "2026;2". New plans are tagged
  * with it so a later switch can point out plans built for an earlier one.
  */
-export const CURRENT_SEMESTER_CODE = `${latestYear};${latestSemester}`
 
 export interface TimetableSlice {
   timetables: Timetable[]

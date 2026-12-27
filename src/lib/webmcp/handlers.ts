@@ -3,7 +3,6 @@
 // agent can do nothing a user could not do by clicking.
 
 import { useBoundState } from "@/state/bound.state"
-import { CURRENT_SEMESTER_CODE } from "@/state/timetable.state"
 
 import { acceptClass } from "@/lib/accepted-classes"
 import {
@@ -26,7 +25,6 @@ import {
   MCP_SEARCH_MAX_LIMIT
 } from "@/lib/mcp/limits"
 import {
-  DAYS,
   describeSlot,
   examResult,
   filterExams,
@@ -68,6 +66,13 @@ import { fetchSeasonIndexes } from "@/hooks/use-season-indexes"
 import { isToolError, ToolError, type ToolHandler } from "./core"
 import type { WebMcpToolName } from "./definitions"
 import { isValidHhmm, sanitiseGenerationConfig } from "./generation-input"
+import {
+  CURRENT_SEM,
+  CURRENT_SEMESTER_CODE,
+  semCode,
+  semKey
+} from "@/lib/semester-terms"
+import { formatExamTime, shortDayName } from "@/lib/format"
 
 // ─── small helpers ──────────────────────────────────────────────────────────
 
@@ -115,7 +120,7 @@ async function loadSeasonData<T>(
 ): Promise<T> {
   let res: Response
   try {
-    res = await fetch(`/data/api/${kind}/${year}_${semester}.json`)
+    res = await fetch(`/data/api/${kind}/${semKey(year, semester)}.json`)
   } catch {
     throw new ToolError(
       `The ${kind} service is unavailable. Try again shortly.`
@@ -141,9 +146,7 @@ let searchDescriptions: Promise<SearchDescriptions | undefined> | null = null
  */
 function loadSearchDescriptions(): Promise<SearchDescriptions | undefined> {
   if (!searchDescriptions) {
-    searchDescriptions = fetch(
-      `/data/api/search/${latestYear}_${latestSemester}.json`
-    )
+    searchDescriptions = fetch(`/data/api/search/${CURRENT_SEM}.json`)
       .then((res) => {
         // 404: `pnpm data` has not written the file. Fall back to titles.
         if (res.status === 404) return null
@@ -259,7 +262,7 @@ function findClashes(entries: PlanEntry[]) {
           seen.add(id)
           clashes.push({
             between: [entries[i].code, entries[j].code],
-            day: DAYS[a.day],
+            day: shortDayName(a.day),
             times: [a.time, b.time]
           })
         }
@@ -298,7 +301,7 @@ async function describePlan(planIndex: number) {
         exam: examOf.has(e.code)
           ? {
               date: examOf.get(e.code)!.date,
-              time: `${examOf.get(e.code)!.start_time} to ${examOf.get(e.code)!.end_time}`
+              time: formatExamTime(examOf.get(e.code)!)
             }
           : null,
         note:
@@ -536,7 +539,7 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
       year,
       semester
     )
-    return moduleIndexesResult(code, `${year};${semester}`, all[code])
+    return moduleIndexesResult(code, semCode(year, semester), all[code])
   },
 
   get_vacancies: async (args) => {
@@ -600,7 +603,7 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
       year,
       semester
     )
-    return examResult(code, `${year};${semester}`, all[code])
+    return examResult(code, semCode(year, semester), all[code])
   },
 
   list_exams: async (args) => {
@@ -609,7 +612,7 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
       await loadSeasonData<Record<string, Exam>>("exams", year, semester)
     )
     return {
-      semester: `${year};${semester}`,
+      semester: semCode(year, semester),
       ...filterExams(all, {
         query: queryOf(args.query),
         date: String(args.date ?? ""),

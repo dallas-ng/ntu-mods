@@ -8,8 +8,9 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Toggle } from "@/components/ui/toggle"
 
 import LandingCarouselControls from "./landing-carousel-controls"
+import { SHORT_DAYS } from "@/lib/format"
 
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+const WEEKDAYS = SHORT_DAYS.slice(1, 6)
 const TIMES = ["0900-1100", "1100-1300", "1300-1500", "1500-1700"]
 
 // Fictional class times keep this example independent of the current semester.
@@ -110,7 +111,7 @@ const TimetableGenerationPreview = () => {
             <th scope="col" className="w-8 text-[10px] sm:w-10 sm:text-xs">
               <span className="sr-only">Time</span>
             </th>
-            {DAYS.map((day) => (
+            {WEEKDAYS.map((day) => (
               <th key={day} scope="col" className="pb-1 font-semibold">
                 {day}
               </th>
@@ -126,7 +127,7 @@ const TimetableGenerationPreview = () => {
                 {time.slice(0, 2)}:00
                 <span className="sr-only"> to {time.slice(5, 7)}:00</span>
               </th>
-              {DAYS.map((day, col) => {
+              {WEEKDAYS.map((day, col) => {
                 const lesson = classes.find(
                   (lesson) => lesson.day === col + 1 && lesson.time === time
                 )

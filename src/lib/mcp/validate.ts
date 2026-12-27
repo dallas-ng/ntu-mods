@@ -8,10 +8,13 @@ import {
   MAX_PROGRAMME_ID_LENGTH,
   MAX_QUERY_LENGTH,
   MCP_PROGRAMME_AU_DEFAULT_LIMIT,
-  MCP_PROGRAMME_AU_MAX_LIMIT,
-  MODULE_CODE
+  MCP_PROGRAMME_AU_MAX_LIMIT
 } from "@/lib/mcp/limits"
-import { MODULE_LEVELS, type ModuleLevel } from "@/lib/module-code"
+import {
+  MODULE_CODE_INPUT,
+  MODULE_LEVELS,
+  type ModuleLevel
+} from "@/lib/module-code"
 import { MODULE_TOPICS, getTopic } from "@/lib/module-topics"
 import {
   PROGRAMME_CATEGORIES,
@@ -19,8 +22,9 @@ import {
 } from "@/lib/programme-au-categories"
 import { latestSemester, latestYear } from "@/lib/semesters"
 import { ToolError } from "@/lib/webmcp/core"
+import { semCode } from "@/lib/semester-terms"
 
-export { MAX_QUERY_LENGTH, MODULE_CODE }
+export { MAX_QUERY_LENGTH }
 
 export type Args = Record<string, unknown>
 
@@ -38,7 +42,7 @@ export function moduleCode(args: Args): string {
   const value = String(args.code ?? "")
     .trim()
     .toUpperCase()
-  if (!MODULE_CODE.test(value)) {
+  if (!MODULE_CODE_INPUT.test(value)) {
     throw new ToolError(`"${preview(args.code)}" is not a valid module code.`)
   }
   return value
@@ -57,9 +61,9 @@ export function semesterOf(args: Args) {
   const semester = String(args.semester ?? latestSemester)
     .trim()
     .toUpperCase()
-  if (!KNOWN_SEMESTERS.has(`${year};${semester}`)) {
+  if (!KNOWN_SEMESTERS.has(semCode(year, semester))) {
     throw new ToolError(
-      `No data for ${preview(`${year};${semester}`)}. Use list_semesters for the semesters that have data.`
+      `No data for ${preview(semCode(year, semester))}. Use list_semesters for the semesters that have data.`
     )
   }
   return {

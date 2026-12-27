@@ -9,8 +9,9 @@ import { getModuleLabels, isBde } from "@/lib/module-labels"
 import { getTopic, matchesTopic } from "@/lib/module-topics"
 import { parseClock } from "@/lib/parse-time"
 import { queryProgrammeAu } from "@/lib/programme-au-query"
-import { latestSemester, latestYear } from "@/lib/semesters"
 import { ToolError } from "@/lib/webmcp/core"
+import { CURRENT_SEMESTER_CODE, semCode, semToCode } from "@/lib/semester-terms"
+import { MONTHS, shortDayName } from "@/lib/format"
 
 // Pure helpers shared by the browser WebMCP handlers and the worker's /mcp
 // handlers, so both search, filter and describe data the same way.
@@ -18,40 +19,16 @@ import { ToolError } from "@/lib/webmcp/core"
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/ // e.g. "2026-11-03"
 const WRITTEN_DATE = /^(\d{1,2}) +([a-z]{3,9}) +(\d{4})$/ // e.g. "3 nov 2026"
 
-export const DAYS = [
-  "Online/TBA",
-  "Mon",
-  "Tue",
-  "Wed",
-  "Thu",
-  "Fri",
-  "Sat",
-  "Sun"
-]
-
 export const describeSlot = (slot: Index) => ({
   type: slot.isCustom ? slot.remarks : slot.type,
   group: slot.group,
-  day: DAYS[slot.day] ?? "Online/TBA",
+  day: shortDayName(slot.day) || "Online/TBA",
   time: slot.day ? slot.time : "no fixed time",
   venue: slot.venue,
   remarks: slot.isCustom ? "" : slot.remarks
 })
 
-const MONTHS = [
-  "january",
-  "february",
-  "march",
-  "april",
-  "may",
-  "june",
-  "july",
-  "august",
-  "september",
-  "october",
-  "november",
-  "december"
-]
+const MONTH_NAMES = MONTHS.map((month) => month.toLowerCase())
 
 /**
  * "2026-11-23", "23 Nov 2026" or "23 November 2026" -> "23 november 2026", the
@@ -67,7 +44,7 @@ export function normaliseDate(value: string): string {
   const day = Number(iso?.[3] ?? written?.[1])
   const month = iso
     ? Number(iso[2]) - 1
-    : MONTHS.findIndex((name) => written && name.startsWith(written[2]))
+    : MONTH_NAMES.findIndex((name) => written && name.startsWith(written[2]))
   const date = new Date(Date.UTC(year, month, day))
   // Rejects dates that do not exist, such as 31 February.
   if (
@@ -80,7 +57,7 @@ export function normaliseDate(value: string): string {
       `"${value.trim().slice(0, 40)}" is not a date. Use YYYY-MM-DD or a written date with the year, such as 23 November 2026.`
     )
   }
-  return `${day} ${MONTHS[month]} ${year}`
+  return `${day} ${MONTH_NAMES[month]} ${year}`
 }
 
 export interface SearchArgs {
@@ -163,7 +140,7 @@ export function searchModuleList(
       offeredThisSemester: Boolean(m.isCurrentSemester),
       lastOffered:
         m.latestYear && m.latestSemester
-          ? `${m.latestYear};${m.latestSemester}`
+          ? semCode(m.latestYear, m.latestSemester)
           : null,
       url: `${base}/mods/${m.code}`
     }))
@@ -172,7 +149,7 @@ export function searchModuleList(
 
 /** List_semesters result shared by /mcp and WebMCP. */
 export const listSemestersResult = () => ({
-  current: `${latestYear};${latestSemester}`,
+  current: CURRENT_SEMESTER_CODE,
   semesters: SEMESTERS.map((s) => ({ code: s.code, name: s.name }))
 })
 
@@ -219,7 +196,7 @@ export function moduleIndexesResult(
  * use "2026;2".
  */
 export function vacancyToolResult(feed: VacancyFeed, code: string) {
-  const semester = feed.semester?.replace("_", ";") ?? null
+  const semester = feed.semester ? semToCode(feed.semester) : null
   const course = feed.semester ? feed.courses[code] : undefined
   if (!feed.semester || !course) {
     return {

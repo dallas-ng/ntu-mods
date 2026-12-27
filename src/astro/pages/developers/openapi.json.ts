@@ -2,6 +2,7 @@ import type { APIRoute } from "astro"
 
 import { buildOpenApi } from "@/lib/openapi"
 import { getLatestExamSemester, getLatestSemester } from "@/lib/server/db/repo"
+import { semKey } from "@/lib/semester-terms"
 
 export const prerender = true
 
@@ -14,8 +15,8 @@ export const GET: APIRoute = async () => {
   return new Response(
     JSON.stringify(
       buildOpenApi({
-        indexSemester: `${year}_${semester}`,
-        examSemester: exams ? `${exams.year}_${exams.semester}` : null
+        indexSemester: semKey(year, semester),
+        examSemester: exams ? semKey(exams.year, exams.semester) : null
       }),
       null,
       2

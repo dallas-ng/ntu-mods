@@ -34,11 +34,12 @@ import {
 } from "@/lib/programme-au"
 import { queryProgrammeAu } from "@/lib/programme-au-query"
 import { semesterNow } from "@/lib/semester-now"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { latestYear } from "@/lib/semesters"
 import { singaporeToday } from "@/lib/singapore-time"
 import { buildShareLink } from "@/lib/timetable-share"
 import { ToolError } from "@/lib/webmcp/core"
 import { sanitiseGenerationConfig } from "@/lib/webmcp/generation-input"
+import { CURRENT_SEMESTER_CODE } from "@/lib/semester-terms"
 
 const page = (path: string) => `${siteConfig.url}${path}`
 
@@ -328,7 +329,7 @@ export async function planTimetableResult(args: Args, data: PlanData) {
     if (indexes && Object.keys(indexes).length > 0) all[code] = indexes
     else notOffered.push(code)
   })
-  const semester = `${latestYear};${latestSemester}`
+  const semester = CURRENT_SEMESTER_CODE
   if (notOffered.length > 0)
     throw new ToolError(
       `No class indexes in ${semester} for ${notOffered.join(", ")}. Leave them out or check the codes with search_modules.`

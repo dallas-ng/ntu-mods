@@ -7,10 +7,9 @@
  * server and WebMCP share one interpretation.
  */
 
-import { MODULE_LABELS } from "@/lib/module-labels"
+import { MODULE_LABELS, type ModuleLabelId } from "@/lib/module-labels"
 import { getTopic } from "@/lib/module-topics"
-
-export type ModuleLabelId = (typeof MODULE_LABELS)[number]["id"]
+import { DAYS, dayName, shortDayName } from "@/lib/format"
 
 export interface SearchChip {
   id: string
@@ -46,14 +45,17 @@ interface Parsed {
   unmeasurable: string[]
 }
 
-const WEEKDAYS: Array<{ day: number; label: string; names: string[] }> = [
-  { day: 1, label: "Monday", names: ["monday", "mon"] },
-  { day: 2, label: "Tuesday", names: ["tuesday", "tue", "tues"] },
-  { day: 3, label: "Wednesday", names: ["wednesday", "wed"] },
-  { day: 4, label: "Thursday", names: ["thursday", "thu", "thur", "thurs"] },
-  { day: 5, label: "Friday", names: ["friday", "fri"] },
-  { day: 6, label: "Saturday", names: ["saturday", "sat"] },
-  { day: 7, label: "Sunday", names: ["sunday", "sun"] }
+/** Short forms people type besides "tue" and "thu". */
+const OTHER_DAY_NAMES: Record<number, string[]> = {
+  2: ["tues"],
+  4: ["thur", "thurs"]
+}
+
+/** The words that name a day, in lower case: 5 gives "friday" and "fri". */
+export const dayWords = (day: number) => [
+  dayName(day).toLowerCase(),
+  shortDayName(day).toLowerCase(),
+  ...(OTHER_DAY_NAMES[day] ?? [])
 ]
 
 const STOPWORDS = new Set(["with", "and", "on", "modules", "module", "mods"])
@@ -115,17 +117,15 @@ function tokenize(query: string): Token[] {
 const RULES: Rule[] = [
   // Days: "not on Friday", "no Friday", "Friday free", "free Friday", and
   // "on Friday" as in "no exam on Friday".
-  ...WEEKDAYS.flatMap((weekday) =>
-    weekday.names.flatMap((name) =>
+  ...DAYS.slice(1).flatMap((_, i) =>
+    dayWords(i + 1).flatMap((name) =>
       [
         ["not", "on", name],
         ["no", name],
         [name, "free"],
         ["free", name],
         ["on", name]
-      ].map((words) =>
-        sequence(words, (parsed) => parsed.days.add(weekday.day))
-      )
+      ].map((words) => sequence(words, (parsed) => parsed.days.add(i + 1)))
     )
   ),
   // Labels and module type.
@@ -195,10 +195,6 @@ const RULES: Rule[] = [
 
 const SORTED_RULES = [...RULES].sort((a, b) => b.length - a.length)
 
-function chipLabelForDay(day: number): string {
-  return WEEKDAYS.find((weekday) => weekday.day === day)?.label ?? String(day)
-}
-
 export function parseSearchIntent(query: string): SearchIntent {
   const tokens = tokenize(query)
   const parsed: Parsed = {
@@ -252,7 +248,7 @@ export function parseSearchIntent(query: string): SearchIntent {
     if (parsed.labels.has(id)) chips.push({ id, label })
   }
   for (const day of excludeDays) {
-    const label = chipLabelForDay(day)
+    const label = dayName(day)
     chips.push({ id: `notOn${label}`, label: `Not on ${label}` })
   }
   if (parsed.au) {

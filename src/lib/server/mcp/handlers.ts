@@ -43,6 +43,7 @@ import type { ModuleFullSnapshot } from "@/lib/server/edge/get-module-snapshot"
 import type { VacancyFeed } from "@/lib/vacancy/feed"
 import { ToolError } from "@/lib/webmcp/core"
 import { optimiseFgo } from "@/lib/webmcp/optimise-fgo"
+import { CURRENT_SEM, semCode, semKey } from "@/lib/semester-terms"
 
 export interface McpDeps {
   /** Parsed JSON of a static file under /data/api, or null if it does not exist. */
@@ -104,7 +105,7 @@ export function createMcpHandlers(deps: McpDeps) {
 
   const loadExams = async (year: string, semester: string) =>
     (await memo<Record<string, Exam> | null>(
-      `/data/api/exams/${year}_${semester}.json`
+      `/data/api/exams/${semKey(year, semester)}.json`
     )) ?? {}
 
   // About 0.75 MB of descriptions. Loaded on the first call whose query is not
@@ -116,7 +117,7 @@ export function createMcpHandlers(deps: McpDeps) {
         await memo<{
           semester: string
           modules: Record<string, [string, string]>
-        } | null>(`/data/api/search/${latestYear}_${latestSemester}.json`)
+        } | null>(`/data/api/search/${CURRENT_SEM}.json`)
       )?.modules
     } catch (error) {
       console.error("[mcp] search descriptions unavailable", error)
@@ -225,7 +226,7 @@ export function createMcpHandlers(deps: McpDeps) {
   }
 
   const loadIndexes = (code: string, year: string, semester: string) =>
-    cached(`indexes/${code}/${year}_${semester}`, async () => {
+    cached(`indexes/${code}/${semKey(year, semester)}`, async () => {
       const r = await deps.getModuleIndexes(code, year, semester)
       return r && Object.keys(r).length > 0 ? r : null
     })
@@ -293,7 +294,7 @@ export function createMcpHandlers(deps: McpDeps) {
     get_module_indexes: async (args: Args) => {
       const code = moduleCode(args)
       const { year, semester } = semesterOf(args)
-      const semesterLabel = `${year};${semester}`
+      const semesterLabel = semCode(year, semester)
       const [known] = await Promise.all([
         deps.getKnownCodes(),
         getDataVersion()
@@ -318,7 +319,7 @@ export function createMcpHandlers(deps: McpDeps) {
     get_exam: async (args: Args) => {
       const code = moduleCode(args)
       const { year, semester } = semesterOf(args)
-      const semesterLabel = `${year};${semester}`
+      const semesterLabel = semCode(year, semester)
       const exam = (await loadExams(year, semester))[code]
       return examResult(code, semesterLabel, exam)
     },
@@ -326,7 +327,7 @@ export function createMcpHandlers(deps: McpDeps) {
     list_exams: async (args: Args) => {
       const { year, semester } = semesterOf(args)
       return {
-        semester: `${year};${semester}`,
+        semester: semCode(year, semester),
         ...filterExams(Object.values(await loadExams(year, semester)), {
           query: queryOf(args.query),
           date: String(args.date ?? ""),

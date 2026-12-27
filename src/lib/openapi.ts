@@ -8,11 +8,12 @@ import {
   MAX_PROGRAMME_ID_LENGTH,
   MAX_QUERY_LENGTH,
   PROGRAMME_AU_API_DEFAULT_LIMIT,
-  PROGRAMME_AU_API_MAX_LIMIT,
-  MODULE_CODE
+  PROGRAMME_AU_API_MAX_LIMIT
 } from "@/lib/mcp/limits"
 import { PROGRAMME_CATEGORIES } from "@/lib/programme-au-categories"
 import { VACANCY_INFO } from "@/lib/vacancy/format"
+import { TERM_PATTERN } from "@/lib/semester-terms"
+import { MODULE_CODE_INPUT } from "@/lib/module-code"
 
 export interface OpenApiInput {
   /** Latest semester with class data, e.g. "2026_2". */
@@ -23,7 +24,7 @@ export interface OpenApiInput {
 
 const SEMESTER = {
   type: "string",
-  pattern: "^[0-9]{4}_(1|2|S|T)$",
+  pattern: `^[0-9]{4}_(${TERM_PATTERN})$`,
   description:
     "Academic year and semester as `year_semester`, where the semester is `1`, `2`, `S` or `T` (special terms)."
 }
@@ -160,7 +161,7 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
               description: "Module code: uppercase letters and digits.",
               schema: {
                 type: "string",
-                pattern: MODULE_CODE.source,
+                pattern: MODULE_CODE_INPUT.source,
                 example: "SC1003"
               }
             }

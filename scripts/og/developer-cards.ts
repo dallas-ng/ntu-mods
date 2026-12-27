@@ -24,7 +24,7 @@ import {
 } from "@/lib/developers/webmcp-docs"
 import { STATUS_CODES } from "@/lib/developers/status-codes"
 import { PUBLIC_SURFACES } from "@/lib/developers/surfaces"
-import { formatCount } from "@/lib/format"
+import { formatCount, formatExamTime, shortDayName } from "@/lib/format"
 import { formatUpdatedDate } from "@/lib/freshness"
 import { getIndexType } from "@/lib/get-index-type"
 import {
@@ -34,7 +34,7 @@ import {
   MCP_SEARCH_MAX_LIMIT
 } from "@/lib/mcp/limits"
 import type { McpToolName } from "@/lib/mcp/tools"
-import { auLabel, DAYS, type CardNode } from "@/lib/og/cards"
+import { auLabel, type CardNode } from "@/lib/og/cards"
 import { formatSemesterSlash } from "@/lib/semesters"
 import { getLastDataUpdate } from "@/lib/server/data-updates"
 import {
@@ -80,6 +80,7 @@ import {
   type Header
 } from "./docs-designs"
 import { sampleWeek, TIMETABLE_HOURS } from "./sample-timetable"
+import { semKey } from "@/lib/semester-terms"
 
 type Draw = (logo: string) => Promise<CardNode>
 
@@ -112,9 +113,7 @@ function sample(code: string) {
 
 const examText = () => {
   const { exam } = sample("SC1004")
-  return exam
-    ? `${exam.date}, ${exam.start_time} to ${exam.end_time}`
-    : "No exam listed"
+  return exam ? `${exam.date}, ${formatExamTime(exam)}` : "No exam listed"
 }
 
 const counts = async () => {
@@ -123,8 +122,8 @@ const counts = async () => {
   return {
     ...(await getSemesterCounts(current.year, current.semester)),
     exams: Object.keys(getSemesterExamsData(exams.year, exams.semester)).length,
-    indexesFile: `${current.year}_${current.semester}`,
-    examsFile: `${exams.year}_${exams.semester}`
+    indexesFile: semKey(current.year, current.semester),
+    examsFile: semKey(exams.year, exams.semester)
   }
 }
 
@@ -455,7 +454,7 @@ console.log(module.title, module.au)`
       index,
       slots: slots.map((s) => ({
         type: getIndexType(s.type),
-        text: `${DAYS[s.day]} ${s.time}, ${s.venue}`
+        text: `${shortDayName(s.day)} ${s.time}, ${s.venue}`
       })),
       exam: examText()
     }

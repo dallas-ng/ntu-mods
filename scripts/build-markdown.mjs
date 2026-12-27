@@ -24,7 +24,8 @@ import { snapshotFingerprint } from "../src/lib/sitemap-policy.ts"
 
 import { prepareDocument, renderDocument } from "./markdown/document.mjs"
 import { MODULE_PAGE_PATH } from "../src/lib/module-url.ts"
-import { termNameLong } from "../src/lib/semester-terms.ts"
+import { semKey, termNameLong } from "../src/lib/semester-terms.ts"
+import { formatAcademicYear } from "../src/lib/semesters.ts"
 import { renderPage } from "./markdown/pages.mjs"
 import { normaliseMarkdown } from "./markdown/normalise.mjs"
 import { markdownDocument, markdownFile, readHead } from "./markdown/output.mjs"
@@ -160,9 +161,9 @@ for (const entry of modulePages) {
   const [, code, year, semester] = MODULE_PAGE_PATH.exec(page)
   const latest = moduleLatest.get(code)
   const key = year
-    ? `${year}_${semester}`
+    ? semKey(year, semester)
     : latest
-      ? `${latest.year}_${latest.semester}`
+      ? semKey(latest.year, latest.semester)
       : ""
   let shard = semesterShards.get(key)
   if (!shard) semesterShards.set(key, (shard = []))
@@ -305,7 +306,7 @@ for (const url of sitemapUrls) {
   if (!offering) continue
   const metadata = getModuleMetadata(code, offering.year, offering.semester)
   if (!metadata?.title) continue
-  const term = year ? ` (AY${year}, ${termNameLong(semester)})` : ""
+  const term = year ? ` (${formatAcademicYear(year)}, ${termNameLong(semester)})` : ""
   indexPage({
     url,
     title: `${code} ${metadata.title}${term}`,

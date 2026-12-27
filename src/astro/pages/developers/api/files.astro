@@ -17,6 +17,7 @@ import ApiCrossLinks from "@/astro/components/ApiCrossLinks.astro"
 import DocHeading from "@/astro/components/DocHeading.astro"
 import DevDocsLayout from "@/astro/layouts/DevDocsLayout.astro"
 import Term from "@/astro/components/Term.astro"
+import { semKey } from "@/lib/semester-terms"
 
 export const prerender = true
 
@@ -59,7 +60,7 @@ const downloadsByFileId: Record<
     name: `NTU class indexes for ${formatSemesterLong(classes.year, classes.semester)}`,
     description:
       "Class indexes for one semester, keyed by module code and index number, with the times and venues for each class slot.",
-    url: `/data/api/indexes/${classes.year}_${classes.semester}.json`,
+    url: `/data/api/indexes/${semKey(classes.year, classes.semester)}.json`,
     source: "https://wish.wis.ntu.edu.sg/webexe/owa/aus_schedule.main"
   },
   exams: exams
@@ -67,7 +68,7 @@ const downloadsByFileId: Record<
         name: `NTU exam timetable for ${formatSemesterLong(exams.year, exams.semester)}`,
         description:
           "Exam dates, times and durations for one semester, keyed by module code.",
-        url: `/data/api/exams/${exams.year}_${exams.semester}.json`,
+        url: `/data/api/exams/${semKey(exams.year, exams.semester)}.json`,
         source: "https://wis.ntu.edu.sg/webexe/owa/exam_timetable_und.main"
       }
     : null,

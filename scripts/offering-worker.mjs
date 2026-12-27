@@ -14,7 +14,8 @@ import {
   getOfferingHeadMeta,
   renderOfferingBodyHtml
 } from "../src/lib/render-offering-html.ts"
-import { termNameLong } from "../src/lib/semester-terms.ts"
+import { semKey, termNameLong } from "../src/lib/semester-terms.ts"
+import { formatAcademicYear } from "../src/lib/semesters.ts"
 import {
   getAllModuleMetadata,
   readExams,
@@ -46,8 +47,8 @@ let written = 0
 for (const shard of shards) {
   const { year, semester, offerings } = shard
   const metadata = getAllModuleMetadata(year, semester)
-  const indexesByCode = readIndexes(`${year}_${semester}`)
-  const examsByCode = readExams(`${year}_${semester}`)
+  const indexesByCode = readIndexes(semKey(year, semester))
+  const examsByCode = readExams(semKey(year, semester))
 
   for (const { code } of offerings) {
     const rawModule = metadata[code]
@@ -111,7 +112,7 @@ for (const shard of shards) {
 
     // Markdown matches scripts/markdown/module-pages.mjs byte for byte.
     const url = new URL(page, site)
-    const semLabel = `AY${year}/${parseInt(year) + 1} ${termNameLong(semester)}`
+    const semLabel = `${formatAcademicYear(year, "full")} ${termNameLong(semester)}`
     const canonicalPath = canonicalToLatest
       ? getModuleUrl(code)
       : getModuleVersionUrl(code, year, semester)

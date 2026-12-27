@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 
+import SEMESTERS from "@/data/api/semesters.json"
+
 import {
   LATEST_SEMESTER_LABEL,
   LATEST_SEMESTER_LABEL_COMPACT,
@@ -7,6 +9,7 @@ import {
   formatAcademicYear,
   formatAcademicYearSlash,
   formatSemesterCompact,
+  formatSemesterList,
   formatSemesterLong,
   formatSemesterShort,
   isSpecialTermCode,
@@ -16,6 +19,33 @@ import {
   termNameLong,
   termNameShort
 } from "@/lib/semesters"
+import {
+  CURRENT_SEM,
+  CURRENT_SEMESTER_CODE,
+  codeToSem,
+  semCode,
+  semKey,
+  semToCode,
+  TERM_PATTERN
+} from "@/lib/semester-terms"
+
+describe("semester keys", () => {
+  it("writes and swaps both forms", () => {
+    expect(semKey("2026", "S")).toBe("2026_S")
+    expect(semCode("2026", "S")).toBe("2026;S")
+    expect(codeToSem("2026;2")).toBe("2026_2")
+    expect(semToCode("2026_2")).toBe("2026;2")
+  })
+
+  it("lists every term code for a pattern", () => {
+    expect(TERM_PATTERN).toBe("1|2|S|T")
+  })
+
+  it("agrees on the current semester everywhere", () => {
+    expect(SEMESTERS[0].code).toBe(CURRENT_SEMESTER_CODE)
+    expect(semKey(latestYear, latestSemester)).toBe(CURRENT_SEM)
+  })
+})
 
 describe("isSpecialTermCode", () => {
   it("recognises S and T only", () => {
@@ -45,11 +75,22 @@ describe("academic year formatting", () => {
     expect(formatAcademicYear("2026", "short")).toBe("AY2026")
     expect(formatAcademicYear("2026", "full")).toBe("AY2026/2027")
     expect(formatAcademicYear("2026", "compact")).toBe("AY26/27")
+    expect(formatAcademicYear("2026", "cohort")).toBe("AY2026-27")
     expect(formatAcademicYearSlash("2026")).toBe("AY2026/27")
   })
 })
 
 describe("semester formatting", () => {
+  it("names the semesters of one year together", () => {
+    const both = [
+      { year: "2026", semester: "1" },
+      { year: "2026", semester: "2" }
+    ]
+    expect(formatSemesterList(both)).toBe("AY2026 Semester 1 and Semester 2")
+    expect(formatSemesterList(both, termNameShort)).toBe("AY2026 S1 and S2")
+    expect(formatSemesterList(both.slice(1))).toBe("AY2026 Semester 2")
+  })
+
   it.each([
     ["1", "AY2026 Semester 1", "AY2026 S1", "AY26/27 S1"],
     ["2", "AY2026 Semester 2", "AY2026 S2", "AY26/27 S2"],

@@ -4,7 +4,6 @@ import { useEffect, useState } from "react"
 import { RefreshCcw } from "lucide-react"
 
 import { reportError, track } from "@/lib/analytics"
-import { TRUN_DAY_MAP } from "@/lib/module-constants"
 import { cn } from "@/lib/utils"
 import { useSettings } from "@/hooks/use-settings"
 
@@ -13,6 +12,7 @@ import { Button } from "../ui/button"
 import { Skeleton } from "../ui/skeleton"
 import { Switch } from "../ui/switch"
 import { Toggle } from "../ui/toggle"
+import { shortDayName } from "@/lib/format"
 
 interface RandomModuleData {
   code: string
@@ -148,7 +148,7 @@ const TableSettings = ({ toggleBorder = false }: Props) => {
 
                     {key === "day" &&
                       index[key] > 0 &&
-                      (TRUN_DAY_MAP as Record<number, string>)[index[key]]}
+                      shortDayName(index[key])}
 
                     {key === "remarks" &&
                       (index[key] === "" ? "No Remarks" : index[key])}

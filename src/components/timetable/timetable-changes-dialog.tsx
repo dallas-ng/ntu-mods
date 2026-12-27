@@ -2,7 +2,6 @@
 
 import { lazy, Suspense, useEffect, useMemo } from "react"
 import { useBoundState } from "@/state/bound.state"
-import { CURRENT_SEMESTER_CODE } from "@/state/timetable.state"
 
 import type { TimetableData } from "@/lib/accepted-classes"
 import { latestSemester, latestYear } from "@/lib/semesters"
@@ -15,6 +14,7 @@ import {
 import { useQsTimetable } from "@/hooks/use-qs-timetable"
 import { useSeasonExams } from "@/hooks/use-season-exams"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
+import { CURRENT_SEMESTER_CODE } from "@/lib/semester-terms"
 
 // Most visits have nothing to review, so its code is only fetched when one
 // does. If that fails the page works as usual and the next visit asks again.

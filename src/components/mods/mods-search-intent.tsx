@@ -2,8 +2,9 @@
 
 import { X } from "lucide-react"
 
-import type { ModuleLabelId, SearchIntent } from "@/lib/search-intent"
-import { DAY_MAP } from "@/lib/module-constants"
+import { dayWords, type SearchIntent } from "@/lib/search-intent"
+import { DAYS, dayName } from "@/lib/format"
+import type { ModuleLabelId } from "@/lib/module-labels"
 import { getTopic } from "@/lib/module-topics"
 import { TextLink } from "@/components/ui/text-link"
 
@@ -13,18 +14,6 @@ const LABEL_PHRASE: Record<ModuleLabelId, string> = {
   noExam: "no exam in the timetable",
   noPrerequisites: "no prerequisites",
   passFail: "Pass/Fail graded"
-}
-
-const DAY_NAME = ["", ...Object.values(DAY_MAP)]
-
-const DAY_NAMES: Record<string, string[]> = {
-  Monday: ["monday", "mon"],
-  Tuesday: ["tuesday", "tue", "tues"],
-  Wednesday: ["wednesday", "wed"],
-  Thursday: ["thursday", "thu", "thur", "thurs"],
-  Friday: ["friday", "fri"],
-  Saturday: ["saturday", "sat"],
-  Sunday: ["sunday", "sun"]
 }
 
 const TOPIC_WORDS: Record<string, string[]> = {
@@ -52,7 +41,7 @@ export function describeIntent(intent: SearchIntent): string {
 
   const parts: string[] = [
     ...intent.moduleLabels.map((id) => LABEL_PHRASE[id]),
-    ...intent.excludeDays.map((day) => `no ${DAY_NAME[day]} classes`)
+    ...intent.excludeDays.map((day) => `no ${dayName(day)} classes`)
   ]
   if (intent.au) parts.push(`${intent.au} AU`)
 
@@ -88,9 +77,7 @@ function phrasesForChip(chipId: string): string[] {
   if (au) return [`${au[1]} au`, `${au[1]}au`]
 
   if (chipId.startsWith("notOn")) {
-    const day = chipId.slice("notOn".length)
-    const names = DAY_NAMES[day] ?? [day.toLowerCase()]
-    return names
+    return dayWords(DAYS.indexOf(chipId.slice("notOn".length)))
       .flatMap((name) => [
         `not on ${name}`,
         `no ${name}`,

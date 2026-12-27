@@ -46,23 +46,9 @@ import {
   type Block,
   type CalendarProps
 } from "./calendar-semesters"
+import { MONTHS } from "@/lib/format"
 
 const TODAY = "bg-foreground text-background font-semibold rounded-full"
-
-const MONTH_NAMES = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December"
-]
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"]
 
@@ -184,7 +170,7 @@ const Month = ({
   onHighlight,
   dates
 }: MonthProps) => {
-  const name = `${MONTH_NAMES[grid.month - 1]} ${grid.year}`
+  const name = `${MONTHS[grid.month - 1]} ${grid.year}`
   const month = monthKey(grid)
   const rows = grid.rows.map((row, i) => ({
     row,
@@ -206,7 +192,7 @@ const Month = ({
         className: "min-w-0 self-start px-3 pt-3 pb-3 lg:px-4"
       })}>
       <SectionHeading as="h3" className="hidden pb-2 md:block">
-        {MONTH_NAMES[grid.month - 1]}
+        {MONTHS[grid.month - 1]}
       </SectionHeading>
       <div
         role="grid"
@@ -399,7 +385,7 @@ const SemesterMonths = ({
           aria-label={`Month, ${semesterName(code)}`}
           className="w-full group-data-[orientation=horizontal]/tabs:h-11">
           {items.map(({ grid, month, dates }) => {
-            const name = MONTH_NAMES[grid.month - 1]
+            const name = MONTHS[grid.month - 1]
             const week = dates.find((d) => TAB_MARK[d.category])
             return (
               <TabsTrigger

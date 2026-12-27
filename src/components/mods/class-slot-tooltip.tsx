@@ -1,7 +1,6 @@
 import { Fragment, type ReactNode } from "react"
 
 import { formatRemarks } from "@/lib/teaching-weeks"
-import { COURSE_TYPE, DAY_MAP, TRUN_DAY_MAP } from "@/lib/module-constants"
 import { parseTimeRange } from "@/lib/parse-time"
 import { cn } from "@/lib/utils"
 import {
@@ -11,6 +10,8 @@ import {
 } from "@/lib/vacancy/format"
 import { fillLabel } from "@/lib/vacancy/history"
 import type { VacancyCounts } from "@/lib/vacancy/parse"
+import { dayName, shortDayName } from "@/lib/format"
+import { indexTypeName } from "@/lib/get-index-type"
 
 interface Props {
   /** The index this class belongs to, e.g. "10310". */
@@ -107,7 +108,7 @@ export const ClassSlotTooltip = ({ indexKey, sessions, counts }: Props) => {
   const first = sessions[0]
   if (!first) return null
 
-  const day = DAY_MAP[first.day as keyof typeof DAY_MAP]
+  const day = dayName(first.day)
   const duration = durationOf(first)
   // One entry per distinct venue and weeks.
   const variants = [
@@ -129,9 +130,7 @@ export const ClassSlotTooltip = ({ indexKey, sessions, counts }: Props) => {
             <Vacancies counts={counts} />
           </Row>
         )}
-        {first.type && (
-          <Row label="Type">{COURSE_TYPE[first.type] ?? first.type}</Row>
-        )}
+        {first.type && <Row label="Type">{indexTypeName(first.type)}</Row>}
         {first.group && <Row label="Group">{first.group}</Row>}
         {day && <Row label="Day">{day}</Row>}
         {first.time && (
@@ -195,7 +194,7 @@ export const IndexDetailsTooltip = ({
         // fixed columns so every class lines up.
         <div className="grid grid-cols-[2rem_5.75rem_1fr] gap-x-2 gap-y-1">
           {sessions.map((session, i) => {
-            const day = TRUN_DAY_MAP[session.day as keyof typeof TRUN_DAY_MAP]
+            const day = shortDayName(session.day)
             const weeks = weeksText(session.remarks)
             return (
               <Fragment key={i}>

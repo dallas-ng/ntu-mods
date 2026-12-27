@@ -1,6 +1,6 @@
 import astro from "@astrojs/cloudflare/entrypoints/server"
 
-import { CURRENT_SEM } from "@/lib/semester-terms"
+import { CURRENT_SEM, TERM_PATTERN } from "@/lib/semester-terms"
 import { githubGet } from "@/lib/server/pipelines/github"
 import { sendAlert } from "@/lib/server/pipelines/status"
 import { readVersions } from "@/lib/server/pipelines/match"
@@ -19,7 +19,9 @@ import { checkRouter, clearOldRoutes } from "@/lib/server/walks"
  * routes saved under an older map.
  */
 
-const ARCHIVE_OFFERING_PATH = /^\/mods\/[A-Z0-9]+\/\d{4}\/(?:1|2|S|T)(?:\.md)?$/
+const ARCHIVE_OFFERING_PATH = new RegExp(
+  `^/mods/[A-Z0-9]+/\\d{4}/(?:${TERM_PATTERN})(?:\\.md)?$`
+)
 const ARCHIVE_ASSET_PATH = /^\/_astro\//
 
 const JUNK_PREFIXES = ["/wp-admin", "/wp-content", "/wp-includes", "/wp-json"]

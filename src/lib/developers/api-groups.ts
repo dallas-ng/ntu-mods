@@ -5,6 +5,7 @@
 import { buildOpenApi } from "@/lib/openapi"
 import { getLatestExamSemester, getLatestSemester } from "@/lib/server/db/repo"
 import type { ApiGroup } from "@/components/developers/api-explorer"
+import { semKey } from "@/lib/semester-terms"
 
 type Schema = Record<string, any>
 
@@ -14,8 +15,8 @@ export async function getApiGroups(): Promise<ApiGroup[]> {
     getLatestExamSemester()
   ])
   const spec = buildOpenApi({
-    indexSemester: `${year}_${semester}`,
-    examSemester: exams ? `${exams.year}_${exams.semester}` : null
+    indexSemester: semKey(year, semester),
+    examSemester: exams ? semKey(exams.year, exams.semester) : null
   })
 
   const schemas = spec.components.schemas as Record<string, Schema>

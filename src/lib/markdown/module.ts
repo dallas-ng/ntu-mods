@@ -5,17 +5,7 @@ import { formatAcademicYear, termNameLong } from "@/lib/semesters"
 import type { DbExam, DbModule } from "@/lib/server/db/types"
 
 import { escapeMarkdown, markdownTable } from "./format"
-
-const days = [
-  "",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday"
-]
+import { dayName, formatExam } from "@/lib/format"
 
 interface ModuleMarkdownData {
   moduleData: DbModule
@@ -66,7 +56,7 @@ export function renderModuleMarkdown({
       "Not available as PE to programme",
       moduleData.notAvailableAsPeToProgramme
     ],
-    ["Exam", exam && `${exam.date}, ${exam.start_time} - ${exam.end_time}`],
+    ["Exam", exam && formatExam(exam)],
     ...Object.entries(moduleData.extras ?? {})
   ].flatMap(([label, value]) =>
     value
@@ -81,7 +71,7 @@ export function renderModuleMarkdown({
           index,
           slot.type,
           slot.group,
-          days[slot.day] || "",
+          dayName(slot.day),
           slot.time,
           slot.venue,
           slot.remarks
@@ -91,7 +81,7 @@ export function renderModuleMarkdown({
   const otherOfferings =
     otherSemesters.map(
       ({ year, semester }) =>
-        `- [AY${year}, ${termNameLong(semester)}](${new URL(getModuleVersionUrl(code, year, semester), origin).href})`
+        `- [${formatAcademicYear(year)}, ${termNameLong(semester)}](${new URL(getModuleVersionUrl(code, year, semester), origin).href})`
     ) ?? []
 
   return [

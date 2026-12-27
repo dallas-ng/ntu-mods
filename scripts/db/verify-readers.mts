@@ -29,6 +29,7 @@ import {
   getPrerequisiteGraph,
   getSemesterExamsData,
 } from "../../src/lib/server/db/repo.ts"
+import { semKey } from "../../src/lib/semester-terms.ts"
 
 const ROOT = path.join(import.meta.dirname, "../..")
 const SRC = path.join(ROOT, "src/data/api")
@@ -78,7 +79,7 @@ async function main() {
     eq("current semester", await getLatestSemester(), { year, semester })
     eq(
       "current semester has courses",
-      Object.keys(readJson(path.join(SRC, "metadata", `${year}_${semester}.json`))).length > 0,
+      Object.keys(readJson(path.join(SRC, "metadata", `${semKey(year, semester)}.json`))).length > 0,
       true
     )
     eq(

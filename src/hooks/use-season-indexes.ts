@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 
 import { reportError } from "@/lib/analytics"
 import { fetchCachedJson } from "@/lib/data-cache"
+import { semKey } from "@/lib/semester-terms"
 
 export type SeasonIndexes = Record<string, Record<string, Index[]>>
 
@@ -20,7 +21,7 @@ export function fetchSeasonIndexes(
   year: string,
   semester: string
 ): Promise<SeasonIndexes> {
-  const key = `${year}_${semester}`
+  const key = semKey(year, semester)
   if (cache.has(key)) return Promise.resolve(cache.get(key)!)
   if (pending.has(key)) return pending.get(key)!
 
@@ -50,7 +51,7 @@ export function useSeasonIndexes(
   semester: string,
   enabled = true
 ) {
-  const key = `${year}_${semester}`
+  const key = semKey(year, semester)
   const [indexes, setIndexes] = useState<SeasonIndexes>(
     () => cache.get(key) ?? {}
   )

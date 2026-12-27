@@ -21,6 +21,7 @@ import {
   snapshotFingerprint,
   versionedYearCutoff
 } from "../src/lib/sitemap-policy.ts"
+import { semKey } from "../src/lib/semester-terms.ts"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(__dirname, "..")
@@ -153,7 +154,7 @@ function getModuleRoutes() {
     )
     .map((o) => ({
       loc: `/mods/${o.code}/${o.year}/${o.semester}`,
-      lastmod: semDate(`${o.year}_${o.semester}`),
+      lastmod: semDate(semKey(o.year, o.semester)),
       fingerprint: moduleFingerprint(o.code, o.year, o.semester)
     }))
 

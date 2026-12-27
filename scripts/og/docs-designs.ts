@@ -15,7 +15,6 @@ import {
 } from "@/components/brand-icons"
 import {
   BLUE,
-  DAYS,
   el,
   frame,
   GREEN,
@@ -34,6 +33,7 @@ import {
   type Style
 } from "@/lib/og/cards"
 import type { TimetableBlock } from "./sample-timetable"
+import { SHORT_DAYS } from "@/lib/format"
 
 const fontFile = (name: string) =>
   readFile(new URL(`./fonts/${name}`, import.meta.url))
@@ -1198,7 +1198,7 @@ const weekGrid = (input: {
   const DAY = width / 5
   const HOUR = (height - 42) / (hours.to - hours.from)
   return el({ position: "relative", width, height }, [
-    ...DAYS.slice(1, 6).map((day, i) =>
+    ...SHORT_DAYS.slice(1, 6).map((day, i) =>
       at(
         i * DAY,
         0,

@@ -8,6 +8,7 @@
  *
  * To give an article its own picture, add a line to PICTURES.
  */
+import { formatAcademicYear } from "@/lib/semesters"
 
 export interface ArticleThumbInput {
   slug: string
@@ -420,7 +421,7 @@ const calendar: Picture = (r, slug) => {
       CX,
       29,
       22,
-      year ? `AY${year}/${year + 1}` : "Calendar"
+      year ? formatAcademicYear(String(year), "full") : "Calendar"
     )
   )
 }

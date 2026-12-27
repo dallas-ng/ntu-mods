@@ -1,5 +1,5 @@
 import { TABLE_SETTINGS } from "@/config/table-settings"
-import { formatTitle } from "@/lib/format"
+import { formatExam, formatTitle, shortDayName } from "@/lib/format"
 import {
   generateTimetableMatrix,
   getFirstTsIndex
@@ -12,9 +12,9 @@ import {
   serializeJsonLd
 } from "@/lib/json-ld"
 import {
+  INDEX_TYPES,
   MODULE_CATEGORY,
-  STARS_TIMESLOTS,
-  TRUN_DAY_MAP
+  STARS_TIMESLOTS
 } from "@/lib/module-constants"
 import { shownCategories } from "@/lib/module-labels"
 import { getModuleUrl, getModuleVersionUrl } from "@/lib/module-url"
@@ -165,7 +165,6 @@ const CLASSES = {
   timeLabel: "bg-card absolute top-[-8px] left-0 w-full px-1 text-center"
 } as const
 
-const INDEX_TYPES = ["LEC", "LAB", "SEM", "TUT", "DES", "PRJ"] as const
 const INDEX_STYLE_CLASSES = INDEX_TYPES.flatMap((type) => {
   const style = getIndexTypeStyle(type)
   return [style.borderLeft, style.text, style.textAlt, style.background]
@@ -221,12 +220,11 @@ function renderIndexTable(indexes: Record<string, Index[]>): string {
   const TABLE_MATRIX = matrix.TABLE_MATRIX
   const TABLE_MAX_DAY_COLUMNS = matrix.TABLE_MAX_DAY_COLUMNS
   const TABLE_OVERFLOW_THRESHOLD = matrix.TABLE_OVERFLOW_THRESHOLD
-  const dayLabels: Record<number, string> = TRUN_DAY_MAP
 
   let tableHead = `<tr><th class="${escapeAttr(CLASSES.timeslot)}"></th>`
   const dayCount = Object.keys(TABLE_MAX_DAY_COLUMNS).length
   for (let i = 0; i < dayCount; i++) {
-    tableHead += `<th colspan="${TABLE_MAX_DAY_COLUMNS[i + 1]}">${escapeHtml(dayLabels[i + 1])}</th>`
+    tableHead += `<th colspan="${TABLE_MAX_DAY_COLUMNS[i + 1]}">${escapeHtml(shortDayName(i + 1))}</th>`
   }
   tableHead += "</tr>"
 
@@ -272,7 +270,7 @@ function renderIndexTable(indexes: Record<string, Index[]>): string {
         const indexStyle = getIndexTypeStyle(index.type)
         const indexType = getIndexType(index.type)
         const moduleKeyText = isLecture ? "COMMON" : moduleKey
-        const dayLabel = dayLabels[index.day]
+        const dayLabel = shortDayName(index.day)
         const cellClass = `${CELL_BASE} ${indexStyle.background}`
         const cellHeightPx = TABLE_SETTINGS.ROW_HEIGHT_PX * index.duration
 
@@ -400,7 +398,7 @@ export function renderOfferingBodyHtml(props: OfferingPageProps): string {
     }
   }
 
-  html += `<tr><td>Exam</td><td>${exam ? escapeHtml(`${exam.date}, ${exam.start_time} - ${exam.end_time}`) : ""}</td></tr>`
+  html += `<tr><td>Exam</td><td>${exam ? escapeHtml(formatExam(exam)) : ""}</td></tr>`
   html += `</tbody></table></div></div>`
 
   html += `<div class="${escapeAttr(CLASSES.indexSection)}"><h2 class="${escapeAttr(sectionHeadingClass)}">Available indexes</h2>`

@@ -11,11 +11,11 @@
  * These are plain strings with `?` placeholders, D1's binding API.
  */
 import { RELATED_LIMIT } from "@/lib/module-code"
-import { CURRENT_SEM } from "@/lib/semester-terms"
+import { CURRENT_SEM, parseSemesterCode } from "@/lib/semester-terms"
 
 // Written into the SQL rather than bound: it is a constant from a committed
 // file, and binding it would shift the `?` positions of every query below.
-if (!/^\d{4}_[12ST]$/.test(CURRENT_SEM))
+if (!parseSemesterCode(CURRENT_SEM))
   throw new Error(
     `current-semester.json is not a semester code: ${CURRENT_SEM}`
   )

@@ -9,6 +9,7 @@ import {
   readSwitches,
   recordEvent
 } from "@/lib/server/pipelines/switches"
+import { parseSemesterCode, semToCode } from "@/lib/semester-terms"
 
 /** What /cmd says after a button was used, by the code in its URL. */
 export const NOTICES: Record<string, { text: string; failed?: boolean }> = {
@@ -58,9 +59,9 @@ export async function runAdminAction(
       const semester = String(form.get("semester") ?? "")
       const inputs: Record<string, string> = {}
       if (intent === "publish") {
-        if (pipeline.id !== "publish" || !/^\d{4}_[12ST]$/.test(semester))
+        if (pipeline.id !== "publish" || !parseSemesterCode(semester))
           return "action-failed"
-        inputs.semester = semester.replace("_", ";")
+        inputs.semester = semToCode(semester)
       }
       await startWorkflow(pipeline.workflow, inputs)
       // It has started, so a failure to log it must not say that nothing did.

@@ -18,6 +18,7 @@ import {
   pipelineRows,
   type loadPipelineStatus
 } from "@/lib/server/pipelines/status"
+import { formatSemesterLong, latestSemester, latestYear } from "@/lib/semesters"
 
 interface Props {
   pipelines: Awaited<ReturnType<typeof loadPipelineStatus>>
@@ -96,7 +97,7 @@ const runRows = runs.map((run) => {
 <dl class="cmd-tiles">
   <Tile
     label="Current semester"
-    value={CURRENT_SEM.replace("_", " Semester ")}
+    value={formatSemesterLong(latestYear, latestSemester)}
     sub={stats.dataVersion
       ? `Data version ${stats.dataVersion.slice(0, 12)}`
       : "Not a deployed build"}

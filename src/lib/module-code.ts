@@ -13,6 +13,12 @@
  */
 export const MODULE_CODE_RE = /^[A-Z]{1,6}\d[A-Z\d]{2,4}$/
 
+/**
+ * What a request may give as a module code. Looser than MODULE_CODE_RE, so a
+ * mistyped code is answered "no such module" and only junk is refused.
+ */
+export const MODULE_CODE_INPUT = /^[A-Z0-9]{2,12}$/
+
 /** Letters before the digits ("SC1003" -> "SC"); "#" if none. */
 export const getModulePrefix = (code: string): string =>
   /^[A-Z]+/.exec(code)?.[0] ?? "#"

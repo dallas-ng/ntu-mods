@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest"
 
 import {
   compareCodePoints,
+  dayName,
   formatDisplayDateShort,
   formatDisplayDateWeekday,
+  formatExam,
+  formatExamTime,
   formatLongDate,
   formatShortDate,
-  parseDisplayDateUtc
+  parseDisplayDateUtc,
+  shortDayName
 } from "@/lib/format"
 
 describe("formatShortDate", () => {
@@ -53,5 +57,35 @@ describe("display date helpers", () => {
       "CS2008",
       "ZZ1001"
     ])
+  })
+})
+
+describe("day names", () => {
+  it.each([
+    [1, "Monday", "Mon"],
+    [7, "Sunday", "Sun"],
+    [0, "", ""],
+    [8, "", ""],
+    [null, "", ""]
+  ])("names day %s", (day, long, short) => {
+    expect(dayName(day)).toBe(long)
+    expect(shortDayName(day)).toBe(short)
+  })
+})
+
+describe("exam text", () => {
+  const exam = {
+    date: "27 April 2027",
+    start_time: "1.00 pm",
+    end_time: "3.00 pm"
+  }
+
+  // Browsers save this text to notice a moved exam, so it must not change.
+  it("keeps the saved form", () => {
+    expect(formatExam(exam)).toBe("27 April 2027, 1.00 pm - 3.00 pm")
+  })
+
+  it("gives the time alone", () => {
+    expect(formatExamTime(exam)).toBe("1.00 pm to 3.00 pm")
   })
 })

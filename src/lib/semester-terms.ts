@@ -26,6 +26,33 @@ function term(code: string) {
 export const semesterSortKey = (year: string, semester: string): number =>
   Number(year) * 10 + term(semester).order
 
+/** Every term code, for a pattern: "1|2|S|T". */
+export const TERM_PATTERN = TERMS.map((term) => term.code).join("|")
+
+/** "2026", "2" -> "2026_2", as in file names, the database and the API. */
+export const semKey = (year: string, semester: string): string =>
+  `${year}_${semester}`
+
+/** "2026", "2" -> "2026;2", as NTU writes it. */
+export const semCode = (year: string, semester: string): string =>
+  `${year};${semester}`
+
+/** "2026;2" -> "2026_2". */
+export const codeToSem = (code: string): string => code.replace(";", "_")
+
+/** "2026_2" -> "2026;2". */
+export const semToCode = (sem: string): string => sem.replace("_", ";")
+
+const SEMESTER_CODE = new RegExp(`^(\\d{4})[;_](${TERM_PATTERN})$`)
+
+/** Splits "2026;2" or "2026_2", or gives null when it is not a semester. */
+export function parseSemesterCode(
+  code: string
+): { year: string; semester: string } | null {
+  const match = SEMESTER_CODE.exec(code)
+  return match && { year: match[1], semester: match[2] }
+}
+
 /** "1" -> "Semester 1"; "S"/"T" -> "Special Term". */
 export const termNameLong = (semester: string): string =>
   BY_CODE.get(semester)?.name ?? `Semester ${semester}`
@@ -44,7 +71,7 @@ export interface SemesterKey {
 export function parseSem(sem: string): SemesterKey {
   const [year, semester] = sem.split("_")
   const sortKey = semesterSortKey(year, semester)
-  return { sem, code: `${year};${semester}`, year, semester, sortKey }
+  return { sem, code: semToCode(sem), year, semester, sortKey }
 }
 
 /** Name for a semester that NTU's own list does not name yet. */
@@ -52,11 +79,14 @@ export const portalSemesterName = (year: string, semester: string): string =>
   `Acad Yr ${year} ${term(semester).portalName}`
 
 /**
- * The semester the site opens on, as "2026_2". A committed file rather than
+ * The semester the site opens on, as "2026;2". A committed file rather than
  * "the newest one": a special term is published while Semester 2 is still
  * running. The scraper updates it, so a switch arrives as a data pull request.
  */
-export const CURRENT_SEM = CURRENT.code.replace(";", "_")
+export const CURRENT_SEMESTER_CODE = CURRENT.code
+
+/** The same semester as "2026_2". */
+export const CURRENT_SEM = codeToSem(CURRENT_SEMESTER_CODE)
 
 /** Sorts the current semester first, then newest first. */
 export const currentFirst = (

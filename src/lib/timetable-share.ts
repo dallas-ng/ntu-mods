@@ -9,6 +9,7 @@
  * Everything is packed as positional tuples before base64url-ing so the string
  * stays short enough to survive being pasted around.
  */
+import { MODULE_CODE_INPUT } from "@/lib/module-code"
 
 export const CUSTOM_BLOCKS_PARAM = "cb"
 
@@ -31,7 +32,6 @@ const BASE64_SLASH = /\//g
 const BASE64_PADDING = /=+$/
 const URL_BASE64_DASH = /-/g
 const URL_BASE64_UNDERSCORE = /_/g
-const MODULE_CODE = /^[A-Z0-9]{2,12}$/ // e.g. "SC1001"
 
 type EncodedSession = [
   type: string,
@@ -216,7 +216,7 @@ const decodeTimetable = (raw: unknown): Timetable => {
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     if (Object.keys(timetable).length >= MAX_MODULES) break
     if (typeof value !== "string") continue
-    if (!MODULE_CODE.test(key)) continue
+    if (!MODULE_CODE_INPUT.test(key)) continue
     timetable[key] = value.slice(0, 20)
   }
   return timetable

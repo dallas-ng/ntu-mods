@@ -4,21 +4,7 @@
  * formatDate in format.ts).
  */
 
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec"
-]
+import { dayNumber, SHORT_MONTHS, shortDayName } from "@/lib/format"
 
 const parts = (iso: string) => {
   const [year, month, day] = iso.split("-").map(Number)
@@ -26,20 +12,20 @@ const parts = (iso: string) => {
     year,
     month,
     day,
-    weekday: new Date(Date.UTC(year, month - 1, day)).getUTCDay()
+    weekday: dayNumber(new Date(Date.UTC(year, month - 1, day)))
   }
 }
 
 /** "2027-03-01" -> "Mon 1 Mar 2027" */
 export const formatDayShort = (iso: string) => {
   const { year, month, day, weekday } = parts(iso)
-  return `${DAYS[weekday]} ${day} ${MONTHS[month - 1]} ${year}`
+  return `${shortDayName(weekday)} ${day} ${SHORT_MONTHS[month - 1]} ${year}`
 }
 
 /** "2027-03-01" -> "1 Mar" */
 export const formatDayMonth = (iso: string) => {
   const { month, day } = parts(iso)
-  return `${day} ${MONTHS[month - 1]}`
+  return `${day} ${SHORT_MONTHS[month - 1]}`
 }
 
 /**
@@ -49,11 +35,12 @@ export const formatDayMonth = (iso: string) => {
 export const formatRange = (start: string, end: string) => {
   const a = parts(start)
   const b = parts(end)
-  const last = `${b.day} ${MONTHS[b.month - 1]} ${b.year}`
+  const last = `${b.day} ${SHORT_MONTHS[b.month - 1]} ${b.year}`
   if (start === end) return last
   if (a.year !== b.year)
-    return `${a.day} ${MONTHS[a.month - 1]} ${a.year} to ${last}`
-  if (a.month !== b.month) return `${a.day} ${MONTHS[a.month - 1]} to ${last}`
+    return `${a.day} ${SHORT_MONTHS[a.month - 1]} ${a.year} to ${last}`
+  if (a.month !== b.month)
+    return `${a.day} ${SHORT_MONTHS[a.month - 1]} to ${last}`
   return `${a.day} to ${last}`
 }
 
@@ -65,4 +52,4 @@ export const formatRangeInYear = (start: string, end: string) =>
   )
 
 /** Weekday name of an ISO date: "Mon". */
-export const weekdayShort = (iso: string) => DAYS[parts(iso).weekday]
+export const weekdayShort = (iso: string) => shortDayName(parts(iso).weekday)

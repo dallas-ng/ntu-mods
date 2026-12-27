@@ -22,6 +22,7 @@ import { MODULE_TOPICS } from "@/lib/module-topics"
 import { PROGRAMME_CATEGORIES } from "@/lib/programme-au-categories"
 
 import type { ToolDefinition } from "./core"
+import { INDEX_TYPES } from "@/lib/module-constants"
 
 const CODE = {
   type: "string",
@@ -136,7 +137,7 @@ const GENERATION_CONFIG = object({
   skippableTypes: {
     type: "array",
     maxItems: GENERATION_LIST_LIMITS.skippableTypes,
-    items: { type: "string", enum: ["LEC", "TUT", "LAB", "SEM", "DES", "PRJ"] },
+    items: { type: "string", enum: INDEX_TYPES },
     description: "Class types the generator may leave out of a combination."
   },
   blacklistedTimeslots: {
@@ -169,10 +170,7 @@ const GENERATION_CONFIG = object({
       type: "array",
       minItems: 2,
       maxItems: 2,
-      items: {
-        type: "string",
-        enum: ["LEC", "TUT", "LAB", "SEM", "DES", "PRJ"]
-      }
+      items: { type: "string", enum: INDEX_TYPES }
     },
     description:
       'Type pairs that may not run with zero gap, e.g. [["LEC","LAB"]].'

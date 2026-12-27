@@ -14,11 +14,8 @@ import { THEME_CHANGE_EVENT } from "@/lib/theme"
 
 import { createFavouritesSlice, FavouritesSlice } from "./favourites.state"
 import { createSettingsSlice, SettingsSlice } from "./settings.state"
-import {
-  createTimetableSlice,
-  CURRENT_SEMESTER_CODE,
-  TimetableSlice
-} from "./timetable.state"
+import { createTimetableSlice, TimetableSlice } from "./timetable.state"
+import { CURRENT_SEMESTER_CODE } from "@/lib/semester-terms"
 
 interface StoreState extends TimetableSlice, SettingsSlice, FavouritesSlice {}
 

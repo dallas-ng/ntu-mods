@@ -27,6 +27,7 @@ import {
 } from "../src/lib/server/db/json-source.ts"
 import { snapshotFingerprint } from "../src/lib/sitemap-policy.ts"
 import { semesterVersions } from "./db/lib/versions.mjs"
+import { semKey } from "../src/lib/semester-terms.ts"
 
 const assets = "dist/client"
 const site = new URL(process.env.SITE_URL || siteConfig.url)
@@ -213,7 +214,7 @@ if (customOutDir) {
 
 const semesterShards = new Map()
 for (const offering of offerings) {
-  const key = `${offering.year}_${offering.semester}`
+  const key = semKey(offering.year, offering.semester)
   let shard = semesterShards.get(key)
   if (!shard) {
     shard = {
@@ -301,7 +302,7 @@ if (customOutDir) {
   const manifest = {
     commit: commit || null,
     builtAt: new Date().toISOString(),
-    latestSemester: `${latestSemester.year}_${latestSemester.semester}`,
+    latestSemester: semKey(latestSemester.year, latestSemester.semester),
     offeringCount: offerings.length,
     samplePath: sampleOffering ? offeringPath(sampleOffering) : null,
     cssHref,

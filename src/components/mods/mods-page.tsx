@@ -67,6 +67,7 @@ import {
   ModuleCardDetailLoading,
   ModuleListRowLoading
 } from "@/components/module-card"
+import { semesterSortKey } from "@/lib/semester-terms"
 
 const PAGE_SIZE = 100
 const GROUP_DEFAULT_VISIBLE = 10
@@ -74,6 +75,15 @@ const GROUP_DEFAULT_VISIBLE = 10
 const LOADING_CARD_COUNT = 12
 const LOADING_LIST_COUNT = 12
 const CARD_GRID = "grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3"
+
+/** Sorts by the semester a module last ran in, newest first. */
+const byLastOffered = (a: AllModule, b: AllModule) => {
+  const key = (m: AllModule) =>
+    m.latestYear && m.latestSemester
+      ? semesterSortKey(m.latestYear, m.latestSemester)
+      : 0
+  return key(b) - key(a)
+}
 
 const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
   const searchParams = useSearchParams()
@@ -354,16 +364,12 @@ const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
     ) {
       return undefined
     }
+    // The most recent offering is the useful one to name ("was last offered
+    // in ..."), not the first code in the list.
     return filterModulesWithMatches(intentModules, {
       ...filterOpts,
       currentOnly: false
-    }).modules.sort((a, b) =>
-      // The most recent offering is the useful one to name ("was last offered
-      // in ..."), not the first code in the list.
-      `${b.latestYear ?? ""};${b.latestSemester ?? ""}`.localeCompare(
-        `${a.latestYear ?? ""};${a.latestSemester ?? ""}`
-      )
-    )[0]
+    }).modules.sort(byLastOffered)[0]
   }, [
     currentOnly,
     searchTerm,

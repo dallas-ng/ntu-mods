@@ -1,3 +1,5 @@
+import { TERM_PATTERN } from "./semester-terms.ts"
+
 export const getModuleUrl = (code: string) => `/mods/${code}`
 
 /**
@@ -19,4 +21,6 @@ export const getModuleVersionUrl = (
  * /mods/CODE/YEAR/SEMESTER for one offering. Captures the code, then the year
  * and semester when there are any.
  */
-export const MODULE_PAGE_PATH = /^\/mods\/([A-Z0-9]+)(?:\/(\d{4})\/([12ST]))?$/
+export const MODULE_PAGE_PATH = new RegExp(
+  `^/mods/([A-Z0-9]+)(?:/(\\d{4})/(${TERM_PATTERN}))?$`
+)

@@ -11,7 +11,6 @@ import {
 import { getIndexColorKey } from "@/lib/get-index-type"
 import { getIndexTypeStyle } from "@/lib/get-index-type-style"
 import { getModuleUrl } from "@/lib/module-url"
-import { TRUN_DAY_MAP } from "@/lib/module-constants"
 import {
   clampOpacity,
   getActiveOverride,
@@ -37,6 +36,7 @@ import { RemarkTooltipContent } from "@/components/timetable/remark-tooltip-cont
 import { TextLink } from "@/components/ui/text-link"
 
 import { TimetableTableCellContent } from "./cell-content"
+import { shortDayName } from "@/lib/format"
 
 interface Props {
   moduleKey: string
@@ -209,8 +209,7 @@ export const TimetableTableCell = memo(function TimetableTableCell(
 
   const CellBlock = handleClick ? "button" : "div"
   const hiddenSchedule = [
-    (isCustom || (!fullCell && !tableCell.day)) &&
-      TRUN_DAY_MAP[index.day as keyof typeof TRUN_DAY_MAP],
+    (isCustom || (!fullCell && !tableCell.day)) && shortDayName(index.day),
     !fullCell && !tableCell.time && index.time
   ]
     .filter(Boolean)

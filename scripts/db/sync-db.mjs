@@ -22,7 +22,11 @@ import fs from "fs"
 import path from "path"
 import { DatabaseSync } from "node:sqlite"
 
-import { parseSem, portalSemesterName } from "../../src/lib/semester-terms.ts"
+import {
+  codeToSem,
+  parseSem,
+  portalSemesterName
+} from "../../src/lib/semester-terms.ts"
 import { ROOT, readJson } from "./lib/files.mjs"
 import {
   prepareAll,
@@ -58,7 +62,7 @@ if (flag("if-missing") && fs.existsSync(OUT)) {
 function collectSemesters(src) {
   const portalNames = new Map(
     readJson(path.join(src, "semesters.json")).map((s) => [
-      s.code.replace(";", "_"),
+      codeToSem(s.code),
       s.name
     ])
   )
