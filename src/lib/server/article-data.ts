@@ -1,7 +1,13 @@
 /**
  * Fills the course data into articles at build time, so an article is right as
- * soon as a data update is published. docs/article-data.md lists what an
- * article can ask for.
+ * soon as a data update is published.
+ *
+ * `semester: "current"` in the frontmatter follows the site's semester, and
+ * "2026_2" stays on that one. `{{name arguments @semester}}` is then one of the
+ * `fillers` below, with `moduleTest` filters and module codes as arguments:
+ * `{{table prefix:MA level:1-3 au:3}}`, `{{modules.count bde @previous}}`,
+ * `{{modules.change previous school:EEE}}`. A module not offered that semester
+ * is left out.
  *
  * Everything that reads an article's Markdown reads it through `fillArticle`:
  * the pages, the sitemap and the share images.
@@ -152,7 +158,9 @@ function moduleTest(filter: string, sem: string): Test {
       return (m) => other.has(m.code) === (name === "in")
     }
   }
-  throw new Error(`no filter called "${filter}"`)
+  throw new Error(
+    `no filter called "${filter}", only bde, new, prefix:, school:, level:, au:, in: and not-in:`
+  )
 }
 
 function known(code: string) {
@@ -489,7 +497,7 @@ export function fillArticle(source: string, name = "article"): string {
   if (!tag) {
     if (source.includes("{{"))
       throw new Error(
-        `${name}: add "semester" to use {{ }} (docs/article-data.md)`
+        `${name}: add "semester" to use {{ }} (src/lib/server/article-data.ts)`
       )
     return source
   }
@@ -510,7 +518,9 @@ export function fillArticle(source: string, name = "article"): string {
           const at = rest.find((arg) => arg.startsWith("@"))
           try {
             if (!Object.hasOwn(fillers, key))
-              throw new Error("no such placeholder")
+              throw new Error(
+                `no such placeholder, only ${Object.keys(fillers).join(", ")}`
+              )
             const value = fillers[key](
               rest.filter((arg) => arg !== at),
               at ? resolveSemester(at.slice(1), own) : own.sem

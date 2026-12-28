@@ -71,7 +71,7 @@ const articles = defineCollection({
       .optional(),
     /**
      * The semester whose data fills the article: "current", or one such as
-     * "2026_2" that never moves on. See docs/article-data.md.
+     * "2026_2" that never moves on. See lib/server/article-data.ts.
      */
     semester: z.string().optional(),
     author: z.string().default("NTUMods"),
