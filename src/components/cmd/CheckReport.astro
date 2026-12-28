@@ -25,8 +25,9 @@ const lists = [
 <div class="min-w-0 space-y-3">
   <p class="flex items-center gap-2 text-sm font-semibold">
     <StatusIcon tone={ok ? "good" : "bad"} />
-    {acadsem}:
-    {ok ? "passed every check" : `${problems.length + moreProblems} problems`}
+    {
+      `${acadsem}: ${ok ? "passed every check" : `${problems.length + moreProblems} problems`}`
+    }
   </p>
   {
     diffs.length > 0 && (

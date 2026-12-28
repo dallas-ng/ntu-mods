@@ -68,6 +68,11 @@ const OUTCOMES: Record<RunOutcome, [string, Tone]> = {
   running: ["Running", "idle"],
   cancelled: ["Cancelled", "idle"]
 }
+const STARTED_BY = {
+  site: "The site",
+  github: "GitHub's schedule",
+  hand: "By hand"
+}
 const runRows = runs.map((run) => {
   const [text, tone] = OUTCOMES[run.outcome]
   return [
@@ -78,7 +83,7 @@ const runRows = runs.map((run) => {
     },
     { text: run.failedStep ? `${text} at ${run.failedStep}` : text, tone },
     run.durationMs === null ? "" : duration(run.durationMs),
-    run.event === "schedule" ? "On schedule" : "By hand"
+    STARTED_BY[run.startedBy]
   ]
 })
 ---
@@ -122,7 +127,7 @@ const runRows = runs.map((run) => {
         rel="noreferrer">
         Review
       </a>
-      <div class="cmd-pair">
+      <div class="cmd-stack">
         {pull.report.map((semester) => (
           <CheckReport semester={semester} />
         ))}
