@@ -33,8 +33,10 @@
   Cache-Control: no-cache
   X-Robots-Tag: noindex
 
+# For AI agents. Search engines list the page itself.
 /*.md
   Content-Type: text/markdown; charset=utf-8
+  X-Robots-Tag: noindex
 
 /data/api/*
   ! Cache-Control
