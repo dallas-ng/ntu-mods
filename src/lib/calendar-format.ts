@@ -30,17 +30,21 @@ export const formatDayMonth = (iso: string) => {
 
 /**
  * A range, dropping what both ends share: "1 to 5 Mar 2027", "28 Sep to 2 Oct
- * 2026", "28 Dec 2026 to 2 Jan 2027". One day is just that day.
+ * 2026", "28 Dec 2026 to 2 Jan 2027". One day is just that day. Pass MONTHS for
+ * whole month names.
  */
-export const formatRange = (start: string, end: string) => {
+export const formatRange = (
+  start: string,
+  end: string,
+  months: readonly string[] = SHORT_MONTHS
+) => {
   const a = parts(start)
   const b = parts(end)
-  const last = `${b.day} ${SHORT_MONTHS[b.month - 1]} ${b.year}`
+  const last = `${b.day} ${months[b.month - 1]} ${b.year}`
   if (start === end) return last
   if (a.year !== b.year)
-    return `${a.day} ${SHORT_MONTHS[a.month - 1]} ${a.year} to ${last}`
-  if (a.month !== b.month)
-    return `${a.day} ${SHORT_MONTHS[a.month - 1]} to ${last}`
+    return `${a.day} ${months[a.month - 1]} ${a.year} to ${last}`
+  if (a.month !== b.month) return `${a.day} ${months[a.month - 1]} to ${last}`
   return `${a.day} to ${last}`
 }
 

@@ -1,10 +1,59 @@
 import { fileURLToPath } from "node:url"
 import { defineCollection } from "astro:content"
 import { z } from "astro/zod"
-import { glob } from "astro/loaders"
+import { glob, type Loader } from "astro/loaders"
+
+import { fillArticle } from "../lib/server/article-data"
+
+/**
+ * `glob` with the course data filled into each file as it is read. Astro keeps
+ * an entry while its digest is the same, so the digest is of the filled text: a
+ * data update then renders the article again.
+ */
+function filledGlob(options: Parameters<typeof glob>[0]): Loader {
+  const loader = glob(options)
+  return {
+    ...loader,
+    load: (context) => {
+      // Astro passes this to `glob` but leaves it out of the public type.
+      const { entryTypes: types } = context as typeof context & {
+        entryTypes: Map<string, EntryType>
+      }
+      return loader.load({
+        ...context,
+        generateDigest: (data) =>
+          context.generateDigest(
+            typeof data === "string" ? fillArticle(data) : data
+          ),
+        entryTypes: new Map(
+          [...types].map(([extension, type]) => [
+            extension,
+            {
+              ...type,
+              getEntryInfo: (file: EntryFile) =>
+                type.getEntryInfo({
+                  ...file,
+                  contents: fillArticle(file.contents, file.fileUrl.pathname)
+                })
+            }
+          ])
+        )
+      } as typeof context)
+    }
+  }
+}
+
+interface EntryFile {
+  contents: string
+  fileUrl: URL
+}
+
+interface EntryType {
+  getEntryInfo: (file: EntryFile) => unknown
+}
 
 const articles = defineCollection({
-  loader: glob({
+  loader: filledGlob({
     pattern: ["*.md", "!_*.md"],
     base: fileURLToPath(new URL("../../content/articles", import.meta.url))
   }),
@@ -20,6 +69,11 @@ const articles = defineCollection({
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional(),
+    /**
+     * The semester whose data fills the article: "current", or one such as
+     * "2026_2" that never moves on. See docs/article-data.md.
+     */
+    semester: z.string().optional(),
     author: z.string().default("NTUMods"),
     category: z.string().default("General"),
     tags: z

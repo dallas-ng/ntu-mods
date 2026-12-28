@@ -4,6 +4,7 @@ description: "NTU language BDEs: how the levels work, which language to pick, at
 summary: "Levels, attendance and prior knowledge work differently here. Read before you register."
 date: "2026-05-19"
 updated: "2026-12-06"
+semester: "current"
 author: "NTUMods"
 category: "BDE"
 tags: ["language BDE NTU", "NTU language elective", "NTU BDE", "Japanese BDE NTU", "Korean BDE NTU", "NTUMods", "NTU electives", "bde ntu", "ntu bde language", "japanese ntu", "korean ntu", "tamil bde ntu", "spanish bde ntu", "chinese language bde ntu", "chinese creative writing ntu", "hf5101 ntu", "lc5001 ntu"]
@@ -40,15 +41,15 @@ Each level uses one BDE slot of 3 AU. If you go from Level 1 to Level 3, that is
 
 The Centre for Modern Languages offers a range of languages with established level progressions:
 
-- [LJ5001 Japanese Language Level 1](/mods/LJ5001): extremely popular, fills fast every semester
-- [LK5001 Korean Language Level 1](/mods/LK5001): similarly high demand, competitive registration
-- [LF5001 French Language Level 1](/mods/LF5001): consistent offering, moderate demand
-- [LG5001 German Language Level 1](/mods/LG5001): available, less competitive than Japanese or Korean
-- [LM5001 Malay Language Level 1](/mods/LM5001): relevant for regional career contexts, has some specific considerations for prior speakers (covered below)
-- [LA5001 Arabic Language Level 1](/mods/LA5001): less common choice, different script investment required
-- [LS5001 Spanish Language Level 1](/mods/LS5001): Latin alphabet, moderate demand
-- [LZ5001 Tamil Language Level 1](/mods/LZ5001): new offering from AY2026 Semester 1
-- [LT5001 Thai Language Level 1](/mods/LT5001), [LI5001 Italian Language Level 1](/mods/LI5001), [LV5001 Vietnamese Language Level 1](/mods/LV5001), [LB5001 Bahasa Indonesia Level 1](/mods/LB5001), [LH5001 Hindi Language Level 1](/mods/LH5001), [LL5001 Singapore Sign Language Level 1](/mods/LL5001), [LP5001 Portuguese Language Level 1](/mods/LP5001): additional offerings, availability varies by semester
+- {{pick LJ5001}}: extremely popular, fills fast every semester
+- {{pick LK5001}}: similarly high demand, competitive registration
+- {{pick LF5001}}: consistent offering, moderate demand
+- {{pick LG5001}}: available, less competitive than Japanese or Korean
+- {{pick LM5001}}: relevant for regional career contexts, has some specific considerations for prior speakers (covered below)
+- {{pick LA5001}}: less common choice, different script investment required
+- {{pick LS5001}}: Latin alphabet, moderate demand
+- {{pick LZ5001}}: new offering from AY2026 Semester 1
+- {{pick LT5001 LI5001 LV5001 LB5001 LH5001 LL5001 LP5001}}: additional offerings, availability varies by semester
 
 Not every language runs every semester. Upper levels have smaller cohorts and may not run if there are not enough registered students. Always check [NTUMods](/mods) for what is actually available in your target semester before building your plan around a specific language.
 
@@ -143,10 +144,7 @@ Chinese language BDEs sit in a different category from the other languages at NT
 
 The Centre for Modern Languages offers a Chinese language progression for students who have little or no Mandarin background:
 
-| Module | Title |
-| --- | --- |
-| [LC5001](/mods/LC5001) | Chinese Language Level 1 |
-| [LC5002](/mods/LC5002) | Chinese Language Level 2 |
+{{table.titles bde LC5001 LC5002 LC5003 LC5004 LC5005}}
 
 These follow the same structure as other language BDEs: two sessions per week, cumulative content, attendance requirements. They are designed for students who are not native or heritage Mandarin speakers.
 
@@ -154,18 +152,13 @@ Heritage speakers or students with strong secondary school Chinese background sh
 
 Business Chinese is also available as a standalone module:
 
-| Module | Title |
-| --- | --- |
-| [LC5101](/mods/LC5101) | Business Chinese |
+{{table.titles bde LC5101}}
 
 ### Chinese creative writing and literature
 
 These modules are offered by the School of Humanities and are different in character from the language progression: they focus on writing, literature, and creative practice rather than language acquisition from zero.
 
-| Module | Title |
-| --- | --- |
-| [HF5101](/mods/HF5101) | Introduction to Chinese Creative Writing |
-| [HC3016](/mods/HC3016) | Readings of Classical Chinese Prose |
+{{table.titles bde prefix:HF,HC}}
 
 **[HF5101 Introduction to Chinese Creative Writing](/mods/HF5101)** (华文写作入门) is the module that most commonly appears in search as "Chinese creative writing NTU." It is a humanities BDE taught in Mandarin, focused on developing writing craft rather than foundational language skills. Students who take this should already be comfortable reading and writing in Mandarin: it is not a language learning module.
 

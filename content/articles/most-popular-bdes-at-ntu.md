@@ -1,17 +1,18 @@
 ---
-title: "Most Popular BDEs at NTU (AY2026/27): What Students Pick and Why"
+title: "Most Popular BDEs at NTU ({{semester.year}}): What Students Pick and Why"
 shortTitle: "Most Popular BDEs"
 description: "Explore popular NTU BDEs, compare why students choose them, what to watch out for, and how to pick an elective that fits your workload and timetable."
 summary: "Everyone says take a popular BDE. See why students pick them and what to watch for."
 date: "2026-04-29"
 updated: "2026-12-06"
+semester: "current"
 author: "NTUMods"
 category: "BDE"
 tags: ["NTU BDE", "popular BDE NTU", "NTU electives", "NTUMods", "NTU electives guide", "ntu bde list", "bde list ntu", "bde courses ntu", "bde ntu"]
 related: ["complete-ntu-bde-list", "easy-bde-at-ntu", "bde-for-computing-students-ntu"]
 ---
 
-# Most Popular BDEs at NTU (AY2026/27): What Students Pick and Why
+# Most Popular BDEs at NTU ({{semester.year}}): What Students Pick and Why
 
 If you are a freshman at NTU, one of the first things you will eventually hear from seniors is some variation of:
 
@@ -86,14 +87,14 @@ Other languages offered include Italian, Thai, Vietnamese, Bahasa Indonesia, Hin
 
 Real modules to browse:
 
-- [LA5001 Arabic Language Level 1](/mods/LA5001)
-- [LF5001 French Language Level 1](/mods/LF5001)
-- [LG5001 German Language Level 1](/mods/LG5001)
-- [LJ5001 Japanese Language Level 1](/mods/LJ5001)
-- [LK5001 Korean Language Level 1](/mods/LK5001)
-- [LM5001 Malay Language Level 1](/mods/LM5001)
-- [LS5001 Spanish Language Level 1](/mods/LS5001)
-- [LZ5001 Tamil Language Level 1](/mods/LZ5001)
+- {{pick LA5001}}
+- {{pick LF5001}}
+- {{pick LG5001}}
+- {{pick LJ5001}}
+- {{pick LK5001}}
+- {{pick LM5001}}
+- {{pick LS5001}}
+- {{pick LZ5001}}
 
 ### Why students take them
 
@@ -137,10 +138,10 @@ A lot of students like psychology because it feels intuitive, relatable, and les
 
 Real modules to browse:
 
-- [AED10A Educational Psychology I: Theories & Applications for Learning & Teaching](/mods/AED10A)
-- [AED28R Developmental Issues in Childhood & Adolescence](/mods/AED28R)
-- [AED38A Motivating Pupils to Learn](/mods/AED38A)
-- [AED38E Psychopathology in Youths](/mods/AED38E)
+- {{pick AED10A}}
+- {{pick AED28R}}
+- {{pick AED38A}}
+- {{pick AED38E}}
 
 ### What to watch out for
 
@@ -172,11 +173,11 @@ These are usually seen as practical BDEs that are easy to justify during interns
 
 Real modules to browse:
 
-- [BU5201 Business Finance](/mods/BU5201)
-- [BU5501 Marketing for the 21st Century](/mods/BU5501)
-- [BU5603 Negotiation: Strategy & Practice](/mods/BU5603)
-- [BU5604 Leadership in Organisations](/mods/BU5604)
-- [AB0603 Social Entrepreneurship](/mods/AB0603)
+- {{pick BU5201}}
+- {{pick BU5501}}
+- {{pick BU5603}}
+- {{pick BU5604}}
+- {{pick AB0603}}
 
 ### What to watch out for
 
@@ -207,10 +208,10 @@ Most students eventually realise communication is one of the most transferable s
 
 Real modules to browse:
 
-- [CS2021 News Reporting & Writing](/mods/CS2021)
-- [CS2033 Corporate Communications Management](/mods/CS2033)
-- [CS2101 Public Relations Writing](/mods/CS2101)
-- [CS2408 Misinformation & Media Literacy](/mods/CS2408)
+- {{pick CS2021}}
+- {{pick CS2033}}
+- {{pick CS2101}}
+- {{pick CS2408}}
 
 ### What to watch out for
 
@@ -242,9 +243,9 @@ These modules often feel more intellectually refreshing than technically demandi
 
 Real modules to browse:
 
-- [BU5341 Practical Ethics: Thinking About Right & Wrong](/mods/BU5341)
-- [HR1004 Introduction to the Histories of Art II](/mods/HR1004)
-- [AAF08B Appreciating Multiculturalism Through Story](/mods/AAF08B)
+- {{pick BU5341}}
+- {{pick HR1004}}
+- {{pick AAF08B}}
 
 ### What to watch out for
 
@@ -275,11 +276,11 @@ Many students see these as high-value BDEs because even basic technical literacy
 
 Real modules to browse:
 
-- [AB0403 Decision Making with Programming & Analytics](/mods/AB0403)
-- [BS1009 Introduction to Computational Thinking](/mods/BS1009)
-- [BC2406 Analytics I: Visual & Predictive Techniques](/mods/BC2406)
-- [SC5002 Artificial Intelligence Fundamentals & Applications](/mods/SC5002)
-- [CS2024 Web Design & Technologies](/mods/CS2024)
+- {{pick AB0403}}
+- {{pick BS1009}}
+- {{pick BC2406}}
+- {{pick SC5002}}
+- {{pick CS2024}}
 
 ### What to watch out for
 
@@ -310,10 +311,10 @@ They feel refreshing compared to exam-heavy modules and can be genuinely enjoyab
 
 Real modules to browse:
 
-- [AAA18E Drawing](/mods/AAA18E)
-- [AAA18H Painting with Oil & Acrylic](/mods/AAA18H)
-- [ADP16A Introduction to Theatre & Performance](/mods/ADP16A)
-- [AAU28C Twenty-First Century Learning Through Theatre & Drama](/mods/AAU28C)
+- {{pick AAA18E}}
+- {{pick AAA18H}}
+- {{pick ADP16A}}
+- {{pick AAU28C}}
 
 ### What to watch out for
 

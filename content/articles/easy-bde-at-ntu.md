@@ -4,6 +4,7 @@ description: "Not every BDE is equally demanding. Learn how to identify easy BDE
 summary: "No exam does not mean no work. Work out which kind of easy you need."
 date: "2026-05-19"
 updated: "2026-12-04"
+semester: "current"
 author: "NTUMods"
 category: "BDE"
 tags: ["easy BDE NTU", "NTU BDE", "NTU electives", "NTUMods", "NTU module planning", "bde ntu", "ntu bde guide", "easy elective ntu"]
@@ -62,15 +63,15 @@ If your core modules already have finals and you want to cut one more exam from 
 
 Design and arts BDEs are the most reliably exam-free:
 
-- [AAA18E Drawing](/mods/AAA18E): portfolio and studio work, no written exam
-- [AAA18H Painting with Oil & Acrylic](/mods/AAA18H): project and portfolio assessment
-- [ADP16A Introduction to Theatre & Performance](/mods/ADP16A): performance-based, no written final
+- {{pick AAA18E}}: portfolio and studio work, no written exam
+- {{pick AAA18H}}: project and portfolio assessment
+- {{pick ADP16A}}: performance-based, no written final
 
 Language BDEs often have no traditional final exam, though most have quizzes scattered through the semester:
 
-- [LJ5001 Japanese Language Level 1](/mods/LJ5001): ongoing assessments instead of a single high-stakes final
-- [LF5001 French Language Level 1](/mods/LF5001): similar structure
-- [LK5001 Korean Language Level 1](/mods/LK5001): popular and fills fast, attendance matters more than a final
+- {{pick LJ5001}}: ongoing assessments instead of a single high-stakes final
+- {{pick LF5001}}: similar structure
+- {{pick LK5001}}: popular and fills fast, attendance matters more than a final
 
 Some humanities BDEs replace the final with essays or reflection pieces. The module description usually says which.
 

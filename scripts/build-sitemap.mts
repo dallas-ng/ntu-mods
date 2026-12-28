@@ -11,6 +11,7 @@ import fs from "fs/promises"
 import path from "path"
 import { fileURLToPath } from "url"
 
+import { fillArticle } from "../src/lib/server/article-data.ts"
 import * as json from "../src/lib/server/db/json-source.ts"
 import { LANDING_PAGES } from "../src/config/landing-pages.ts"
 import {
@@ -85,7 +86,10 @@ async function getArticleRoutes(): Promise<SitemapRoute[]> {
   for (const file of files) {
     const slug = file.replace(/\.md$/, "")
     slugs.push(slug)
-    const raw = await fs.readFile(path.join(articlesDir, file), "utf-8")
+    const raw = fillArticle(
+      await fs.readFile(path.join(articlesDir, file), "utf-8"),
+      file
+    )
     fingerprints.set(slug, fingerprint(raw))
     const field = (name) =>
       new RegExp(`^${name}:\\s*["']?([^"'\\n]+)`, "m").exec(raw)?.[1].trim()

@@ -5,6 +5,7 @@ description: "Which BDEs suit NTU business students: categories that fit project
 summary: "Your modules already end in group projects. Pick a BDE that does not add another."
 date: "2026-06-08"
 updated: "2026-12-28"
+semester: "current"
 author: "NTUMods"
 category: "BDE"
 tags: ["NTU BDE", "business BDE NTU", "NTU business electives", "NTUMods", "NTU electives", "NTU module planning", "bde ntu business", "ntu business modules", "bde guide ntu", "nbs bde ntu", "accountancy bde ntu"]
@@ -47,7 +48,7 @@ The attendance commitment is real. You cannot skip language sessions the way you
 
 Best for: lighter business semesters, or students who want a skill completely different from their degree content.
 
-Browse: [LJ5001](/mods/LJ5001), [LK5001](/mods/LK5001), [LF5001](/mods/LF5001), [LG5001](/mods/LG5001), [LS5001](/mods/LS5001)
+Browse: {{pick LJ5001 LK5001 LF5001 LG5001 LS5001}}
 
 ### Humanities, philosophy, and ethics BDEs
 
@@ -55,7 +56,7 @@ Good fit for business semesters. These modules are primarily reading and essay-b
 
 The content is genuinely different from business coursework: a philosophy or ethics BDE does not feel like an extension of your degree, which for many business students is the break they want.
 
-Browse: [BU5341 Practical Ethics](/mods/BU5341), [HY2025 Medical Ethics](/mods/HY2025), [AAF08B Appreciating Multiculturalism Through Story](/mods/AAF08B)
+Browse: {{pick BU5341 HY2025 AAF08B}}
 
 ### Psychology and social science BDEs
 
@@ -63,7 +64,7 @@ Popular among business students because they feel relevant without being redunda
 
 Assessment is typically essay or short-response based: individual work, which is a good break if your semester is heavy on group projects.
 
-Browse: [AED10A Educational Psychology](/mods/AED10A), [HP1000 Introduction to Psychology](/mods/HP1000), [AED28R Developmental Issues in Childhood & Adolescence](/mods/AED28R)
+Browse: {{pick AED10A HP1000 AED28R}}
 
 ### Computing and analytics BDEs
 
@@ -71,7 +72,7 @@ High-value choice if the timing works. Data literacy is increasingly relevant in
 
 The timing caveat: computing BDEs tend to have assignments spread throughout the semester. Make sure the deadline structure does not collide with your core module project windows. Take this in a semester where your core load is lighter so you can engage with it properly.
 
-Browse: [AB0403 Decision Making with Programming & Analytics](/mods/AB0403), [BC2406 Analytics I](/mods/BC2406), [SC5002 AI Fundamentals & Applications](/mods/SC5002)
+Browse: {{pick AB0403 BC2406 SC5002}}
 
 ### Communication and writing BDEs
 
@@ -79,7 +80,7 @@ These overlap more with business content than other categories, which makes them
 
 The skills are genuinely useful, but the key question is whether you want your BDE to extend your business skillset or give you something completely different.
 
-Browse: [CS2033 Corporate Communications Management](/mods/CS2033), [CS2021 News Reporting & Writing](/mods/CS2021), [CS2408 Misinformation & Media Literacy](/mods/CS2408)
+Browse: {{pick CS2033 CS2021 CS2408}}
 
 ### Design and arts BDEs
 
@@ -87,7 +88,7 @@ Good project-based option if you want something creative. Design BDEs are exam-f
 
 The timing check still applies: design project submissions often land near end of semester. If your business core project submissions also peak then, check when the BDE's main deliverable is due before registering.
 
-Browse: [AAA18E Drawing](/mods/AAA18E), [AAA18H Painting with Oil & Acrylic](/mods/AAA18H), [ADP16A Introduction to Theatre & Performance](/mods/ADP16A)
+Browse: {{pick AAA18E AAA18H ADP16A}}
 
 ## What business students often get wrong
 

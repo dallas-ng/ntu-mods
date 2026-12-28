@@ -9,4 +9,5 @@ Astro + Cloudflare Workers site for NTU course data. Package manager: **pnpm**.
 - `src/data/api` on `main` is the only copy of the course data, and a deploy is what publishes it. Never write to production D1, change Cloudflare settings or use the maintainer's Cloudflare login; ask before deploying or passing `--force`.
 - Verify changes with `pnpm lint`, `pnpm test`, and `pnpm format:check`; policy rules live in `tests/policy/` and `.oxlintrc.json`.
 - Current, past and upcoming semesters, and what each page does with them: [docs/semesters.md](docs/semesters.md).
+- Articles that show course data fill it in at build time with `{{ }}`: [docs/article-data.md](docs/article-data.md). Never type a count, module list or exam date into one.
 - Cloudflare dashboard settings that are not in the repo: [docs/deployment.md](docs/deployment.md).

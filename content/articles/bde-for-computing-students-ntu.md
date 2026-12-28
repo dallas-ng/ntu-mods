@@ -5,6 +5,7 @@ description: "Computing students at NTU: which BDEs count toward your degree, wh
 summary: "Labs and assignments already fill your week. Find a BDE that fits around them."
 date: "2026-06-14"
 updated: "2026-12-28"
+semester: "current"
 author: "NTUMods"
 category: "BDE"
 tags: ["bde for computing students ntu", "ntu computing bde", "scse bde ntu", "ntu computing electives", "bde guide ntu computing", "NTU BDE", "NTU electives", "NTUMods", "cs ntu bde", "ntu scse electives"]
@@ -54,10 +55,10 @@ Good strategic fit. The content is genuinely different from computing, relevant 
 Business BDEs also tend to have flexible indexes, manageable weekly demands, and no programming requirements. A computing student who can articulate business context alongside technical skills has an advantage in most hiring processes.
 
 Popular options:
-- [AB1601 Organisational Behaviour & Design](/mods/AB1601)
-- [BU5601 Fundamentals of Management](/mods/BU5601)
-- [BU5603 Negotiation: Strategy & Practice](/mods/BU5603)
-- [BC2406 Analytics I: Visual & Predictive Techniques](/mods/BC2406), but see the note below
+- {{pick AB1601}}
+- {{pick BU5601}}
+- {{pick BU5603}}
+- {{pick BC2406}}, but see the note below
 
 **Note on BC2406:** This module is designed for non-computing students who want analytics exposure. Computing students sometimes find the content underwhelming relative to what they already know from core modules. If you want the skill and the credential, take it. If you want a break from technical content, it may not deliver that.
 
@@ -66,19 +67,19 @@ Popular options:
 Consistently undervalued by computing students and consistently useful in careers. Communication modules that develop presentation, writing, or media skills are a different kind of challenge from problem sets, and the skills transfer directly to technical writing, documentation, and client-facing work.
 
 Popular options:
-- [CS2030 Audio in Media](/mods/CS2030)
-- [CS2033 Corporate Communications Management](/mods/CS2033)
-- [CS2101 Public Relations Writing](/mods/CS2101)
+- {{pick CS2030}}
+- {{pick CS2033}}
+- {{pick CS2101}}
 
 ### Psychology and humanities BDEs
 
 Good fit for heavy computing semesters. The reading-and-writing format is genuinely different from problem-set-based core modules. Missing a lecture is recoverable from notes in a way that missing a programming lab is not. Weekly demand is consistent but not heavy.
 
 Popular options:
-- [HP1000 Introduction to Psychology](/mods/HP1000) (see the [HP1000 BDE Guide](/articles/hp1000-ntu-bde-guide))
-- [HP2400 Social Psychology](/mods/HP2400)
-- [HY2025 Medical Ethics](/mods/HY2025)
-- [AED10A Educational Psychology I](/mods/AED10A)
+- {{pick HP1000}} (see the [HP1000 BDE Guide](/articles/hp1000-ntu-bde-guide))
+- {{pick HP2400}}
+- {{pick HY2025}}
+- {{pick AED10A}}
 
 ### Language BDEs
 
@@ -86,13 +87,13 @@ Work well for computing students, especially in semesters where a consistent but
 
 The attendance commitment is the main consideration: language BDEs track attendance formally and content builds week to week. In semesters where your computing labs are overwhelming, missing sessions is tempting and costly.
 
-Browse: [LJ5001 Japanese](/mods/LJ5001), [LK5001 Korean](/mods/LK5001), [LF5001 French](/mods/LF5001). See [Language BDEs at NTU](/articles/language-bde-at-ntu) for the full breakdown.
+Browse: {{pick LJ5001 LK5001 LF5001}}. See [Language BDEs at NTU](/articles/language-bde-at-ntu) for the full breakdown.
 
 ### Arts and design BDEs
 
 Exam-free, project-based, and completely different from computing content. A useful reset in a semester of algorithm-heavy work. Watch when the main deliverable is due: design projects often cluster at end of semester, which can overlap with computing project deadlines.
 
-Browse: [AAA18E Drawing](/mods/AAA18E), [DR2000 Conceptual Design](/mods/DR2000), [DV2008 Interface Design](/mods/DV2008)
+Browse: {{pick AAA18E DR2000 DV2008}}
 
 ## Computing BDEs: a note for non-computing students reading this
 

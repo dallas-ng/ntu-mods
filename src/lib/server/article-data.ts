@@ -1,0 +1,541 @@
+/**
+ * Fills the course data into articles at build time, so an article is right as
+ * soon as a data update is published. docs/article-data.md lists what an
+ * article can ask for.
+ *
+ * Everything that reads an article's Markdown reads it through `fillArticle`:
+ * the pages, the sitemap and the share images.
+ */
+import VENUES from "@/data/venues/venues.json"
+import DATA_UPDATES from "@/data/data-updates.json"
+import { getSemesterCalendar } from "@/lib/academic-calendar"
+import { toIsoDate } from "@/lib/academic-calendar-events"
+import { formatRange } from "@/lib/calendar-format"
+import {
+  dayName,
+  formatAu,
+  formatCount,
+  formatLongDate,
+  MONTHS,
+  parseDisplayDateUtc
+} from "@/lib/format"
+import { getIndexType } from "@/lib/get-index-type"
+import {
+  getModuleLevel,
+  getModulePrefix,
+  MODULE_CODE_RE
+} from "@/lib/module-code"
+import { schoolName } from "@/lib/module-constants"
+import { isBde } from "@/lib/module-labels"
+import { getModuleUrl } from "@/lib/module-url"
+import { parseTimeNumber } from "@/lib/parse-time"
+import {
+  CURRENT_SEM,
+  parseSem,
+  parseSemesterCode,
+  type SemesterKey,
+  semKey,
+  termNameLong
+} from "@/lib/semester-terms"
+import {
+  formatAcademicYear,
+  formatAcademicYearSlash,
+  formatSemesterSlash,
+  isSpecialTermCode
+} from "@/lib/semesters"
+import * as json from "@/lib/server/db/json-source"
+import type { DbModule } from "@/lib/server/db/types"
+
+/** What a placeholder becomes. Null leaves out the whole line it is on. */
+type Fill = string | null
+
+interface Slot {
+  type: IndexType
+  day: number
+  start: number
+}
+
+const memo = <T>(make: (sem: string) => T) => {
+  const made = new Map<string, T>()
+  return (sem: string): T => {
+    if (!made.has(sem)) made.set(sem, make(sem))
+    return made.get(sem)!
+  }
+}
+
+/** The semester's modules, by code in code order. */
+const modulesOf = memo((sem) => {
+  const { year, semester } = parseSem(sem)
+  const modules = Object.values(json.getAllModuleMetadata(year, semester))
+  return new Map(
+    modules.sort((a, b) => (a.code < b.code ? -1 : 1)).map((m) => [m.code, m])
+  )
+})
+
+/** Every code offered before the semester. */
+const codesBefore = memo((sem) => {
+  const { sortKey } = parseSem(sem)
+  return new Set(
+    json
+      .semestersWithOfferings()
+      .filter((other) => other.sortKey < sortKey)
+      .flatMap((other) => [...modulesOf(other.sem).keys()])
+  )
+})
+
+/** A class once per index, type, day and time, however many rooms or weeks. */
+const slotsOf = memo((sem) => {
+  const slots = new Map<string, Slot>()
+  for (const [code, indexes] of Object.entries(json.readIndexes(sem)))
+    for (const [index, classes] of Object.entries(indexes))
+      for (const slot of classes)
+        slots.set([code, index, slot.type, slot.day, slot.time].join("|"), {
+          type: getIndexType(slot.type),
+          day: slot.day ?? 0,
+          start: parseTimeNumber(slot).startTime
+        })
+  return [...slots.values()]
+})
+
+const indexCount = (sem: string, code: string) =>
+  Object.keys(json.readIndexes(sem)[code] ?? {}).length
+
+const examDates = memo((sem) =>
+  Object.values(json.readExams(sem))
+    .map(({ date }) => parseDisplayDateUtc(date))
+    .filter((ms) => !Number.isNaN(ms))
+    .sort((a, b) => a - b)
+    .map((ms) => toIsoDate(new Date(ms)))
+)
+
+/** "previous", "last-year" or "2026_1", seen from the article's semester. */
+function resolveSemester(name: string, from: SemesterKey): string {
+  if (name === "last-year")
+    return semKey(String(Number(from.year) - 1), from.semester)
+  if (name === "previous") {
+    const [previous] = json
+      .semestersWithOfferings()
+      .filter((s) => s.sortKey < from.sortKey && !isSpecialTermCode(s.semester))
+      .sort((a, b) => b.sortKey - a.sortKey)
+    if (previous) return previous.sem
+  }
+  if (parseSemesterCode(name)) return name
+  throw new Error(`no semester called "${name}"`)
+}
+
+/** "1-3", "5+" or "4". */
+function inRange(range: string, value: number): boolean {
+  const [, low, plus, high] =
+    /^(\d+(?:\.\d+)?)(?:(\+)|-(\d+(?:\.\d+)?))?$/.exec(range) ?? []
+  if (low === undefined) throw new Error(`"${range}" is not a range`)
+  if (plus) return value >= Number(low)
+  return value >= Number(low) && value <= Number(high ?? low)
+}
+
+type Test = (module: DbModule) => boolean
+
+function moduleTest(filter: string, sem: string): Test {
+  const [name, value] = filter.split(":")
+  if (value === undefined) {
+    if (name === "bde") return isBde
+    if (name === "new") return (m) => !codesBefore(sem).has(m.code)
+  } else {
+    const values = value.split(",")
+    if (name === "prefix")
+      return (m) => values.includes(getModulePrefix(m.code))
+    if (name === "school") return (m) => values.includes(m.faculty ?? "")
+    if (name === "level")
+      return (m) => inRange(value, Number(getModuleLevel(m.code)))
+    if (name === "au") return (m) => inRange(value, m.au)
+    if (name === "in" || name === "not-in") {
+      const other = modulesOf(resolveSemester(value, parseSem(sem)))
+      return (m) => other.has(m.code) === (name === "in")
+    }
+  }
+  throw new Error(`no filter called "${filter}"`)
+}
+
+function known(code: string) {
+  if (!json.getModuleSemesters(code).length)
+    throw new Error(`${code} has never been offered`)
+  return code
+}
+
+/** The semester's modules that pass every filter, from the codes if any. */
+function select(args: string[], sem: string): DbModule[] {
+  const codes = new Set(
+    args.filter((arg) => MODULE_CODE_RE.test(arg)).map(known)
+  )
+  const tests = args
+    .filter((arg) => !MODULE_CODE_RE.test(arg))
+    .map((filter) => moduleTest(filter, sem))
+  return [...modulesOf(sem).values()].filter(
+    (m) => (!codes.size || codes.has(m.code)) && tests.every((test) => test(m))
+  )
+}
+
+function selectSlots(args: string[], sem: string): Slot[] {
+  return slotsOf(sem).filter((slot) =>
+    args.every((arg) => {
+      const [name, value] = arg.split(":")
+      if (name === "day") return slot.day === Number(value)
+      if (name === "type") return slot.type === value
+      if (name === "from") return slot.start >= Number(value)
+      throw new Error(`no class filter called "${arg}"`)
+    })
+  )
+}
+
+const text = (title: string) =>
+  title.replace(/\s+/g, " ").replace(/[|[\]*_]/g, "\\$&")
+
+const codeLink = (code: string) => `[${code}](${getModuleUrl(code)})`
+
+const table = (head: string[], rows: string[][]) =>
+  [head, head.map(() => "---"), ...rows]
+    .map((cells) => `| ${cells.join(" | ")} |`)
+    .join("\n")
+
+const listNames = (names: string[]) =>
+  names.length < 2
+    ? names.join("")
+    : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
+
+/** Modules per school, largest first. */
+const schoolsOf = memo((sem) => {
+  const counts = new Map<ModuleFaculty, number>()
+  for (const { faculty } of modulesOf(sem).values())
+    if (faculty) counts.set(faculty, (counts.get(faculty) ?? 0) + 1)
+  return [...counts]
+    .map(([school, count]) => ({ school, name: schoolName(school), count }))
+    .sort((a, b) => b.count - a.count || (a.name < b.name ? -1 : 1))
+})
+
+/** Schools whose count went up ("grew") or down, biggest change first. */
+function schoolChanges(way: string, sem: string, from: string) {
+  const now = new Map(schoolsOf(sem).map((s) => [s.school, s]))
+  const before = new Map(schoolsOf(from).map((s) => [s.school, s]))
+  const sign = way === "grew" ? 1 : -1
+  return [...new Set([...now.keys(), ...before.keys()])]
+    .map((school) => {
+      const count = now.get(school)?.count ?? 0
+      const was = before.get(school)?.count ?? 0
+      return { school, name: schoolName(school), count, was }
+    })
+    .map((row) => ({ ...row, change: row.count - row.was }))
+    .filter(({ change }) => change * sign > 0)
+    .sort((a, b) => (b.change - a.change) * sign || b.count - a.count)
+}
+
+/** 13 -> "13 more", -132 -> "132 fewer". */
+const difference = (change: number) =>
+  change === 0
+    ? "the same number of"
+    : `${formatCount(Math.abs(change))} ${change > 0 ? "more" : "fewer"}`
+
+/** What the article shows, to tell which data updates changed it. */
+interface Uses {
+  courses: Set<string>
+  timetables: boolean
+  exams: boolean
+}
+
+type Filler = (args: string[], sem: string) => Fill
+
+const PLACEHOLDER = /\{\{\s*([^{}]*?)\s*\}\}/g
+
+function createFillers(own: SemesterKey, body: string) {
+  const uses: Uses = { courses: new Set(), timetables: false, exams: false }
+  const used = (modules: DbModule[]) => {
+    for (const { code } of modules) uses.courses.add(code)
+    return modules
+  }
+  const modules = (args: string[], sem: string) => used(select(args, sem))
+  const slots = (args: string[], sem: string) => {
+    uses.timetables = true
+    return selectSlots(args, sem)
+  }
+  const exams = (sem: string) => {
+    uses.exams = true
+    return examDates(sem)
+  }
+
+  // Every module in the article's tables, for the rest table and the total.
+  const listed = new Set<string>()
+  const restFilters: string[][] = []
+  for (const [, call] of body.matchAll(PLACEHOLDER)) {
+    const [name, ...args] = call.split(/\s+/)
+    if (name === "table" || name === "table.titles")
+      for (const { code } of select(args, own.sem)) listed.add(code)
+    if (name === "table.rest" || name === "table.titles.rest")
+      restFilters.push(args)
+  }
+  const rest = (args: string[]) =>
+    modules(args, own.sem).filter(({ code }) => !listed.has(code))
+  const listedCount = new Set([
+    ...listed,
+    ...restFilters.flatMap((args) => rest(args).map(({ code }) => code))
+  ]).size
+
+  const moduleTable = (list: DbModule[], titlesOnly = false) =>
+    list.length
+      ? table(
+          titlesOnly ? ["Module", "Title"] : ["Module", "Title", "AU"],
+          list.map((m) => [
+            codeLink(m.code),
+            text(m.title),
+            ...(titlesOnly ? [] : [formatAu(m.au)])
+          ])
+        )
+      : `No modules in this group run in ${formatSemesterSlash(own.year, own.semester)}.`
+  const restTable = (list: DbModule[], titlesOnly = false) =>
+    list.length ? `## Other modules\n\n${moduleTable(list, titlesOnly)}` : null
+
+  const change =
+    (count: (args: string[], sem: string) => number): Filler =>
+    ([from, ...args], sem) =>
+      difference(
+        count(args, sem) - count(args, resolveSemester(from, parseSem(sem)))
+      )
+  const moduleCount = (args: string[], sem: string) => modules(args, sem).length
+  const indexTotal = (args: string[], sem: string) => {
+    uses.timetables = true
+    return select(args, sem).reduce((n, m) => n + indexCount(sem, m.code), 0)
+  }
+
+  const fillers: Record<string, Filler> = {
+    semester: (_, sem) => {
+      const { year, semester } = parseSem(sem)
+      return formatSemesterSlash(year, semester)
+    },
+    "semester.full": (_, sem) => {
+      const { year, semester } = parseSem(sem)
+      return `${formatAcademicYear(year, "full")} ${termNameLong(semester)}`
+    },
+    "semester.year": (_, sem) => formatAcademicYearSlash(parseSem(sem).year),
+    "semester.term": (_, sem) => termNameLong(parseSem(sem).semester),
+    "semester.start": (_, sem) => {
+      const start = getSemesterCalendar(parseSem(sem).code)?.teachingWeeks["1"]
+      return start ? formatLongDate(start) : null
+    },
+    "semester.recess": (_, sem) => {
+      const recess = getSemesterCalendar(parseSem(sem).code)?.recess
+      return recess ? formatRange(recess.start, recess.end, MONTHS) : null
+    },
+
+    "modules.count": (args, sem) => formatCount(moduleCount(args, sem)),
+    "modules.change": change(moduleCount),
+    "indexes.count": (args, sem) => formatCount(indexTotal(args, sem)),
+    "indexes.change": change(indexTotal),
+    "listed.count": () => formatCount(listedCount),
+    "slots.count": (args, sem) => formatCount(slots(args, sem).length),
+    "slots.quietest-day": (_, sem) => {
+      const days = [1, 2, 3, 4, 5].map((day) => ({
+        day,
+        count: slots([`day:${day}`], sem).length
+      }))
+      return dayName(days.sort((a, b) => a.count - b.count)[0].day)
+    },
+
+    // Null before the exam timetable is out, which leaves the sentence out.
+    "exams.count": (_, sem) =>
+      exams(sem).length
+        ? formatCount(Object.keys(json.readExams(sem)).length)
+        : null,
+    "exams.period": (_, sem) => {
+      const dates = exams(sem)
+      return dates.length ? formatRange(dates[0], dates.at(-1)!, MONTHS) : null
+    },
+    "exams.first": (_, sem) => {
+      const [first] = exams(sem)
+      return first ? formatLongDate(first) : null
+    },
+    "exams.updated": (_, sem) => {
+      const { code } = parseSem(sem)
+      const update = DATA_UPDATES.find(
+        ({ semesters, items }) =>
+          semesters.includes(code) && items.some(({ kind }) => kind === "exams")
+      )
+      return update ? formatLongDate(update.date) : null
+    },
+
+    "venues.count": () => formatCount(Object.keys(VENUES.venues).length),
+    "venues.floor-plans": () =>
+      formatCount(VENUES.buildings.filter(({ indoor }) => indoor).length),
+    "places.count": () => formatCount(VENUES.landmarks.length),
+
+    // Links to modules that run this semester, and the BDEs among them.
+    modules: (args, sem) =>
+      modules(args, sem)
+        .map((m) => `[${m.code} ${text(m.title)}](${getModuleUrl(m.code)})`)
+        .join(", ") || null,
+    pick: (args, sem) => fillers.modules(["bde", ...args], sem),
+    title: ([code], sem) => {
+      const [latest] = json.getModuleSemesters(known(code))
+      const from = modulesOf(sem).has(code) ? sem : latest.sem
+      return text(used([modulesOf(from).get(code)!])[0].title)
+    },
+    first: (args, sem) => codeLinkWithTitle(modules(args, sem)[0]),
+    last: (args, sem) => codeLinkWithTitle(modules(args, sem).at(-1)),
+
+    table: (args, sem) => moduleTable(modules(args, sem)),
+    "table.titles": (args, sem) => moduleTable(modules(args, sem), true),
+    "table.rest": (args) => restTable(rest(args)),
+    "table.titles.rest": (args) => restTable(rest(args), true),
+    "table.with-school": (args, sem) =>
+      table(
+        ["Module", "Title", "AU", "School"],
+        modules(args, sem).map((m) => [
+          codeLink(m.code),
+          text(m.title),
+          formatAu(m.au),
+          schoolName(m.faculty ?? "")
+        ])
+      ),
+    "table.most-indexes": ([limit], sem) => {
+      uses.timetables = true
+      return table(
+        ["Module", "Indexes"],
+        used(
+          [...modulesOf(sem).values()]
+            .sort((a, b) => indexCount(sem, b.code) - indexCount(sem, a.code))
+            .slice(0, Number(limit))
+        ).map((m) => [
+          `${codeLink(m.code)} ${text(m.title)}`,
+          formatCount(indexCount(sem, m.code))
+        ])
+      )
+    },
+
+    "table.schools": (_, sem) => {
+      modules([], sem)
+      return table(
+        ["School", "Code", "Modules"],
+        schoolsOf(sem).map(({ school, name, count }) => [
+          name,
+          `[${school}](/mods?moduleFaculty=${school})`,
+          formatCount(count)
+        ])
+      )
+    },
+    "schools.largest": ([limit], sem) => {
+      modules([], sem)
+      return listNames(
+        schoolsOf(sem)
+          .slice(0, Number(limit))
+          .map(({ name, count }) => `${name} (${formatCount(count)} modules)`)
+      )
+    },
+    "schools.changed": ([way, from, limit], sem) => {
+      modules([], sem)
+      return listNames(
+        schoolChanges(way, sem, resolveSemester(from, parseSem(sem)))
+          .slice(0, Number(limit))
+          .map(({ name }) => name)
+      )
+    },
+    "table.schools.changed": ([way, from, limit], sem) => {
+      modules([], sem)
+      const before = resolveSemester(from, parseSem(sem))
+      const term = (key: string) => termNameLong(parseSem(key).semester)
+      return table(
+        ["School", term(sem), term(before), "Change"],
+        schoolChanges(way, sem, before)
+          .slice(0, Number(limit))
+          .map(({ name, school, count, was, change: by }) => [
+            `${name} (${school})`,
+            formatCount(count),
+            formatCount(was),
+            `${by > 0 ? "+" : ""}${by}`
+          ])
+      )
+    }
+  }
+  return { fillers, uses }
+}
+
+const codeLinkWithTitle = (m: DbModule | undefined): Fill =>
+  m ? `${codeLink(m.code)} (${text(m.title)})` : null
+
+/** The newest data update that changed something the article shows. */
+const lastUpdate = (uses: Uses, sem: SemesterKey) =>
+  DATA_UPDATES.find(
+    ({ semesters, items }) =>
+      semesters.includes(sem.code) &&
+      items.some(({ kind, courses }) =>
+        kind === "courses"
+          ? courses.some((code) => uses.courses.has(code))
+          : kind === "exams"
+            ? uses.exams
+            : uses.timetables
+      )
+  )?.date
+
+const FRONTMATTER = /^---\n[\s\S]*?\n---\n/
+
+const filled = new Map<string, string>()
+
+/**
+ * An article's Markdown with its placeholders filled in and `updated` moved to
+ * the newest data update that changed it. An article without a `semester` in
+ * its frontmatter comes back as it is.
+ */
+export function fillArticle(source: string, name = "article"): string {
+  const done = filled.get(source)
+  if (done !== undefined) return done
+
+  const [frontmatter = ""] = FRONTMATTER.exec(source) ?? []
+  const [, tag] = /^semester: *"?(\w+)"?/m.exec(frontmatter) ?? []
+  if (!tag) {
+    if (source.includes("{{"))
+      throw new Error(
+        `${name}: add "semester" to use {{ }} (docs/article-data.md)`
+      )
+    return source
+  }
+  const own = parseSem(tag === "current" ? CURRENT_SEM : tag)
+  if (!parseSemesterCode(own.sem) || !modulesOf(own.sem).size)
+    throw new Error(`${name}: no course data for semester "${tag}"`)
+
+  const body = source.slice(frontmatter.length)
+  const { fillers, uses } = createFillers(own, body)
+
+  const fillLines = (lines: string, quote: (value: string) => string) =>
+    lines
+      .split("\n")
+      .flatMap((line) => {
+        let leaveOut = false
+        const out = line.replace(PLACEHOLDER, (whole, call: string) => {
+          const [key, ...rest] = call.split(/\s+/)
+          const at = rest.find((arg) => arg.startsWith("@"))
+          try {
+            if (!Object.hasOwn(fillers, key))
+              throw new Error("no such placeholder")
+            const value = fillers[key](
+              rest.filter((arg) => arg !== at),
+              at ? resolveSemester(at.slice(1), own) : own.sem
+            )
+            if (value === null) leaveOut = true
+            return quote(value ?? "")
+          } catch (error) {
+            throw new Error(`${name}: ${whole}: ${(error as Error).message}`, {
+              cause: error
+            })
+          }
+        })
+        return leaveOut ? [] : [out]
+      })
+      .join("\n")
+
+  const filledBody = fillLines(body, (value) => value)
+  const result =
+    fillLines(frontmatter, (value) => JSON.stringify(value).slice(1, -1))
+      // The later of the author's date and the data's.
+      .replace(/^updated: *"([\d-]+)"/m, (line, date: string) => {
+        const data = lastUpdate(uses, own)
+        return data && data > date ? `updated: "${data}"` : line
+      }) + filledBody
+  if (result.includes("{{")) throw new Error(`${name}: unfinished {{ }}`)
+  filled.set(source, result)
+  return result
+}

@@ -5,6 +5,7 @@ description: "One concise sentence that explains the article for search results 
 summary: "Shown on article cards. Lead with why to click, in 90 characters or fewer."
 date: "2026-04-29"
 updated: "2026-04-29"
+semester: ""        # remove it, or "current" to fill in course data (docs/article-data.md)
 author: "NTUMods"
 category: "General"
 tags: ["NTU", "NTUMods"]

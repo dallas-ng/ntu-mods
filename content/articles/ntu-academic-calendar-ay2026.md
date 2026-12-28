@@ -5,6 +5,7 @@ description: "The NTU academic calendar 2026/27 (AY26/27): semester start dates,
 summary: "Semester 2 starts 11 January 2027. See recess week, exam dates and holidays."
 date: "2026-06-20"
 updated: "2026-12-28"
+semester: "2026_2"
 author: "NTUMods"
 category: "Module Planning"
 tags: ["ntu academic calendar", "ntu academic calendar 2026", "ntu calendar 26/27", "ntu calendar 2026/2027", "ntu term dates", "ntu semester calendar", "ntu semester dates", "ntu exam period 2026", "ntu stars dates", "ntu recess week", "ntu semester 1 2026", "ntu ay2026 dates", "ntu timetable dates", "ntu academic year 2026", "ntu academic calendar 2027", "ntu 2027 academic calendar", "ntu academic calendar pdf", "ntu school holidays 2026", "ntu school holidays 2027", "ntu calendar 25/26", "ntu academic calendar 2027/28", "ntu public holidays 2026", "ntu recess week 2026", "ntu calendar", "ntu academic calendar 2026 27", "ntu ay 26/27 calendar", "ntu term break 2026"]
@@ -51,7 +52,7 @@ Term dates come from the [official NTU academic calendar](https://www.ntu.edu.sg
 | Teaching Week 13 ends | 13 Nov 2026 |
 | Revision and exams | 16 Nov to 4 Dec 2026 |
 
-**Exam data for AY2026/2027 Semester 1** is available at [NTUMods Exam Schedule](/exams): 385 modules had exams scheduled from 23 November to 3 December 2026, searchable by module code.
+**Exam data for AY2026/2027 Semester 1** is available at [NTUMods Exam Schedule](/exams): {{exams.count @previous}} modules had exams scheduled from {{exams.period @previous}}, searchable by module code.
 
 ## AY2026/2027 Semester 2
 
@@ -121,7 +122,7 @@ For step-by-step module planning before STARS opens, see [How to Plan NTU Module
 NTUMods provides tools that align with each phase of the academic calendar:
 
 - **Before STARS opens:** use the [Timetable Planner](/timetable) to build your ideal schedule and check for index clashes before you bid.
-- **During STARS:** know exactly which index numbers you want before the window opens. The timetable planner shows timeslots, venues, and class types for all 4,472 Semester 2 indexes.
+- **During STARS:** know exactly which index numbers you want before the window opens. The timetable planner shows timeslots, venues, and class types for all {{indexes.count}} Semester 2 indexes.
 - **During add/drop:** use the [Module Browser](/mods) to check whether alternative modules still have seats.
 - **Before the exam period:** use the [Exam Schedule](/exams) to check all your exam dates, identify any clashes, and plan your revision timetable around the exam period.
 
@@ -148,7 +149,7 @@ NTU lists the Semester 1 course registration period as mid to end June, and the 
 
 ### When is the NTU exam period?
 
-Semester 1 revision and examination weeks run from 16 November to 4 December 2026, with scheduled exams from 23 November to 3 December. Semester 2 revision and examination weeks run from 19 April to 7 May 2027, with scheduled exams from 26 April to 6 May. Specific exam dates for each module are listed at [NTUMods Exam Schedule](/exams), and the release timetable is in [NTU Exam Timetable and Seating](/articles/ntu-exam-timetable-seating-past-papers).
+Semester 1 revision and examination weeks run from 16 November to 4 December 2026, with scheduled exams from {{exams.period @previous}}. Semester 2 revision and examination weeks run from 19 April to 7 May 2027, with scheduled exams from {{exams.period}}. Specific exam dates for each module are listed at [NTUMods Exam Schedule](/exams), and the release timetable is in [NTU Exam Timetable and Seating](/articles/ntu-exam-timetable-seating-past-papers).
 
 ### How long is each NTU semester?
 
