@@ -8,24 +8,28 @@ import {
   MAX_PROGRAMME_ID_LENGTH,
   MAX_QUERY_LENGTH,
   MCP_PROGRAMME_AU_DEFAULT_LIMIT,
-  MCP_PROGRAMME_AU_MAX_LIMIT,
-  MODULE_CODE
+  MCP_PROGRAMME_AU_MAX_LIMIT
 } from "@/lib/mcp/limits"
+import {
+  MODULE_CODE_INPUT,
+  MODULE_LEVELS,
+  type ModuleLevel
+} from "@/lib/module-code"
 import { MODULE_TOPICS, getTopic } from "@/lib/module-topics"
 import {
   PROGRAMME_CATEGORIES,
   type ProgrammeCategory
 } from "@/lib/programme-au-categories"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { ToolError } from "@/lib/webmcp/core"
+import { semCode } from "@/lib/semester-terms"
+import { MODULE_TYPES } from "@/lib/module-constants"
 
-export { MAX_QUERY_LENGTH, MODULE_CODE }
+export { MAX_QUERY_LENGTH }
 
 export type Args = Record<string, unknown>
 
-const LEVEL = /^[1-7]$/ // e.g. "1" through "7"
 const SCHOOL = /^[A-Z0-9]{2,8}$/ // e.g. "CSC"
-const CATEGORIES = ["CORE", "GLOAD", "MLOAD", "GERP", "CNY", "USP"]
 const KNOWN_SEMESTERS = new Set(SEMESTERS.map((s) => s.code))
 
 const MAX_ECHO = 64
@@ -38,35 +42,34 @@ export function moduleCode(args: Args): string {
   const value = String(args.code ?? "")
     .trim()
     .toUpperCase()
-  if (!MODULE_CODE.test(value)) {
+  if (!MODULE_CODE_INPUT.test(value)) {
     throw new ToolError(`"${preview(args.code)}" is not a valid module code.`)
   }
   return value
 }
 
-/** A semester that has data. Both year and semester, or neither for the latest. */
+/**
+ * A semester that has data. Both year and semester, or neither for the current
+ * one.
+ */
 export function semesterOf(args: Args) {
   const hasYear = args.year !== undefined
   const hasSemester = args.semester !== undefined
   if (hasYear !== hasSemester) {
     throw new ToolError(
-      "Pass both year and semester, or neither for the latest."
+      "Pass both year and semester, or neither for the current semester."
     )
   }
-  const year = String(args.year ?? latestYear).trim()
-  const semester = String(args.semester ?? latestSemester)
+  const year = String(args.year ?? currentYear).trim()
+  const semester = String(args.semester ?? currentSemester)
     .trim()
     .toUpperCase()
-  if (!KNOWN_SEMESTERS.has(`${year};${semester}`)) {
+  if (!KNOWN_SEMESTERS.has(semCode(year, semester))) {
     throw new ToolError(
-      `No data for ${preview(`${year};${semester}`)}. Use list_semesters for the semesters that have data.`
+      `No data for ${preview(semCode(year, semester))}. Use list_semesters for the semesters that have data.`
     )
   }
-  return {
-    year,
-    semester,
-    isLatest: year === latestYear && semester === latestSemester
-  }
+  return { year, semester }
 }
 
 export function queryOf(value: unknown): string {
@@ -177,13 +180,13 @@ export function searchFilters(args: Args) {
     .toUpperCase()
   if (category === "ALL") category = "all"
   if (category === "BDE") category = "GLOAD"
-  if (category !== "all" && !CATEGORIES.includes(category)) {
-    throw new ToolError(`category must be one of ${CATEGORIES.join(", ")}.`)
+  if (category !== "all" && !MODULE_TYPES.includes(category as ModuleType)) {
+    throw new ToolError(`category must be one of ${MODULE_TYPES.join(", ")}.`)
   }
   let level = String(args.level ?? "all").trim()
   if (level.toUpperCase() === "ALL") level = "all"
-  if (level !== "all" && !LEVEL.test(level)) {
-    throw new ToolError("level must be a digit from 1 to 7.")
+  if (level !== "all" && !MODULE_LEVELS.includes(level as ModuleLevel)) {
+    throw new ToolError("level must be a digit from 0 to 9.")
   }
   const code = String(args.school ?? "")
     .trim()

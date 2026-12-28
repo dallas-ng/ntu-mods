@@ -34,11 +34,12 @@ import {
 } from "@/lib/programme-au"
 import { queryProgrammeAu } from "@/lib/programme-au-query"
 import { semesterNow } from "@/lib/semester-now"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentYear } from "@/lib/semesters"
 import { singaporeToday } from "@/lib/singapore-time"
 import { buildShareLink } from "@/lib/timetable-share"
 import { ToolError } from "@/lib/webmcp/core"
 import { sanitiseGenerationConfig } from "@/lib/webmcp/generation-input"
+import { CURRENT_SEMESTER_CODE } from "@/lib/semester-terms"
 
 const page = (path: string) => `${siteConfig.url}${path}`
 
@@ -244,7 +245,7 @@ export function degreeProgressResult(args: Args) {
 export function academicCalendarResult(now = new Date()) {
   const calendars = getAllAcademicYearCalendars()
   const today = singaporeToday(now)
-  const calendar = calendars.find((c) => String(c.academicYear) === latestYear)
+  const calendar = calendars.find((c) => String(c.academicYear) === currentYear)
   if (!calendar) throw new ToolError("The academic calendar is unavailable.")
   const { headline, detail, nextDayOff } = semesterNow(calendars, today)
   return {
@@ -276,7 +277,7 @@ export function academicCalendarResult(now = new Date()) {
 // ─── timetable ──────────────────────────────────────────────────────────────
 
 export interface PlanData {
-  /** The module's indexes in the latest semester, or null if it has none. */
+  /** The module's indexes in the current semester, or null if it has none. */
   loadIndexes(code: string): Promise<Indexes | null | undefined>
   loadExams(): Promise<Record<string, Exam>>
 }
@@ -328,7 +329,7 @@ export async function planTimetableResult(args: Args, data: PlanData) {
     if (indexes && Object.keys(indexes).length > 0) all[code] = indexes
     else notOffered.push(code)
   })
-  const semester = `${latestYear};${latestSemester}`
+  const semester = CURRENT_SEMESTER_CODE
   if (notOffered.length > 0)
     throw new ToolError(
       `No class indexes in ${semester} for ${notOffered.join(", ")}. Leave them out or check the codes with search_modules.`

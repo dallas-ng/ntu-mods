@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 
 import { reportError, setPageViewProperties } from "@/lib/analytics"
 import { whenConsented } from "@/lib/consent"
+import { formatCount } from "@/lib/format"
 
 const VISITOR_KEY = "ntumods-visitor-id"
 const POSTHOG_STORE = `ph_${import.meta.env.PUBLIC_POSTHOG_TOKEN}_posthog`
@@ -88,7 +89,7 @@ const ArticleViewTracker = ({ slug }: { slug: string }) => {
   return (
     <>
       {" "}
-      · {views.toLocaleString("en-SG")} {views === 1 ? "view" : "views"}
+      · {formatCount(views)} {views === 1 ? "view" : "views"}
     </>
   )
 }

@@ -1,17 +1,8 @@
 ---
+import { latestOffering, moduleOffering } from "@/lib/course-file"
 import { ON_DEMAND_CACHE_CONTROL } from "@/lib/edge-cache"
-import { buildModuleMeta, buildRelatedArticles } from "@/lib/module-meta"
-import { getModuleUrl, MODULE_PAGE_PATH } from "@/lib/module-url"
-import {
-  moduleCardData,
-  moduleImageAlt,
-  moduleImageUrl
-} from "@/lib/og/image-url"
-import {
-  getLatestModuleSnapshot,
-  getModuleSnapshot
-} from "@/lib/server/edge/get-module-snapshot"
-import { getKnownCodes } from "@/lib/server/edge/known-codes"
+import { MODULE_PAGE_PATH } from "@/lib/module-url"
+import { readCourse } from "@/lib/server/edge/built-file"
 import { TextLink } from "@/components/ui/text-link"
 import Header from "@/components/header"
 import ModsModulePage from "@/astro/components/ModsModulePage.astro"
@@ -29,31 +20,24 @@ export const prerender = false
 // out (CI builds a sample, PRERENDER_MODULE_LIMIT) misses the asset bundle
 // and the worker route table entirely, and lands here — the same
 // fall-through the case-normalising redirect above relies on. If the code
-// (and offering) turn out to be real, render the page on demand from D1
+// (and offering) turn out to be real, render the page from the course's file
 // instead of a real 404.
-const [, moduleKey = "", year, semester] =
+const [, code = "", year, semester] =
   MODULE_PAGE_PATH.exec(Astro.url.pathname) ?? []
-const known = moduleKey ? await getKnownCodes(Astro.url.origin) : null
-const canLookup = !known || known.has(moduleKey)
-const snapshot =
-  moduleKey && !year && canLookup
-    ? await getLatestModuleSnapshot(moduleKey)
-    : null
+const course = code ? await readCourse(code) : null
+const latest = course && !year ? latestOffering(course) : null
 const offering =
-  year && semester && canLookup
-    ? await getModuleSnapshot(moduleKey, year, semester, false)
-    : null
+  course && year && semester ? moduleOffering(course, year, semester) : null
 
 // Astro serves this file with a 404 status by filename convention alone and
 // ignores Astro.response.status here, so a real module page flags itself with
 // a header and src/astro/middleware.ts rewrites the status to 200.
-const meta = snapshot ? buildModuleMeta(moduleKey, snapshot.moduleData) : null
-if (snapshot || offering) {
+if (latest || offering) {
   Astro.response.headers.set(SNAPSHOT_HEADER, "1")
   Astro.response.headers.set("Cache-Control", ON_DEMAND_CACHE_CONTROL)
 } else {
   // Scanner and typo URLs repeat; a short edge copy stops each one re-running
-  // a full render (and, for /mods/CODE, a D1 lookup).
+  // a full render.
   Astro.response.headers.set(
     "Cache-Control",
     "public, max-age=300, s-maxage=3600"
@@ -62,37 +46,10 @@ if (snapshot || offering) {
 ---
 
 {
-  offering && year && semester ? (
-    <ModsOfferingPage
-      code={moduleKey}
-      year={year}
-      semester={semester}
-      {...offering}
-    />
-  ) : snapshot && meta ? (
-    <BaseLayout
-      title={meta.title}
-      description={meta.description}
-      canonical={getModuleUrl(moduleKey)}
-      ogImage={moduleImageUrl(moduleCardData(snapshot))}
-      ogImageAlt={moduleImageAlt(snapshot.moduleData)}
-      noTitleSuffix>
-      <ModsModulePage
-        moduleKey={moduleKey}
-        moduleData={snapshot.moduleData}
-        year={snapshot.year}
-        semester={snapshot.semester}
-        indexes={snapshot.indexes}
-        exam={snapshot.exam}
-        isCurrentOffering={snapshot.isCurrentOffering}
-        otherSemesters={snapshot.otherSemesters}
-        prereqGraph={snapshot.prereqGraph}
-        prereqNode={snapshot.prereqNode}
-        related={snapshot.related}
-        relatedArticles={buildRelatedArticles(snapshot.moduleData)}
-        knownCodes={snapshot.knownCodes}
-      />
-    </BaseLayout>
+  offering ? (
+    <ModsOfferingPage {...offering} />
+  ) : latest ? (
+    <ModsModulePage {...latest} />
   ) : (
     <BaseLayout title="Page not found" noindex>
       <Header title="This page does not exist" />

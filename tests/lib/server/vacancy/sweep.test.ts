@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { inSlice } from "@/lib/vacancy/schedule"
 
 import { withTestCalendar } from "../../../fixtures/calendar"
+import { d1 } from "../../../fixtures/d1"
 
 const { nextBreaker, readVacancyFeed, retryAfterMs, runVacancySweep } =
   await withTestCalendar(async () => ({
@@ -13,35 +14,10 @@ const { nextBreaker, readVacancyFeed, retryAfterMs, runVacancySweep } =
     ...(await import("@/lib/server/vacancy/sweep"))
   }))
 
-// D1's surface over node:sqlite: enough for the sweep and the feed.
-function d1(db: DatabaseSync): D1Database {
-  const stmt = (sql: string, args: unknown[] = []): D1PreparedStatement => ({
-    bind: (...a: unknown[]) => stmt(sql, a),
-    first: async <T>() =>
-      (db.prepare(sql).get(...(args as string[])) as T) ?? null,
-    all: async <T>() => ({
-      results: db.prepare(sql).all(...(args as string[])) as T[]
-    }),
-    run: async () => ({
-      meta: {
-        changes: Number(db.prepare(sql).run(...(args as string[])).changes)
-      }
-    })
-  })
-  return {
-    prepare: (sql) => stmt(sql),
-    batch: async (statements) => {
-      for (const s of statements) await s.run()
-      return []
-    }
-  }
-}
-
 // A morning in the registration window of that semester, a 10-minute cycle.
 const NOW = Date.parse("2030-12-04T10:00:00+08:00")
-const CODES = Array.from({ length: 40 }, (_, i) => `XX${1000 + i}`).filter(
-  (code) => inSlice(code, NOW, 10)
-)
+const ALL_CODES = Array.from({ length: 40 }, (_, i) => `XX${1000 + i}`)
+const CODES = ALL_CODES.filter((code) => inSlice(code, NOW, 10))
 
 const page = (indexes: Record<string, [number, number]>, sem = "2030 2") =>
   `<b>Check Vacancies, ${sem}</b><table>` +
@@ -55,15 +31,6 @@ let db: D1Database
 
 beforeEach(() => {
   sqlite = new DatabaseSync(":memory:")
-  sqlite.exec(`
-    CREATE TABLE semesters (sem TEXT PRIMARY KEY, sort_key INTEGER);
-    CREATE TABLE offerings (code TEXT, sem TEXT);
-    CREATE TABLE class_indexes (code TEXT, sem TEXT, index_key TEXT);
-    INSERT INTO semesters VALUES ('2030_1', 20301), ('2030_2', 20302);
-    INSERT INTO offerings VALUES ('XX1000', '2030_1'), ('XX1000', '2030_2');
-  `)
-  for (const code of Array.from({ length: 40 }, (_, i) => `XX${1000 + i}`))
-    sqlite.exec(`INSERT INTO class_indexes VALUES ('${code}', '2030_2', '1')`)
   sqlite.exec(
     readFileSync(
       path.join(__dirname, "../../../../db/migrations/0005_vacancies.sql"),
@@ -80,6 +47,8 @@ const deps = (
   calls: string[] = []
 ) => ({
   db,
+  sem: "2030_2",
+  codes: async () => ALL_CODES,
   // A fixed daytime clock, so the opening-hours check does not depend on when
   // the tests run. Tests that move time pass their own.
   clock: () => NOW,
@@ -95,6 +64,20 @@ const deps = (
 const count = (table: string) =>
   (sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number })
     .n
+
+const hasLatest = (sem: string, code: string) =>
+  sqlite
+    .prepare("SELECT 1 FROM vacancy_latest WHERE sem = ? AND code = ?")
+    .get(sem, code) !== undefined
+
+const historyCount = (sem: string, code: string) =>
+  (
+    sqlite
+      .prepare(
+        "SELECT COUNT(*) AS n FROM vacancy_history WHERE sem = ? AND code = ?"
+      )
+      .get(sem, code) as { n: number }
+  ).n
 
 const d1Busy = (kind: "export" | "import" = "export") =>
   new Error(`D1_ERROR: Currently processing a long-running ${kind}.`)
@@ -154,6 +137,129 @@ describe("runVacancySweep", () => {
       at: NOW + 20 * 60_000,
       indexes: { "10001": [4, 0] }
     })
+  })
+
+  it("removes a course dropped from the course data on the slice 0 run", async () => {
+    sqlite.exec(
+      `INSERT INTO vacancy_latest VALUES ('2030_2', 'ZZ9999', ${NOW - 60_000}, '{"10001":[5,0]}')`
+    )
+    sqlite.exec(
+      `INSERT INTO vacancy_latest VALUES ('2030_1', 'ZZ9999', ${NOW - 60_000}, '{"10001":[5,0]}')`
+    )
+    sqlite.exec(
+      `INSERT INTO vacancy_history VALUES ('2030_2', 'ZZ9999', '10001', ${NOW - 60_000}, 5, 0)`
+    )
+    const result = await runVacancySweep(
+      deps(() => new Response(page({ "10001": [5, 0] }))),
+      NOW
+    )
+    expect(result).toMatchObject({ status: "done", slice: 0 })
+    expect(hasLatest("2030_2", "ZZ9999")).toBe(false)
+    expect(hasLatest("2030_1", "ZZ9999")).toBe(true)
+    expect(historyCount("2030_2", "ZZ9999")).toBe(1)
+    const feed = await readVacancyFeed(db, NOW)
+    expect(feed.courses).not.toHaveProperty("ZZ9999")
+  })
+
+  it("keeps a course dropped from the course data on other slices", async () => {
+    sqlite.exec(
+      `INSERT INTO vacancy_latest VALUES ('2030_2', 'ZZ9999', ${NOW - 60_000}, '{"10001":[5,0]}')`
+    )
+    sqlite.exec(
+      `INSERT INTO vacancy_history VALUES ('2030_2', 'ZZ9999', '10001', ${NOW - 60_000}, 5, 0)`
+    )
+    const result = await runVacancySweep(
+      deps(() => new Response(page({ "10001": [5, 0] }))),
+      NOW + 60_000
+    )
+    expect(result).toMatchObject({ status: "done", slice: 1 })
+    expect(hasLatest("2030_2", "ZZ9999")).toBe(true)
+    expect(historyCount("2030_2", "ZZ9999")).toBe(1)
+  })
+
+  it("deletes nothing when the course list is empty", async () => {
+    sqlite.exec(
+      `INSERT INTO vacancy_latest VALUES ('2030_2', 'ZZ9999', ${NOW - 60_000}, '{"10001":[5,0]}')`
+    )
+    sqlite.exec(
+      `INSERT INTO vacancy_history VALUES ('2030_2', 'ZZ9999', '10001', ${NOW - 60_000}, 5, 0)`
+    )
+    const result = await runVacancySweep(
+      {
+        ...deps(() => new Response(page({ "10001": [5, 0] }))),
+        codes: async () => []
+      },
+      NOW
+    )
+    expect(result.status).toBe("done")
+    expect(hasLatest("2030_2", "ZZ9999")).toBe(true)
+    expect(historyCount("2030_2", "ZZ9999")).toBe(1)
+  })
+
+  it("removes a not-offered course when another course was read", async () => {
+    sqlite.exec(
+      `INSERT INTO vacancy_latest VALUES ('2030_2', '${CODES[0]}', ${NOW - 60_000}, '{"10001":[5,0]}')`
+    )
+    sqlite.exec(
+      `INSERT INTO vacancy_history VALUES ('2030_2', '${CODES[0]}', '10001', ${NOW - 60_000}, 5, 0)`
+    )
+    const result = await runVacancySweep(
+      deps(
+        (code) =>
+          new Response(
+            code === CODES[0]
+              ? "Invalid Course or Course not offered"
+              : page({ "10001": [5, 0] })
+          )
+      ),
+      NOW
+    )
+    expect(result.status).toBe("done")
+    expect(hasLatest("2030_2", CODES[0])).toBe(false)
+    expect(historyCount("2030_2", CODES[0])).toBe(1)
+    const feed = await readVacancyFeed(db, NOW)
+    expect(feed.courses).not.toHaveProperty(CODES[0])
+  })
+
+  it("keeps not-offered rows when every course answers not offered", async () => {
+    sqlite.exec(
+      `INSERT INTO vacancy_latest VALUES ('2030_2', '${CODES[0]}', ${NOW - 60_000}, '{"10001":[5,0]}')`
+    )
+    sqlite.exec(
+      `INSERT INTO vacancy_history VALUES ('2030_2', '${CODES[0]}', '10001', ${NOW - 60_000}, 5, 0)`
+    )
+    const result = await runVacancySweep(
+      deps(() => new Response("Invalid Course or Course not offered")),
+      NOW
+    )
+    expect(result.status).toBe("done")
+    expect(hasLatest("2030_2", CODES[0])).toBe(true)
+    expect(historyCount("2030_2", CODES[0])).toBe(1)
+  })
+
+  it("keeps not-offered rows when the run ends in a semester mismatch", async () => {
+    for (const code of CODES) {
+      sqlite.exec(
+        `INSERT INTO vacancy_latest VALUES ('2030_2', '${code}', ${NOW - 60_000}, '{"10001":[5,0]}')`
+      )
+      sqlite.exec(
+        `INSERT INTO vacancy_history VALUES ('2030_2', '${code}', '10001', ${NOW - 60_000}, 5, 0)`
+      )
+    }
+    const calls: string[] = []
+    const result = await runVacancySweep(
+      deps(() => {
+        if (calls.length === 1) return new Response(page({ "10001": [5, 0] }))
+        if (calls.length === 2)
+          return new Response("Invalid Course or Course not offered")
+        return new Response(page({ "10001": [5, 0] }, "2031 1"))
+      }, calls),
+      NOW
+    )
+    expect(result.status).toBe("semester-mismatch")
+    expect(calls).toHaveLength(3)
+    expect(hasLatest("2030_2", calls[1])).toBe(true)
+    for (const code of CODES) expect(historyCount("2030_2", code)).toBe(1)
   })
 
   it("skips a malformed feed row while returning the valid rows", async () => {
@@ -380,8 +486,7 @@ describe("runVacancySweep", () => {
 
   it("starts no request after 45 seconds, so a run never overlaps the next", async () => {
     // A large slice, so slow replies cannot all fit in the minute.
-    for (let i = 0; i < 400; i++)
-      sqlite.exec(`INSERT INTO class_indexes VALUES ('YY${i}', '2030_2', '1')`)
+    const many = Array.from({ length: 400 }, (_, i) => `YY${i}`)
     let t = NOW
     const starts: number[] = []
     const result = await runVacancySweep(
@@ -391,6 +496,7 @@ describe("runVacancySweep", () => {
           t += 4_900 // slow, but not slow enough to stop the run
           return new Response(page({ "10001": [5, 0] }))
         }),
+        codes: async () => [...ALL_CODES, ...many],
         clock: () => t,
         sleep: async (ms: number) => {
           t += ms
@@ -556,7 +662,9 @@ describe("runVacancySweep", () => {
     const exporting: D1Database = {
       ...db,
       prepare: (query) =>
-        query.startsWith("SELECT (") ? busyStatement() : db.prepare(query)
+        query.startsWith("SELECT value FROM vacancy_state")
+          ? busyStatement()
+          : db.prepare(query)
     }
     const result = await runVacancySweep(
       {

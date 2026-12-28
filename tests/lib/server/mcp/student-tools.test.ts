@@ -3,21 +3,21 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { cgpa, optimise } from "@/lib/fgo-optimise"
 import { generateCombinations } from "@/lib/generate-timetable-combinations"
 import { DEFAULT_GENERATION_CONFIG } from "@/lib/generation-config"
-import { academicCalendarResult } from "@/lib/mcp/student-tools"
 import { MCP_TOOLS } from "@/lib/mcp/tools"
 import { getProgrammeAuCohort } from "@/lib/programme-au"
-import type { McpDeps } from "@/lib/server/mcp/handlers"
 
-import { exam, setup, slot } from "./fixtures"
+import { withTestCalendar } from "../../../fixtures/calendar"
+import { course, exam, setup, slot } from "./fixtures"
 
 const CS = "single-major/computer-science-pi"
 
-const withIndexes = (byCode: Record<string, Record<string, Index[]>>) =>
-  setup({
-    getModuleIndexes: vi.fn(
-      async (code: string) => byCode[code] ?? null
-    ) as McpDeps["getModuleIndexes"]
-  })
+type ByCode = Record<string, Record<string, Index[]>>
+
+const readFrom = (byCode: ByCode) =>
+  vi.fn(async (code: string) =>
+    byCode[code] ? course(code, byCode[code]) : null
+  )
+const withIndexes = (byCode: ByCode) => setup({ readCourse: readFrom(byCode) })
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -50,10 +50,7 @@ describe("plan_timetable", () => {
   it("reports exams that overlap", async () => {
     const at = (key: string) => ({ ...exam(key, "5 May 2027") })
     const { handlers } = setup({
-      getModuleIndexes: vi.fn(
-        async (code: string) =>
-          (clashing as Record<string, Record<string, Index[]>>)[code] ?? null
-      ),
+      readCourse: readFrom(clashing),
       loadAsset: vi.fn(async (path: string) =>
         path.includes("/exams/")
           ? { AB1000: at("AB1000"), AB1001: at("AB1001") }
@@ -89,12 +86,11 @@ describe("plan_timetable", () => {
     expect(early.found).toBe(0)
   })
 
-  it("names modules that are not offered, without a database read", async () => {
-    const { handlers, deps } = withIndexes(clashing)
+  it("names modules that are not offered", async () => {
+    const { handlers } = withIndexes(clashing)
     await expect(
       handlers.plan_timetable({ modules: [{ code: "ZZ9999" }] })
     ).rejects.toThrow("ZZ9999")
-    expect(deps.getModuleIndexes).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -158,22 +154,19 @@ describe("plan_timetable limits", () => {
     // At most one class fits a day, so ten modules never fit in seven days.
     const codes = Array.from({ length: 10 }, (_, i) => `AB10${10 + i}`)
     const hour = (i: number) => String(8 + i).padStart(2, "0")
-    const { handlers } = setup({
-      getKnownCodes: vi.fn(async () => new Set(codes)),
-      getModuleIndexes: vi.fn(async (code: string) =>
-        Object.fromEntries(
-          [1, 2, 3, 4, 5, 6, 7].map((day) => [
-            `1000${day}`,
-            [
-              slot({
-                day,
-                time: `${hour(codes.indexOf(code))}00-${hour(codes.indexOf(code))}50`
-              })
-            ]
-          ])
-        )
+    const { handlers } = withIndexes(
+      Object.fromEntries(
+        codes.map((code, i) => [
+          code,
+          Object.fromEntries(
+            [1, 2, 3, 4, 5, 6, 7].map((day) => [
+              `1000${day}`,
+              [slot({ day, time: `${hour(i)}00-${hour(i)}50` })]
+            ])
+          )
+        ])
       )
-    })
+    )
     const result = await handlers.plan_timetable({
       modules: codes.map((code) => ({ code })),
       config: { maxDailyHours: 1.5 }
@@ -242,11 +235,18 @@ describe("programme tools", () => {
 })
 
 describe("get_academic_calendar", () => {
-  it("says which teaching week it is in Singapore", () => {
-    const result = academicCalendarResult(new Date("2027-01-20T04:00:00Z"))
-    expect(result.today).toBe("2027-01-20")
-    expect(result.now.headline).toContain("Week")
-    expect(result.semesters.length).toBeGreaterThan(0)
+  it("says which teaching week it is in Singapore", async () => {
+    const { academicCalendarResult } = await withTestCalendar(
+      () => import("@/lib/mcp/student-tools")
+    )
+    // Already Tuesday the 21st in Singapore.
+    const result = academicCalendarResult(new Date("2031-01-20T17:00:00Z"))
+    expect(result.today).toBe("2031-01-21")
+    expect(result.now.headline).toContain("Week 2")
+    expect(result.semesters.map((sem) => sem.code)).toEqual([
+      "2030;1",
+      "2030;2"
+    ])
   })
 })
 

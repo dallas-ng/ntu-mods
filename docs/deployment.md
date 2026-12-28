@@ -11,6 +11,37 @@ Only the settings that live outside this repository. Everything else is in `pack
 - Keep Cloudflare Access on for Preview URLs; it is what keeps them private.
 - Workers Paid is required: the build emits about 69k files.
 
+## Pipelines
+
+`pipelines/registry.json` lists every way data gets into the site, and `pnpm pipelines list` prints it. `/cmd` turns each one on or off and starts it. Adding a pipeline or changing its schedule, source or checks takes a pull request.
+
+- The site starts the refreshes at its first check after they are due, and once more when NTU's vacancy page lists new indexes. That and the "Run now" buttons need a Worker secret, `GITHUB_RUN_TOKEN`: a fine-grained token for this repository with read and write access to Actions, nothing else. Without it GitHub's own schedule starts them, hours late.
+- Each run first asks `ntumods.com/api/pipelines` if it is on, and does nothing when that cannot be read.
+
+## Undoing bad data
+
+1. On GitHub, open the merged data pull request, press Revert, and merge the pull request it opens. Merging rebuilds the site with the previous data.
+2. The next refresh opens a pull request with the same data again for as long as NTU shows it. Leave it unmerged, or turn that pipeline off on `/cmd`.
+
+Course data on `/cmd` says In step for each semester once everything is back, within half an hour of the last build.
+
+## Vacancy history backup
+
+NTU never shows an old vacancy count again, so each Monday morning the whole history is copied to this repository's `backups` release. The last 8 copies are kept. It is public, like the numbers it holds.
+
+- To put lost rows back, download a copy, then run `node scripts/vacancy-backup.mjs --to-sql <file> > restore.sql` and `npx wrangler d1 execute DB --remote --file restore.sql`. Rows still there are left alone.
+- A backup that lacks rows of the last one fails and saves nothing. If you removed them on purpose, run it once from GitHub with "accept_drop" ticked.
+
+## Pipeline alerts
+
+At 8:30am, then every half hour from 9am to 10pm, the site checks each pipeline in `pipelines/registry.json`, starts the refreshes that are due and emails what broke, then again each week until it is fixed. It needs three Worker secrets, set with `npx wrangler secret put <NAME>`:
+
+- `RESEND_KEY`: also used by the feedback form.
+- `ALERT_EMAIL`: where alerts go.
+- `GITHUB_READ_TOKEN`: a fine-grained token for this repository with read access to Actions and Pull requests.
+
+Test it with "Send test email" under System on `/cmd`. If alerts stop, the daily "Live site check" workflow fails and GitHub emails you instead.
+
 ## Cloudflare zone
 
 - AI agents or crawlers blocked? The cause is bot handling, not `robots.txt`. Keep Bot Fight Mode and "Block AI bots" off, with no WAF rule challenging `cf.client.bot`.

@@ -5,9 +5,9 @@ export const INDEX_TYPE_COLOR_KEYS = [
   "tut",
   "des",
   "prj"
-] as const
+] as const satisfies readonly Lowercase<IndexType>[]
 
-export type IndexTypeColorKey = (typeof INDEX_TYPE_COLOR_KEYS)[number]
+export type IndexTypeColorKey = Lowercase<IndexType>
 
 export const INDEX_TYPE_LABELS: Record<IndexTypeColorKey, string> = {
   lec: "LEC",

@@ -63,7 +63,7 @@ const squash = (s?: string) => s?.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "")
 export const snapshotFingerprint = (m: {
   title: string
   description?: string
-  au?: string | number
+  au?: number
   gradeType?: string
 }) =>
   JSON.stringify([squash(m.title), squash(m.description), m.au, m.gradeType])

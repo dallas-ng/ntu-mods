@@ -22,11 +22,12 @@ import DocHeading from "@/astro/components/DocHeading.astro"
 import StaticCode from "@/astro/components/StaticCode.astro"
 import Term from "@/astro/components/Term.astro"
 import DevDocsLayout from "@/astro/layouts/DevDocsLayout.astro"
+import { formatCount } from "@/lib/format"
 
 export const prerender = true
 
 const maxBodySize = `${MAX_BODY_KB} KB`
-const rateLimit = MCP_RATE_LIMIT_PER_MIN.toLocaleString("en-GB")
+const rateLimit = formatCount(MCP_RATE_LIMIT_PER_MIN)
 const retryAfter = `Retry-After: ${MCP_DISABLED_RETRY_AFTER}`
 
 const limits = [
@@ -52,7 +53,7 @@ const limits = [
   ],
   [
     "`plan_timetable`",
-    `At most ${MCP_PLAN_MAX_MODULES} modules, in the latest semester. ${MCP_PLAN_DEFAULT_RESULTS} options by default and at most ${MCP_PLAN_MAX_RESULTS}, set with \`maxResults\`. A very large search stops early and returns \`searchedEverything: false\`.`
+    `At most ${MCP_PLAN_MAX_MODULES} modules, in the current semester. ${MCP_PLAN_DEFAULT_RESULTS} options by default and at most ${MCP_PLAN_MAX_RESULTS}, set with \`maxResults\`. A very large search stops early and returns \`searchedEverything: false\`.`
   ],
   ["`check_degree_progress`", "One programme per call."],
   [
@@ -309,13 +310,6 @@ const rpcError = `{
         >, so they are as current as the last refresh. See <TextLink
           href="/developers/freshness">data freshness</TextLink
         >. Each answer names its semester.
-      </li>
-      <li>
-        Module records and class indexes come from the database. They are kept
-        in a cache per module at the edge and in each worker. The cache key
-        includes the current data version, so a data refresh starts new copies
-        straight away. Even so, right after a refresh they can briefly lag the
-        search and exam tools by a few minutes.
       </li>
     </ul>
 

@@ -316,13 +316,16 @@ export const courseJsonLd = ({
   code: string
   title: string
   description: string
-  credits: string | number
+  credits: number
 }): JsonLd => {
   const url = absoluteUrl(getModuleUrl(code))
-  const units = Number(credits)
-  const numberOfCredits = Number.isInteger(units)
-    ? units
-    : { "@type": "QuantitativeValue", value: units, unitText: "Academic units" }
+  const numberOfCredits = Number.isInteger(credits)
+    ? credits
+    : {
+        "@type": "QuantitativeValue",
+        value: credits,
+        unitText: "Academic units"
+      }
 
   return {
     "@context": CONTEXT,
@@ -333,9 +336,7 @@ export const courseJsonLd = ({
     name: title,
     courseCode: code,
     description,
-    ...(String(credits).trim() &&
-      Number.isFinite(units) &&
-      units >= 0 && { numberOfCredits }),
+    numberOfCredits,
     provider: {
       "@type": "CollegeOrUniversity",
       name: "Nanyang Technological University",

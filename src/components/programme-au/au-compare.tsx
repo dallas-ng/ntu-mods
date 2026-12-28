@@ -15,12 +15,8 @@ import { cn } from "@/lib/utils"
 import { cardVariants } from "@/components/ui/card"
 import { RelatedTools } from "@/components/tools/related-tools"
 import { ProgrammePicker } from "./programme-picker"
-import {
-  CohortNotice,
-  CohortSourceMeta,
-  fmtAu,
-  minorFitShort
-} from "./au-shared"
+import { CohortNotice, CohortSourceMeta, minorFitShort } from "./au-shared"
+import { formatAu } from "@/lib/format"
 
 type Slots = [string, string, string]
 
@@ -153,30 +149,34 @@ export default function AuCompare({
                 />
                 <CompareRow
                   label="Total AUs"
-                  values={summaries.map(({ targets }) => fmtAu(targets.total))}
+                  values={summaries.map(({ targets }) =>
+                    formatAu(targets.total)
+                  )}
                 />
                 <CompareRow
                   label="Core"
-                  values={summaries.map(({ targets }) => fmtAu(targets.core))}
+                  values={summaries.map(({ targets }) =>
+                    formatAu(targets.core)
+                  )}
                 />
                 <CompareRow
                   label="Major PE"
                   values={summaries.map(({ targets }) =>
-                    fmtAu(targets.majorPe)
+                    formatAu(targets.majorPe)
                   )}
                 />
                 <CompareRow
                   label="ICC"
-                  values={summaries.map(({ targets }) => fmtAu(targets.icc))}
+                  values={summaries.map(({ targets }) => formatAu(targets.icc))}
                 />
                 <CompareRow
                   label="BDE"
-                  values={summaries.map(({ targets }) => fmtAu(targets.bde))}
+                  values={summaries.map(({ targets }) => formatAu(targets.bde))}
                 />
                 <CompareRow
                   label="Scholar AUs"
                   values={summaries.map(({ targets }) =>
-                    fmtAu(targets.scholar)
+                    formatAu(targets.scholar)
                   )}
                 />
                 <CompareRow
@@ -188,7 +188,7 @@ export default function AuCompare({
                 <CompareRow
                   label="Overlap [ ] AUs"
                   values={summaries.map(({ targets }) =>
-                    targets.overlap > 0 ? fmtAu(targets.overlap) : "-"
+                    targets.overlap > 0 ? formatAu(targets.overlap) : "-"
                   )}
                 />
                 {Array.from({ length: maxYears }, (_, index) => index + 1).map(
@@ -202,7 +202,7 @@ export default function AuCompare({
                         )
                         if (!yearData) return "-"
                         const au = resolveAu(yearData.total)
-                        return au > 0 ? `${fmtAu(au)} AU` : "-"
+                        return au > 0 ? `${formatAu(au)} AU` : "-"
                       })}
                     />
                   )

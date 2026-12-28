@@ -1,0 +1,159 @@
+import { env } from "cloudflare:workers"
+import { readFileSync } from "node:fs"
+import path from "node:path"
+import { DatabaseSync } from "node:sqlite"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { GET } from "@/astro/pages/api/vacancies/[code]"
+import { handleMcpRequest } from "@/lib/server/mcp/runtime"
+import { readCourseVacancies, readVacancyFeed } from "@/lib/server/vacancy/feed"
+
+import { d1 } from "../../../fixtures/d1"
+
+const NOW = Date.parse("2026-12-20T10:00:00+08:00")
+const EMPTY = { semester: null, mode: "off", intervalMinutes: 0, courses: {} }
+
+let sqlite: DatabaseSync
+let db: D1Database
+
+beforeEach(() => {
+  sqlite = new DatabaseSync(":memory:")
+  sqlite.exec(
+    readFileSync(
+      path.join(__dirname, "../../../../db/migrations/0005_vacancies.sql"),
+      "utf8"
+    )
+  )
+  db = d1(sqlite)
+})
+
+afterEach(() => sqlite.close())
+
+const latest = (sem: string, code: string, at: number, data: string) =>
+  sqlite
+    .prepare("INSERT INTO vacancy_latest VALUES (?, ?, ?, ?)")
+    .run(sem, code, at, data)
+
+const history = (
+  sem: string,
+  code: string,
+  index: string,
+  at: number,
+  vacancies: number
+) =>
+  sqlite
+    .prepare("INSERT INTO vacancy_history VALUES (?, ?, ?, ?, ?, 0)")
+    .run(sem, code, index, at, vacancies)
+
+describe("readCourseVacancies", () => {
+  it("returns this course's newest reading and how long each index took to fill", async () => {
+    latest("2026_1", "SC2002", 100, '{"10204":[9,0]}')
+    latest("2026_2", "SC2002", 300, '{"10204":[0,7]}')
+    latest("2026_2", "XX1000", 310, '{"20000":[1,0]}')
+    history("2026_2", "SC2002", "10204", 300, 0)
+    history("2026_2", "SC2002", "10204", 200, 5)
+    // Another semester's and another course's rows must not count.
+    history("2026_1", "SC2002", "10204", 100, 3)
+    history("2026_2", "XX1000", "10204", 250, 0)
+
+    const feed = await readCourseVacancies(db, "SC2002", NOW)
+    expect(feed.semester).toBe("2026_2")
+    expect(feed.courses).toEqual({
+      SC2002: {
+        at: 300,
+        indexes: { "10204": [0, 7] },
+        timeToFull: { "10204": 100 }
+      }
+    })
+  })
+
+  it("says the same as the whole feed about a course", async () => {
+    latest("2026_2", "SC2002", 300, '{"10204":[0,7]}')
+    latest("2026_2", "XX1000", 310, '{"20000":[1,0]}')
+
+    const whole = await readVacancyFeed(db, NOW)
+    const one = await readCourseVacancies(db, "SC2002", NOW)
+    expect(Object.keys(whole.courses)).toEqual(["SC2002", "XX1000"])
+    expect(one).toMatchObject({
+      ...whole,
+      courses: { SC2002: whole.courses.SC2002 }
+    })
+  })
+
+  it("names the semester for a course NTU does not list", async () => {
+    latest("2026_2", "SC2002", 200, "{}")
+    const feed = await readCourseVacancies(db, "ZZ9999", NOW)
+    expect(feed.semester).toBe("2026_2")
+    expect(feed.courses).toEqual({})
+  })
+
+  it("is empty before the first sweep, without a database, and without the tables", async () => {
+    const bare = d1(new DatabaseSync(":memory:"))
+    expect(await readCourseVacancies(db, "SC2002", NOW)).toEqual(EMPTY)
+    expect(await readCourseVacancies(undefined, "SC2002", NOW)).toEqual(EMPTY)
+    expect(await readCourseVacancies(bare, "SC2002", NOW)).toEqual(EMPTY)
+  })
+})
+
+describe("one course's edge copy", () => {
+  const ORIGIN = "https://ntumods.com"
+
+  const page = async (code: string) => {
+    const url = new URL(`${ORIGIN}/api/vacancies/${code}`)
+    const response = await GET({
+      params: { code },
+      url,
+      request: new Request(url)
+    } as unknown as Parameters<typeof GET>[0])
+    return response.json()
+  }
+
+  const tool = async (code: string) => {
+    const response = await handleMcpRequest(
+      new Request(`${ORIGIN}/mcp`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream"
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name: "get_vacancies", arguments: { code } }
+        })
+      }),
+      ORIGIN
+    )
+    return response.text()
+  }
+
+  it("is shared by the module page and the MCP tool", async () => {
+    const copies = new Map<string, Response>()
+    vi.stubGlobal("caches", {
+      default: {
+        match: async (key: Request) => copies.get(key.url)?.clone(),
+        put: async (key: Request, copy: Response) =>
+          void copies.set(key.url, copy)
+      }
+    })
+    latest("2026_2", "SC2002", 300, '{"10204":[41,7]}')
+    latest("2026_2", "SC1003", 300, '{"10300":[52,8]}')
+    const batch = vi.spyOn(db, "batch")
+    env.DB = db
+    try {
+      expect(await tool("sc2002")).toContain("41")
+      expect(await tool("SC2002")).toContain("41")
+      expect(await page("SC2002")).toMatchObject({
+        courses: { SC2002: { indexes: { "10204": [41, 7] } } }
+      })
+      expect(batch).toHaveBeenCalledTimes(1)
+      await page("SC1003")
+      expect(await tool("SC1003")).toContain("52")
+      expect(batch).toHaveBeenCalledTimes(2)
+    } finally {
+      delete env.DB
+      vi.unstubAllGlobals()
+    }
+  })
+})

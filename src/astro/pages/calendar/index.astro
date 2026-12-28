@@ -21,6 +21,7 @@ import CalendarNow from "@/components/calendar/calendar-now"
 import Header, { SectionHeading } from "@/components/header"
 import JsonLd from "@/astro/components/JsonLd.astro"
 import BaseLayout from "@/astro/layouts/BaseLayout.astro"
+import { SINGAPORE_TIME_ZONE } from "@/lib/singapore-time"
 
 export const prerender = true
 
@@ -98,11 +99,12 @@ const structuredData = latest
   </div>
 
   <div>
-    <script is:inline define:vars={{ semesters }}>
+    <script is:inline define:vars={{ semesters, timeZone: SINGAPORE_TIME_ZONE }}
+    >
       // Before the calendar markup can paint: put semesters that are over last
       // and show one month of each on phones. Same rules as monthsView.
       const month = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "Asia/Singapore",
+        timeZone,
         year: "numeric",
         month: "2-digit",
         day: "2-digit"

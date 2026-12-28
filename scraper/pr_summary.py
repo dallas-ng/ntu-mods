@@ -4,12 +4,15 @@ pr_summary.py
 
 Markdown summary of what a data refresh changes, for the body of the daily
 data PR. Compares src/data/api at a git ref (default HEAD, the live data on
-main) with the working tree after ``main.py --upsync``.
+main) with the working tree after ``courses.py --upsync``.
 
     python3 pr_summary.py                          # HEAD vs working tree
     python3 pr_summary.py --base abc123 --head def456   # two commits, for testing
+    python3 pr_summary.py --title                  # the pull request's title
+    python3 pr_summary.py --left-out               # semesters courses.py's last run could not publish
 
-Prints nothing when no course, index or exam file changed.
+Prints nothing when no course, index or exam file changed and the site's
+default semester stays the same.
 """
 
 from __future__ import annotations
@@ -19,6 +22,8 @@ import json
 import re
 import subprocess
 from pathlib import Path
+
+import semesters
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 API = "src/data/api"
@@ -138,10 +143,6 @@ def article_section(dropped: set[str], head: str | None) -> list[str]:
     ]
 
 
-def semester_label(year: str, sem: str) -> str:
-    return f"AY{year} Special Term" if sem in ("S", "T") else f"AY{year} Semester {sem}"
-
-
 def label(field: str) -> str:
     return FIELD_LABELS.get(field, field)
 
@@ -182,7 +183,7 @@ def metadata_changes(old: dict, new: dict) -> list[str]:
         for f in sorted(set(a) | set(b), key=lambda f: (f not in SHORT_FIELDS, f)):
             if a.get(f) == b.get(f):
                 continue
-            if f in SHORT_FIELDS and a.get(f) and b.get(f):
+            if f in SHORT_FIELDS and f in a and f in b:
                 parts.append(f"{label(f)} {a[f]} → {b[f]}")
             elif isinstance(a.get(f), list) and isinstance(b.get(f), list) and f != "prerequisite":
                 gained = len([x for x in b[f] if x not in a[f]])
@@ -270,7 +271,7 @@ def summarise_semester(year: str, sem: str, base: str, head: str | None) -> list
     e_add, e_rem, e_chg = exam_changes(old["exams"], new["exams"], meta)
     n_idx = lambda d: sum(len(v) for v in d.values())  # noqa: E731
 
-    out = [f"### {semester_label(year, sem)} (`{year};{sem}`)", ""]
+    out = [f"### {semesters.label(year, sem)} (`{year};{sem}`)", ""]
     if first:
         out += ["New semester: everything below is added.", ""]
     out += [
@@ -302,15 +303,73 @@ def summarise_semester(year: str, sem: str, base: str, head: str | None) -> list
     return out
 
 
+def current_change(base: str, head: str | None) -> tuple[str, str] | None:
+    """The site's default semester before and after, when it changes."""
+    path = f"{API}/current-semester.json"
+    old, new = (read(path, ref).get("code") for ref in (base, head))
+    return (old, new) if old and new and old != new else None
+
+
+def title(changed: list[tuple[str, str]], switch: tuple[str, str] | None) -> str:
+    if changed:
+        names = " and ".join(semesters.short_label(*c) for c in changed)
+        return f"chore(data): refresh {names} course data (automated)"
+    if switch:
+        return f"chore(data): open the site on {semesters.short_label(*switch[1].split(';'))} (automated)"
+    return "chore(data): refresh exam timetable files (automated)"
+
+
+def left_out(results: list[dict[str, str]]) -> str:
+    """A warning naming each semester the run failed on, or nothing."""
+    failed = [r for r in results if r["status"] not in ("ok", "empty")]
+    if not failed:
+        return ""
+    why = {
+        "ntu-down": "NTU's site was down",
+        "blocked": "the check blocked its new data",
+        "exams-down": "the exam portal failed",
+        "exams-gone": "NTU no longer lists the timetable",
+    }
+    exam_statuses = ("exams-down", "exams-gone")
+    other = [r for r in failed if r["status"] not in exam_statuses]
+    exams = [r for r in failed if r["status"] in exam_statuses]
+
+    def row(r: dict[str, str]) -> str:
+        label = semesters.label(*r["semester"].split(";")) if semesters.CODE_RE.fullmatch(r["semester"]) else r["semester"]
+        return f"> - {label}: {why.get(r['status'], 'the scraper failed')}. {r['detail']}"
+
+    lines = ["> [!WARNING]"]
+    if other:
+        lines.append("> Not in this pull request, so the live data stays as it is:")
+        lines += [row(r) for r in other]
+    if exams:
+        lines.append("> The exam timetable could not be refreshed, so the last good one is kept:")
+        lines += [row(r) for r in exams]
+    lines.append("")
+    return "\n".join(lines)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--base", default="HEAD", help="git ref with the live data (default HEAD)")
     p.add_argument("--head", help="git ref with the new data (default: the working tree)")
+    p.add_argument("--title", action="store_true", help="print the pull request title instead of the summary")
+    p.add_argument("--left-out", action="store_true", help="print a warning for semesters the last run could not publish")
     a = p.parse_args()
 
-    semesters = sorted({FILE_RE.match(f).group(2, 3) for f in changed_files(a.base, a.head)}, reverse=True)
+    if a.left_out:
+        print(left_out(json.loads((REPO_ROOT / "scraper" / "data" / "run.json").read_text())))
+        return
+    changed = sorted({FILE_RE.match(f).group(2, 3) for f in changed_files(a.base, a.head)}, reverse=True)
+    switch = current_change(a.base, a.head)
+    if a.title:
+        print(title(changed, switch))
+        return
     lines: list[str] = []
-    for year, sem in semesters:
+    if switch:
+        old, new = (semesters.label(*code.split(";")) for code in switch)
+        lines += [f"**The site will open on {new} instead of {old}** once this merges.", ""]
+    for year, sem in changed:
         lines += summarise_semester(year, sem, a.base, a.head)
     lines += article_section(dropped_codes(a.base, a.head), a.head)
     if lines:

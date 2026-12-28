@@ -6,12 +6,14 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { TextLink } from "@/components/ui/text-link"
 import { formatUpdatedTooltip } from "@/lib/freshness"
 import {
-  LATEST_SEMESTER_LABEL,
-  latestYear,
+  CURRENT_SEMESTER_LABEL,
+  formatSemesterList,
+  currentYear,
   termNameShort
 } from "@/lib/semesters"
 
-import { formatCount, useDataStatus, useUpdatedLabel } from "./data-status"
+import { useDataStatus, useUpdatedLabel } from "./data-status"
+import { formatCount } from "@/lib/format"
 
 /** A skeleton holding the line box of `text`, which stays invisible. */
 const Pending = ({ text }: { text: string }) => (
@@ -64,7 +66,7 @@ export const StatusRow = ({
 )
 
 /**
- * What the data covers for the latest semester. Shown in the navbar's semester
+ * What the data covers for the current semester. Shown in the navbar's semester
  * popover and, on phones, in the menu drawer. Mounted only while open, so the
  * numbers are fetched on first open.
  */
@@ -79,16 +81,14 @@ export const StatusCard = () => {
       ? formatCount(exams.reduce((sum, e) => sum + e.count, 0))
       : "Not out yet"
   const examsDetail =
-    exams.length > 0
-      ? `AY${exams[0].year} ${exams.map((e) => termNameShort(e.semester)).join(" and ")}`
-      : undefined
+    exams.length > 0 ? formatSemesterList(exams, termNameShort) : undefined
 
   return (
     <>
       <div className="pb-3">
-        <p className="text-sm font-semibold">{LATEST_SEMESTER_LABEL}</p>
+        <p className="text-sm font-semibold">{CURRENT_SEMESTER_LABEL}</p>
         <p className="text-muted-foreground text-xs">
-          The latest semester on NTUMods
+          The current semester on NTUMods
         </p>
       </div>
 
@@ -110,7 +110,10 @@ export const StatusCard = () => {
             label="Exams"
             value={examsValue}
             detail={examsDetail}
-            pendingDetail={`AY${latestYear} S1 and S2`}
+            pendingDetail={formatSemesterList(
+              ["1", "2"].map((semester) => ({ year: currentYear, semester })),
+              termNameShort
+            )}
           />
         </dl>
       )}

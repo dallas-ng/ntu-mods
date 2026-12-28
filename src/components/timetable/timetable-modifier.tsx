@@ -6,7 +6,7 @@ import { Eye, EyeOff, Trash2 } from "lucide-react"
 
 import { track } from "@/lib/analytics"
 import { getRemarkScope, REMARK_SCOPE_ICON_CLASS } from "@/lib/remark-scope"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { cn } from "@/lib/utils"
 import {
   VACANCY_TONE_CLASS,
@@ -32,6 +32,7 @@ import TimetableIndexModifier from "./timetable-index-modifier"
 import TimetableModuleColours from "./timetable-module-colours"
 import TimetableModulesSelect from "./timetable-modules-select"
 import { NoteDiamond } from "@/components/timetable/note-diamond"
+import { CURRENT_SEM } from "@/lib/semester-terms"
 
 interface ModuleRowProps {
   moduleKey: string
@@ -62,11 +63,8 @@ const ModuleRow = ({
   )
   const remarkScope = getRemarkScope(moduleRemark, indexRemark)
   // Vacancies in the chosen index, at a glance; the picker has the rest.
-  const counts = useCourseVacancies(
-    moduleKey,
-    `${latestYear}_${latestSemester}`
-  )?.indexes[indexKey]
-  const { indexes } = useSeasonIndexes(latestYear, latestSemester)
+  const counts = useCourseVacancies(moduleKey, CURRENT_SEM)?.indexes[indexKey]
+  const { indexes } = useSeasonIndexes(currentYear, currentSemester)
   // An empty file means the data did not load, not that nothing is offered.
   const notOffered =
     Object.keys(indexes).length > 0 && !indexes[moduleKey]?.[indexKey]

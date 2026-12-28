@@ -3,7 +3,7 @@ convert.py
 ==========
 
 Pure transforms from raw scrape output to the three files the site consumes.
-No I/O: ``main.py`` reads and writes.
+No I/O: ``courses.py`` reads and writes.
 
     courses + content  --to_mdata-->    { code: {searchKeys, code, title, au, ...} }
     courses            --to_indexes-->  { code: { index: [slot, ...] } }
@@ -121,6 +121,12 @@ def _apply_fields(entry: dict, raw: dict[str, str], extras: dict[str, str], over
                 entry[key] = value
 
 
+def au_number(credits: float | None) -> float | None:
+    """3.0 as 3, so the files hold "au": 3. 1.5 stays 1.5. None, when NTU's page
+    has no AU, is left for check.py, which names the course."""
+    return int(credits) if credits is not None and credits.is_integer() else credits
+
+
 def to_mdata(courses: dict[str, list[dict]], content: dict[str, list[dict]]) -> dict[str, dict]:
     """Merge the schedule and content scrapes into one entry per course code.
 
@@ -138,7 +144,7 @@ def to_mdata(courses: dict[str, list[dict]], content: dict[str, list[dict]]) -> 
         for course in course_list:
             code = course["course_code"]
             if code not in result:
-                entry = {"searchKeys": [], "code": code, "title": smart_title(course["course_title"]), "au": str(course["credits"])}
+                entry = {"searchKeys": [], "code": code, "title": smart_title(course["course_title"]), "au": au_number(course["credits"])}
                 extras: dict[str, str] = {}
                 _apply_fields(entry, course.get("fields") or {}, extras, overwrite=False)
                 if c := content_by_code.get(code):
@@ -227,7 +233,8 @@ def to_exams(csv_text: str, acadsem: str | None = None) -> dict[str, dict]:
     expected_year = expected_exam_year(acadsem) if acadsem else None
     result: dict[str, dict] = {}
     for row in csv.DictReader(lines[start:]):
-        code = (row.get("Course") or "").strip().upper()
+        # NTU marks some codes for its footnotes, like AB1301* and AB0403+.
+        code = (row.get("Course") or "").strip().upper().rstrip("*+")
         date_s, time_s = (row.get("Date") or "").strip(), (row.get("Time") or "").strip()
         if not code or not date_s or not time_s:
             continue

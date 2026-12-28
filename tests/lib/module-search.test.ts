@@ -94,6 +94,31 @@ describe("searchModules", () => {
     ])
   })
 
+  it("lists a bare code prefix before title matches", () => {
+    const modules = [
+      mod("AB1000", "SC in the title"),
+      mod("SC1003", "Introduction to Computational Thinking"),
+      mod("SC2001", "Algorithm Design")
+    ]
+    const { results, matchedBy } = searchModules(modules, "sc")
+    expect(codes(results)).toEqual(["SC1003", "SC2001", "AB1000"])
+    expect(matchedBy).toEqual({
+      SC1003: "code",
+      SC2001: "code",
+      AB1000: "title"
+    })
+  })
+
+  it("reads one-letter and three-letter prefixes as codes", () => {
+    const modules = [
+      mod("E1102L", "Structural Lab"),
+      mod("AAE18F", "Curriculum"),
+      mod("SC1003", "Computing")
+    ]
+    expect(codes(searchModules(modules, "e1102").results)).toEqual(["E1102L"])
+    expect(codes(searchModules(modules, "aae18").results)).toEqual(["AAE18F"])
+  })
+
   it("requires every term of a longer query to match, in title or description", () => {
     const modules = [
       mod("CT3202", "Machine Learning Fundamentals"),

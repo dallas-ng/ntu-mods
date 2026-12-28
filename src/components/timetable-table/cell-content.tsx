@@ -2,11 +2,11 @@ import {
   getCustomBlockStyle,
   isCustomCourseKey
 } from "@/lib/custom-course-colors"
-import { formatRemarks } from "@/lib/format"
+import { formatRemarks } from "@/lib/teaching-weeks"
 import { getIndexType } from "@/lib/get-index-type"
 import { getIndexTypeStyle } from "@/lib/get-index-type-style"
-import { TRUN_DAY_MAP } from "@/lib/module-constants"
 import { cn } from "@/lib/utils"
+import { shortDayName } from "@/lib/format"
 
 interface Props {
   index: Index
@@ -88,9 +88,7 @@ export const TimetableTableCellContent = (props: Props) => {
       <span className="block">
         {tableCell.time && <>{index.time}</>}
 
-        {tableCell.day && index.day > 0 && (
-          <> {(TRUN_DAY_MAP as Record<number, string>)[index.day]}</>
-        )}
+        {tableCell.day && index.day > 0 && <> {shortDayName(index.day)}</>}
       </span>
 
       {tableCell.venue && <span className="block">{index.venue}</span>}

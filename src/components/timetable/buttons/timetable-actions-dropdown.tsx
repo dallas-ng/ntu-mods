@@ -21,7 +21,7 @@ import { reportError, track } from "@/lib/analytics"
 import { customCoursesToIcsInputs } from "@/lib/custom-course-to-index"
 import { getIcs } from "@/lib/get-ics"
 import { planHasData } from "@/lib/plan-name"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { cn } from "@/lib/utils"
 import { useAllModules } from "@/hooks/use-all-modules"
 import { useAppearanceNew } from "@/hooks/use-appearance-new"
@@ -80,8 +80,8 @@ const TimetableActionsDropdown = ({
   const { timetable, timetables, timetableIndex, duplicateTimetable } =
     useTimetable()
   const { customCourses } = useCustomCourses()
-  const year = latestYear
-  const semester = latestSemester
+  const year = currentYear
+  const semester = currentSemester
   const { indexes: seasonIndexes } = useSeasonIndexes(year, semester)
   const { modules } = useAllModules()
   const { settings, updateSettings } = useSettings()

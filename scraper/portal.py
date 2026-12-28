@@ -2,7 +2,7 @@
 portal.py
 =========
 
-Everything that talks to NTU. Three portals, plus the academic calendar PDFs:
+Everything that talks to NTU. Three portals, plus the PDFs on www.ntu.edu.sg:
 
 - schedule portal (wish.wis.ntu.edu.sg/.../aus_schedule.*): semester list,
   programme list, per-programme class schedules
@@ -12,6 +12,8 @@ Everything that talks to NTU. Three portals, plus the academic calendar PDFs:
   timetable, including the per-semester ``p_plan_no`` it is filed under
 - academic calendars page (www.ntu.edu.sg/.../academic-calendars): links to
   the semester calendar PDF that ``academic_calendar.py`` parses
+- academic structure page (www.ntu.edu.sg/.../academic-structure): links to
+  the AU requirements PDF that ``programme_au.py`` parses
 
 HTTP goes through one ``requests.Session`` per thread with keep-alive, a
 timeout and retries on 5xx — the schedule scrape is ~700 programmes x 2
@@ -21,8 +23,13 @@ portals, so connection reuse is most of the speed.
 from __future__ import annotations
 
 import re
+import sys
 import threading
+import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import TypeVar
+from urllib.parse import urljoin
 
 import requests
 from bs4 import BeautifulSoup
@@ -48,7 +55,21 @@ HEADERS = {
     "Referer": SCHEDULE_MAIN_URL,
 }
 CALENDAR_PAGE_URL = "https://www.ntu.edu.sg/admissions/matriculation/academic-calendars"
+STRUCTURE_PAGE_URL = "https://www.ntu.edu.sg/admissions/matriculation/academic-structure"
 TIMEOUT = 90
+
+#: What a scraper exits with when the site it reads is down, so the run is not
+#: reported as blocked data (scripts/pipeline.mjs).
+EXIT_SITE_DOWN = 75
+
+#: Tries for a page NTU answers with 200 but that is not the page asked for.
+PAGE_TRIES = 3
+PAGE_RETRY_SECONDS = 5
+
+
+class PortalError(RuntimeError):
+    """NTU answered, but not with the page that was asked for."""
+
 
 _local = threading.local()
 
@@ -74,11 +95,27 @@ def _fetch(url: str, data=None, referer: str | None = None) -> str:
     return r.text
 
 
+def _fetch_page(url: str, data, is_real: Callable[[str], bool], what: str, referer: str | None = None) -> str:
+    """Fetch a page that must prove it is the real one. NTU sends some error
+    pages with status 200, and an error page parses as "no courses"."""
+    for attempt in range(PAGE_TRIES):
+        if attempt:
+            time.sleep(PAGE_RETRY_SECONDS * attempt)
+        html = _fetch(url, data, referer)
+        if is_real(html):
+            return html
+    raise PortalError(f"{what}: NTU sent an error page {PAGE_TRIES} times")
+
+
+def _has_select(name: str) -> Callable[[str], bool]:
+    return lambda html: re.search(rf"<select[^>]*name=[\"']?{name}\b", html, re.I) is not None
+
+
 def _select_values(html: str, name: str) -> list[tuple[str, str]]:
     """(value, label) of every non-empty option in ``<select name=...>``."""
     select = BeautifulSoup(html, "html.parser").find("select", attrs={"name": name})
     if not select:
-        raise ValueError(f"Portal page has no '{name}' dropdown — layout changed or error page.")
+        raise PortalError(f"Portal page has no '{name}' dropdown — layout changed or error page.")
     return [(o["value"], o.get_text(strip=True)) for o in select.find_all("option") if o.get("value")]
 
 
@@ -88,7 +125,8 @@ def _select_values(html: str, name: str) -> list[tuple[str, str]]:
 
 def fetch_semesters() -> list[dict[str, str]]:
     """``[{"code": "2026;1", "name": "Acad Yr 2026 Semester 1"}, ...]``, newest first."""
-    return [{"code": v, "name": n} for v, n in _select_values(_fetch(SCHEDULE_MAIN_URL), "acadsem")]
+    html = _fetch_page(SCHEDULE_MAIN_URL, None, _has_select("acadsem"), "semester list")
+    return [{"code": v, "name": n} for v, n in _select_values(html, "acadsem")]
 
 
 def fetch_programmes(acadsem: str) -> list[str]:
@@ -97,8 +135,27 @@ def fetch_programmes(acadsem: str) -> list[str]:
     Must POST with the semester: the landing page only lists programmes for
     whichever semester it happens to default to (often a tiny Special Term).
     """
-    html = _fetch(SCHEDULE_PROGRAMMES_URL, {"acadsem": acadsem, "boption": "x", "staff_access": "false"})
+    form = {"acadsem": acadsem, "boption": "x", "staff_access": "false"}
+    html = _fetch_page(SCHEDULE_PROGRAMMES_URL, form, _has_select("r_course_yr"), f"programme list {acadsem}")
     return [v for v, label in _select_values(html, "r_course_yr") if "---" not in v and "---" not in label]
+
+
+def is_schedule_page(html: str, acadsem: str) -> bool:
+    """True for a real class schedule, which names its semester even when the
+    programme has no courses. An error page does not."""
+    year, sem = acadsem.split(";", 1)
+    label = f"Semester {sem}" if sem in ("1", "2") else ""
+    return re.search(rf"Class Schedule\s+{year}\s+{label}", html) is not None and "</html>" in html.lower()
+
+
+def is_content_page(html: str, acadsem: str) -> bool:
+    """True for a real course content page: a heading that names the semester,
+    or NTU's own "No Courses found" for a programme without any."""
+    year, sem = acadsem.split(";", 1)
+    if "</html>" not in html.lower():
+        return False
+    label = f"Semester {sem}" if sem in ("1", "2") else ""
+    return "No Courses found" in html or re.search(rf">\s*{year}\s+{label}", html) is not None
 
 
 def fetch_schedule(acadsem: str, programme: str) -> list[dict]:
@@ -108,7 +165,7 @@ def fetch_schedule(acadsem: str, programme: str) -> list[dict]:
         ("r_subj_code", "Enter Keywords or Course Code"), ("r_search_type", "F"),
         ("boption", "CLoad"), ("acadsem", acadsem), ("staff_access", "false"),
     ]
-    html = _fetch(SCHEDULE_DISPLAY_URL, payload)
+    html = _fetch_page(SCHEDULE_DISPLAY_URL, payload, lambda h: is_schedule_page(h, acadsem), f"schedule {programme}")
     courses = parse_schedule_html(html)
     blood_shadow.record_page("schedule", acadsem, programme, html, courses)
     return courses
@@ -122,7 +179,7 @@ def fetch_content(acadsem: str, programme: str) -> list[dict]:
         ("r_subj_code", "Enter Keywords or Course Code"), ("boption", "CLoad"),
         ("acad", year), ("semester", sem), ("acadsem", f"{year}_{sem}"),
     ]
-    html = _fetch(CONTENT_DISPLAY_URL, payload)
+    html = _fetch_page(CONTENT_DISPLAY_URL, payload, lambda h: is_content_page(h, acadsem), f"content {programme}")
     courses = parse_content_html(html)
     blood_shadow.record_page("content", acadsem, programme, html, courses)
     return courses
@@ -301,9 +358,34 @@ _EXAM_CELL = re.compile(r"<td[^>]*>\s*(.*?)\s*</td>", re.S)
 _PLAN_RADIO = re.compile(r'name="p_plan_no"\s+value="(\d+)"\s*/?>\s*([^<]+)', re.S)
 
 
+def is_exam_plans_page(html: str) -> bool:
+    """True for the real exam timetable list page."""
+    return (
+        "Exam Timetable</h1>" in html
+        and "exam_timetable_und" in html
+        and "</html>" in html.lower()
+    )
+
+
+def is_exam_page(html: str, acadsem: str) -> bool:
+    """True for a real exam timetable page for ``acadsem``."""
+    year, sem = acadsem.split(";", 1)
+    return (
+        f"Semester {sem} Academic Year {year}-{int(year) + 1}" in html
+        and "Exam Timetable</h1>" in html
+        and "</html>" in html.lower()
+    )
+
+
 def fetch_exam_plans() -> dict[str, int]:
     """``{"AY2026-27 SEM 1": 115, ...}`` — the timetables the portal has released."""
-    html = _fetch(EXAM_PLANS_URL, {"p_opt": "1", "p_type": "UE", "bOption": "Next"}, referer=EXAM_MAIN_URL)
+    html = _fetch_page(
+        EXAM_PLANS_URL,
+        {"p_opt": "1", "p_type": "UE", "bOption": "Next"},
+        is_exam_plans_page,
+        "exam timetable list",
+        referer=EXAM_MAIN_URL,
+    )
     return {label.strip(): int(no) for no, label in _PLAN_RADIO.findall(html)}
 
 
@@ -328,13 +410,13 @@ def fetch_exam_timetable(acadsem: str, plan_no: int | None = None) -> list[list[
         "academic_session": f"Semester {sem} Academic Year {year}-{year + 1}",
         "p_plan_no": plan_no, "p_exam_yr": year, "p_semester": sem, "p_type": "UE", "bOption": "Next",
     }
-    html = _fetch(EXAM_DETAIL_URL, form)
+    html = _fetch_page(EXAM_DETAIL_URL, form, lambda h: is_exam_page(h, acadsem), f"exam timetable {acadsem}")
     rows = [[c.strip() for c in cells[:6]] for cells in map(_EXAM_CELL.findall, _EXAM_ROW.findall(html)) if len(cells) >= 6]
     return rows or None
 
 
 # ---------------------------------------------------------------------------
-# Academic calendar (www.ntu.edu.sg)
+# PDFs (www.ntu.edu.sg)
 # ---------------------------------------------------------------------------
 
 _CALENDAR_PDF = re.compile(
@@ -361,6 +443,49 @@ def fetch_calendar_pdf_urls() -> dict[int, dict[str, str | bool]]:
     if not found:
         raise ValueError("Academic calendars page lists no semester calendar PDF: layout changed or error page.")
     return found
+
+
+_AU_REQUIREMENTS_LINK = re.compile(r"AU Requirements for Year 1 Students Admitted in AY ?(\d{4})-\d{2}$", re.IGNORECASE)
+
+
+def fetch_au_requirements_urls() -> dict[int, str]:
+    """``{2026: "https://...pdf"}``: the AU requirements PDF the academic
+    structure page links for each intake. NTU removes the older ones."""
+    found: dict[int, str] = {}
+    for link in BeautifulSoup(_fetch(STRUCTURE_PAGE_URL), "html.parser").find_all("a", href=True):
+        m = _AU_REQUIREMENTS_LINK.match(" ".join(link.get_text(" ").split()))
+        if m:
+            found[int(m[1])] = urljoin(STRUCTURE_PAGE_URL, str(link["href"]))
+    if not found:
+        raise ValueError("Academic structure page lists no AU requirements PDF: layout changed or error page.")
+    return found
+
+
+T = TypeVar("T")
+
+
+def is_dead_link(e: requests.RequestException) -> bool:
+    """A 4xx. A 5xx, retried or not, is an outage."""
+    return isinstance(e, requests.HTTPError) and (e.response is None or e.response.status_code < 500)
+
+
+def download_listed(download: Callable[[], T], page: str) -> T:
+    """``download()``, which reads ``page`` and fetches a PDF it links, telling
+    a dead link from an outage."""
+    try:
+        try:
+            return download()
+        except requests.HTTPError as e:
+            if not is_dead_link(e):
+                raise
+            # The PDF was replaced since the page was read.
+            print(f"[Download] {e}; reading the page again")
+            return download()
+    except requests.RequestException as e:
+        if is_dead_link(e):
+            raise SystemExit(f"PROBLEM: {page} or the PDF it links is dead: {e}")
+        print(f"[Download] NTU's site is down: {e}")
+        sys.exit(EXIT_SITE_DOWN)
 
 
 def fetch_bytes(url: str) -> bytes:

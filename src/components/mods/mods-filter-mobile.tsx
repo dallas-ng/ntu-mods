@@ -9,8 +9,7 @@ import {
 } from "lucide-react"
 
 import { parseFilterList } from "@/lib/filter-modules"
-import { TRUN_DAY_MAP } from "@/lib/module-constants"
-import { LATEST_SEMESTER_LABEL_COMPACT } from "@/lib/semesters"
+import { CURRENT_SEMESTER_LABEL_COMPACT } from "@/lib/semesters"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
@@ -38,6 +37,7 @@ import {
   type ModsFilterProps,
   type Option
 } from "./mods-filter-shared"
+import { shortDayName } from "@/lib/format"
 
 type DrawerView = "all" | "types"
 
@@ -139,7 +139,7 @@ export const ModsFilterPills = ({
           f.setParam("currentOnly", f.semesterOnly ? "false" : "true", "true")
         }>
         {f.semesterOnly && <Check className="size-4" />}
-        {LATEST_SEMESTER_LABEL_COMPACT} only
+        {CURRENT_SEMESTER_LABEL_COMPACT} only
       </Pill>
     </div>
   )
@@ -326,11 +326,11 @@ export const ModsFilterDrawer = ({
                 <label className="flex cursor-pointer items-center justify-between gap-4">
                   <span>
                     <span className="block text-base">
-                      {LATEST_SEMESTER_LABEL_COMPACT} only
+                      {CURRENT_SEMESTER_LABEL_COMPACT} only
                     </span>
                     <span className="text-muted-foreground block text-xs">
                       Hide modules not offered in{" "}
-                      {LATEST_SEMESTER_LABEL_COMPACT}
+                      {CURRENT_SEMESTER_LABEL_COMPACT}
                     </span>
                   </span>
                   <Switch
@@ -387,7 +387,7 @@ export const ModsFilterDrawer = ({
                     value={f.days.map(String)}
                     options={DAYS.map((d) => ({
                       value: String(d),
-                      label: TRUN_DAY_MAP[d as keyof typeof TRUN_DAY_MAP]
+                      label: shortDayName(d)
                     }))}
                     onValueChange={(next) =>
                       f.setParam("moduleDay", next.map(Number).sort().join(","))

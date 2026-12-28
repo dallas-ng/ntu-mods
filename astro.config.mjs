@@ -92,8 +92,9 @@ const BUILD_ENV =
 // page's hash. Empty (re-check as before) when the folder is missing.
 const DATA_VERSION = await hashDir(
   fileURLToPath(new URL("./public/data/api", import.meta.url)),
-  // Reshuffled on every build, so it would change the hash with no new data.
-  ["random-samples.json"]
+  // The samples are reshuffled on every build, and no browser reads the rest, so
+  // none of them may tell a browser its stored files are old.
+  ["random-samples.json", "courses/", "vacancy-codes.json"]
 ).catch(() => "")
 
 // Tags each data file with the version it belongs to, so the browser trusts a
@@ -152,6 +153,83 @@ const clientDirectives = () => ({
   }
 })
 
+const packages = (...names) => `/node_modules/(?:${names.join("|")})/`
+
+/** The files in src/components/ui that need no Radix. */
+const PLAIN_UI = [
+  "alert",
+  "button",
+  "card",
+  "inline-code",
+  "input",
+  "modal-parts",
+  "side-nav",
+  "skeleton",
+  "text-link",
+  "textarea"
+]
+
+// Left alone, the bundler gives almost every shared module its own file, so a
+// page asked for 90 to 150 scripts, most under 1 KB. These groups put the code
+// most pages use into five files. A module matches the group with the highest
+// `priority`; anything not matched is still split automatically, so code for
+// one page and lazy code (pdf.js) stay in their own files. `minShareCount` is
+// how many entry points must use a module: lower means fewer files, but more
+// code a page does not need. e2e/budget.spec.ts caps the size per page.
+const CLIENT_CHUNKS = [
+  {
+    name: "react",
+    test: new RegExp(packages("react", "react-dom", "scheduler")),
+    priority: 4
+  },
+  {
+    // Apart from "ui", so a page with only buttons, cards and the like does not
+    // load Radix.
+    name: "styles",
+    test: new RegExp(
+      `${packages(
+        "class-variance-authority",
+        "clsx",
+        "tailwind-merge",
+        "@radix-ui/react-slot",
+        "@radix-ui/react-compose-refs"
+      )}|/src/lib/utils\\.ts|/src/components/ui/(?:${PLAIN_UI.join("|")})\\.tsx?`
+    ),
+    priority: 3
+  },
+  {
+    name: "icons",
+    test: new RegExp(packages("lucide-react")),
+    priority: 2
+  },
+  {
+    name: "ui",
+    test: new RegExp(
+      `${packages(
+        "radix-ui",
+        "@radix-ui/[^/]+",
+        "@floating-ui/[^/]+",
+        "aria-hidden",
+        "react-remove-scroll",
+        "react-remove-scroll-bar",
+        "react-style-singleton",
+        "use-callback-ref",
+        "use-sidecar",
+        "get-nonce",
+        "tslib"
+      )}|/src/components/ui/`
+    ),
+    minShareCount: 12,
+    priority: 1
+  },
+  {
+    name: "shared",
+    test: /\/src\/(?:lib|hooks)\//,
+    minShareCount: 6,
+    maxModuleSize: 6000
+  }
+]
+
 export default defineConfig({
   srcDir: "./src/astro",
   output: "server",
@@ -166,8 +244,7 @@ export default defineConfig({
   // session. wrangler.jsonc marks the D1 binding remote:true, but that session
   // is a preview-hostname worker, which Cloudflare Access (enabled on Preview
   // URLs) bounces in a redirect loop: "Too many redirects. http://d1/query".
-  // Dev reads a local D1 instead; `pnpm dev` seeds it on first run
-  // (scripts/db/ensure-local.mjs).
+  // Dev reads a local D1 instead, which `pnpm dev` creates.
   adapter: cloudflare({
     imageService: "passthrough",
     prerenderEnvironment: "node",
@@ -330,6 +407,9 @@ export default defineConfig({
     environments: {
       client: {
         build: {
+          rolldownOptions: {
+            output: { codeSplitting: { groups: CLIENT_CHUNKS } }
+          },
           sourcemap:
             process.env.POSTHOG_CLI_API_KEY &&
             process.env.POSTHOG_CLI_PROJECT_ID

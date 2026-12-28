@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { RefreshCcw } from "lucide-react"
 
-import { reportError, track } from "@/lib/analytics"
-import { TRUN_DAY_MAP } from "@/lib/module-constants"
+import { track } from "@/lib/analytics"
+import { samplesFile } from "@/lib/data-files"
 import { cn } from "@/lib/utils"
+import { useDataFile } from "@/hooks/use-data-file"
 import { useSettings } from "@/hooks/use-settings"
 
 import TimetableCell from "../timetable/timetable-cell"
@@ -13,13 +14,7 @@ import { Button } from "../ui/button"
 import { Skeleton } from "../ui/skeleton"
 import { Switch } from "../ui/switch"
 import { Toggle } from "../ui/toggle"
-
-interface RandomModuleData {
-  code: string
-  title: string
-  indexKey: string
-  index: Index
-}
+import { shortDayName } from "@/lib/format"
 
 interface Props {
   toggleBorder?: boolean
@@ -28,33 +23,9 @@ interface Props {
 const TableSettings = ({ toggleBorder = false }: Props) => {
   const { settings, updateSettings } = useSettings()
   const { tableCell, standardisedScale } = settings
-  const [samples, setSamples] = useState<RandomModuleData[]>([])
-  const [randomData, setRandomData] = useState<RandomModuleData | null>(null)
+  const { data: samples } = useDataFile(samplesFile)
   const [rerollKey, setRerollKey] = useState(0)
-
-  useEffect(() => {
-    if (samples.length > 0) {
-      setRandomData(samples[rerollKey % samples.length])
-      return
-    }
-    const controller = new AbortController()
-    fetch("/data/api/random-samples.json", { signal: controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error(`random-samples.json ${res.status}`)
-        return res.json()
-      })
-      .then((data: RandomModuleData[]) => {
-        if (data.length > 0) {
-          setSamples(data)
-          setRandomData(data[rerollKey % data.length])
-        }
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) reportError("random_samples_fetch", e)
-      })
-    return () => controller.abort()
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, [rerollKey])
+  const randomData = samples?.[rerollKey % samples.length]
 
   const reRollIndex = () => setRerollKey((k) => k + 1)
 
@@ -148,7 +119,7 @@ const TableSettings = ({ toggleBorder = false }: Props) => {
 
                     {key === "day" &&
                       index[key] > 0 &&
-                      (TRUN_DAY_MAP as Record<number, string>)[index[key]]}
+                      shortDayName(index[key])}
 
                     {key === "remarks" &&
                       (index[key] === "" ? "No Remarks" : index[key])}

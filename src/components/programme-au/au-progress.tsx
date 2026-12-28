@@ -44,7 +44,8 @@ import { TranscriptDropzone } from "@/components/tools/transcript-dropzone"
 import { TranscriptSource } from "@/components/tools/transcript-source"
 import { ProgrammePicker } from "./programme-picker"
 import { AuTargetEditor } from "./au-target-editor"
-import { DetectedProgrammeNote, fmtAu, OlderIntakeNotice } from "./au-shared"
+import { DetectedProgrammeNote, OlderIntakeNotice } from "./au-shared"
+import { formatAu } from "@/lib/format"
 
 function ProgressBar({
   label,
@@ -67,7 +68,7 @@ function ProgressBar({
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <span className="text-sm font-medium">{label}</span>
         <span className="text-muted-foreground text-xs tabular-nums">
-          {fmtAu(done)} / {fmtAu(target)} AU
+          {formatAu(done)} / {formatAu(target)} AU
         </span>
       </div>
       <div
@@ -90,9 +91,9 @@ function ProgressBar({
           ? "No requirement in this programme."
           : complete
             ? over > 0
-              ? `Target met (${fmtAu(over)} AU over)`
+              ? `Target met (${formatAu(over)} AU over)`
               : "Target met"
-            : `${fmtAu(remaining)} AU remaining`}
+            : `${formatAu(remaining)} AU remaining`}
         {note ? `, ${note}` : ""}
       </p>
     </div>
@@ -301,10 +302,7 @@ export default function AuProgress({
   const planProjection = useMemo(() => {
     if (!parsed) return { au: 0, count: 0 }
     const auByCode = new Map(
-      modules.map((module) => [
-        module.code.toUpperCase(),
-        Number(module.au) || 0
-      ])
+      modules.map((module) => [module.code.toUpperCase(), module.au])
     )
     const seen = new Set(parsed.mods.map((module) => module.code.toUpperCase()))
     let au = 0
@@ -344,7 +342,7 @@ export default function AuProgress({
       ? "Your active timetable plan is empty"
       : planProjection.count === 0
         ? `No new modules from Plan ${timetableIndex + 1}`
-        : `Includes ${fmtAu(planProjection.au)} AU from Plan ${timetableIndex + 1}`
+        : `Includes ${formatAu(planProjection.au)} AU from Plan ${timetableIndex + 1}`
 
   return (
     <div className="space-y-5">
@@ -445,8 +443,8 @@ export default function AuProgress({
             <p className="font-medium">{selected.name}</p>
             <p className="text-muted-foreground text-xs leading-relaxed">
               Upload your Degree Audit or transcript above to see your progress
-              against this programme's {fmtAu(programmeTargets?.total ?? 0)} AU
-              total.
+              against this programme's {formatAu(programmeTargets?.total ?? 0)}{" "}
+              AU total.
             </p>
           </div>
         ) : (
@@ -473,7 +471,7 @@ export default function AuProgress({
                   {selected?.name ?? parsed.programme ?? "Your degree"}
                 </SectionHeading>
                 <p className="text-muted-foreground text-xs">
-                  {fmtAu(targets.total)} AU required,{" "}
+                  {formatAu(targets.total)} AU required,{" "}
                   {resolved.source === "edited"
                     ? "edited by you"
                     : resolved.source === "degree_audit"
@@ -514,7 +512,7 @@ export default function AuProgress({
                 />
                 {summary.inProgress > 0 && (
                   <p className="text-muted-foreground text-xs tabular-nums">
-                    + {fmtAu(summary.inProgress)} AU in progress
+                    + {formatAu(summary.inProgress)} AU in progress
                   </p>
                 )}
               </div>
@@ -551,14 +549,14 @@ export default function AuProgress({
 
                 {summary.inProgress > 0 && (
                   <p className="text-muted-foreground text-xs tabular-nums">
-                    + {fmtAu(summary.inProgress)} AU in progress
+                    + {formatAu(summary.inProgress)} AU in progress
                   </p>
                 )}
 
                 {summary.other > 0 && (
                   <p className="text-muted-foreground text-xs leading-relaxed">
-                    Total includes {fmtAu(summary.other)} AU from other modules
-                    on your Degree Audit.
+                    Total includes {formatAu(summary.other)} AU from other
+                    modules on your Degree Audit.
                   </p>
                 )}
               </>
@@ -597,11 +595,11 @@ export default function AuProgress({
         <div className={cn(cardVariants(), "space-y-1 p-5")}>
           <p className="text-muted-foreground text-xs">Total completed AUs</p>
           <p className="text-base font-semibold tabular-nums">
-            {fmtAu(summary.total)} AU
+            {formatAu(summary.total)} AU
           </p>
           {summary.inProgress > 0 && (
             <p className="text-muted-foreground text-xs tabular-nums">
-              + {fmtAu(summary.inProgress)} AU in progress
+              + {formatAu(summary.inProgress)} AU in progress
             </p>
           )}
           <p className="text-muted-foreground text-xs leading-relaxed">

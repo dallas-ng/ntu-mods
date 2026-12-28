@@ -20,6 +20,7 @@ import {
   MODULE_API_RATE_LIMIT_PER_MIN
 } from "@/lib/mcp/limits"
 import { MCP_TOPICS } from "@/lib/mcp/topics"
+import { formatCount } from "@/lib/format"
 
 type RateLimitSpec =
   | { readonly shared: "module-api" }
@@ -112,7 +113,7 @@ export const PUBLIC_SURFACES = [
     cors: true,
     rateLimit: { shared: "module-api" },
     caching: {
-      readsFrom: "The database, kept in step with the files.",
+      readsFrom: "The data files.",
       summary: ON_DEMAND_CACHING,
       cacheControl: ON_DEMAND_CACHE_CONTROL
     },
@@ -218,14 +219,13 @@ export const PUBLIC_SURFACES = [
     bestFor: `Letting an AI assistant query ${MCP_TOPICS}.`,
     cors: false,
     rateLimit: {
-      limit: `${MCP_RATE_LIMIT_PER_MIN.toLocaleString("en-US")} requests a minute from one address. A body over ${MAX_BODY_KB} KB is refused, and results are capped at ${MCP_SEARCH_MAX_LIMIT} modules or ${MCP_EXAMS_MAX_LIMIT} exams.`,
+      limit: `${formatCount(MCP_RATE_LIMIT_PER_MIN)} requests a minute from one address. A body over ${MAX_BODY_KB} KB is refused, and results are capped at ${MCP_SEARCH_MAX_LIMIT} modules or ${MCP_EXAMS_MAX_LIMIT} exams.`,
       whenExceeded: "`429` with `Retry-After`"
     },
     caching: {
       readsFrom:
-        "Both: the files for search, exams and the latest indexes, the database for the rest.",
-      summary:
-        "Lookups share the module API cache, and list answers come from the files. The two sources can disagree for a few minutes after a refresh, and every answer names its semester.",
+        "The data files, and the latest vacancy sweep. The academic calendar and programme AU are built in.",
+      summary: `Course answers always match the files. Vacancies are kept for ${VACANCY_CACHE_COPY}. Every answer names its semester.`,
       cacheControl: null
     },
     freshnessStat: null,
@@ -397,7 +397,11 @@ export const INTERNAL_API_ROUTES: Readonly<Record<string, string>> = {
   "article-views.ts": "First-party article view counter.",
   "consent-region.ts": "Per-visitor consent region check.",
   "feedback.ts": "First-party feedback form submission.",
-  "vacancy-history.ts": "Internal demand-history series for module pages.",
+  "pipelines.ts":
+    "State of the data pipelines, for `pnpm pipelines` and the live site check.",
+  "vacancies/[code].ts":
+    "One course's vacancies and fill times, for module pages.",
+  "vacancies/history.ts": "Every vacancy reading, for the weekly backup.",
   "walk.ts": "First-party campus walking-route proxy."
 }
 
@@ -406,11 +410,11 @@ export const INTERNAL_API_ROUTES: Readonly<Record<string, string>> = {
  * scripts/build-static-data.mts that are first-party only (not open data).
  */
 export const INTERNAL_DATA_FILES: Readonly<Record<string, string>> = {
-  "module-codes.json":
-    "Code list used by /api/modules and /api/vacancy-history to reject unknown codes before querying D1.",
+  courses: "Each course's own record, which the Worker reads for one module.",
   "random-samples.json": "Sampled timetable slots for the settings preview.",
   search: "Lazy non-code module search descriptions for /mods and MCP.",
-  "status.json": "Site coverage counts for the navbar semester status popover."
+  "status.json": "Site coverage counts for the navbar semester status popover.",
+  "vacancy-codes.json": "The courses the vacancy sweep asks NTU about."
 }
 
 type StatEntry = {

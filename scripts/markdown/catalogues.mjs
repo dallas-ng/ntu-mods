@@ -1,3 +1,5 @@
+import { SHORT_DAYS } from "../../src/lib/format.ts"
+
 export function calendar({ document, content }) {
   // The view switch, dates the semester's list repeats, and the two sections
   // that are placeholders until the browser knows the date.
@@ -7,7 +9,7 @@ export function calendar({ document, content }) {
     )
   ))
     node.remove()
-  const weekdays = ["Week", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+  const weekdays = ["Week", ...SHORT_DAYS.slice(1)]
   for (const grid of Array.from(
     content.querySelectorAll('[data-calendar-card] [role="grid"]')
   )) {

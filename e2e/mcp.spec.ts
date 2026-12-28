@@ -6,7 +6,7 @@
  * Why: the route runs in workerd with the real MCP SDK, which unit tests cannot
  * cover, and the docs must not name tools the server lacks. How: plain HTTP
  * requests (no browser) against the running server. Needs: `pnpm build`, a
- * running server and a seeded local D1.
+ * running server and a local D1.
  */
 
 import { expect, test } from "@playwright/test"

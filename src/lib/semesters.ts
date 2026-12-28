@@ -1,16 +1,25 @@
-import SEMESTERS_JSON from "@/data/api/semesters.json"
+import {
+  CURRENT_SEMESTER,
+  type SemesterStatus,
+  parseSemesterCode,
+  termNameLong
+} from "@/lib/semester-terms"
 
-export const [latestYear, latestSemester] = (
-  SEMESTERS_JSON[0]?.code ?? "2025;2"
-).split(";")
+export { parseSemesterCode, termNameLong }
+
+/** The two halves of the current semester, the one the site opens on. */
+export const { year: currentYear, semester: currentSemester } = CURRENT_SEMESTER
+
+/** What to call a module's offering, by where its semester stands. */
+export const OFFERING_LABEL: Record<SemesterStatus, string> = {
+  past: "Last offered",
+  current: "Current offering",
+  upcoming: "Next offered"
+}
 
 /** Special terms are coded `S` or `T` in NTU data. */
 export const isSpecialTermCode = (semester: string): boolean =>
   semester === "S" || semester === "T"
-
-/** "1" -> "Semester 1"; "S"/"T" -> "Special Term". */
-export const termNameLong = (semester: string): string =>
-  isSpecialTermCode(semester) ? "Special Term" : `Semester ${semester}`
 
 /** "1" -> "S1"; "S"/"T" -> "Special Term". */
 export const termNameShort = (semester: string): string =>
@@ -22,11 +31,12 @@ export const termNameShort = (semester: string): string =>
  */
 export const formatAcademicYear = (
   year: string,
-  style: "full" | "short" | "compact" = "short"
+  style: "full" | "short" | "compact" | "cohort" = "short"
 ): string => {
   if (style === "short") return `AY${year}`
   const next = String(Number(year) + 1)
   if (style === "full") return `AY${year}/${next}`
+  if (style === "cohort") return `AY${year}-${next.slice(2)}`
   return `AY${year.slice(2)}/${next.slice(2)}`
 }
 
@@ -50,38 +60,31 @@ export const formatSemesterShort = (year: string, semester: string): string =>
 export const formatSemesterCompact = (year: string, semester: string): string =>
   `${formatAcademicYear(year, "compact")} ${termNameShort(semester)}`
 
+/** Semesters of one academic year: "AY2026 Semester 1 and Semester 2". */
+export const formatSemesterList = (
+  semesters: { year: string; semester: string }[],
+  termName: (semester: string) => string = termNameLong
+): string =>
+  `${formatAcademicYear(semesters[0].year)} ${semesters.map((s) => termName(s.semester)).join(" and ")}`
+
 /** Add/drop runs to the end of Teaching Week 2; NTU publishes no dates. */
 export const ADD_DROP_WEEKS = 2
 
-const SEMESTER_CODE_PATTERN = /^([0-9]{4})[;_](1|2|S|T)$/
-
-/**
- * Parses "2026;2" or "2026_2" (and the special term codes) into its parts, or
- * null when the code is malformed.
- */
-export const parseSemesterCode = (
-  code: string
-): { year: string; semester: string } | null => {
-  const match = SEMESTER_CODE_PATTERN.exec(code)
-  if (!match) return null
-  return { year: match[1], semester: match[2] }
-}
-
-export const LATEST_SEMESTER_LABEL = formatSemesterLong(
-  latestYear,
-  latestSemester
+export const CURRENT_SEMESTER_LABEL = formatSemesterLong(
+  currentYear,
+  currentSemester
 )
 
-export const LATEST_SEMESTER_LABEL_SHORT = formatSemesterShort(
-  latestYear,
-  latestSemester
+export const CURRENT_SEMESTER_LABEL_SHORT = formatSemesterShort(
+  currentYear,
+  currentSemester
 )
 
 /**
  * Two-digit academic year, e.g. "AY26/27 S2", for tight spots like filter
  * chips.
  */
-export const LATEST_SEMESTER_LABEL_COMPACT = formatSemesterCompact(
-  latestYear,
-  latestSemester
+export const CURRENT_SEMESTER_LABEL_COMPACT = formatSemesterCompact(
+  currentYear,
+  currentSemester
 )

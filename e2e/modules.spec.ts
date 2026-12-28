@@ -9,9 +9,9 @@
  * when they do. How: derives the expected result from the module data, then
  * requests a sample of URLs without following redirects. The per-page checks
  * for /mods/CODE itself (200, indexable, self-canonical) live in pages.spec.
- * Needs: `pnpm build`, a running server and a seeded local D1. Sample:
- * SEO_SAMPLE modules per group for the canonical checks (capped at 10), 5 for
- * the data and Course JSON-LD checks, and 10 for h1.
+ * Needs: `pnpm build`, a running server and a local D1. Sample: SEO_SAMPLE
+ * modules per group for the canonical checks (capped at 10), 5 for the data and
+ * Course JSON-LD checks, and 10 for h1.
  */
 
 import { type APIRequestContext, expect, test } from "@playwright/test"

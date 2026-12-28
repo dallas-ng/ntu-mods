@@ -12,7 +12,8 @@ import { SectionHeading } from "@/components/header"
 interface Props {
   moduleCode: string
   node: DbPrerequisiteNode
-  graph: Record<string, { title: string }>
+  /** Course code to title. */
+  titles: Record<string, string>
 }
 
 interface CardProps {
@@ -50,7 +51,7 @@ type PathEntry = { d: string; color: "amber" | "green" }
 export default function ModsPrerequisiteGraph({
   moduleCode,
   node,
-  graph
+  titles
 }: Props) {
   const hasRequires = node.requires.length > 0
   const hasRequiredBy = node.requiredBy.length > 0
@@ -210,7 +211,7 @@ export default function ModsPrerequisiteGraph({
                 <PillCard
                   key={code}
                   code={code}
-                  title={graph[code]?.title}
+                  title={titles[code]}
                   anchorRef={(el) => {
                     topRefs.current[i] = el
                   }}
@@ -227,9 +228,9 @@ export default function ModsPrerequisiteGraph({
               ref={centerRef}
               className="bg-background rounded-xl px-5 py-3 text-center">
               <span className="text-base font-bold">{moduleCode}</span>
-              {graph[moduleCode]?.title && (
+              {node.title && (
                 <p className="text-muted-foreground mt-0.5 max-w-36 text-xs leading-snug">
-                  {graph[moduleCode].title}
+                  {node.title}
                 </p>
               )}
             </div>
@@ -246,7 +247,7 @@ export default function ModsPrerequisiteGraph({
                   <PillCard
                     key={code}
                     code={code}
-                    title={graph[code]?.title}
+                    title={titles[code]}
                     anchorRef={(el) => {
                       bottomRefs.current[i] = el
                     }}

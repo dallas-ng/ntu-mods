@@ -176,7 +176,7 @@ describe("config parity", () => {
     const pkg = JSON.parse(read("package.json")) as {
       scripts?: Record<string, string>
     }
-    expect(pkg.scripts?.build ?? "").not.toMatch(/subset-fonts\.py|db:pull/)
+    expect(pkg.scripts?.build ?? "").not.toMatch(/subset-fonts\.py|db:/)
   })
 
   it("keeps the scripts the Cloudflare dashboard calls", () => {
@@ -198,19 +198,12 @@ describe("config parity", () => {
     )
   })
 
-  it("gates dev startup and manual reseeding on the local-D1 guard", () => {
+  it("builds the data files and the local D1 before the dev server starts", () => {
     const { scripts = {} } = JSON.parse(read("package.json")) as {
       scripts?: Record<string, string>
     }
-    // scripts/db/ensure-local.mjs seeds, adopts or migrates the local D1 that
-    // astro dev reads; dropping it from either script brings back the
-    // "no such table: offerings" first-run failure and the unmarked reseed.
-    expect(scripts.dev).toMatch(
-      /^pnpm data && node scripts\/db\/ensure-local\.mjs && astro dev /
-    )
-    expect(scripts["db:seed-local"]).toBe(
-      "node scripts/db/ensure-local.mjs --reseed"
-    )
+    expect(scripts.dev).toMatch(/^pnpm data && pnpm db:migrate && astro dev /)
+    expect(scripts["db:migrate"]).toContain("migrations apply DB --local")
   })
 
   it("keeps build and deploy tools in dependencies", () => {

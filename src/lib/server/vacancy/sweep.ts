@@ -1,4 +1,4 @@
-import { LATEST_SEMESTER_SQL } from "@/lib/server/db/queries"
+import { CURRENT_SEM } from "@/lib/semester-terms"
 import { parseVacancyPage, type VacancyCounts } from "@/lib/vacancy/parse"
 import {
   inSlice,
@@ -116,6 +116,10 @@ export function retryAfterMs(header: string | null, now: number): number {
 
 export interface SweepDeps {
   db: D1Database
+  /** The courses with classes in that semester. */
+  codes: () => Promise<string[]>
+  /** Semester to read, as "2026_2". Default: the site's current one. */
+  sem?: string
   fetch?: typeof fetch
   sleep?: (ms: number) => Promise<void>
   random?: () => number
@@ -130,7 +134,6 @@ export interface SweepResult {
     | "db-busy"
     | "off"
     | "closed"
-    | "no-semester"
     | "semester-mismatch"
     | "done"
     | "stopped"
@@ -144,7 +147,6 @@ export interface SweepResult {
 }
 
 const BREAKER_SQL = "SELECT value FROM vacancy_state WHERE key = 'breaker'"
-const START_SQL = `SELECT (${BREAKER_SQL}) AS breaker, (${LATEST_SEMESTER_SQL}) AS sem`
 const SAVE_BREAKER_SQL = `INSERT INTO vacancy_state (key, value) VALUES ('breaker', ?1)
   ON CONFLICT (key) DO UPDATE SET value = excluded.value`
 // Taken only when free or expired, in one statement, so two runs cannot both
@@ -154,9 +156,11 @@ const TAKE_LEASE_SQL = `INSERT INTO vacancy_state (key, value) VALUES ('lease', 
   WHERE CAST(vacancy_state.value AS INTEGER) < ?2`
 const RELEASE_LEASE_SQL =
   "DELETE FROM vacancy_state WHERE key = 'lease' AND value = ?1"
-const CODES_SQL = "SELECT DISTINCT code FROM class_indexes WHERE sem = ?1"
 const PREVIOUS_SQL = `SELECT code, data FROM vacancy_latest
   WHERE sem = ?1 AND code IN (SELECT value FROM json_each(?2))`
+const DELETE_DROPPED_SQL = `DELETE FROM vacancy_latest WHERE sem = ?1
+  AND code NOT IN (SELECT value FROM json_each(?2))`
+const DELETE_ONE_SQL = "DELETE FROM vacancy_latest WHERE sem = ?1 AND code = ?2"
 const SAVE_LATEST_SQL = `INSERT INTO vacancy_latest (sem, code, at, data) VALUES (?1, ?2, ?3, ?4)
   ON CONFLICT (sem, code) DO UPDATE SET at = excluded.at, data = excluded.data`
 const SAVE_HISTORY_SQL = `INSERT OR IGNORE INTO vacancy_history
@@ -209,7 +213,7 @@ async function retryDbBusy<T>(
  * A missing or unreadable breaker row reads as closed, so it cannot wedge the
  * sweep.
  */
-function readBreaker(value: string | undefined): Breaker {
+export function readBreaker(value: string | undefined): Breaker {
   if (!value) return CLOSED
   try {
     const b = JSON.parse(value) as Partial<Breaker>
@@ -248,25 +252,20 @@ export async function runVacancySweep(
   deps: SweepDeps,
   now: number
 ): Promise<SweepResult> {
-  const { db } = deps
+  const { db, sem = CURRENT_SEM } = deps
   const clock = deps.clock ?? Date.now
   const deadline = clock() + RUN_LIMIT_MS
 
-  // Both reads in one query, so one D1 round trip.
-  let state: { breaker: string | null; sem: string | null } | null
+  let state: { value: string } | null
   try {
-    state = await db
-      .prepare(START_SQL)
-      .first<{ breaker: string | null; sem: string | null }>()
+    state = await db.prepare(BREAKER_SQL).first<{ value: string }>()
   } catch (error) {
     if (isDbBusy(error))
       return { status: "db-busy", reason: errorMessage(error) }
     throw error
   }
-  const breaker = readBreaker(state?.breaker ?? undefined)
+  const breaker = readBreaker(state?.value)
   if (breaker.pausedUntil > now) return { status: "paused" }
-  if (!state?.sem) return { status: "no-semester" }
-  const sem = state.sem
 
   const interval = VACANCY_INTERVAL_MINUTES[vacancyMode(now, sem)]
   if (!interval) return { status: "off", sem }
@@ -312,12 +311,9 @@ async function sweepSlice(
   const clock = deps.clock ?? Date.now
   const slice = Math.floor(now / 60_000) % interval
 
-  const { results: rows = [] } = await db
-    .prepare(CODES_SQL)
-    .bind(sem)
-    .all<{ code: string }>()
+  const allCodes = await deps.codes()
   const codes = shuffle(
-    rows.map((r) => r.code).filter((code) => inSlice(code, now, interval)),
+    allCodes.filter((code) => inSlice(code, now, interval)),
     random
   )
   if (!codes.length) return { status: "done", sem, slice, fetched: 0 }
@@ -334,6 +330,13 @@ async function sweepSlice(
   )
 
   const writes: D1PreparedStatement[] = []
+  if (slice === 0 && allCodes.length) {
+    writes.push(
+      db.prepare(DELETE_DROPPED_SQL).bind(sem, JSON.stringify(allCodes))
+    )
+  }
+  const notOffered: string[] = []
+  let readOwnSemester = false
   const gap = RUN_BUDGET_MS / codes.length
   const started = clock()
   let fetched = 0
@@ -411,6 +414,7 @@ async function sweepSlice(
         }
         break
       }
+      readOwnSemester = true
       const before = previous.get(code) ?? {}
       writes.push(
         db
@@ -430,6 +434,9 @@ async function sweepSlice(
         )
       }
     }
+    if (page.kind === "not-offered" && previous.has(code)) {
+      notOffered.push(code)
+    }
     if (ms > SLOW_MS) {
       stop = { status: "stopped", reason: `slow reply ${ms}ms` }
       break
@@ -438,6 +445,13 @@ async function sweepSlice(
 
   const failed = stop?.status === "stopped"
   const mismatched = stop?.status === "semester-mismatch"
+  // When NTU's page moves on to another semester, most courses answer "not
+  // offered", and that must not empty the feed.
+  if (readOwnSemester && !mismatched) {
+    for (const code of notOffered) {
+      writes.push(db.prepare(DELETE_ONE_SQL).bind(sem, code))
+    }
+  }
   const after = mismatched
     ? // Not a fault, so the back-off counters are untouched; just ask less
       // often, and remember how long this has gone on.

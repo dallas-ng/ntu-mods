@@ -24,7 +24,12 @@ import {
 } from "@/lib/developers/webmcp-docs"
 import { STATUS_CODES } from "@/lib/developers/status-codes"
 import { PUBLIC_SURFACES } from "@/lib/developers/surfaces"
-import { formatCount } from "@/lib/format"
+import {
+  formatAu,
+  formatCount,
+  formatExamTime,
+  shortDayName
+} from "@/lib/format"
 import { formatUpdatedDate } from "@/lib/freshness"
 import { getIndexType } from "@/lib/get-index-type"
 import {
@@ -34,18 +39,17 @@ import {
   MCP_SEARCH_MAX_LIMIT
 } from "@/lib/mcp/limits"
 import type { McpToolName } from "@/lib/mcp/tools"
-import { auLabel, DAYS, type CardNode } from "@/lib/og/cards"
+import { type CardNode } from "@/lib/og/cards"
 import { formatSemesterSlash } from "@/lib/semesters"
 import { getLastDataUpdate } from "@/lib/server/data-updates"
 import {
+  getCourse,
   getModuleExamData,
   getModuleIndexesData,
   getModuleMetadata,
   getModuleSemesters,
-  getPrerequisiteGraph,
   getSemesterExamsData,
-  semestersWithExams,
-  semestersWithOfferings
+  semestersWithExams
 } from "@/lib/server/db/json-source"
 import { getSemesterCounts } from "@/lib/server/db/repo"
 import { VACANCY_INTERVAL_MINUTES } from "@/lib/vacancy/schedule"
@@ -80,6 +84,7 @@ import {
   type Header
 } from "./docs-designs"
 import { sampleWeek, TIMETABLE_HOURS } from "./sample-timetable"
+import { CURRENT_SEMESTER, semKey } from "@/lib/semester-terms"
 
 type Draw = (logo: string) => Promise<CardNode>
 
@@ -112,19 +117,17 @@ function sample(code: string) {
 
 const examText = () => {
   const { exam } = sample("SC1004")
-  return exam
-    ? `${exam.date}, ${exam.start_time} to ${exam.end_time}`
-    : "No exam listed"
+  return exam ? `${exam.date}, ${formatExamTime(exam)}` : "No exam listed"
 }
 
 const counts = async () => {
-  const [current] = semestersWithOfferings()
+  const current = CURRENT_SEMESTER
   const [exams] = semestersWithExams()
   return {
     ...(await getSemesterCounts(current.year, current.semester)),
     exams: Object.keys(getSemesterExamsData(exams.year, exams.semester)).length,
-    indexesFile: `${current.year}_${current.semester}`,
-    examsFile: `${exams.year}_${exams.semester}`
+    indexesFile: semKey(current.year, current.semester),
+    examsFile: semKey(exams.year, exams.semester)
   }
 }
 
@@ -135,11 +138,11 @@ const ANSWERS = {
     return {
       question: "What is SC1004?",
       tool: "get_module",
-      answer: `SC1004 is ${m.title}, a ${auLabel(m.au)} module. ${exam ? `Its exam is on ${examText()}.` : "It has no exam listed."}`
+      answer: `SC1004 is ${m.title}, a ${formatAu(m.au)} AU module. ${exam ? `Its exam is on ${examText()}.` : "It has no exam listed."}`
     }
   },
   requiredBy: (): Exchange => {
-    const codes = getPrerequisiteGraph().SC1004?.requiredBy ?? []
+    const codes = getCourse("SC1004")?.requiredBy ?? []
     const more = codes.length - 5
     return {
       question: "Which modules list SC1004 as a prerequisite?",
@@ -189,7 +192,7 @@ export const DEVELOPER_CARDS: Record<string, Draw> = {
       code: `{
   "code": "${m.code}",
   "title": "${m.title}",
-  "au": ${Number(m.au)},
+  "au": ${m.au},
   "school": "${m.faculty}",
   ...
 }`
@@ -359,7 +362,7 @@ console.log(module.title, module.au)`
       facts: ["NTU's pages are checked every morning"],
       hero: updated
         ? { label: "Last updated", value: formatUpdatedDate(updated) }
-        : { label: "Latest semester", value: LANDING_SEMESTER_LABEL },
+        : { label: "Current semester", value: LANDING_SEMESTER_LABEL },
       columns: 3,
       numbers: [
         { value: formatCount(modules), label: "modules" },
@@ -381,7 +384,7 @@ console.log(module.title, module.au)`
     const { module: m, exam } = sample("SC2001")
     const list = (codes: string[]) =>
       codes.map((code) => `"${code}"`).join(", ")
-    const requiredBy = getPrerequisiteGraph().SC2001?.requiredBy ?? []
+    const requiredBy = getCourse("SC2001")?.requiredBy ?? []
     return {
       title: "Module API",
       facts: ["One module record as JSON"],
@@ -455,7 +458,7 @@ console.log(module.title, module.au)`
       index,
       slots: slots.map((s) => ({
         type: getIndexType(s.type),
-        text: `${DAYS[s.day]} ${s.time}, ${s.venue}`
+        text: `${shortDayName(s.day)} ${s.time}, ${s.venue}`
       })),
       exam: examText()
     }

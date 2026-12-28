@@ -8,14 +8,15 @@ import {
   MAX_PROGRAMME_ID_LENGTH,
   MAX_QUERY_LENGTH,
   PROGRAMME_AU_API_DEFAULT_LIMIT,
-  PROGRAMME_AU_API_MAX_LIMIT,
-  MODULE_CODE
+  PROGRAMME_AU_API_MAX_LIMIT
 } from "@/lib/mcp/limits"
 import { PROGRAMME_CATEGORIES } from "@/lib/programme-au-categories"
 import { VACANCY_INFO } from "@/lib/vacancy/format"
+import { TERM_CODES, TERM_PATTERN } from "@/lib/semester-terms"
+import { MODULE_CODE_INPUT } from "@/lib/module-code"
 
 export interface OpenApiInput {
-  /** Latest semester with class data, e.g. "2026_2". */
+  /** The current semester, e.g. "2026_2". */
   indexSemester: string
   /** Latest semester with exam data, if any. */
   examSemester: string | null
@@ -23,7 +24,7 @@ export interface OpenApiInput {
 
 const SEMESTER = {
   type: "string",
-  pattern: "^[0-9]{4}_(1|2|S|T)$",
+  pattern: `^[0-9]{4}_(${TERM_PATTERN})$`,
   description:
     "Academic year and semester as `year_semester`, where the semester is `1`, `2`, `S` or `T` (special terms)."
 }
@@ -84,6 +85,7 @@ const MODULE_EXAMPLE = {
   gradeType: null,
   school: "CSC",
   categories: ["CORE", "MLOAD", "GLOAD"],
+  isBde: true,
   prerequisites: [],
   requires: [],
   requiredBy: ["SC1007", "SC1008", "SC2002"],
@@ -159,7 +161,7 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
               description: "Module code: uppercase letters and digits.",
               schema: {
                 type: "string",
-                pattern: MODULE_CODE.source,
+                pattern: MODULE_CODE_INPUT.source,
                 example: "SC1003"
               }
             }
@@ -387,7 +389,7 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
           "x-last-updated": UPDATED,
           summary: "All modules",
           description:
-            "Every module since AY2014, with its most recent offering. This is a large file: download it once and cache it instead of fetching it repeatedly.",
+            "Every module since AY2014, with its latest offering: the current semester's if it runs now, else its newest. This is a large file: download it once and cache it instead of fetching it repeatedly.",
           responses: ok("The module list.", {
             "application/json": {
               schema: ref("ModuleList"),
@@ -396,7 +398,7 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
     {
       "code": "AAA08A",
       "title": "Art As Commodity",
-      "au": "3.0",
+      "au": 3,
       "faculty": "NIE",
       "categories": ["CORE", "GLOAD"],
       "latestYear": "2019",
@@ -416,7 +418,7 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
           operationId: "getIndexes",
           "x-last-updated": UPDATED,
           summary: "Class indexes for a semester",
-          description: `Every class index in one semester, keyed by module code and then by index number. The latest semester is \`${indexSemester}\`.`,
+          description: `Every class index in one semester, keyed by module code and then by index number. The current semester is \`${indexSemester}\`.`,
           parameters: [
             {
               name: "semester",
@@ -461,7 +463,9 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
           "x-last-updated": UPDATED,
           summary: "Exam timetable for a semester",
           description: `Exam date, start and end time, and duration, by module code. Venues are not in this data.${
-            examSemester ? ` The latest semester is \`${examSemester}\`.` : ""
+            examSemester
+              ? ` The latest one with exams is \`${examSemester}\`.`
+              : ""
           }`,
           parameters: [
             {
@@ -577,7 +581,7 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
           "x-last-updated": UPDATED,
           summary: "AI catalog",
           description:
-            "A machine-readable list of what an AI agent can use on this site, in the ai-catalog format. It always points to the latest semester files.",
+            "A machine-readable list of what an AI agent can use on this site, in the ai-catalog format. It always points to the current semester's files.",
           responses: ok("The catalog.", {
             "application/json": {
               schema: { type: "object" },
@@ -687,7 +691,7 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
           type: "object",
           properties: {
             year: { type: "string", example: "2025" },
-            semester: { type: "string", enum: ["1", "2", "S", "T"] }
+            semester: { type: "string", enum: TERM_CODES }
           }
         },
         Module: {
@@ -702,13 +706,19 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
             categories: {
               type: "array",
               items: { type: "string" },
-              description: "Labels such as `CORE`, `GLOAD` or `MLOAD`."
+              description:
+                "NTU's own tags, such as `CORE`, `GLOAD` or `MLOAD`. Read `isBde` to tell if it counts as a BDE."
+            },
+            isBde: {
+              type: "boolean",
+              description:
+                "True when NTU offers it as a BDE: tagged `GLOAD` and not marked as not offered as a BDE."
             },
             prerequisites: {
               type: "array",
               items: { type: "array", items: { type: "string" } },
               description:
-                "Groups of module codes. Every group must be met, and any one module in a group meets it."
+                "Groups of module codes. Any one group is enough, and it needs every module in it."
             },
             requires: {
               type: "array",
@@ -752,7 +762,8 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
             },
             latestOffering: {
               type: "object",
-              description: "The most recent semester the module was offered.",
+              description:
+                "The current semester if the module runs now, else the newest one it is listed in, which can be a special term that has not started.",
               properties: {
                 year: {
                   type: "string",
@@ -764,7 +775,8 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
                 },
                 isCurrentSemester: {
                   type: "boolean",
-                  description: "True if that is the latest semester."
+                  description:
+                    "True if that is the current semester, so the module runs now."
                 },
                 indexCount: {
                   type: "integer",
@@ -775,7 +787,7 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
             otherSemesters: {
               type: "array",
               items: ref("Semester"),
-              description: "Earlier semesters the module was offered."
+              description: "Every other semester the module is listed in."
             },
             exam: {
               oneOf: [ref("Exam"), { type: "null" }],
@@ -974,8 +986,8 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
                   code: { type: "string", description: "Module code." },
                   title: { type: "string", description: "Module title." },
                   au: {
-                    type: "string",
-                    description: "Academic units, as text such as `3.0`."
+                    type: "number",
+                    description: "Academic units."
                   },
                   faculty: {
                     type: "string",
@@ -988,15 +1000,16 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
                   },
                   latestYear: {
                     type: "string",
-                    description: "Year of the most recent offering."
+                    description: "Year of the latest offering."
                   },
                   latestSemester: {
                     type: "string",
-                    description: "Semester of the most recent offering."
+                    description: "Semester of the latest offering."
                   },
                   isCurrentSemester: {
                     type: "boolean",
-                    description: "True if it is offered in the latest semester."
+                    description:
+                      "True if it is offered in the current semester."
                   },
                   notAvailableToProgramme: {
                     type: "string",
@@ -1067,10 +1080,10 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
               description: "`LEC`, `TUT`, `LAB`, `SEM` and so on."
             },
             group: { type: "string" },
-            day: {
-              type: "integer",
-              description: "Day of the week, `1` Monday to `6` Saturday."
-            },
+            day: nullable(
+              "integer",
+              "Day of the week, `1` Monday to `7` Sunday. `0`, or `null` in older semesters, when a class has no set day."
+            ),
             time: {
               type: "string",
               description: "`HHMM-HHMM`, 24 hour clock."

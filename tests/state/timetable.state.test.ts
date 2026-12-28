@@ -1,12 +1,9 @@
-import {
-  createTimetableSlice,
-  CURRENT_SEMESTER_CODE,
-  TimetableSlice
-} from "@/state/timetable.state"
+import { createTimetableSlice, TimetableSlice } from "@/state/timetable.state"
 import { describe, expect, it } from "vitest"
 import { createStore } from "zustand/vanilla"
 
 import { DEFAULT_GENERATION_CONFIG } from "@/lib/generation-config"
+import { CURRENT_SEMESTER_CODE } from "@/lib/semester-terms"
 
 const STALE = ["2020;1", "2020;1", "2020;1", "2020;1", "2020;1"]
 

@@ -8,12 +8,13 @@ import {
   type TimetableData
 } from "@/lib/accepted-classes"
 import { timeslotsOverlap } from "@/lib/generate-timetable-combinations"
-import { COURSE_TYPE, TRUN_DAY_MAP } from "@/lib/module-constants"
 import {
+  formatWeeks,
   parseTeachingWeeks,
-  TOTAL_TEACHING_WEEKS,
   weeksOverlap
 } from "@/lib/teaching-weeks"
+import { shortDayName } from "@/lib/format"
+import { indexTypeName } from "@/lib/get-index-type"
 
 /**
  * Compares a saved plan with the published data. A plan only stores index
@@ -213,24 +214,8 @@ export function findClashes(
     .map(([key]) => key)
 }
 
-const shortDay = (day: number) =>
-  (TRUN_DAY_MAP as Record<number, string>)[day] ?? ""
-
 const timeOf = (day: number, time: string) =>
-  day ? `${shortDay(day)} ${time}` : "Online"
-
-/** [1, 2, 3, 5] to "Wk1-3, 5". */
-export const formatWeeks = (weeks: number[]) => {
-  if (weeks.length === 0) return "Outside teaching weeks"
-  if (weeks.length === TOTAL_TEACHING_WEEKS) return "Every week"
-  const ranges: [number, number][] = []
-  for (const week of weeks) {
-    const last = ranges.at(-1)
-    if (last && week === last[1] + 1) last[1] = week
-    else ranges.push([week, week])
-  }
-  return `Wk${ranges.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(", ")}`
-}
+  day ? `${shortDayName(day)} ${time}` : "Online"
 
 /** One class as a student thinks of it: NTU lists it once per venue. */
 interface ClassSummary {
@@ -382,11 +367,6 @@ export function compareClasses(
         c.time.slice(0, 3) === own[0].time.slice(0, 3) &&
         !own.some((o) => o.time === c.time && o.group === c.group)
     )
-  const typeName = (type: string) =>
-    type === "LAB"
-      ? "Lab"
-      : ((COURSE_TYPE as Record<string, string>)[type] ?? type)
-
   for (const keyOf of PAIR_BY) {
     // A copy, because matched classes are taken out along the way.
     for (const old of before.slice()) {
@@ -407,7 +387,7 @@ export function compareClasses(
       )
       if (fields.length > 0)
         changes.push({
-          type: typeName(next.type),
+          type: indexTypeName(next.type),
           time: next.time,
           status: "changed",
           weeks: next.weeks,
@@ -419,7 +399,7 @@ export function compareClasses(
 
   const rest = (classes: ClassSummary[], status: "added" | "removed") =>
     classes.map((own) => ({
-      type: typeName(own.type),
+      type: indexTypeName(own.type),
       time: own.time,
       status,
       weeks: own.weeks,

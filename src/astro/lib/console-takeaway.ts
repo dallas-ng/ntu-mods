@@ -1,8 +1,9 @@
 // Just for fun: takeaway() in the browser console serves a random NTU module,
 // takeaway("SC1003") a chosen one. Loaded on the first call only.
 import { ACCENT, BADGE, LOGO, MUTED, PLAIN } from "@/astro/lib/console-theme"
-import { fetchAllModules } from "@/hooks/use-all-modules"
+import { modulesFile } from "@/lib/data-files"
 import type { AllModule } from "@/types/mods"
+import { formatAu } from "@/lib/format"
 
 const STEP_MS = 700
 
@@ -40,7 +41,7 @@ export const serveTakeaway = async (order?: unknown) => {
   nextSteps = (nextSteps + 1) % ORDER_STEPS.length
 
   // Loads while the order is being packed. Resolves to [] on failure.
-  const loading = fetchAllModules()
+  const loading = modulesFile.load().catch((): AllModule[] => [])
   console.log(`%c${first}`, MUTED)
   await wait(STEP_MS)
   console.log(`%c${second}`, MUTED)
@@ -58,7 +59,6 @@ export const serveTakeaway = async (order?: unknown) => {
     return
   }
 
-  const au = Number(module.au)
   // %s, not interpolation: a title may contain a percent sign.
   console.log(
     `%c${LOGO}\n%cOrder up%c  %s  %s%s\n%s\n\n%cStill hungry? takeaway()`,
@@ -67,7 +67,7 @@ export const serveTakeaway = async (order?: unknown) => {
     PLAIN,
     module.code,
     module.title,
-    Number.isFinite(au) ? ` (${au} AU)` : "",
+    ` (${formatAu(module.au)} AU)`,
     `${location.origin}/mods/${module.code}`,
     MUTED
   )

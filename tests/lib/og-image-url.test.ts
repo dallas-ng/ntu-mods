@@ -9,20 +9,21 @@ import {
   pageCardName,
   pageImageUrl
 } from "@/lib/og/image-url"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { TOOL_CARDS } from "../../scripts/og/tool-cards"
+import { PAST, UPCOMING } from "../fixtures/module"
 
 const offering = {
   moduleData: {
     code: "SC1005",
     title: "Digital Logic",
-    au: "3.0",
+    au: 3,
     faculty: "CSC" as const,
     categories: [],
     searchKeys: []
   },
-  year: "2026",
-  semester: "1",
-  isCurrentOffering: true,
+  year: currentYear,
+  semester: currentSemester,
   exam: null,
   indexes: {}
 }
@@ -38,7 +39,7 @@ describe("social card URLs", () => {
       moduleImageUrl(
         moduleCardData({
           ...offering,
-          moduleData: { ...offering.moduleData, au: "4.0" }
+          moduleData: { ...offering.moduleData, au: 4 }
         })
       )
     ).not.toBe(url)
@@ -46,13 +47,22 @@ describe("social card URLs", () => {
 
   it("names the last semester of a module that is not running", () => {
     expect(moduleCardData(offering).lastOffered).toBeNull()
-    expect(
-      moduleCardData({ ...offering, isCurrentOffering: false }).lastOffered
-    ).toBe("AY2026/27 Semester 1")
+    expect(moduleCardData({ ...offering, ...PAST })).toMatchObject({
+      lastOffered: "AY2019/20 Semester 2"
+    })
+  })
+
+  it("names the next semester of a module that has not started", () => {
+    // Left out of the other cards, whose image URL is a hash of these fields.
+    expect(moduleCardData(offering)).not.toHaveProperty("nextOffered")
+    expect(moduleCardData({ ...offering, ...UPCOMING })).toMatchObject({
+      lastOffered: null,
+      nextOffered: "AY2099/00 Special Term"
+    })
   })
 
   it("gives a single semester its own image, named by that semester", () => {
-    const old = { ...offering, year: "2019", semester: "2" }
+    const old = { ...offering, ...PAST }
     expect(offeringImageUrl(old)).toMatch(
       /^https:\/\/ntumods\.com\/og\/mods\/SC1005\/2019\/2\.png\?v=[a-z0-9]{1,7}$/
     )

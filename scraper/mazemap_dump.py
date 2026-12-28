@@ -56,6 +56,14 @@ def all_pois(campus: int) -> list[dict]:
         fromid = batch[-1]["poiId"]
 
 
+def campus(cid: int) -> list[dict]:
+    """One campus's buildings and places, all that venues.py reads. Returns the places."""
+    save(f"buildings_{cid}.json", get("/api/buildings/", campusid=cid, srid=4326))
+    pois = all_pois(cid)
+    save(f"pois_{cid}.json", pois)
+    return pois
+
+
 def main() -> None:
     save("webappconfig.json", get(f"/api/webappconfig/{TAG}/"))
     cc = get(f"/api/campuscollection/{TAG}/", withcampuses="true")
@@ -63,9 +71,7 @@ def main() -> None:
     for c in cc["campuses"]:
         cid = c["campusId"]
         print(c["name"], cid)
-        save(f"buildings_{cid}.json", get("/api/buildings/", campusid=cid, srid=4326))
-        pois = all_pois(cid)
-        save(f"pois_{cid}.json", pois)
+        pois = campus(cid)
 
         tc = Counter(t["name"] for p in pois for t in (p.get("types") or [{"name": "(none)"}]))
         kc = Counter(p.get("kind") for p in pois)

@@ -33,14 +33,27 @@
   Cache-Control: no-cache
   X-Robots-Tag: noindex
 
+# For AI agents. Search engines list the page itself.
 /*.md
   Content-Type: text/markdown; charset=utf-8
+  X-Robots-Tag: noindex
 
 /data/api/*
   ! Cache-Control
   Cache-Control: public, max-age=300, stale-while-revalidate=604800
   Access-Control-Allow-Origin: *
   Access-Control-Expose-Headers: X-Data-Version
+  X-Robots-Tag: noindex
+
+# What data this build holds, for the live site check.
+/data-version.json
+  ! Cache-Control
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex
+
+/semester-versions.json
+  ! Cache-Control
+  Cache-Control: no-cache
   X-Robots-Tag: noindex
 
 # The academic calendar feed. Apps poll it, and it changes about once a year.

@@ -11,7 +11,7 @@ import {
 import { getLatestProgrammeAuCohort } from "@/lib/programme-au"
 
 export interface AiCatalogInput {
-  /** Latest semester with class data, e.g. "2026_2". */
+  /** The current semester, e.g. "2026_2". */
   indexSemester: string
   /** Latest semester with exam data, if any. */
   examSemester: string | null
@@ -75,14 +75,14 @@ export function buildAiCatalog({
     },
     indexes: {
       path: `/data/api/indexes/${indexSemester}.json`,
-      displayName: "Class indexes, latest semester",
+      displayName: "Class indexes, current semester",
       description:
-        "Every class index for the latest semester, keyed by module code then index, with day, time, venue and class type. Replace the semester in the path (for example 2026_1) for earlier ones."
+        "Every class index for the current semester, keyed by module code then index, with day, time, venue and class type. Replace the semester in the path (for example 2026_1) for other ones."
     },
     exams: examSemester
       ? {
           path: `/data/api/exams/${examSemester}.json`,
-          displayName: "Exam timetable, latest semester",
+          displayName: "Exam timetable, latest semester with exams",
           description:
             "Exam date, start and end time and duration by module code. Venues are not published in this data."
         }

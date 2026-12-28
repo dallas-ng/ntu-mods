@@ -8,11 +8,12 @@ import {
   readSavedProgrammeSelection,
   type ProgrammeAuSelection
 } from "@/lib/programme-au-storage"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { useAllModules } from "@/hooks/use-all-modules"
 import { useSeasonExams } from "@/hooks/use-season-exams"
 import { useTimetable } from "@/hooks/use-timetable"
 import { ExternalLinkIcon, TextLink } from "@/components/ui/text-link"
+import { formatAu, formatExam } from "@/lib/format"
 
 interface TimetableOverviewProps {
   hideProgrammeCue?: boolean
@@ -22,8 +23,8 @@ const TimetableOverview = ({
   hideProgrammeCue = false
 }: TimetableOverviewProps = {}) => {
   const { timetable } = useTimetable()
-  const year = latestYear
-  const semester = latestSemester
+  const year = currentYear
+  const semester = currentSemester
   const { modules } = useAllModules()
   // Shared with the rest of the timetable page, so the file is fetched once.
   const { exams: examMap } = useSeasonExams(year, semester)
@@ -51,8 +52,7 @@ const TimetableOverview = ({
   if (Object.keys(timetable).length === 0) return null
 
   const totalAu = Object.keys(timetable).reduce((acc, moduleKey) => {
-    const au = parseFloat(moduleMetaMap[moduleKey]?.au ?? "0") || 0
-    return acc + au
+    return acc + (moduleMetaMap[moduleKey]?.au ?? 0)
   }, 0)
 
   const savedName = savedProgramme?.name
@@ -86,11 +86,9 @@ const TimetableOverview = ({
             {Object.entries(timetable).map(([moduleKey, indexKey]) => {
               const meta = moduleMetaMap[moduleKey]
               const moduleTitle = meta?.title ?? ""
-              const au = meta?.au ?? "0"
+              const au = meta?.au ?? 0
               const exam = examMap[moduleKey]
-              const examDisplay = exam
-                ? `${exam.date}, ${exam.start_time} - ${exam.end_time}`
-                : "-"
+              const examDisplay = exam ? formatExam(exam) : "-"
 
               return (
                 <tr key={moduleKey}>
@@ -109,7 +107,7 @@ const TimetableOverview = ({
                     </TextLink>
                   </td>
 
-                  <td>{au}</td>
+                  <td>{formatAu(au)}</td>
                   <td>{examDisplay}</td>
                 </tr>
               )
@@ -122,7 +120,7 @@ const TimetableOverview = ({
                 Total
               </td>
               <td className="hidden lg:table-cell"></td>
-              <td className="font-medium tabular-nums">{totalAu.toFixed(1)}</td>
+              <td className="font-medium tabular-nums">{formatAu(totalAu)}</td>
               <td></td>
             </tr>
           </tfoot>
@@ -130,7 +128,7 @@ const TimetableOverview = ({
       </div>
       {savedName && typicalLoad !== null && (
         <p className="text-muted-foreground mt-2 text-xs">
-          Your timetable has {totalAu.toFixed(1)} AU. Typical load for{" "}
+          Your timetable has {formatAu(totalAu)} AU. Typical load for{" "}
           {savedName}: ~{typicalLoad} AU/sem.{" "}
           <TextLink href="/tools/au-requirements" variant="muted">
             Programme AU requirements

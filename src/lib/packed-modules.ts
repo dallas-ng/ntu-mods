@@ -1,4 +1,5 @@
 import type { AllModule } from "@/types/mods"
+import { currentSemester, currentYear } from "@/lib/semesters"
 
 /**
  * A landing page list as one string: a line per module, fields split by "|".
@@ -9,7 +10,7 @@ import type { AllModule } from "@/types/mods"
  * parsing it delayed first paint on a phone. Packed, it is about 50 KB.
  *
  * Only the fields a list row and its filters read are kept. Landing pages list
- * the current semester only, so the "last offered" fields are not needed.
+ * the current semester only, so its fields are filled in when unpacking.
  */
 
 const FIELD = "|"
@@ -31,8 +32,8 @@ export function packModules(modules: AllModule[]): string {
         // Neither separator appears in NTU titles today; keep it that way.
         m.title.replaceAll(FIELD, "/").replaceAll(ROW, " "),
         m.au,
-        m.faculty ?? "",
-        (m.categories ?? []).join(","),
+        m.faculty,
+        m.categories.join(","),
         FLAGS.filter(([key]) => m[key])
           .map(([, letter]) => letter)
           .join(""),
@@ -50,11 +51,13 @@ export function unpackModules(packed: string): AllModule[] {
     const module: AllModule = {
       code,
       title,
-      au,
+      au: Number(au),
       faculty: faculty as AllModule["faculty"],
       categories: (categories
         ? categories.split(",")
         : []) as AllModule["categories"],
+      latestYear: currentYear,
+      latestSemester: currentSemester,
       isCurrentSemester: true
     }
     for (const [key, letter] of FLAGS) {

@@ -1,0 +1,42 @@
+---
+import { dayOnly, RESULTS } from "@/components/cmd/format"
+import { runDays, type Run } from "@/lib/server/admin/history"
+
+interface Props {
+  runs: Run[]
+  pipeline: string
+  now: number
+}
+
+const { runs, pipeline, now } = Astro.props
+const days = runDays(runs, pipeline, now).map((day) => {
+  const [last, ...earlier] = day.runs
+  const failed = earlier.filter((run) => run.result === "failed").length
+  const result = last?.result ?? "none"
+  return {
+    // The last run of the day decides, since that is how the data was left. A
+    // failure before it still shows, as a red top on the bar.
+    result,
+    recovered: failed > 0 && result !== "failed",
+    tip: `${dayOnly(day.at)}: ${last ? RESULTS[last.result][0].toLowerCase() : "no run"}${failed ? `, after ${failed} failed` : ""}`
+  }
+})
+const count = (result: string) =>
+  days.filter((day) => day.result === result).length
+const failedOn = days
+  .filter((day) => day.result === "failed" || day.recovered)
+  .map((day) => day.tip)
+const summary = `Last 14 days: ${count("finished")} finished, ${count("failed")} failed, ${count("none")} without a run. ${failedOn.join(". ")}`
+---
+
+<div class="cmd-days" role="img" aria-label={summary}>
+  {
+    days.map(({ result, recovered, tip }) => (
+      <span
+        data-result={result}
+        data-recovered={recovered || undefined}
+        data-tip={tip}
+      />
+    ))
+  }
+</div>

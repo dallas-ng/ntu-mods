@@ -1,6 +1,6 @@
 import { migrateBoundState } from "@/state/bound.state"
-import { CURRENT_SEMESTER_CODE } from "@/state/timetable.state"
 import { describe, expect, it } from "vitest"
+import { CURRENT_SEMESTER_CODE } from "@/lib/semester-terms"
 
 describe("migrateBoundState", () => {
   it("normalizes legacy flat-session custom courses when migrating from before v1", () => {

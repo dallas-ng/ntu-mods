@@ -1,6 +1,15 @@
 import astro from "@astrojs/cloudflare/entrypoints/server"
 
+import { DAILY } from "@/lib/pipelines"
+import { CURRENT_SEM, TERM_PATTERN } from "@/lib/semester-terms"
+import { readBuiltFile } from "@/lib/server/edge/built-file"
+import { githubGet, startWorkflow } from "@/lib/server/pipelines/github"
+import { sendAlert } from "@/lib/server/pipelines/status"
+import { readVersions } from "@/lib/server/pipelines/match"
+import { isPipelineOn } from "@/lib/server/pipelines/switches"
+import { runWatchdog } from "@/lib/server/pipelines/watchdog"
 import { runVacancySweep } from "@/lib/server/vacancy/sweep"
+import { checkRouter, clearOldRoutes } from "@/lib/server/walks"
 
 /**
  * The Worker entry (`main` in wrangler.jsonc). Astro's adapter handles every
@@ -8,10 +17,14 @@ import { runVacancySweep } from "@/lib/server/vacancy/sweep"
  * assets, which are proxied to the `ntu-mods-archive` worker via the ARCHIVE
  * service binding when present. This file also adds the cron trigger, which
  * runs one slice of the vacancy sweep a minute while NTU's vacancy page is
- * open.
+ * open. At 8:30 am, and each half hour while that runs, it checks every data
+ * pipeline, starts the ones that are due and deletes walking routes saved under
+ * an older map.
  */
 
-const ARCHIVE_OFFERING_PATH = /^\/mods\/[A-Z0-9]+\/\d{4}\/(?:1|2|S|T)(?:\.md)?$/
+const ARCHIVE_OFFERING_PATH = new RegExp(
+  `^/mods/[A-Z0-9]+/\\d{4}/(?:${TERM_PATTERN})(?:\\.md)?$`
+)
 const ARCHIVE_ASSET_PATH = /^\/_astro\//
 
 const JUNK_PREFIXES = ["/wp-admin", "/wp-content", "/wp-includes", "/wp-json"]
@@ -57,6 +70,69 @@ export function shouldProxyToArchive(
   return (
     ARCHIVE_OFFERING_PATH.test(pathname) || ARCHIVE_ASSET_PATH.test(pathname)
   )
+}
+
+/** When the refreshes are due, then twice an hour while the page is open. */
+const isWatchdogTime = ({ cron, scheduledTime }: ScheduledController) =>
+  cron === DAILY || Math.floor(scheduledTime / 60_000) % 30 === 5
+
+async function checkPipelines(db: D1Database, env: WorkerEnv, now: number) {
+  try {
+    const state = await runWatchdog(
+      {
+        db,
+        github: githubGet,
+        send: sendAlert,
+        sem: CURRENT_SEM,
+        vacancySweepDisabled: Boolean(env.VACANCY_SWEEP_DISABLED),
+        start: env.GITHUB_RUN_TOKEN ? startWorkflow : undefined,
+        classes: () => readBuiltFile(`/data/api/indexes/${CURRENT_SEM}.json`),
+        versions: () => readVersions(env.ARCHIVE),
+        checkRouter
+      },
+      now
+    )
+    const { problems, emailError, starts } = state
+    const line = JSON.stringify({ watchdog: { problems, emailError, starts } })
+    if (problems.length || emailError) console.error(line)
+    else console.log(line)
+  } catch (error) {
+    console.error(JSON.stringify({ watchdog: "error", error: String(error) }))
+  }
+}
+
+async function clearOldWalks(db: D1Database) {
+  try {
+    const cleared = await clearOldRoutes(db)
+    if (cleared) console.log(JSON.stringify({ oldWalksCleared: cleared }))
+  } catch (error) {
+    console.error(JSON.stringify({ oldWalks: "error", error: String(error) }))
+  }
+}
+
+/** The current semester's courses with classes (scripts/build-static-data.mts). */
+async function vacancyCodes() {
+  const codes = await readBuiltFile<string[]>("/data/api/vacancy-codes.json")
+  if (!codes) throw new Error("vacancy-codes.json is missing from this build")
+  return codes
+}
+
+async function sweepVacancies(db: D1Database, now: number) {
+  try {
+    const result = (await isPipelineOn(db, "vacancies"))
+      ? await runVacancySweep({ db, codes: vacancyCodes }, now)
+      : { status: "switched-off" as const }
+    const line = JSON.stringify({ vacancySweep: result })
+    // An alert is a standing problem, not routine: Workers Logs shows it
+    // as an error so it can be filtered and flagged.
+    if ("alert" in result && result.alert) console.error(line)
+    else if (result.status === "db-busy") console.warn(line)
+    else console.log(line)
+  } catch (error) {
+    console.error(
+      JSON.stringify({ vacancySweep: "error", error: String(error) })
+    )
+  }
 }
 
 interface ScheduledController {
@@ -124,7 +200,7 @@ export default {
           })
         )
       }
-      // Fall through to Astro/D1 below.
+      // Fall through to Astro below.
     }
     const response = await astro.fetch(request, env, ctx)
     if (archiveFallback && isOfferingPath) {
@@ -144,22 +220,12 @@ export default {
     env: WorkerEnv,
     ctx: ExecutionContext
   ) {
-    if (env.VACANCY_SWEEP_DISABLED || !env.DB) return
-    ctx.waitUntil(
-      runVacancySweep({ db: env.DB }, controller.scheduledTime).then(
-        (result) => {
-          const line = JSON.stringify({ vacancySweep: result })
-          // An alert is a standing problem, not routine: Workers Logs shows it
-          // as an error so it can be filtered and flagged.
-          if (result.alert) console.error(line)
-          else if (result.status === "db-busy") console.warn(line)
-          else console.log(line)
-        },
-        (error) =>
-          console.error(
-            JSON.stringify({ vacancySweep: "error", error: String(error) })
-          )
-      )
-    )
+    if (!env.DB) return
+    if (isWatchdogTime(controller)) {
+      ctx.waitUntil(checkPipelines(env.DB, env, controller.scheduledTime))
+      ctx.waitUntil(clearOldWalks(env.DB))
+    }
+    if (env.VACANCY_SWEEP_DISABLED) return
+    ctx.waitUntil(sweepVacancies(env.DB, controller.scheduledTime))
   }
 }

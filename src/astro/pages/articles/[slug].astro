@@ -1,6 +1,7 @@
 ---
 import "@/styles/prose.css"
 
+import type { MarkdownHeading } from "astro"
 import { render } from "astro:content"
 
 import { siteConfig } from "@/config/site"
@@ -103,7 +104,7 @@ const { kind, slug } = Astro.props
 let categoryHeading = ""
 let categorySubheading = ""
 let categoryArticleList: Awaited<ReturnType<typeof getArticlesByCategory>> = []
-let categoryLd: JsonLdData | null = null
+let categoryLd: JsonLdData[] = []
 
 // Article branch
 let article: Awaited<ReturnType<typeof getAllArticles>>[number] | undefined
@@ -176,7 +177,7 @@ if (kind === "category") {
     const rendered = await render(article.entry)
     ArticleContent = rendered.Content
     articleHeadings = rendered.headings.map(
-      ({ slug: headingSlug, depth, text }) => ({
+      ({ slug: headingSlug, depth, text }: MarkdownHeading) => ({
         id: headingSlug,
         depth,
         text

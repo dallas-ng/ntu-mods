@@ -23,7 +23,7 @@ colour. LiteParse returns both the positioned text and the filled shapes, so:
 Every rule above is checked (13 teaching weeks, one recess week between
 weeks 7 and 8, contiguous exam weeks, every red day explained by a holiday).
 Any failure prints ``PROBLEM:`` and exits 1, like check.py; nothing is written.
-Exit 75 means NTU's site is down: calendar-refresh.yml warns and tries again.
+Exit 75 means NTU's site is down: the next scheduled run tries again.
 
     python3 academic_calendar.py                    # newest confirmed calendar, check only
     python3 academic_calendar.py --upsync           # ...and merge into src/data/api/calendar.json
@@ -69,9 +69,6 @@ MAX_COLOUR_DISTANCE = 60
 
 TEACHING_WEEKS = 13
 RECESS_AFTER_WEEK = 7
-
-
-EXIT_SITE_DOWN = 75
 
 
 class CalendarError(Exception):
@@ -578,18 +575,8 @@ def fetch_listed(year: int | None, allow_indicative: bool) -> tuple[int, str, bo
 
 def download(year: int | None, allow_indicative: bool) -> tuple[int, str, bool, bytes]:
     """``fetch_listed``, telling a dead link from an outage."""
-    import requests
-    try:
-        try:
-            return fetch_listed(year, allow_indicative)
-        except requests.HTTPError as e:  # 4xx: the PDF was replaced since the page was read
-            print(f"[Calendar] {e}; reading the page again")
-            return fetch_listed(year, allow_indicative)
-    except requests.HTTPError as e:
-        raise SystemExit(f"PROBLEM: NTU's calendar page or its PDF link is dead: {e}")
-    except requests.RequestException as e:  # no answer, or 5xx after portal.py's retries
-        print(f"[Calendar] NTU's site is down: {e}")
-        sys.exit(EXIT_SITE_DOWN)
+    import portal
+    return portal.download_listed(lambda: fetch_listed(year, allow_indicative), portal.CALENDAR_PAGE_URL)
 
 
 def main() -> None:

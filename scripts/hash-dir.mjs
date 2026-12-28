@@ -18,11 +18,16 @@ async function listFiles(dir, prefix = "") {
 
 /**
  * SHA-256 over every file's relative path and bytes, in sorted order, leaving
- * out the relative paths in `skip`.
+ * out the relative paths in `skip`. One ending in "/" is a whole folder.
  */
 export async function hashDir(dir, skip = []) {
   const files = (await listFiles(dir))
-    .filter((relative) => !skip.includes(relative))
+    .filter(
+      (relative) =>
+        !skip.some((entry) =>
+          entry.endsWith("/") ? relative.startsWith(entry) : relative === entry
+        )
+    )
     .sort()
   const hash = crypto.createHash("sha256")
   for (const relative of files) {

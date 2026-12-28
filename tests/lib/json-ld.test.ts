@@ -46,17 +46,12 @@ describe("builders", () => {
       title: "Linear Algebra for Computing",
       description: "An introduction to linear algebra."
     }
-    expect(courseJsonLd({ ...course, credits: "3.0" }).numberOfCredits).toBe(3)
-    expect(courseJsonLd({ ...course, credits: "1.5" }).numberOfCredits).toEqual(
-      {
-        "@type": "QuantitativeValue",
-        value: 1.5,
-        unitText: "Academic units"
-      }
-    )
-    expect(courseJsonLd({ ...course, credits: "" })).not.toHaveProperty(
-      "numberOfCredits"
-    )
+    expect(courseJsonLd({ ...course, credits: 3 }).numberOfCredits).toBe(3)
+    expect(courseJsonLd({ ...course, credits: 1.5 }).numberOfCredits).toEqual({
+      "@type": "QuantitativeValue",
+      value: 1.5,
+      unitText: "Academic units"
+    })
   })
 
   it("webPageJsonLd defaults to WebPage with an absolute url", () => {

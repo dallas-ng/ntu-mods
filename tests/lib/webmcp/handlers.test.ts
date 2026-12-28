@@ -1,7 +1,7 @@
 import { useBoundState } from "@/state/bound.state"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { webMcpHandlers } from "@/lib/webmcp/handlers"
 
 // The store persists to localStorage, which Node does not have. It only sets
@@ -49,9 +49,9 @@ const slot = (key: string, day: number, time: string): Index => ({
 })
 
 const modules = [
-  { code: "AA1001", title: "Alpha", au: "3.0", isCurrentSemester: true },
-  { code: "BB1002", title: "Beta", au: "3.0", isCurrentSemester: true },
-  { code: "CC1003", title: "Gamma", au: "4.0", isCurrentSemester: true }
+  { code: "AA1001", title: "Alpha", au: 3, isCurrentSemester: true },
+  { code: "BB1002", title: "Beta", au: 3, isCurrentSemester: true },
+  { code: "CC1003", title: "Gamma", au: 4, isCurrentSemester: true }
 ]
 
 // AA1001 has one index. BB1002 has a clashing one and a free one.
@@ -65,7 +65,7 @@ const indexes = {
 }
 
 const vacancies = {
-  semester: `${latestYear}_${latestSemester}`,
+  semester: `${currentYear}_${currentSemester}`,
   mode: "registration",
   intervalMinutes: 10,
   courses: { AA1001: { at: 1_790_000_000_000, indexes: { "100": [5, 2] } } }
@@ -76,9 +76,9 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (url: string) => {
       if (url.endsWith("/modules.json")) return Response.json({ modules })
-      if (url.endsWith(`/indexes/${latestYear}_${latestSemester}.json`))
+      if (url.endsWith(`/indexes/${currentYear}_${currentSemester}.json`))
         return Response.json(indexes)
-      if (url.endsWith("/api/vacancies")) return Response.json(vacancies)
+      if (url.includes("/api/vacancies/")) return Response.json(vacancies)
       if (url.includes("/exams/")) return Response.json({})
       return new Response("{}", { status: 404 })
     })
@@ -333,7 +333,7 @@ describe("data tools", () => {
       if (url.endsWith("/modules.json")) return Response.json({ modules })
       if (url.includes("/search/"))
         return Response.json({
-          semester: `${latestYear}_${latestSemester}`,
+          semester: `${currentYear}_${currentSemester}`,
           modules: { BB1002: ["Beta", "A study of film and cinema."] }
         })
       return new Response("{}", { status: 404 })
@@ -378,14 +378,25 @@ describe("data tools", () => {
       h.get_exam({ code: "AA1001", year: "1999", semester: "1" })
     ).rejects.toThrow(/No data for 1999;1/)
 
+    // Fresh modules: files that loaded earlier are still in memory.
+    vi.resetModules()
+    localStorage.setItem("ntumods-consent", "denied")
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response("error", { status: 503 }))
     )
-    await expect(h.get_exam({ code: "AA1001" })).rejects.toThrow(/unavailable/)
-    await expect(h.get_module_indexes({ code: "AA1001" })).rejects.toThrow(
+    const { webMcpHandlers: fresh } = await import("@/lib/webmcp/handlers")
+    const args = { code: "AA1001" }
+    await expect(fresh.get_exam(args)).rejects.toThrow(/exams.*unavailable/)
+    await expect(fresh.get_module_indexes(args)).rejects.toThrow(
+      /indexes.*unavailable/
+    )
+    // Not "no module AA1001 exists" or an empty plan.
+    await expect(fresh.add_module_to_timetable(args)).rejects.toThrow(
       /unavailable/
     )
+    await expect(fresh.get_timetable({})).rejects.toThrow(/unavailable/)
+    localStorage.removeItem("ntumods-consent")
   })
 
   it("rejects an unknown topic", async () => {
@@ -411,7 +422,7 @@ describe("data tools", () => {
     }
     expect(result).toMatchObject({
       code: "AA1001",
-      semester: `${latestYear};${latestSemester}`,
+      semester: `${currentYear};${currentSemester}`,
       available: true,
       updatedAt: new Date(1_790_000_000_000).toISOString(),
       indexes: [{ index: "100", vacancies: 5, waitlist: 2 }]
@@ -454,14 +465,14 @@ describe("data tools", () => {
       {
         code: "AA1001",
         title: "Alpha",
-        au: "3.0",
+        au: 3,
         categories: ["GLOAD"],
         isCurrentSemester: true
       },
       {
         code: "BB1002",
         title: "Beta",
-        au: "3.0",
+        au: 3,
         categories: ["CORE"],
         isCurrentSemester: true
       }

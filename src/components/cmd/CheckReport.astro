@@ -1,0 +1,73 @@
+---
+import StatusIcon from "@/components/cmd/StatusIcon.astro"
+import Table from "@/components/cmd/Table.astro"
+import type { CheckReportSemester } from "@/lib/server/admin/scrapes"
+import { formatCount } from "@/lib/format"
+
+interface Props {
+  semester: CheckReportSemester
+}
+
+const { semester } = Astro.props
+const { acadsem, ok, diffs, notes, problems, moreProblems } = semester
+const DATASETS: Record<string, string> = {
+  mdata: "Courses",
+  indexes: "Indexes",
+  exams: "Exams"
+}
+const SHOWN = 5
+const lists = [
+  { items: problems, more: moreProblems, name: "problems" },
+  { items: notes, more: 0, name: "notes" }
+].filter((list) => list.items.length > 0)
+---
+
+<div class="min-w-0 space-y-3">
+  <p class="flex items-center gap-2 text-sm font-semibold">
+    <StatusIcon tone={ok ? "good" : "bad"} />
+    {
+      `${acadsem}: ${ok ? "passed every check" : `${problems.length + moreProblems} problems`}`
+    }
+  </p>
+  {
+    diffs.length > 0 && (
+      <Table
+        columns={["Dataset", "Live", "New", "Added", "Removed", "Changed"]}
+        rows={diffs.map((diff) => [
+          DATASETS[diff.kind] ?? diff.kind,
+          formatCount(diff.live),
+          formatCount(diff.next),
+          formatCount(diff.added),
+          formatCount(diff.removed),
+          formatCount(diff.changed)
+        ])}
+      />
+    )
+  }
+  {
+    lists.map(({ items, more, name }) => (
+      <div class="text-muted-foreground space-y-1 text-sm">
+        <ul class="list-disc space-y-1 pl-5">
+          {items.slice(0, SHOWN).map((item) => (
+            <li>{item}</li>
+          ))}
+        </ul>
+        {items.length + more > SHOWN && (
+          <details>
+            <summary class="text-primary font-semibold">
+              Show all {formatCount(items.length + more)} {name}
+            </summary>
+            <ul class="mt-1 list-disc space-y-1 pl-5">
+              {items.slice(SHOWN).map((item) => (
+                <li>{item}</li>
+              ))}
+              {more > 0 && (
+                <li>{formatCount(more)} more in the pull request</li>
+              )}
+            </ul>
+          </details>
+        )}
+      </div>
+    ))
+  }
+</div>

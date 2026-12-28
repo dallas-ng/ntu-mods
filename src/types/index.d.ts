@@ -10,75 +10,16 @@ type Indexes = {
   [indexKey: string]: Index[]
 }
 
-type ModuleType =
-  | "CORE" // All others (core)
-  | "GLOAD" // BDE
-  | "MLOAD" // Minor
-  | "GERP" // General Education
-  | "CNY" // CN Yang Scholars
-  | "USP" // CN Yang Scholars
+type ModuleType = keyof typeof import("@/lib/module-constants").MODULE_CATEGORY
 
 type ModuleFaculty =
-  | "OTHERS"
-  | "ACC" // Accountancy
-  | "ADM" // Art, Design & Media
-  | "BMS" // Biomedical Sciences
-  | "BS" // Biological Sciences
-  | "BUS" // Business
-  | "CBE" // Chemical & Biomolecular Engineering
-  | "CE" // Computer Engineering
-  | "CEE" // Civil Engineering
-  | "CHEM" // Chemistry and Biological Chemistry
-  | "CHIN" // Chinese
-  | "CS" // Communication Studies
-  | "CSC" // Computer Science
-  | "ECON" // Economics
-  | "EEE" // Electrical & Electronic Engineering
-  | "EESS" // Environmental Earth Systems Science
-  | "ELH" // English
-  | "HIST" // History
-  | "ICC" // Interdisciplinary Collaborative Courses
-  | "LMS" // Linguistics & Multilingual Studies
-  | "MAT" // Materials Engineering
-  | "MATH" // Mathematical Sciences
-  | "ME" // Mechanical Engineering
-  | "MED" // Medicine
-  | "MS" // Maritime Studies
-  | "NIE" // National Institute of Education
-  | "NTC" // Nanyang Technopreneurship Centre
-  | "PHIL" // Philosophy
-  | "PHY" // Physics and Applied Physics
-  | "PPGA" // Public Policy And Global Affairs
-  | "PSY" // Psychology
-  | "SOC" // Sociology
-  | "SOH" // Humanities
-  | "SPS" // Physical and Mathematical Sciences
-  | "SSM" // Sport Science And Management
-  | "SSS" // Social Science
-
-interface Module {
-  code: string
-  au: string
-  title: string
-  description: string
-  searchKeys: string[]
-  maintainingDept?: string
-  notAvailableToAllProgrammeWith?: string
-  notAvailableAsPeToProgramme?: string
-  prerequisite?: string[][]
-  notAvailableToProgramme?: string
-  gradeType?: string
-  notAvailableAsBdeueToProgramme?: string
-  mutuallyExclusiveWith?: string[]
-  notAvailableAsCoreToProgramme?: string
-  notOffered?: string
-}
+  keyof typeof import("@/lib/module-constants").MODULE_FACULTY
 
 interface Index {
   key: string
-  type: IndexType
+  type: IndexType // older semesters also have "LEC/STUDIO" and "": read with getIndexType
   group: string // e.g. tutorial group
-  day: number // 1-7 only
+  day: number // 1 is Monday, 0 is no set day; null in older semesters
   time: string // 0830 - 0930
   venue: string
   remarks: string // pre-reqs, etc
@@ -86,7 +27,7 @@ interface Index {
   isCustom?: boolean // slot comes from a user-defined custom block
 }
 
-type IndexType = "LEC" | "LAB" | "SEM" | "TUT" | "DES" | "PRJ"
+type IndexType = keyof typeof import("@/lib/module-constants").COURSE_TYPE
 
 interface CustomCourseSession {
   type: string // preset (LEC/TUT/LAB/SEM/DES/PRJ) or user-defined label
@@ -120,7 +61,7 @@ interface Exam {
   end_time: string
   key: string
   name: string
-  duration?: number
+  duration: number
 }
 
 type TimetableCreationMode = "default" | "generation" | "ai"

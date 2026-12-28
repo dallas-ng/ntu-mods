@@ -40,7 +40,8 @@
   // The handler itself decides whether this minute has
   // work (cadence, opening hours, breaker, VACANCY_SWEEP_DISABLED). Keep the
   // hours in step with NTU_VACANCY_HOURS in src/lib/vacancy/schedule.ts.
-  "triggers": { "crons": ["* 1-13 * * *"] },
+  // And once at 8:30am, when the refreshes in pipelines/registry.json are due.
+  "triggers": { "crons": ["* 1-13 * * *", "30 0 * * *"] },
   // Workers Cache is config-as-code only (no dashboard-only toggle) —
   // unset here means off, so the Cache-Control headers this app already
   // sets (404.astro, [semester].astro, public/_headers) do nothing without
@@ -54,7 +55,7 @@
   // stringifies it to the literal text "[object Object]".
   "compatibility_flags": ["nodejs_compat", "disable_nodejs_process_v2"],
   // Proxy historical offering HTML/Markdown and fallback /_astro/* assets to
-  // the ntu-mods-archive worker when it has them, saving D1/Astro SSR work.
+  // the ntu-mods-archive worker, the only place that has them.
   // Deploy ntu-mods-archive once before the first
   // production deploy that references it here. Deliberately not in "previews":
   // previews must deploy without depending on the archive worker.
@@ -64,17 +65,13 @@
   "analytics_engine_datasets": [
     { "binding": "API_METRICS", "dataset": "ntu_mods_api_metrics" }
   ],
-  // Source of truth for all module data. The on-demand snapshot route
-  // (src/lib/server/edge/get-module-snapshot.ts) queries it at request time
-  // through this binding; prerendered routes read src/data/api instead.
+  // What the live site records itself: vacancy readings, walking routes, article
+  // views and pipeline switches. Course data is not in here; the Worker reads
+  // the files built from src/data/api instead.
   //
   // `astro dev` ignores "remote": true (remoteBindings: false in
-  // astro.config.mjs) and reads a local D1, which `pnpm dev` seeds on first
-  // run and keeps current (migrations, staleness warnings) through
-  // scripts/db/ensure-local.mjs; "no such table: offerings" means the seed
-  // did not finish. `pnpm db:seed-local` rebuilds from scratch by hand. The
-  // db:* scripts (load, pull, verify --remote) default to
-  // ntu-mods; set NTU_MODS_D1 to point them at a scratch database instead.
+  // astro.config.mjs) and reads a local D1, which `pnpm dev` creates and keeps
+  // migrated.
   "d1_databases": [
     {
       "binding": "DB",
@@ -86,8 +83,8 @@
   ],
   // Worker Previews (`wrangler preview`) don't inherit bindings from the
   // top level — D1/KV/vars must be redeclared here or previews run with no
-  // DB. Previews deliberately point at the production database: the
-  // on-demand snapshot route only reads, so a preview can't change data.
+  // DB. Previews deliberately point at the production database, for its
+  // vacancies, walks and view counts.
   "previews": {
     "d1_databases": [
       {
@@ -130,11 +127,11 @@
       "namespace_id": "1005",
       "simple": { "limit": 3000, "period": 60 }
     },
-    // /api/vacancy-history only spends this on a cache miss, and many students
+    // /api/vacancies/CODE only spends this on a cache miss, and many students
     // can share one campus IP, so it gets far more headroom than the module
     // route's shared cap.
     {
-      "name": "VACANCY_HISTORY_LIMITER",
+      "name": "COURSE_VACANCIES_LIMITER",
       "namespace_id": "1006",
       "simple": { "limit": 300, "period": 60 }
     },

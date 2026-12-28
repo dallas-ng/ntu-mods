@@ -388,17 +388,17 @@ describe("logging", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {})
     const res = await createMcpEndpoint(
       setup({
-        getKnownCodes: vi.fn(async () => {
+        loadAsset: vi.fn(async () => {
           throw new Error("secret-internal-detail")
         })
       }).handlers
-    )(call("get_module", { code: "AB1000" }))
+    )(call("get_exam", { code: "AB1000" }))
     const msg = await message(res)
     expect(msg.result.isError).toBe(true)
     expect(msg.result.content[0].text).toBe("The tool failed unexpectedly.")
     expect(msg.result.content[0].text).not.toContain("secret-internal-detail")
     expect(JSON.parse(lines(log)[0])).toMatchObject({
-      tool: "get_module",
+      tool: "get_exam",
       status: "error"
     })
     expect(error).toHaveBeenCalled()

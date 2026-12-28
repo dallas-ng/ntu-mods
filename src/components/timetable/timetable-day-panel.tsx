@@ -12,8 +12,8 @@ import { TextLink } from "@/components/ui/text-link"
 import type { Focus } from "@/components/map/campus-map"
 import { LegRow, StopRow } from "@/components/map/day-route"
 import { useWalkDay } from "@/components/timetable/use-walk-day"
+import { SHORT_DAYS } from "@/lib/format"
 
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 const NO_CATS = new Set<never>()
 
 // The map is a large chunk that only this dialog needs, so it loads on its own
@@ -164,7 +164,7 @@ const TimetableDayPanel = () => {
               }}
               className={cn(loading && "pointer-events-none opacity-50")}>
               <TabsList className="grid w-full grid-cols-7">
-                {DAYS.map((d, i) => (
+                {SHORT_DAYS.slice(1).map((d, i) => (
                   <TabsTrigger
                     key={d}
                     value={String(i + 1)}

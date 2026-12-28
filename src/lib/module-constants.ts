@@ -41,34 +41,17 @@ export const STARS_TIMESLOTS = [
   { start: 2330, end: 2359 }
 ] as const
 
-export const DAY_MAP = {
-  1: "Monday",
-  2: "Tuesday",
-  3: "Wednesday",
-  4: "Thursday",
-  5: "Friday",
-  6: "Saturday",
-  7: "Sunday"
-} as const
-
-export const TRUN_DAY_MAP = {
-  1: "Mon",
-  2: "Tue",
-  3: "Wed",
-  4: "Thu",
-  5: "Fri",
-  6: "Sat",
-  7: "Sun"
-} as const
-
+/** NTU's class types and their names, in the order the site lists them. */
 export const COURSE_TYPE = {
   LEC: "Lecture",
-  LAB: "Laboratory",
-  SEM: "Seminar",
   TUT: "Tutorial",
-  PRJ: "Project",
-  DES: "Design"
+  LAB: "Lab",
+  SEM: "Seminar",
+  DES: "Design",
+  PRJ: "Project"
 } as const
+
+export const INDEX_TYPES = Object.keys(COURSE_TYPE) as IndexType[]
 
 export const MODULE_CATEGORY = {
   CORE: "Core",
@@ -79,13 +62,7 @@ export const MODULE_CATEGORY = {
   USP: "C N Yang Scholars"
 } as const
 
-/**
- * Shape of an NTU module code: 2-6 letter school/subject prefix, a 4-digit
- * level+serial, optional trailing letter (e.g. CZ2002, SC1005, AB1201A).
- * Mirrored at scripts/db/lib/constants.mjs for the scripts that can't import a
- * .ts file directly — keep the two in sync.
- */
-export const MODULE_CODE_RE = /^[A-Z]{2,6}\d{4}[A-Z]?$/
+export const MODULE_TYPES = Object.keys(MODULE_CATEGORY) as ModuleType[]
 
 export const MODULE_FACULTY = {
   ACC: "Accountancy",

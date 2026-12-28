@@ -74,20 +74,20 @@
 
 ## Built with
 
-[Astro](https://astro.build/) and React, TypeScript, Tailwind CSS with [shadcn/ui](https://ui.shadcn.com/), and Zustand. Course data is scraped from NTU portals by a Python pipeline and served from static JSON plus Cloudflare D1. The site runs on Cloudflare Workers.
+[Astro](https://astro.build/) and React, TypeScript, Tailwind CSS with [shadcn/ui](https://ui.shadcn.com/), and Zustand. Course data is scraped from NTU portals by a Python pipeline and served as static JSON, with live vacancies in Cloudflare D1. The site runs on Cloudflare Workers.
 
 ## Getting started
 
-You need Node.js 22.5+ and [pnpm](https://pnpm.io/).
+You need Node.js 22.18+ and [pnpm](https://pnpm.io/).
 
 ```bash
 git clone https://github.com/Dallas-Ng/ntu-mods.git
 cd ntu-mods
 pnpm install
-pnpm dev   # first run seeds the local D1
+pnpm dev
 ```
 
-Open [http://localhost:4321](http://localhost:4321). When `src/data/api` changes, `pnpm dev` prints a reminder; `pnpm db:seed-local` rebuilds the local database (stop the dev server first, and expect the rebuild to reset local-only tables such as walks and article views).
+Open [http://localhost:4321](http://localhost:4321). Restart `pnpm dev` after changing `src/data/api`.
 
 Useful commands:
 
@@ -107,7 +107,7 @@ Useful commands:
 | ------------------- | -------------------------------------------- |
 | `src/`              | Pages, components, hooks, and server helpers |
 | `scraper/`          | Python scrapers that produce the course data |
-| `db/`               | D1 schema and database tooling               |
+| `db/`               | D1 schema                                    |
 | `content/articles/` | Markdown articles                            |
 
 ## Contributing
@@ -130,7 +130,7 @@ Contributions of every size are welcome, whether that is a typo fix, a bug repor
 
 Setup steps and the full checklist are in [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately, see [SECURITY.md](SECURITY.md). Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md). If you get stuck, open an issue or ask in your pull request; questions are welcome.
 
-Maintainers: `python3 scraper/main.py --help` covers course data refreshes, and [data-publish.yml](.github/workflows/data-publish.yml) shows how a refresh is published. Cloudflare dashboard settings are in [docs/deployment.md](docs/deployment.md).
+Maintainers: `python3 scraper/courses.py --help` covers course data refreshes, which go live when their pull request is merged. Cloudflare dashboard settings are in [docs/deployment.md](docs/deployment.md).
 
 ## Support
 

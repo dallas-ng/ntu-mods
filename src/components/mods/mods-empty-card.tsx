@@ -1,22 +1,26 @@
 "use client"
 
 import type { AllModule } from "@/types/mods"
+import { formatSemesterSlash } from "@/lib/semesters"
 import { cn } from "@/lib/utils"
 import { cardVariants } from "@/components/ui/card"
 
 import { Button } from "../ui/button"
+import { semesterStatus } from "@/lib/semester-terms"
 
-/** "AY2026/27 Semester 1", from a module's latest offering. */
-function lastOfferedLabel(module: AllModule): string | undefined {
-  if (!module.latestYear || !module.latestSemester) return undefined
-  const nextYear = String(parseInt(module.latestYear) + 1).slice(2)
-  return `AY${module.latestYear}/${nextYear} Semester ${module.latestSemester}`
+/** "was last offered in AY2024/25 Semester 1", for a module not running now. */
+const offeringText = ({ latestYear, latestSemester }: AllModule) => {
+  const verb =
+    semesterStatus(latestYear, latestSemester) === "past"
+      ? "was last offered"
+      : "is next offered"
+  return `${verb} in ${formatSemesterSlash(latestYear, latestSemester)}`
 }
 
 const ModsEmptyCard = ({
   searchTerm,
   currentSemesterLabel,
-  lastOffered,
+  notRunning,
   onShowAllSemesters,
   onReset,
   compact = false
@@ -25,16 +29,13 @@ const ModsEmptyCard = ({
   /** E.g. "Semester 2", for "Not offered in Semester 2." */
   currentSemesterLabel?: string
   /** First match for the same search across every semester. */
-  lastOffered?: AllModule
+  notRunning?: AllModule
   onShowAllSemesters?: () => void
   onReset: () => void
   /** No illustration and less padding, for an inline list. */
   compact?: boolean
 }) => {
-  const offered =
-    lastOffered && currentSemesterLabel
-      ? lastOfferedLabel(lastOffered)
-      : undefined
+  const offered = currentSemesterLabel ? notRunning : undefined
 
   return (
     <div
@@ -56,13 +57,13 @@ const ModsEmptyCard = ({
       )}
 
       <div>
-        {offered && lastOffered ? (
+        {offered ? (
           <p className="text-sm">
             Not offered in {currentSemesterLabel}.{" "}
             <span className="font-medium">
-              {lastOffered.code} {lastOffered.title}
+              {offered.code} {offered.title}
             </span>{" "}
-            was last offered in {offered}.
+            {offeringText(offered)}.
           </p>
         ) : (
           <p className="text-sm">

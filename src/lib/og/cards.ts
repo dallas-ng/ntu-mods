@@ -8,11 +8,12 @@
  */
 
 import { TIMETABLE_STYLE_PRESETS } from "@/config/appearance-settings"
-import { MONTHS } from "@/lib/format"
-import { TRUN_DAY_MAP } from "@/lib/module-constants"
+import { formatAu, MONTHS, SHORT_DAYS, shortDayName } from "@/lib/format"
 import type { WeekKind } from "@/lib/academic-calendar-days"
 import { getIndexType } from "@/lib/get-index-type"
 import { ownSessions } from "@/lib/own-sessions"
+import { OFFERING_LABEL } from "@/lib/semesters"
+import { MODULE_CODE_PATTERN } from "@/lib/module-code"
 
 export const CARD_WIDTH = 1200
 export const CARD_HEIGHT = 630
@@ -141,9 +142,6 @@ export function frame({
   )
 }
 
-/** "3.0" -> "3 AU"; "1.5" -> "1.5 AU". */
-export const auLabel = (au: string) => `${Number(au)} AU`
-
 // Modules
 
 export const hsl = (token: string, alpha = "1") =>
@@ -158,8 +156,6 @@ export const TYPE_COLOURS: Record<string, [background: string, text: string]> =
     ])
   )
 const OTHER_TYPE: [string, string] = [PANEL, INK]
-/** By NTU's day number: 1 is Monday. */
-export const DAYS = ["", ...Object.values(TRUN_DAY_MAP)]
 
 const MAX_INDEXES = 3
 const MAX_SESSIONS = 2
@@ -167,12 +163,14 @@ const MAX_SESSIONS = 2
 export interface ModuleCardInput {
   code: string
   title: string
-  au: string
+  au: number
   /** One line of text, "" when NTU gives none. */
   description: string
   prerequisites: string[]
-  /** "AY2024/25 Semester 1" when the module is not running now, else null. */
+  /** "AY2024/25 Semester 1" when the module ran before and not now. */
   lastOffered: string | null
+  /** "AY2026/27 Special Term" when it only runs in a later semester. */
+  nextOffered?: string
   /** Named on a single semester's card: "AY2024/25 Semester 1". */
   semester?: string
   exam: { date: string; start_time: string } | null
@@ -183,7 +181,7 @@ export interface ModuleCardInput {
 const session = (s: Index) => {
   const type = getIndexType(s.type)
   const [backgroundColor, color] = TYPE_COLOURS[type] ?? OTHER_TYPE
-  const timed = Boolean(s.time && DAYS[s.day])
+  const timed = Boolean(s.time && shortDayName(s.day))
   return el({ alignItems: "center", width: 372 }, [
     el(
       {
@@ -198,7 +196,7 @@ const session = (s: Index) => {
       type
     ),
     ...(timed
-      ? [el({ width: 78, marginLeft: 18 }, DAYS[s.day]), el({}, s.time)]
+      ? [el({ width: 78, marginLeft: 18 }, shortDayName(s.day)), el({}, s.time)]
       : [el({ marginLeft: 18, color: MUTED }, "No fixed time")])
   ])
 }
@@ -271,7 +269,6 @@ function indexTable(indexes: Record<string, Index[]>, rowHeight: number) {
   )
 }
 
-const CODE = "[A-Z]{2,3}\\d{2,4}[A-Z]?"
 const SENTENCE_WORD = /\b(read|take|taking|reading|completed|replace)$/i
 
 /**
@@ -285,8 +282,8 @@ function prerequisiteParts(text: string, own: string) {
     .replace(/^pre-?requisites?\b[\s:]*/i, "")
     .trim()
   const [, note = plain, code = ""] =
-    new RegExp(`^(.*?)\\s*\\b(${CODE})$`).exec(plain) ??
-    new RegExp(`^()(${CODE}) applicable to `).exec(plain) ??
+    new RegExp(`^(.*?)\\s*\\b(${MODULE_CODE_PATTERN})$`).exec(plain) ??
+    new RegExp(`^()(${MODULE_CODE_PATTERN}) applicable to `).exec(plain) ??
     []
   const sentence = (code && code === own) || SENTENCE_WORD.test(note)
   return [
@@ -375,10 +372,11 @@ function descriptionBlock(text: string, title: string, used: number) {
 }
 
 export function moduleCard(input: ModuleCardInput) {
-  const { code, exam, lastOffered, indexes, logo } = input
+  const { code, exam, indexes, logo } = input
+  const notRunning = input.lastOffered ?? input.nextOffered
   // NTU writes "Change:Conceptual,Analytical", which cannot wrap.
   const title = `${code} ${input.title.replace(/([:,])(?=[A-Za-z])/g, "$1 ")}`
-  const au = auLabel(input.au)
+  const au = `${formatAu(input.au)} AU`
   const count = Object.keys(indexes).length
   // Older semesters have no exam data, which is not the same as no exam.
   const showExam = Boolean(exam || !input.semester)
@@ -387,13 +385,17 @@ export function moduleCard(input: ModuleCardInput) {
     titleSize: 38,
     logo
   }
-  if (lastOffered) {
+  if (notRunning) {
     return frame({
       ...card,
       facts: ["Not offered this semester"],
       body: [
         el({ justifyContent: "space-between" }, [
-          factBox("Last offered", lastOffered, 528),
+          factBox(
+            OFFERING_LABEL[input.lastOffered ? "past" : "upcoming"],
+            notRunning,
+            528
+          ),
           factBox("Academic units", au, 528)
         ]),
         factRow([
@@ -453,7 +455,7 @@ export function moduleCard(input: ModuleCardInput) {
 export interface ListRow {
   code: string
   title: string
-  au: string
+  au: number
   /** Left out of the row when empty. */
   faculty: string
 }
@@ -510,7 +512,7 @@ const listPanel = (rows: ListRow[], matched = "") =>
               color: MUTED,
               fontSize: 24
             },
-            auLabel(row.au)
+            `${formatAu(row.au)} AU`
           ),
           ...(row.faculty
             ? [
@@ -820,7 +822,7 @@ export const timetableCard = (input: {
           fontSize: 20
         },
         [
-          ...DAYS.slice(1, 6).flatMap((day, i) => [
+          ...SHORT_DAYS.slice(1, 6).flatMap((day, i) => [
             at(TIMES + i * DAY, 0, {
               width: 2,
               height: HEAD + HOUR * count,

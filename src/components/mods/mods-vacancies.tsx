@@ -4,7 +4,6 @@ import { useRef, useState } from "react"
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 
 import { getIndexTypeStyle } from "@/lib/get-index-type-style"
-import { TRUN_DAY_MAP } from "@/lib/module-constants"
 import { cn } from "@/lib/utils"
 import {
   VACANCY_TONE_CLASS,
@@ -12,7 +11,7 @@ import {
   vacancyTone
 } from "@/lib/vacancy/format"
 import { fillLabel } from "@/lib/vacancy/history"
-import type { VacancyCounts } from "@/lib/vacancy/parse"
+import type { CourseVacancies } from "@/lib/vacancy/feed"
 
 import {
   Tooltip,
@@ -24,6 +23,7 @@ import { Skeleton } from "../ui/skeleton"
 import { textLinkVariants } from "../ui/text-link"
 import { ClassSlotTooltip, IndexDetailsTooltip } from "./class-slot-tooltip"
 import { NoMatchingIndexes } from "./mods-index-filters"
+import { shortDayName } from "@/lib/format"
 
 /** Rows shown before "Show all". */
 const COLLAPSED_ROWS = 10
@@ -34,16 +34,12 @@ interface Props {
   /** Own classes per index, from the unfiltered list, for the Classes column. */
   own: Record<string, Index[]>
   /** Only the current offering has vacancy numbers to show and sort by. */
-  course: { at: number; indexes: Record<string, VacancyCounts> } | null
+  course: CourseVacancies | null
   /** Whether the Vacancies column and fill note belong on this page at all. */
   showVacancies: boolean
   /** Whether the vacancy feed has not settled yet. */
   vacanciesLoading: boolean
-  fillTimes: Record<string, number> | null
 }
-
-const dayName = (day: number) =>
-  TRUN_DAY_MAP[day as keyof typeof TRUN_DAY_MAP] ?? ""
 
 type SortKey = "index" | "vacancies"
 
@@ -117,8 +113,7 @@ const ModsIndexesTable = ({
   own,
   course,
   showVacancies,
-  vacanciesLoading,
-  fillTimes
+  vacanciesLoading
 }: Props) => {
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT)
   const [expanded, setExpanded] = useState(false)
@@ -126,7 +121,7 @@ const ModsIndexesTable = ({
 
   const rows = sortRows(Object.entries(indexes), sort, course)
   const shown = expanded ? rows : rows.slice(0, COLLAPSED_ROWS)
-  const anyFill = !!course && !!fillTimes && Object.keys(fillTimes).length > 0
+  const anyFill = Object.keys(course?.timeToFull ?? {}).length > 0
 
   const ariaSort = (key: SortKey): "ascending" | "descending" | "none" =>
     sort.key === key
@@ -189,7 +184,7 @@ const ModsIndexesTable = ({
               <tbody>
                 {shown.map(([index]) => {
                   const counts = course?.indexes[index]
-                  const fill = fillTimes?.[index]
+                  const fill = course?.timeToFull?.[index]
                   const details = [
                     counts && counts[1] > 0 && `${counts[1]} waiting`,
                     fill !== undefined && fillLabel(fill)
@@ -248,7 +243,7 @@ const ModsIndexesTable = ({
                                     )}>
                                     {s.type}
                                   </span>
-                                  <span>{dayName(s.day)}</span>
+                                  <span>{shortDayName(s.day)}</span>
                                   <span>{s.time}</span>
                                 </TooltipTrigger>
                                 <TooltipContent

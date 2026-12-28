@@ -1,0 +1,43 @@
+name: Vacancy history backup
+
+# Copies the vacancy history to the "backups" release.
+
+on:
+  schedule:
+    - cron: "30 0 * * 1" # Mondays 08:30 SGT
+  workflow_dispatch:
+    inputs:
+      accept_drop:
+        description: Save even when rows of the last backup are gone (only after removing them on purpose)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vacancy-backup
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Save the vacancy history
+        id: backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACCEPT_DROP: ${{ inputs.accept_drop && '--accept-drop' || '' }}
+        run: node scripts/pipeline.mjs run vacancy-backup $ACCEPT_DROP
+
+      - name: "Nothing ran: off, or already done"
+        if: steps.backup.outputs.status == 'nothing'
+        run: exit 0

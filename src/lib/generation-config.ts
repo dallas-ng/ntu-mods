@@ -1,15 +1,9 @@
+import { formatHhmm } from "@/lib/format"
 import { STARS_TIMESLOTS } from "@/lib/module-constants"
 
 export const TIME_OPTIONS = STARS_TIMESLOTS.filter(
   (t) => t.start >= 700 && t.start <= 2200
-).map((t) => {
-  const h = Math.floor(t.start / 100)
-  const m = t.start % 100
-  return {
-    value: t.start,
-    label: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`
-  }
-})
+).map((t) => ({ value: t.start, label: formatHhmm(t.start) }))
 
 export const CONSECUTIVE_OPTIONS = [
   { value: 2, label: "1 hour" },
@@ -26,15 +20,6 @@ export const GAP_OPTIONS = [
   { value: 2, label: "1 hour" },
   { value: 3, label: "1.5 hours" },
   { value: 4, label: "2 hours" }
-]
-
-export const GENERATION_INDEX_TYPES: IndexType[] = [
-  "LEC",
-  "TUT",
-  "LAB",
-  "SEM",
-  "DES",
-  "PRJ"
 ]
 
 export const DEFAULT_GENERATION_CONFIG: GenerationConfig = {

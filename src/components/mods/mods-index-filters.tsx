@@ -1,5 +1,6 @@
 "use client"
 
+import { parseTimeNumber } from "@/lib/parse-time"
 import { cn } from "@/lib/utils"
 import type { VacancyCounts } from "@/lib/vacancy/parse"
 import { Button } from "@/components/ui/button"
@@ -50,9 +51,10 @@ function matchesOwn(sessions: Index[], filters: IndexFilters) {
   if (sessions.length === 0) return false
   return sessions.every((s) => {
     if (filters.days.length > 0 && !filters.days.includes(s.day)) return false
-    const [start, end] = s.time.split("-").map((v) => parseInt(v))
+    const { startTime, endTime } = parseTimeNumber(s)
     return (
-      (from === undefined || start >= from) && (to === undefined || end <= to)
+      (from === undefined || startTime >= from) &&
+      (to === undefined || endTime <= to)
     )
   })
 }

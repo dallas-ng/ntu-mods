@@ -2,35 +2,31 @@
   "name": "ntu-mods",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "pnpm data && ASTRO_REACT_SSR_CACHE=1 astro build --silent && node scripts/build-post.mjs",
     "build:archive": "node scripts/build-archive.mjs",
     "build:production": "pnpm install --prod --frozen-lockfile && node scripts/deploy-checks.mjs && pnpm build",
     "data": "tsx scripts/build-static-data.mts",
-    "db:build": "node scripts/db/sync-db.mjs --from json",
-    "db:dump": "node scripts/db/reseed-d1.mjs",
-    "db:load": "node scripts/db/load-semester.mjs",
-    "db:pull": "node scripts/db/sync-db.mjs --from d1",
-    "db:seed-local": "node scripts/db/ensure-local.mjs --reseed",
+    "db:migrate": "CI=1 wrangler d1 migrations apply DB --local",
     "db:seed-walks": "npx tsx scripts/db/seed-walks.mts",
-    "db:verify": "node scripts/db/verify-parity.mjs && npx tsx scripts/db/verify-readers.mts",
     "deploy": "node scripts/deploy.mjs",
     "deploy:archive": "wrangler deploy --config archive/wrangler.jsonc",
     "deploy:preview": "npx wrangler preview --config dist/server/wrangler.json",
-    "dev": "pnpm data && node scripts/db/ensure-local.mjs && astro dev --port ${PORT:-4321}",
+    "dev": "pnpm data && pnpm db:migrate && astro dev --port ${PORT:-4321}",
     "format:check": "prettier --check \"**/*.{ts,tsx,mdx,astro}\" package.json --cache",
     "format:staged": "git diff --cached --name-only --diff-filter=ACMR -z -- '*.ts' '*.tsx' '*.mdx' '*.astro' 'package.json' | xargs -0 -r prettier --write --ignore-unknown",
     "format:write": "prettier --write \"**/*.{ts,tsx,mdx,astro}\" package.json --cache",
     "lint": "oxlint && astro check && tsc",
     "lint:fix": "oxlint --fix",
     "og": "tsx scripts/og/generate.mts",
+    "pipelines": "node scripts/pipeline.mjs",
     "prepare": "git config core.hooksPath .githooks",
     "preview": "astro preview --port ${PORT:-4321}",
     "preview:build": "pnpm build && wrangler dev --local --config dist/server/wrangler.json --port ${PORT:-8787}",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test",
-    "verify:archive": "node scripts/verify-archive.mjs"
+    "test:e2e": "playwright test"
   },
   "browserslist": {
     "production": [
@@ -96,7 +92,7 @@
   },
   "packageManager": "pnpm@12.14.0",
   "engines": {
-    "node": ">=22.5"
+    "node": ">=22.18"
   },
-  "//engines": "pnpm build/dev no longer touch node:sqlite (they read src/data/api directly via json-source.ts) - the db: scripts still need it for publishing to D1, which is why this stays >=22.5. See also .node-version, which is what Cloudflare Workers Builds reads."
+  "//engines": "scripts that run under plain node import src/lib/*.ts files directly, which needs 22.18. See also .node-version, which is what Cloudflare Workers Builds reads."
 }

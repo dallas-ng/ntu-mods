@@ -6,8 +6,8 @@ import { track } from "@/lib/analytics"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Code, Rich } from "@/components/developers/code"
+import { MODULE_CODE_INPUT } from "@/lib/module-code"
 
-const CODE = /^[A-Z0-9]{2,12}$/
 const MAX_CHARS = 4000
 
 // One GET per click, to this origin only, with a short cooldown after each.
@@ -19,7 +19,7 @@ const TryModuleApi = () => {
   )
 
   const code = value.trim().toUpperCase()
-  const valid = CODE.test(code)
+  const valid = MODULE_CODE_INPUT.test(code)
 
   const run = async () => {
     if (!valid || busy) return

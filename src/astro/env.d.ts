@@ -4,8 +4,8 @@
 // src/astro/lib/interaction-directive.ts and scroll-directive.ts.
 declare namespace Astro {
   interface ClientDirectives {
-    "client:interaction": boolean
-    "client:scroll": boolean | string
+    "client:interaction"?: boolean
+    "client:scroll"?: boolean | string
   }
 }
 
@@ -51,13 +51,15 @@ interface WorkerEnv {
   // dev runs that have no remote binding configured.
   DB?: D1Database
   RESEND_KEY?: string
+  // Where pipeline alerts are sent. A secret: the repository is public.
+  ALERT_EMAIL?: string
   // Workers Rate Limiting bindings; absent in local dev.
   MODULE_API_LIMITER?: RateLimiter
   FEEDBACK_LIMITER?: RateLimiter
   VIEWS_LIMITER?: RateLimiter
   WALK_LIMITER?: RateLimiter
   MCP_LIMITER?: RateLimiter
-  VACANCY_HISTORY_LIMITER?: RateLimiter
+  COURSE_VACANCIES_LIMITER?: RateLimiter
   ADMIN_LOGIN_LIMITER?: RateLimiter
   CARD_LIMITER?: RateLimiter
   // Password and session HMAC secret for /cmd. Admin is disabled when either
@@ -67,6 +69,9 @@ interface WorkerEnv {
   // Fine-grained read-only GitHub token (PAT) for /cmd's workflow and pull
   // request reads; without it requests are anonymous (60 an hour).
   GITHUB_READ_TOKEN?: string
+  // Fine-grained token with write access to Actions only, to start pipelines on
+  // time and for "Run now" on /cmd. Without it GitHub starts them, hours late.
+  GITHUB_RUN_TOKEN?: string
   // Any value turns /mcp off (503). A secret, so deploys keep it.
   MCP_DISABLED?: string
   // Any value stops the vacancy sweep. A secret, like
@@ -77,7 +82,7 @@ interface WorkerEnv {
   API_METRICS?: AnalyticsEngineDataset
   API_METRICS_DISABLED?: string
   // Service binding to the ntu-mods-archive worker. Absent in previews and
-  // local dev, in which case requests fall through to Astro/D1.
+  // local dev, in which case requests fall through to Astro.
   ARCHIVE?: {
     fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
   }

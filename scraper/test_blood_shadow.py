@@ -15,13 +15,14 @@ from pathlib import Path
 from unittest import mock
 
 import blood_shadow
-import main
+import courses
 import portal
 
 SCRAPER_DIR = Path(__file__).resolve().parent
 SCRIPT = SCRAPER_DIR / "blood_shadow.py"
 
 SCHEDULE_HTML = """<html><body>
+<b>Class Schedule 2026 Semester 2</b>
 <table width="100%">
 <tr><td>AB1001</td><td>Intro &amp; Applied*</td><td>3.0 AU</td></tr>
 <tr><td>Prerequisite:</td><td>None</td></tr>
@@ -36,6 +37,7 @@ Line two</p></td></tr></table>
 """
 
 CONTENT_HTML = """<html><body>
+<b>2026 Semester 2</b>
 <table>
 <tr><td>AB1001</td><td>Intro &amp; Applied~</td><td>3.0 AU</td></tr>
 <tr><td>Prerequisite:</td><td>None</td></tr>
@@ -611,7 +613,7 @@ class WatchTests(unittest.TestCase):
         record, _ = self.h.make_record(programme="P1", html="page")
         self.h.write_manifest([record])
         proc = self.h.run_watch(
-            "--grace", "0.05", "--timeout", "0.25", "--request-timeout", "5", timeout=10
+            "--grace", "0.05", "--timeout", "1.5", "--request-timeout", "5", timeout=10
         )
         self.assertEqual(proc.returncode, 2, proc.stderr)
         report = self.h.read_report()
@@ -726,7 +728,7 @@ class WatchTests(unittest.TestCase):
     def test_watch_missing_manifest_and_aborted_run_is_incomplete_exit_2(self):
         self.h.make_record(programme="P1", html="page")
         proc = self.h.run_watch(
-            "--grace", "0.05", "--timeout", "0.25", "--request-timeout", "5", timeout=10
+            "--grace", "0.05", "--timeout", "1.5", "--request-timeout", "5", timeout=10
         )
         self.assertEqual(proc.returncode, 2, proc.stderr)
         report = self.h.read_report()
@@ -845,19 +847,19 @@ class MainManifestTests(unittest.TestCase):
         )
         stack.enter_context(
             mock.patch.object(
-                main.portal,
+                courses.portal,
                 "fetch_semesters",
                 return_value=[{"code": "2026;2"}, {"code": "2026;1"}],
             )
         )
-        stack.enter_context(mock.patch.object(main, "write_json"))
+        stack.enter_context(mock.patch.object(courses, "write_json"))
         process_mock = stack.enter_context(
-            mock.patch.object(main, "process", side_effect=process_side_effect)
+            mock.patch.object(courses, "process", side_effect=process_side_effect)
         )
-        stack.enter_context(mock.patch.object(sys, "argv", ["main.py", "-s", "all"]))
+        stack.enter_context(mock.patch.object(sys, "argv", ["courses.py", "-s", "all"]))
         for patch in extra_patches:
             stack.enter_context(patch)
-        main.main()
+        courses.main()
         return process_mock
 
     def test_main_normal_completion_writes_manifest_before_pipeline_complete(self):
@@ -869,6 +871,7 @@ class MainManifestTests(unittest.TestCase):
         def fake_process(acadsem, args):
             process_calls.append(acadsem)
             blood_shadow.record_page("schedule", acadsem, "P1", "<html>", [])
+            return "ok", ""
 
         def wrapped_write():
             self.assertEqual(len(process_calls), 2)
@@ -907,6 +910,7 @@ class MainManifestTests(unittest.TestCase):
     def test_main_manifest_write_failure_never_breaks_completion(self):
         def fake_process(acadsem, args):
             blood_shadow.record_page("schedule", acadsem, "P1", "<html>", [])
+            return "ok", ""
 
         printed = []
 

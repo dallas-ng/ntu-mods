@@ -25,6 +25,7 @@ import json
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
+import semesters
 from pr_summary import API, FILE_RE, KINDS, REPO_ROOT, changed_files, diff_keys, read, slot_fields
 
 DATA_UPDATES = REPO_ROOT / "src" / "data" / "data-updates.json"
@@ -47,8 +48,7 @@ FIELD_WORDS = {
 
 def semester_label(year: str, sem: str) -> str:
     """'2026', '2' -> 'AY 2026/2027 Semester 2', as the changelog writes it."""
-    ay = f"AY {year}/{int(year) + 1}"
-    return f"{ay} Special Term {'I' if sem == 'S' else 'II'}" if sem in ("S", "T") else f"{ay} Semester {sem}"
+    return f"AY {year}/{int(year) + 1} {semesters.TERMS[sem]['name']}"
 
 
 def today_sgt() -> tuple[str, str]:
@@ -277,11 +277,11 @@ def exams_item(label: str, old: dict | None, new: dict) -> dict | None:
 
 
 def build(base: str, head: str | None) -> dict | None:
-    semesters = sorted({FILE_RE.match(f).group(2, 3) for f in changed_files(base, head)}, reverse=True)
+    changed = sorted({FILE_RE.match(f).group(2, 3) for f in changed_files(base, head)}, reverse=True)
     items: list[dict] = []
     sem_codes: list[str] = []
     labels: list[str] = []
-    for year, sem in semesters:
+    for year, sem in changed:
         key = f"{year}_{sem}"
         old = {k: read(f"{API}/{k}/{key}.json", base) for k in KINDS}
         new = {k: read(f"{API}/{k}/{key}.json", head) for k in KINDS}

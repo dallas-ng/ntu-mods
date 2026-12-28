@@ -32,7 +32,8 @@ const exam = (date: string): Exam => ({
   start_time: "9.00 am",
   end_time: "11.00 am",
   key: "SC1000",
-  name: "TEST"
+  name: "TEST",
+  duration: 4
 })
 
 const data = (over: Partial<TimetableData> = {}): TimetableData => ({

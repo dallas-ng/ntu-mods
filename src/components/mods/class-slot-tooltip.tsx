@@ -1,8 +1,7 @@
 import { Fragment, type ReactNode } from "react"
 
-import { formatRemarks } from "@/lib/format"
-import { COURSE_TYPE, DAY_MAP, TRUN_DAY_MAP } from "@/lib/module-constants"
-import { hhmmToMinutes } from "@/lib/parse-time"
+import { formatRemarks } from "@/lib/teaching-weeks"
+import { parseTimeRange } from "@/lib/parse-time"
 import { cn } from "@/lib/utils"
 import {
   VACANCY_TONE_DOT_CLASS,
@@ -11,6 +10,8 @@ import {
 } from "@/lib/vacancy/format"
 import { fillLabel } from "@/lib/vacancy/history"
 import type { VacancyCounts } from "@/lib/vacancy/parse"
+import { dayName, shortDayName } from "@/lib/format"
+import { indexTypeName } from "@/lib/get-index-type"
 
 interface Props {
   /** The index this class belongs to, e.g. "10310". */
@@ -34,10 +35,9 @@ type DetailsProps = Props & {
  * "50 min", "2 hr", "1 hr 50 min", from the time range, since `duration` rounds
  * up to half-hour units (a 1130-1220 tutorial stores 2, one hour).
  */
-const durationOf = ({ time, duration }: Index) => {
-  const [start, end] = time.split("-").map(Number)
-  const minutes =
-    end > start ? hhmmToMinutes(end) - hhmmToMinutes(start) : duration * 30
+const durationOf = (slot: Index) => {
+  const { start, end } = parseTimeRange(slot)
+  const minutes = end > start ? end - start : slot.duration * 30
   if (!(minutes > 0)) return ""
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
@@ -52,7 +52,7 @@ const durationOf = ({ time, duration }: Index) => {
  * rewrites ("Teaching Wk10" -> "Wk10") only drop the word, not the content.
  */
 const weeksText = (remarks: string) => {
-  const formatted = formatRemarks(remarks).trim()
+  const formatted = formatRemarks(remarks.trim())
   return /^(Odd|Even) Weeks$/.test(formatted) && formatted !== remarks.trim()
     ? `${formatted} (${remarks.trim()})`
     : formatted
@@ -108,7 +108,7 @@ export const ClassSlotTooltip = ({ indexKey, sessions, counts }: Props) => {
   const first = sessions[0]
   if (!first) return null
 
-  const day = DAY_MAP[first.day as keyof typeof DAY_MAP]
+  const day = dayName(first.day)
   const duration = durationOf(first)
   // One entry per distinct venue and weeks.
   const variants = [
@@ -130,9 +130,7 @@ export const ClassSlotTooltip = ({ indexKey, sessions, counts }: Props) => {
             <Vacancies counts={counts} />
           </Row>
         )}
-        {first.type && (
-          <Row label="Type">{COURSE_TYPE[first.type] ?? first.type}</Row>
-        )}
+        {first.type && <Row label="Type">{indexTypeName(first.type)}</Row>}
         {first.group && <Row label="Group">{first.group}</Row>}
         {day && <Row label="Day">{day}</Row>}
         {first.time && (
@@ -196,7 +194,7 @@ export const IndexDetailsTooltip = ({
         // fixed columns so every class lines up.
         <div className="grid grid-cols-[2rem_5.75rem_1fr] gap-x-2 gap-y-1">
           {sessions.map((session, i) => {
-            const day = TRUN_DAY_MAP[session.day as keyof typeof TRUN_DAY_MAP]
+            const day = shortDayName(session.day)
             const weeks = weeksText(session.remarks)
             return (
               <Fragment key={i}>

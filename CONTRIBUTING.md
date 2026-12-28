@@ -16,7 +16,7 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` seeds a local D1 database under `.wrangler/state` on its first run, adopts one that already exists, and re-applies migrations when they change. If `src/data/api` has changed since the last seed, it says so; `pnpm db:seed-local` rebuilds the database from scratch. Stop the dev server before rebuilding, and expect a rebuild to reset local-only tables such as walks and article views. You do not need a Cloudflare account or any secrets to run the site.
+`pnpm dev` builds the data files and creates a local D1 database under `.wrangler/state`, then keeps both up to date each time it starts. You do not need a Cloudflare account or any secrets to run the site.
 
 In VS Code, install the Prettier and [Oxc](https://marketplace.visualstudio.com/items?itemName=oxc.oxc-vscode) extensions. The workspace settings already format on save with Prettier and lint with oxlint, using the copies in `node_modules`.
 
@@ -43,7 +43,7 @@ Pull requests are squash-merged. The `E2E SEO tests (Playwright)` check must pas
 
 ## Course data
 
-Do not edit files under `src/data/api/` or `scraper/` by hand. Course data is refreshed by the maintainer with `scraper/main.py` (`python3 scraper/main.py --help` explains how). If you spot wrong data, open an issue with the course code and semester.
+Do not edit files under `src/data/api/` or `scraper/` by hand. Course data is refreshed by the maintainer with `scraper/courses.py` (`python3 scraper/courses.py --help` explains how). If you spot wrong data, open an issue with the course code and semester.
 
 ## Previews
 

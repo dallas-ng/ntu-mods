@@ -1,8 +1,9 @@
 // Types and helpers for the campus map (data from scraper/venues.py).
-import { formatRemarks } from "./format"
+import { parseTimeRange } from "./parse-time"
 import {
   ALL_TEACHING_WEEKS,
   parseTeachingWeeks,
+  formatRemarks,
   weeksOverlap
 } from "./teaching-weeks"
 
@@ -307,9 +308,6 @@ export interface Stop {
   otherVenues: StopVenueNote[]
 }
 
-const toMin = (hhmm: string) =>
-  Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(2, 4))
-
 export const fmtMin = (m: number) =>
   `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
 
@@ -344,12 +342,12 @@ export const formatOtherVenues = (
 
   const parts: string[] = []
   for (const [remarks, keys] of physicalByRemarks) {
-    const wk = remarks === primaryRemarks ? "" : formatRemarks(remarks).trim()
+    const wk = remarks === primaryRemarks ? "" : formatRemarks(remarks)
     const rooms = keys.length > 2 ? `+${keys.length} rooms` : keys.join(", ")
     parts.push(wk ? `${rooms} ${wk}` : rooms)
   }
   for (const remarks of onlineRemarks) {
-    const wk = formatRemarks(remarks).trim()
+    const wk = formatRemarks(remarks)
     parts.push(wk ? `online ${wk}` : "online")
   }
   return parts
@@ -431,7 +429,7 @@ export const dayStops = (
     }
 
     const s = primary.slot
-    const [a, b] = s.time.split("-")
+    const { start, end } = parseTimeRange(s)
     stops.push({
       id: `${code}:${s.key}:${s.type}:${s.day}:${s.time}:${stops.length}`,
       code: s.isCustom ? s.group : code,
@@ -440,8 +438,8 @@ export const dayStops = (
       custom: Boolean(s.isCustom),
       group: s.group,
       day,
-      start: toMin(a),
-      end: toMin(b),
+      start,
+      end,
       venueKey: primary.venueKey,
       venue: primary.venue,
       remarks: s.isCustom ? "" : s.remarks,

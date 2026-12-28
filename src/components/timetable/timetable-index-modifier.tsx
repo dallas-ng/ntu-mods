@@ -8,8 +8,7 @@ import { Check } from "lucide-react"
 import { track } from "@/lib/analytics"
 import { getIndexType } from "@/lib/get-index-type"
 import { getIndexTypeStyle } from "@/lib/get-index-type-style"
-import { DAY_MAP } from "@/lib/module-constants"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { REMARK_SCOPE_ICON_CLASS } from "@/lib/remark-scope"
 import { cn } from "@/lib/utils"
 import {
@@ -43,6 +42,8 @@ import VacancyUpdated from "../vacancy-updated"
 import { VacancyDot } from "../mods/class-slot-tooltip"
 import InfoTip from "./info-tip"
 import { NoteDiamond } from "./note-diamond"
+import { CURRENT_SEM } from "@/lib/semester-terms"
+import { dayName } from "@/lib/format"
 
 type Indexes = Record<string, Index[]>
 
@@ -53,9 +54,7 @@ const IndexCommandItem = ({ index }: { index: Index }) => {
   return (
     <div>
       <div className="flex w-full justify-between gap-2">
-        <span>
-          {isOnline ? "Online" : (DAY_MAP as Record<number, string>)[index.day]}
-        </span>
+        <span>{isOnline ? "Online" : dayName(index.day)}</span>
 
         <span className={cn(indexStyle.textAlt, "font-semibold")}>
           {getIndexType(index.type)} - {index.group}
@@ -203,8 +202,8 @@ interface Props {
 const TimetableIndexModifier = (props: Props) => {
   const { moduleKey, onOpenChange, open = false } = props
   const { indexes: seasonIndexes } = useSeasonIndexes(
-    latestYear,
-    latestSemester
+    currentYear,
+    currentSemester
   )
   const [indexes, setIndexes] = useState<Indexes>({})
   const [filteredIndexes, setFilteredIndexes] = useState<Indexes>({})
@@ -212,10 +211,7 @@ const TimetableIndexModifier = (props: Props) => {
   const { timetable, updateItemIndex } = useTimetable()
   const containerRef = useRef<HTMLDivElement>(null)
   const setHovered = useIndexHover((s) => s.setHovered)
-  const vacancies = useCourseVacancies(
-    moduleKey,
-    `${latestYear}_${latestSemester}`
-  )
+  const vacancies = useCourseVacancies(moduleKey, CURRENT_SEM)
 
   // Drop the preview when the picker closes or this row unmounts.
   useEffect(() => {
@@ -277,9 +273,7 @@ const TimetableIndexModifier = (props: Props) => {
             ? itemVal.toLowerCase().includes(searchTerm)
             : // means itemVal is a number
               itemKey != "duration" && // duration is also a number, so dont use it to filter days
-              (DAY_MAP as Record<number, string>)[itemVal]
-                .toLowerCase()
-                .includes(searchTerm)
+              dayName(itemVal).toLowerCase().includes(searchTerm)
         )
       )
 

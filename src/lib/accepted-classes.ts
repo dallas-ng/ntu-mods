@@ -3,6 +3,7 @@
  * from the comparison in timetable-changes.ts, which the course pages, where
  * classes are also added, have no use for.
  */
+import { formatExam } from "@/lib/format"
 
 /** Type, group, day, time, venue, remarks. A tuple keeps localStorage small. */
 export type AcceptedSlot = [
@@ -51,7 +52,7 @@ export const examLabel = (
 ): string | null | undefined => {
   if (Object.keys(data.exams).length === 0) return undefined
   const exam = data.exams[moduleKey]
-  return exam ? `${exam.date}, ${exam.start_time} - ${exam.end_time}` : null
+  return exam ? formatExam(exam) : null
 }
 
 export const acceptClass = (

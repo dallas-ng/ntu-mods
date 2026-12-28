@@ -2,7 +2,7 @@
 import { getLastDataUpdate } from "@/lib/server/data-updates"
 import {
   getCurrentYearExamSemesters,
-  getLatestSemester,
+  getEarliestExamSemester,
   getSemesterExamsData
 } from "@/lib/server/db/repo"
 import DataUpdates from "@/components/developers/data-updates"
@@ -25,30 +25,44 @@ import {
 import { formatUpdatedDate } from "@/lib/freshness"
 import { getLatestProgrammeAuCohort } from "@/lib/programme-au"
 import { formatSemesterLong } from "@/lib/semesters"
-import { VACANCY_CADENCE_SHORT } from "@/lib/vacancy/format"
+import { PIPELINES, describeSchedule } from "@/lib/pipelines"
+import { VACANCY_CADENCE_SHORT, VACANCY_HOURS_NOTE } from "@/lib/vacancy/format"
 import { UpdatedRelative } from "@/components/developers/updated-relative"
 import Term from "@/astro/components/Term.astro"
 import { TextLink } from "@/components/ui/text-link"
+import { CURRENT_SEMESTER, semKey } from "@/lib/semester-terms"
+import { formatCount } from "@/lib/format"
 
 export const prerender = true
 
-const [facts, { year, semester }, currentExamSemesters] = await Promise.all([
+const { year, semester } = CURRENT_SEMESTER
+const [facts, currentExamSemesters, earliestExams] = await Promise.all([
   getSiteFacts(),
-  getLatestSemester(),
-  getCurrentYearExamSemesters()
+  getCurrentYearExamSemesters(),
+  getEarliestExamSemester()
 ])
-const sem = `${year}_${semester}`
-const n = (value: number) => value.toLocaleString("en-US")
+const sem = semKey(year, semester)
 
 // Exams of the newest academic year with any, so Semester 1 stays listed
 // while it is still being sat after Semester 2 is out.
 const examSemesters = await Promise.all(
   currentExamSemesters.map(async (s) => ({
     ...s,
-    file: `${s.year}_${s.semester}`,
+    file: semKey(s.year, s.semester),
     count: Object.keys(await getSemesterExamsData(s.year, s.semester)).length
   }))
 )
+
+// The pipelines behind the public data files, with the registry's own times.
+const checks = [
+  { id: "courses", label: "Courses, classes and exams" },
+  { id: "academic-calendar", label: "Academic calendar" },
+  { id: "programme-au", label: "Programme AU requirements" }
+].map(({ id, label }) => {
+  const pipeline = PIPELINES.find((p) => p.id === id)
+  if (!pipeline) throw new Error(`No pipeline ${id} in pipelines/registry.json`)
+  return { label, when: describeSchedule(pipeline) }
+})
 
 const updated = getLastDataUpdate()
 const programmeAu = getLatestProgrammeAuCohort()
@@ -57,17 +71,17 @@ type StatValue = { value: string; detail?: string }
 
 const statsBySurface: Record<FreshnessStatId, StatValue | StatValue[]> = {
   "modules-api": {
-    value: n(facts.modules),
-    detail: `${n(facts.uniqueModuleCodes)} on record since ${EARLIEST_YEAR}`
+    value: formatCount(facts.modules),
+    detail: `${formatCount(facts.uniqueModuleCodes)} on record since ${EARLIEST_YEAR}`
   },
-  indexes: { value: n(facts.indexes) },
+  indexes: { value: formatCount(facts.indexes) },
   exams: examSemesters.map((e) => ({
-    value: n(e.count),
+    value: formatCount(e.count),
     detail: formatSemesterLong(e.year, e.semester)
   })),
   "programme-au-api": {
-    value: n(programmeAu.programmeCount - programmeAu.tbcCount),
-    detail: `${programmeAu.label} intake, ${n(programmeAu.tbcCount)} more to be confirmed by NTU`
+    value: formatCount(programmeAu.programmeCount - programmeAu.tbcCount),
+    detail: `${programmeAu.label} intake, ${formatCount(programmeAu.tbcCount)} more to be confirmed by NTU`
   }
 }
 
@@ -96,7 +110,7 @@ const delivery = PUBLIC_SURFACES.flatMap((s) =>
   <section class="space-y-3" aria-labelledby="glance">
     <DocHeading id="glance" label="At a glance" />
     <dl class={statusListClass}>
-      <StatusRow label="Latest semester" value={facts.semesterLabel} />
+      <StatusRow label="Current semester" value={facts.semesterLabel} />
       {
         updated && (
           <StatusRow label="Last updated" value={formatUpdatedDate(updated)}>
@@ -112,14 +126,17 @@ const delivery = PUBLIC_SURFACES.flatMap((s) =>
     </dl>
     <p>
       Class <Term id="index" /> counts are NTU's registration groups, and older semesters
-      stay available back to {EARLIEST_SEMESTER}.
+      stay available back to {EARLIEST_SEMESTER}.{
+        earliestExams &&
+          ` Exams go back to ${formatSemesterLong(earliestExams.year, earliestExams.semester)}.`
+      }
     </p>
     <Alert variant="warning" role="note">
       <AlertDescription>
         NTUMods is not official. The data is copied from NTU's public course,
-        class schedule and exam timetable pages and its programme AU
-        requirements PDF, so it can lag behind. Check STARS before you register,
-        bid or drop anything.
+        class schedule and exam timetable pages and its academic calendar and
+        programme AU requirements PDFs, so it can lag behind. Check STARS before
+        you register, bid or drop anything.
       </AlertDescription>
     </Alert>
   </section>
@@ -132,9 +149,18 @@ const delivery = PUBLIC_SURFACES.flatMap((s) =>
   <section class="space-y-3" aria-labelledby="updates">
     <DocHeading id="updates" label="When it changes" />
     <p>
-      NTU's pages are checked every morning. When something changes, the update
-      is checked for problems and reviewed before it goes live. Expect changes:
+      NTU's pages and PDFs are checked at these times, in Singapore time. When
+      something changes, the update is checked for problems and reviewed before
+      it goes live.
     </p>
+    <dl class={statusListClass}>
+      {
+        checks.map(({ label, when }) => (
+          <StatusRow label={label} value={when} />
+        ))
+      }
+    </dl>
+    <p>Expect changes:</p>
     <ul>
       <li>When NTU publishes the next semester's courses and classes.</li>
       <li>
@@ -144,16 +170,21 @@ const delivery = PUBLIC_SURFACES.flatMap((s) =>
       <li>When NTU corrects a course, class or exam date.</li>
     </ul>
     <p>
-      Programme AU requirements are updated separately, from the PDF NTU
-      publishes for each intake. The {programmeAu.label} figures come from the version
-      dated {formatUpdatedDate(programmeAu.updatedOn)}.
+      NTU publishes one programme AU requirements PDF for each intake. The {
+        programmeAu.label
+      } figures come from the version dated {
+        formatUpdatedDate(programmeAu.updatedOn)
+      }.
     </p>
     <p>
       Index vacancies move faster, so they are not in the data files. They come
       from NTU's public vacancy page through the{" "}
       <TextLink href="/developers/api/vacancies">vacancies page</TextLink> (<code
         >/api/vacancies</code
-      >) and the MCP <code>get_vacancies</code> tool. {VACANCY_CADENCE_SHORT}
+      >) and the MCP <code>get_vacancies</code> tool. {VACANCY_CADENCE_SHORT}{
+        " "
+      }
+      {VACANCY_HOURS_NOTE}
     </p>
   </section>
 
@@ -219,7 +250,8 @@ const delivery = PUBLIC_SURFACES.flatMap((s) =>
         >. Store it with your copy and show it to your users.
       </li>
       <li>
-        Every row in <code>modules.json</code> has <code>latestYear</code>, <code
+        Every row in <code>modules.json</code> says which semester it is from and
+        whether that is the current one, in <code>latestYear</code>, <code
           >latestSemester</code
         > and <code>isCurrentSemester</code>. A module record has the same under <code
           >latestOffering</code

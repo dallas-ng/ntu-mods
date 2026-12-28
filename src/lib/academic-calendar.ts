@@ -1,4 +1,5 @@
 import CALENDAR_JSON from "@/data/api/calendar.json"
+import { parseSemesterCode } from "@/lib/semester-terms"
 
 /**
  * NTU's academic calendar, read from the official semester calendar PDF by
@@ -28,6 +29,11 @@ export interface EarlyDismissal extends CalendarDay {
   until: string
 }
 
+export interface PublicHoliday extends DateRange {
+  name: string
+  note?: string
+}
+
 export interface CalendarEvent extends DateRange {
   name: string
   note?: string
@@ -39,11 +45,13 @@ export interface AcademicYearCalendar {
   academicYear: number
   indicative: boolean
   source?: string
+  /** As NTU prints it on the PDF, e.g. "19 May". */
+  publishedOn?: string
   semesters: Record<string, SemesterCalendar>
   /** Holidays and replacement holidays: no classes all day. */
   noClassDays: CalendarDay[]
   earlyDismissals: EarlyDismissal[]
-  publicHolidays: (DateRange & { name: string; note?: string })[]
+  publicHolidays: PublicHoliday[]
   events: CalendarEvent[]
 }
 
@@ -51,7 +59,7 @@ const CALENDAR = CALENDAR_JSON as Record<string, AcademicYearCalendar>
 
 /** "2026;2" -> the calendar of AY2026-27, or undefined if not published. */
 export const getAcademicYearCalendar = (semesterCode: string) =>
-  CALENDAR[semesterCode.split(";")[0]]
+  CALENDAR[parseSemesterCode(semesterCode)?.year ?? ""]
 
 /** The semester's teaching weeks, recess and exams, if NTU has published them. */
 export const getSemesterCalendar = (semesterCode: string) =>

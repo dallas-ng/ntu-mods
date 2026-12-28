@@ -1,5 +1,8 @@
 """Smallest check that fails if convert.py breaks. Run: python3 test_convert.py"""
 
+import json
+from pathlib import Path
+
 import convert
 
 assert convert.parse_prerequisite("A & B OR C") == [["A", "B"], ["C"]]
@@ -11,7 +14,10 @@ assert convert.smart_title("PHYSICS LAB IIA") == "Physics Lab IIA" and convert.s
 assert convert.smart_title("ICT-BASED DESIGN OF A.I.") == "ICT-Based Design of A.I."
 assert convert.smart_title("MICRO/NANOELECTRONIC DEVICES") == "Micro/Nanoelectronic Devices"
 assert convert.clean_description("Einstein?s\ttheory") == "Einstein's theory"
-assert convert.duration_units("0830-0950") == 3 and convert.duration_units("") == 0
+# The site reads the same times: tests/lib/parse-time.test.ts.
+times = json.loads((Path(__file__).resolve().parent.parent / "tests/fixtures/times.json").read_text())
+for t in times["class"]:
+    assert convert.duration_units(t["time"]) == t["duration"], t
 assert convert.clean_description("Covers (i) foo; (ii) bar.Next") == "Covers\n(i) foo\n(ii) bar. Next"
 
 courses = {
@@ -27,7 +33,8 @@ content = {"CSC;;1;F": [{"course_code": "SC1005", "course_title": "DIGITAL LOGIC
                          "fields": {"Grade Type:": "Pass/Fail", "Mutually exclusive with": "SC1006, SC1007"},
                          "description": "Gates.And more"}]}
 m = convert.to_mdata(courses, content)["SC1005"]
-assert m["searchKeys"] == ["CSC;;1;F", "CSC;;2;F"] and m["au"] == "3.0"
+assert m["searchKeys"] == ["CSC;;1;F", "CSC;;2;F"] and m["au"] == 3
+assert [convert.au_number(n) for n in (3.0, 1.5, None)] == [3, 1.5, None]  # check.py blocks None and names the course
 assert m["prerequisite"] == [["SC1003"]] and "notAvailableToProgramme" not in m  # content portal wins
 assert m["mutuallyExclusiveWith"] == ["SC1006", "SC1007"] and m["description"] == "Gates. And more"
 assert m["extras"] == {"Grade Type:": "Pass/Fail"}  # label with trailing colon is unknown -> extras
@@ -45,6 +52,13 @@ e2 = convert.to_exams(
     '"6 May 2026","Wednesday","1.00 pm","AB1211","APPLIED BUSINESS MATHEMATICS","2 hr"\n',
     "2026;2",
 )
+marked = convert.to_exams(
+    '"Date","Day","Time","Course","Course Title","Duration"\n'
+    '"23 November 2026","Monday","9.00 am","BF3218+","FINANCIAL MODELLING","2 hr"\n'
+    '"23 November 2026","Monday","9.00 am","MA3701*","AERODYNAMICS","2 hr 30 min"\n',
+    "2026;1",
+)
+assert {c: x["key"] for c, x in marked.items()} == {"BF3218": "BF3218", "MA3701": "MA3701"}  # NTU's footnote marks
 assert e2 == {"AB1211": {"date": "6 May 2027", "day": 4, "start_time": "1.00 pm", "end_time": "3.00 pm",
                          "key": "AB1211", "name": "APPLIED BUSINESS MATHEMATICS", "duration": 4}}
 print("ok")

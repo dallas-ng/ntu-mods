@@ -5,7 +5,7 @@ import { getExamModuleUrl } from "@/lib/module-url"
 import { pageImageUrl } from "@/lib/og/image-url"
 import {
   formatAcademicYear,
-  termNameLong,
+  formatSemesterList,
   termNameShort
 } from "@/lib/semesters"
 import {
@@ -23,6 +23,7 @@ import ExamsList, {
 import Header, { SectionHeading } from "@/components/header"
 import JsonLd from "@/astro/components/JsonLd.astro"
 import BaseLayout from "@/astro/layouts/BaseLayout.astro"
+import { semKey } from "@/lib/semester-terms"
 
 export const prerender = true
 
@@ -54,13 +55,10 @@ const initialSemester = parts[parts.length - 1]?.label ?? ""
 const total = examList.length
 const downloads = parts.map(({ year, semester, label }) => ({
   name: `${label} exam timetable`,
-  url: `/data/api/exams/${year}_${semester}.json`
+  url: `/data/api/exams/${semKey(year, semester)}.json`
 }))
 
-const label =
-  parts.length === 0
-    ? ""
-    : `AY${parts[0].year} ${parts.map((p) => termNameLong(p.semester)).join(" and ")}`
+const label = parts.length === 0 ? "" : formatSemesterList(parts)
 
 // Exam dates are "23 November 2026" strings, so sort them as dates.
 const sortDates = (list: { date: string }[]) =>

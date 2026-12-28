@@ -1,18 +1,21 @@
 ---
+import type { LatestOffering } from "@/lib/course-file"
 import { generateTimetableMatrix } from "@/lib/generate-timetable-matrix"
 import { breadcrumbListJsonLd, courseJsonLd } from "@/lib/json-ld"
 import { topicPagesForModule } from "@/lib/landing-match"
-import { getModuleVersionUrl } from "@/lib/module-url"
+import { buildModuleMeta, buildRelatedArticles } from "@/lib/module-meta"
+import { getModuleUrl, getModuleVersionUrl } from "@/lib/module-url"
 import {
+  moduleCardData,
+  moduleImageAlt,
+  moduleImageUrl
+} from "@/lib/og/image-url"
+import {
+  OFFERING_LABEL,
   formatAcademicYear,
   isSpecialTermCode,
   termNameLong
 } from "@/lib/semesters"
-import type {
-  DbExam,
-  DbModule,
-  DbPrerequisiteNode
-} from "@/lib/server/db/types"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { TextLink } from "@/components/ui/text-link"
 import { SectionHeading } from "@/components/header"
@@ -31,69 +34,51 @@ import RelatedModules from "@/components/related-modules"
 import ArticleCard from "@/astro/components/ArticleCard.astro"
 import AssistantCta from "@/astro/components/AssistantCta.astro"
 import JsonLd from "@/astro/components/JsonLd.astro"
+import BaseLayout from "@/astro/layouts/BaseLayout.astro"
 import { getAllArticles } from "@/astro/lib/articles"
+import { semKey, semesterStatus } from "@/lib/semester-terms"
 
-// Shared body for the /mods/[module] "current offering" view — used by both
-// the static build (active-semester codes) and the on-demand fallback in
-// 404.astro (every other code). Everything here is pure presentation over
-// data the caller has already fetched, either from build-time JSON or from
-// D1 at request time; this component doesn't know or care which.
-interface Props {
-  moduleKey: string
-  moduleData: DbModule
-  year: string
-  semester: string
-  indexes: Record<string, Index[]>
-  exam: DbExam | null
-  isCurrentOffering: boolean
-  otherSemesters: Array<{ year: string; semester: string }>
-  prereqGraph: Record<string, DbPrerequisiteNode>
-  prereqNode: DbPrerequisiteNode | null
-  related: Array<{ code: string; title: string }>
-  relatedArticles: Array<{ href: string; label: string }>
-  knownCodes?: string[]
-}
+// The whole /mods/CODE page, which shows the module's current offering, or its
+// newest one when it has none. Used by both the static build ([module].astro)
+// and the on-demand fallback in 404.astro (codes the build left out), which
+// pass it the same data.
+type Props = LatestOffering
 
 const {
-  moduleKey,
   moduleData,
   year,
   semester,
   indexes,
   exam,
-  isCurrentOffering,
   otherSemesters,
-  prereqGraph,
-  prereqNode,
-  related,
-  relatedArticles,
-  knownCodes
+  requires,
+  requiredBy,
+  titles,
+  related
 } = Astro.props
+const moduleKey = moduleData.code
+const { title, description } = buildModuleMeta(moduleKey, moduleData)
+const relatedArticles = buildRelatedArticles(moduleData)
 
-// The graph island only reads titles for this module and the codes it
-// renders (requires + first 15 requiredBy). Passing the whole graph inlined
-// every module's node into each page's island props (~360KB/page).
-const prereqTitles: Record<string, { title: string }> = {}
+const status = semesterStatus(year, semester)
+const isCurrentOffering = status === "current"
+
 // Old prerequisite codes that no longer exist as modules (e.g. CV2102) have no
 // page to link to, so they are left out of the graph.
-const graphNode =
-  prereqNode &&
-  (() => {
-    const requires = prereqNode.requires.filter((c) => prereqGraph[c])
-    return requires.length || prereqNode.requiredBy.length
-      ? { ...prereqNode, requires }
-      : null
-  })()
-if (graphNode) {
-  for (const code of [
-    moduleKey,
-    ...graphNode.requires,
-    ...graphNode.requiredBy.slice(0, 15)
-  ]) {
-    const title = prereqGraph[code]?.title
-    if (title) prereqTitles[code] = { title }
-  }
+const graphNode = {
+  title: moduleData.title,
+  requires: requires.filter((code) => titles[code]),
+  requiredBy
 }
+const hasGraph = graphNode.requires.length > 0 || requiredBy.length > 0
+// The graph draws the first 15 courses that need this one, so only their titles
+// go into the page.
+const prereqTitles = Object.fromEntries(
+  [...graphNode.requires, ...requiredBy.slice(0, 15)].map((code) => [
+    code,
+    titles[code]
+  ])
+)
 
 const { TABLE_MATRIX, TABLE_MAX_DAY_COLUMNS } = generateTimetableMatrix(
   Object.fromEntries(
@@ -116,8 +101,6 @@ const topicPages = topicPagesForModule(
 
 const semesterLabel = (s: { year: string; semester: string }) =>
   `${formatAcademicYear(s.year, "full")} ${termNameLong(s.semester)}`
-
-const semesterLabelForCurrent = semesterLabel({ year, semester })
 
 const offeringsByYear = otherSemesters.reduce<
   Record<string, Array<{ year: string; semester: string }>>
@@ -147,210 +130,217 @@ const jsonLd = [
 ]
 ---
 
-<ModsViewTracker
-  client:idle
-  moduleCode={moduleKey}
-  isCurrentOffering={isCurrentOffering}
-/>
-{
-  !isCurrentOffering && (
-    <Alert variant="warning" role="note" className="mb-4">
-      <AlertDescription>
-        Not offered in the current semester. Last offered{" "}
-        {semesterLabelForCurrent}
-      </AlertDescription>
-    </Alert>
-  )
-}
-
-<div class="flex flex-col gap-8 xl:flex-row xl:gap-12">
-  <div class="w-full space-y-6 xl:w-3/6">
-    <ModsHeader
-      module={moduleData}
-      currentYear={year}
-      currentSemester={semester}
-      isCurrentOffering={isCurrentOffering}
-    />
-
-    <div class="flex gap-2">
-      {
-        isCurrentOffering && (
-          <ModsAddToTimetableButton
-            client:load
-            moduleKey={moduleKey}
-            year={year}
-            semester={semester}
-            showText={true}
-          />
-        )
-      }
-      <ModsFavouriteButton
-        client:load
-        moduleKey={moduleKey}
-        className="hover:bg-accent size-8 shrink-0 rounded-md border"
-      />
-    </div>
-
-    {
-      moduleData.description && (
-        <ModsDescription description={moduleData.description} />
-      )
-    }
-  </div>
-
-  <div class="h-fit w-full space-y-4 xl:w-3/6">
-    <ModsWorkloadTable indexes={indexes} />
-
-    <ModsInfoTable module={moduleData} exam={exam} knownCodes={knownCodes} />
-
-    <ModsExpandableFields client:idle module={moduleData} />
-  </div>
-</div>
-
-<div class="mt-12 flex flex-col gap-12">
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={getModuleUrl(moduleKey)}
+  ogImage={moduleImageUrl(moduleCardData(Astro.props))}
+  ogImageAlt={moduleImageAlt(moduleData)}
+  noTitleSuffix>
+  <ModsViewTracker
+    client:idle
+    moduleCode={moduleKey}
+    isCurrentOffering={isCurrentOffering}
+  />
   {
-    graphNode && (
-      <ModsPrerequisiteGraph
-        client:visible
-        moduleCode={moduleKey}
-        node={graphNode}
-        graph={prereqTitles}
-      />
+    !isCurrentOffering && (
+      <Alert variant="warning" role="note" className="mb-4">
+        <AlertDescription>
+          Not offered in the current semester. {OFFERING_LABEL[status]}{" "}
+          {semesterLabel({ year, semester })}
+        </AlertDescription>
+      </Alert>
     )
   }
 
-  <script is:inline>
-    try {
-      if (localStorage.getItem("mods-index-view") === "timetable") {
-        document.documentElement.dataset.indexView = "timetable"
-      }
-    } catch {
-      // Storage can be blocked; the table view still works.
-    }
-  </script>
+  <div class="flex flex-col gap-8 xl:flex-row xl:gap-12">
+    <div class="w-full space-y-6 xl:w-3/6">
+      <ModsHeader module={moduleData} year={year} semester={semester} />
 
-  <style is:global>
-    /* The saved view has to be there before the section paints. The inline
+      <div class="flex gap-2">
+        {
+          isCurrentOffering && (
+            <ModsAddToTimetableButton
+              client:load
+              moduleKey={moduleKey}
+              year={year}
+              semester={semester}
+              showText={true}
+            />
+          )
+        }
+        <ModsFavouriteButton
+          client:load
+          moduleKey={moduleKey}
+          className="hover:bg-accent size-8 shrink-0 rounded-md border"
+        />
+      </div>
+
+      {
+        moduleData.description && (
+          <ModsDescription description={moduleData.description} />
+        )
+      }
+    </div>
+
+    <div class="h-fit w-full space-y-4 xl:w-3/6">
+      <ModsWorkloadTable indexes={indexes} />
+
+      <ModsInfoTable module={moduleData} exam={exam} pages={titles} />
+
+      <ModsExpandableFields client:idle module={moduleData} />
+    </div>
+  </div>
+
+  <div class="mt-12 flex flex-col gap-12">
+    {
+      hasGraph && (
+        <ModsPrerequisiteGraph
+          client:visible
+          moduleCode={moduleKey}
+          node={graphNode}
+          titles={prereqTitles}
+        />
+      )
+    }
+
+    <script is:inline>
+      try {
+        if (localStorage.getItem("mods-index-view") === "timetable") {
+          document.documentElement.dataset.indexView = "timetable"
+        }
+      } catch {
+        // Storage can be blocked; the table view still works.
+      }
+    </script>
+
+    <style is:global>
+      /* The saved view has to be there before the section paints. The inline
        script above sets the root attribute during parse; changeView keeps it in
        sync, so the panels themselves need no hidden attribute (which Tailwind
        hides with !important) and SSR and the first client render still match. */
-    html:not([data-index-view="timetable"]) [data-index-panel="timetable"] {
-      display: none;
-    }
+      html:not([data-index-view="timetable"]) [data-index-panel="timetable"] {
+        display: none;
+      }
 
-    html[data-index-view="timetable"] [data-index-panel="table"] {
-      display: none;
-    }
-  </style>
+      html[data-index-view="timetable"] [data-index-panel="table"] {
+        display: none;
+      }
+    </style>
 
-  <section id="indexes" class="scroll-mt-28 space-y-4">
-    <ModsIndexes
-      client:idle
-      moduleKey={moduleKey}
-      semester={`${year}_${semester}`}
-      indexes={indexes}
-      showVacancies={isCurrentOffering}>
-      <ModsIndexTable
+    <section id="indexes" class="scroll-mt-28 space-y-4">
+      <ModsIndexes
+        client:idle
+        moduleKey={moduleKey}
+        semester={semKey(year, semester)}
         indexes={indexes}
-        precomputedMatrix={{ TABLE_MATRIX, TABLE_MAX_DAY_COLUMNS }}
-      />
-    </ModsIndexes>
-  </section>
+        showVacancies={isCurrentOffering}>
+        <ModsIndexTable
+          indexes={indexes}
+          precomputedMatrix={{ TABLE_MATRIX, TABLE_MAX_DAY_COLUMNS }}
+        />
+      </ModsIndexes>
+    </section>
 
-  <AssistantCta
-    prompt={isCurrentOffering
-      ? `Use NTUMods to tell me about ${moduleKey}: what it covers, its prerequisites and its exam date. Which indexes have vacancies?`
-      : `Use NTUMods to tell me about ${moduleKey}: what it covers, its prerequisites and when it was last offered.`}
-    source={`/mods/${moduleKey}.md`}
-    hint={isCurrentOffering
-      ? "It does not show vacancies, and if it has no exam line, no exam is listed."
-      : undefined}
-  />
-
-  {
-    otherSemesters.length > 0 && (
-      <section class="space-y-4">
-        <SectionHeading>Other offerings</SectionHeading>
-        <div class="bg-muted rounded-2xl p-2 text-sm">
-          <div class="text-muted-foreground grid grid-cols-[4.5rem_repeat(3,minmax(0,1fr))] items-center gap-1 px-1 pb-1 text-xs font-medium sm:grid-cols-[6rem_repeat(3,minmax(0,1fr))]">
-            <span class="px-2">Year</span>
-            <span class="text-center">Sem 1</span>
-            <span class="text-center">Sem 2</span>
-            <span class="text-center">Special</span>
-          </div>
-          {sortedYears.map((yr) => {
-            const sems = offeringsByYear[yr]
-            return (
-              <div class="grid grid-cols-[4.5rem_repeat(3,minmax(0,1fr))] items-center gap-1 border-t p-1 sm:grid-cols-[6rem_repeat(3,minmax(0,1fr))]">
-                <span class="px-2 font-medium whitespace-nowrap">
-                  {formatAcademicYear(yr, "compact")}
-                </span>
-                {[
-                  (o: { semester: string }) => o.semester === "1",
-                  (o: { semester: string }) => o.semester === "2",
-                  (o: { semester: string }) => isSpecialTermCode(o.semester)
-                ].map((matches) => {
-                  const s = sems.find(matches)
-                  return s ? (
-                    <a
-                      href={getModuleVersionUrl(moduleKey, s.year, s.semester)}
-                      class="bg-muted hover:bg-accent mx-auto w-16 rounded-full py-1 text-center whitespace-nowrap transition-colors">
-                      View
-                    </a>
-                  ) : (
-                    <span class="text-muted-foreground py-1 text-center">
-                      -
-                    </span>
-                  )
-                })}
-              </div>
-            )
-          })}
-        </div>
-      </section>
-    )
-  }
-
-  <section class="space-y-4">
-    <SectionHeading>Other relevant mods</SectionHeading>
-    <RelatedModules
-      related={related}
-      emptyHref="/mods"
-      emptyLabel="No Mods Found. Click here to see all Mods"
+    <AssistantCta
+      prompt={isCurrentOffering
+        ? `Use NTUMods to tell me about ${moduleKey}: what it covers, its prerequisites and its exam date. Which indexes have vacancies?`
+        : `Use NTUMods to tell me about ${moduleKey}: what it covers, its prerequisites and when it was last offered.`}
+      source={`/mods/${moduleKey}.md`}
+      hint={isCurrentOffering
+        ? "It does not show vacancies, and if it has no exam line, no exam is listed."
+        : undefined}
     />
+
     {
-      topicPages.length > 0 && (
-        <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          {topicPages.map((topic) => (
-            <TextLink href={topic.path} variant="action" arrow>
-              {topic.name}
-            </TextLink>
-          ))}
-        </div>
+      otherSemesters.length > 0 && (
+        <section class="space-y-4">
+          <SectionHeading>Other offerings</SectionHeading>
+          <div class="bg-muted rounded-2xl p-2 text-sm">
+            <div class="text-muted-foreground grid grid-cols-[4.5rem_repeat(3,minmax(0,1fr))] items-center gap-1 px-1 pb-1 text-xs font-medium sm:grid-cols-[6rem_repeat(3,minmax(0,1fr))]">
+              <span class="px-2">Year</span>
+              <span class="text-center">Sem 1</span>
+              <span class="text-center">Sem 2</span>
+              <span class="text-center">Special</span>
+            </div>
+            {sortedYears.map((yr) => {
+              const sems = offeringsByYear[yr]
+              return (
+                <div class="grid grid-cols-[4.5rem_repeat(3,minmax(0,1fr))] items-center gap-1 border-t p-1 sm:grid-cols-[6rem_repeat(3,minmax(0,1fr))]">
+                  <span class="px-2 font-medium whitespace-nowrap">
+                    {formatAcademicYear(yr, "compact")}
+                  </span>
+                  {[
+                    (o: { semester: string }) => o.semester === "1",
+                    (o: { semester: string }) => o.semester === "2",
+                    (o: { semester: string }) => isSpecialTermCode(o.semester)
+                  ].map((matches) => {
+                    const s = sems.find(matches)
+                    return s ? (
+                      <a
+                        href={getModuleVersionUrl(
+                          moduleKey,
+                          s.year,
+                          s.semester
+                        )}
+                        class="bg-muted hover:bg-accent mx-auto w-16 rounded-full py-1 text-center whitespace-nowrap transition-colors">
+                        View
+                      </a>
+                    ) : (
+                      <span class="text-muted-foreground py-1 text-center">
+                        -
+                      </span>
+                    )
+                  })}
+                </div>
+              )
+            })}
+          </div>
+        </section>
       )
     }
-  </section>
 
-  {
-    guides.length > 0 && (
-      <section class="space-y-4">
-        <div class="flex items-baseline justify-between gap-4">
-          <SectionHeading>Planning guides</SectionHeading>
-          <TextLink
-            href="/articles"
-            variant="action"
-            className="text-sm whitespace-nowrap">
-            View all articles
-          </TextLink>
-        </div>
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {guides.map((g) => (
-            <ArticleCard article={g} />
-          ))}
-        </div>
-      </section>
-    )
-  }
-</div>
+    <section class="space-y-4">
+      <SectionHeading>Other relevant mods</SectionHeading>
+      <RelatedModules
+        related={related}
+        emptyHref="/mods"
+        emptyLabel="No Mods Found. Click here to see all Mods"
+      />
+      {
+        topicPages.length > 0 && (
+          <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            {topicPages.map((topic) => (
+              <TextLink href={topic.path} variant="action" arrow>
+                {topic.name}
+              </TextLink>
+            ))}
+          </div>
+        )
+      }
+    </section>
 
-<JsonLd data={jsonLd} />
+    {
+      guides.length > 0 && (
+        <section class="space-y-4">
+          <div class="flex items-baseline justify-between gap-4">
+            <SectionHeading>Planning guides</SectionHeading>
+            <TextLink
+              href="/articles"
+              variant="action"
+              className="text-sm whitespace-nowrap">
+              View all articles
+            </TextLink>
+          </div>
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {guides.map((g) => (
+              <ArticleCard article={g} />
+            ))}
+          </div>
+        </section>
+      )
+    }
+  </div>
+
+  <JsonLd data={jsonLd} />
+</BaseLayout>

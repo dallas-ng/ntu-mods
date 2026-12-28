@@ -12,14 +12,16 @@
  * MazeMap is a public service: --workers parallel calls, each pausing 250 ms,
  * so keep it modest.
  * Routes are appended to db/out/walks.jsonl as they arrive, so an interrupted
- * run resumes where it stopped. It then writes db/out/walks.sql; apply with
- *   npx wrangler d1 execute DB --local  --file db/out/walks.sql
- *   npx wrangler d1 execute DB --remote --file db/out/walks.sql
+ * run resumes where it stopped. It then writes db/out/walks.sql; load it into
+ * the local database with
+ *   npx wrangler d1 execute DB --local --file db/out/walks.sql
+ * The live database fills itself as students ask for routes.
  */
 
 import fs from "fs"
 import path from "path"
 
+import { parseTimeRange } from "../../src/lib/parse-time.ts"
 import {
   buildWalk,
   ROUTE_CACHE_VERSION,
@@ -57,16 +59,14 @@ const timetable: Record<
   Record<string, { day: number; time: string; venue: string }[]>
 > = JSON.parse(fs.readFileSync(path.join(indexes, `${sem}.json`), "utf8"))
 
-const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(2, 4))
-
 // Classes per (day, venue, start, end): how many sit in each slot.
 const slots = new Map<string, number>()
 for (const idx of Object.values(timetable))
   for (const list of Object.values(idx))
     for (const s of list) {
       if (!s.time || !s.venue) continue
-      const [a, b] = s.time.split("-")
-      const k = `${s.day}|${s.venue.trim()}|${toMin(a)}|${toMin(b)}`
+      const { start, end } = parseTimeRange(s)
+      const k = `${s.day}|${s.venue.trim()}|${start}|${end}`
       slots.set(k, (slots.get(k) ?? 0) + 1)
     }
 const byDay = new Map<

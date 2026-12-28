@@ -3,19 +3,19 @@
 // /developers/openapi.json. Build-time only: it reads the committed data.
 
 import { buildOpenApi } from "@/lib/openapi"
-import { getLatestExamSemester, getLatestSemester } from "@/lib/server/db/repo"
+import { getLatestExamSemester } from "@/lib/server/db/repo"
 import type { ApiGroup } from "@/components/developers/api-explorer"
+import { CURRENT_SEMESTER, semKey } from "@/lib/semester-terms"
+import { formatShortDate } from "@/lib/format"
 
 type Schema = Record<string, any>
 
 export async function getApiGroups(): Promise<ApiGroup[]> {
-  const [{ year, semester }, exams] = await Promise.all([
-    getLatestSemester(),
-    getLatestExamSemester()
-  ])
+  const { year, semester } = CURRENT_SEMESTER
+  const exams = await getLatestExamSemester()
   const spec = buildOpenApi({
-    indexSemester: `${year}_${semester}`,
-    examSemester: exams ? `${exams.year}_${exams.semester}` : null
+    indexSemester: semKey(year, semester),
+    examSemester: exams ? semKey(exams.year, exams.semester) : null
   })
 
   const schemas = spec.components.schemas as Record<string, Schema>
@@ -68,14 +68,6 @@ export async function getApiGroups(): Promise<ApiGroup[]> {
     }
   }
 
-  const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC"
-    })
-
   const LANG: Record<string, string> = {
     "application/json": "json",
     "text/markdown": "markdown",
@@ -104,7 +96,7 @@ export async function getApiGroups(): Promise<ApiGroup[]> {
           path,
           summary: op.summary,
           description: op.description,
-          updated: formatDate(op["x-last-updated"]),
+          updated: formatShortDate(op["x-last-updated"]),
           params: (op.parameters ?? []).map((p: Schema) => ({
             name: p.name,
             where: p.in,

@@ -3,6 +3,7 @@ import { API_PAGE_GROUPS } from "../../src/lib/developers/surfaces.ts"
 import { parseDisplayDateUtc } from "../../src/lib/format.ts"
 import { markdownTable, escapeMarkdown } from "../../src/lib/markdown/format.ts"
 import { getExamModuleUrl } from "../../src/lib/module-url.ts"
+import { formatSemesterLong } from "../../src/lib/semesters.ts"
 import {
   getCurrentYearExamSemesters,
   getSemesterExamsData
@@ -26,7 +27,7 @@ export async function exams(context) {
       end_time
     ])
     context.append.push(
-      `## AY${year} Semester ${semester}\n\n${markdownTable(
+      `## ${formatSemesterLong(year, semester)}\n\n${markdownTable(
         ["Module", "Title", "Date", "Starts", "Ends"],
         rows,
         { formattedColumns: [0] }

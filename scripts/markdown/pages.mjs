@@ -25,6 +25,7 @@ import {
   splitCardLinks,
   stripHeadingPermalinks
 } from "./html.mjs"
+import { formatAu } from "@/lib/format"
 
 function landing(context) {
   const demo = island(context.content, "landing-demo")
@@ -65,7 +66,7 @@ async function landingPage(context) {
   const rows = data.modules.map((module) => [
     `[${escapeMarkdown(module.code)}](${new URL(getModuleUrl(module.code), url).href})`,
     module.title,
-    module.au?.replace(/\.0$/, "") ?? "",
+    formatAu(module.au),
     [
       // Every row on a BDE page is one, so only the other pages need to say so.
       !page.startsWith("/bde") && isBde(module) && "BDE",

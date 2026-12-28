@@ -36,13 +36,13 @@ import {
   bucketSubLabels,
   CohortNotice,
   CohortSourceMeta,
-  fmtAu,
   iccDetail,
   minorFitLabel,
   SegmentedAuBar,
   YEAR_COLUMNS
 } from "./au-shared"
 import { ProgrammePicker } from "./programme-picker"
+import { formatAu } from "@/lib/format"
 
 const CATEGORY_OPTIONS: { value: ProgrammeCategory | "all"; label: string }[] =
   [
@@ -87,7 +87,7 @@ function ProgrammeDetail({
     {
       label: "Major",
       value: targets.core + targets.majorPe,
-      detail: `Core ${fmtAu(targets.core)}, Major PE ${fmtAu(targets.majorPe)}`
+      detail: `Core ${formatAu(targets.core)}, Major PE ${formatAu(targets.majorPe)}`
     },
     {
       label: "ICC",
@@ -136,10 +136,10 @@ function ProgrammeDetail({
           au === 0 && "text-muted-foreground",
           bold && "font-semibold"
         )}>
-        {au > 0 ? fmtAu(au) : "-"}
+        {au > 0 ? formatAu(au) : "-"}
         {overlap > 0 && (
           <span className="bg-muted text-muted-foreground ml-1 inline-block rounded px-1 text-xs font-normal tabular-nums">
-            [{fmtAu(overlap)}]
+            [{formatAu(overlap)}]
           </span>
         )}
       </td>
@@ -174,7 +174,7 @@ function ProgrammeDetail({
             )}
             <div className="text-right">
               <p className="text-3xl leading-none font-bold tracking-tight tabular-nums">
-                {fmtAu(targets.total)}
+                {formatAu(targets.total)}
               </p>
               <p className="text-muted-foreground mt-1 text-xs">AU total</p>
             </div>
@@ -194,7 +194,7 @@ function ProgrammeDetail({
               className="bg-background space-y-1 rounded-lg p-3.5">
               <p className="text-muted-foreground text-xs">{card.label}</p>
               <p className="text-xl font-bold tracking-tight tabular-nums">
-                {fmtAu(card.value)}{" "}
+                {formatAu(card.value)}{" "}
                 <span className="text-muted-foreground text-xs font-normal">
                   AU
                 </span>
@@ -252,10 +252,10 @@ function ProgrammeDetail({
                 <td className="font-semibold">Total</td>
                 {columns.map((key) => cell(buckets[key], key, true))}
                 <td className="font-semibold tabular-nums">
-                  {fmtAu(targets.total)}
+                  {formatAu(targets.total)}
                   {(buckets.total.overlapAu ?? 0) > 0 && (
                     <span className="bg-muted text-muted-foreground ml-1 inline-block rounded px-1 text-xs font-normal tabular-nums">
-                      [{fmtAu(buckets.total.overlapAu ?? 0)}]
+                      [{formatAu(buckets.total.overlapAu ?? 0)}]
                     </span>
                   )}
                 </td>

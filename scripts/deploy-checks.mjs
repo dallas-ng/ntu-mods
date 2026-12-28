@@ -1,8 +1,7 @@
 // Checks for a production deploy. `build:production` runs them before the long
 // build, and scripts/deploy.mjs again just before deploying.
+import { execFileSync } from "node:child_process"
 import fs from "node:fs"
-
-import { d1Query } from "./db/lib/d1.mjs"
 
 // Build variables set on the ntu-mods Workers Builds project (production).
 const REQUIRED = ["CLOUDFLARE_ACCOUNT_ID", "PUBLIC_POSTHOG_TOKEN"]
@@ -26,11 +25,32 @@ export function pendingMigrations(files, applied) {
   return files.filter((name) => name.endsWith(".sql") && !done.has(name)).sort()
 }
 
+/**
+ * Rows from the live database. Wrangler prints a banner before the JSON and can
+ * print warnings after it.
+ */
+function queryLive(sql) {
+  const out = execFileSync(
+    "npx",
+    ["wrangler", "d1", "execute", "ntu-mods", "--remote", "--yes", "--json", "--command", sql],
+    { encoding: "utf-8" }
+  )
+  const start = out.indexOf("[")
+  for (let end = out.lastIndexOf("]"); end > start; end = out.lastIndexOf("]", end - 1)) {
+    try {
+      return JSON.parse(out.slice(start, end + 1)).flatMap((r) => r.results ?? [])
+    } catch {
+      // The payload ends earlier.
+    }
+  }
+  throw new Error("Wrangler printed no JSON")
+}
+
 /** Throws when the deploy should stop; only warns when it can still go ahead. */
 export function runDeployChecks({
   env = process.env,
   files = fs.readdirSync("db/migrations"),
-  query = d1Query
+  query = queryLive
 } = {}) {
   // A deploy from a laptop has none of these, so check them in Workers Builds only.
   if (env.WORKERS_CI === "1") {
@@ -46,7 +66,7 @@ export function runDeployChecks({
   // Reads the table rather than `wrangler d1 migrations list`, which creates it.
   let applied
   try {
-    applied = query("SELECT name FROM d1_migrations", { database: "ntu-mods" })
+    applied = query("SELECT name FROM d1_migrations")
   } catch (error) {
     console.warn(
       "[Deploy] Could not check D1 migrations (the API token needs D1 read access):",

@@ -277,4 +277,23 @@ describe("useCourseVacancies", () => {
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+
+  it("asks for one course on its module page, and the picker there shares it", async () => {
+    const fetchMock = vi.fn(ok)
+    vi.stubGlobal("fetch", fetchMock)
+    const { React, hook, seen, mount } = await load()
+    const { createRoot } = await import("react-dom/client")
+    const ModulePage = () => {
+      seen.push(hook.useModulePageVacancies("SC2207", "2026_2", true))
+      return null
+    }
+
+    const root = createRoot(document.createElement("div"))
+    await React.act(async () => root.render(React.createElement(ModulePage)))
+    await mount()
+
+    expect(fetchMock.mock.calls).toEqual([["/api/vacancies/SC2207"]])
+    expect(seen.at(-1)).toEqual(FEED.courses.SC2207)
+    await React.act(async () => root.unmount())
+  })
 })

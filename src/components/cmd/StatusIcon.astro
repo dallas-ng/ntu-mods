@@ -1,0 +1,22 @@
+---
+import { CircleCheck, CircleMinus, CircleX, TriangleAlert } from "lucide-react"
+import type { Tone } from "@/components/cmd/format"
+
+interface Props {
+  tone: Tone
+  class?: string
+}
+
+const ICONS = {
+  good: CircleCheck,
+  bad: CircleX,
+  warn: TriangleAlert,
+  idle: CircleMinus
+}
+const { tone, class: className } = Astro.props
+const Icon = ICONS[tone]
+---
+
+<span class:list={["cmd-icon", className]} data-tone={tone}>
+  <Icon className="size-4" aria-hidden />
+</span>

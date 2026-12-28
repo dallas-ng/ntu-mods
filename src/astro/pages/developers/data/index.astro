@@ -5,8 +5,12 @@ import StaticCode from "@/astro/components/StaticCode.astro"
 import DevDocsLayout from "@/astro/layouts/DevDocsLayout.astro"
 import Term from "@/astro/components/Term.astro"
 import { TextLink } from "@/components/ui/text-link"
+import { formatSemesterLong } from "@/lib/semesters"
+import { getEarliestExamSemester } from "@/lib/server/db/repo"
 
 export const prerender = true
+
+const earliestExams = await getEarliestExamSemester()
 
 const sample = {
   module: `{
@@ -130,9 +134,12 @@ const sample = {
         term.
       </li>
       <li>
-        The newest semester with classes and the newest with an exam timetable
-        are often different. Exams come out later, so a new semester's exam file
-        can be empty (<code>{"{}"}</code>).
+        The current semester and the newest one with an exam timetable are often
+        different. Exams come out later, so a new semester's exam file can be
+        empty (<code>{"{}"}</code>).{
+          earliestExams &&
+            ` Exam data starts at ${formatSemesterLong(earliestExams.year, earliestExams.semester)}, so earlier exam files are empty too.`
+        }
       </li>
     </ul>
 
@@ -170,15 +177,13 @@ const sample = {
     />
     <ul>
       <li>
-        <code>au</code> is the number of Academic Units (<Term id="au" />). It
-        is a number in <code>/api/modules/{"{code}"}</code> and text, such as <code
-          >"3.0"</code
-        >, in <code>modules.json</code>.
+        <code>au</code> is the number of Academic Units (<Term id="au" />),
+        always as a number.
       </li>
       <li>
-        <code>prerequisites</code> is a list of groups. Every group must be met, and
-        any one module in a group meets it. In the example above you need (MH1812
-        or SC1007) and (SC1007 or SC1124). A code with a suffix, such as <code
+        <code>prerequisites</code> is a list of groups. Any one group is enough, and
+        it needs every module in it. In the example above you need (MH1812 and SC1007)
+        or (SC1007 and SC1124). A code with a suffix, such as <code
           >SC1003(Corequisite)</code
         >, may be taken at the same time.
       </li>
@@ -191,7 +196,9 @@ const sample = {
           >GLOAD</code
         > for a <Term id="bde" /> module, <code>MLOAD</code> for a minor, <code
           >GERP</code
-        > for general education, and a few others.
+        > for general education, and a few others. NTU tags some modules <code
+          >GLOAD</code
+        > but does not offer them as BDEs, so read <code>isBde</code> to tell.
       </li>
       <li>
         The <code>restrictions</code> fields are free text exactly as NTU publishes
@@ -223,12 +230,13 @@ const sample = {
         <code>type</code> is <code>LEC</code>, <code>TUT</code>, <code>LAB</code
         >, <code>SEM</code> or a rarer kind such as <code>PRJ</code> or <code
           >DES</code
-        >.
+        >. Older files write <code>LEC/STUDIO</code> instead of <code>LEC</code
+        >, and a few slots have no type.
       </li>
       <li>
         <code>day</code> counts from <code>1</code> for Monday to <code>6</code> for
-        Saturday. A few slots use <code>0</code>, which means the class is
-        online or its time is still to be announced.
+        Saturday. A few slots use <code>0</code>, or <code>null</code> in older semesters,
+        which means the class has no set day, such as an online course.
       </li>
       <li>
         <code>time</code> is <code>HHMM-HHMM</code> on a 24-hour clock, with no colon

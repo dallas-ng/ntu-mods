@@ -48,6 +48,29 @@ describe("parseTranscriptLines", () => {
   })
 })
 
+// A code the reader does not know drops the whole row and changes the CGPA.
+describe("module codes of every shape", () => {
+  const codes = ["SC1003", "E1102L", "AAA08A", "ADP26D", "CS9A17", "BDE1"]
+
+  it("are read from a transcript", () => {
+    const { mods } = parseTranscriptLines([
+      "2025-2026 SEMESTER 1",
+      ...codes.map((code) => `${code} A TITLE 3.0 A`)
+    ])
+    expect(mods.map((m) => m.code)).toEqual(codes)
+  })
+
+  it("are read from a degree audit", () => {
+    const { mods } = parseDegreeAuditLines([
+      "Examination Results",
+      "Academic Year 2025 ,Semester 1 Study Year 2",
+      ...codes.map((code) => `${code} A TITLE 3 A C`),
+      "Total AU Earned 18"
+    ])
+    expect(mods.map((m) => m.code)).toEqual(codes)
+  })
+})
+
 describe("parseTranscriptLines edge cases", () => {
   it("reads a row where pdf.js merged the name and the AU", () => {
     const { mods } = parseTranscriptLines([

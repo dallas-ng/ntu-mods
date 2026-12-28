@@ -30,10 +30,7 @@ const THRESHOLDS: Record<Name, [good: number, poor: number]> = {
 
 // Static pages sharing a prefix with a parameterised route stay literal.
 const ROUTES: [RegExp, string][] = [
-  [
-    /^\/mods\/[^/]+\/\d{4}\/[12ST](?:\/|$)/i,
-    "/mods/[module]/[year]/[semester]"
-  ],
+  [/^\/mods\/[^/]+\/\d{4}\/[^/]+(?:\/|$)/i, "/mods/[module]/[year]/[semester]"],
   [/^\/mods\/[^/]+(?:\/|$)/i, "/mods/[module]"],
   [/^\/articles\/[^/]+(?:\/|$)/i, "/articles/[slug]"],
   [/^\/bde\/[^/]+(?:\/|$)/i, "/bde/[slug]"],

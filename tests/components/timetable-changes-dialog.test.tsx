@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { CURRENT_SEMESTER_CODE } from "@/state/timetable.state"
 import type { ComponentType, ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { CURRENT_SEMESTER_CODE } from "@/lib/semester-terms"
 
 vi.mock("@/lib/analytics", () => ({ reportError: vi.fn(), track: vi.fn() }))
 

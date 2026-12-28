@@ -7,20 +7,15 @@ import type { AllModule } from "@/types/mods"
 import { packModules } from "@/lib/packed-modules"
 import TopicModuleList from "@/components/topic-pages/topic-module-list"
 
-const mod = (overrides: Partial<AllModule>): AllModule => ({
-  code: "AA1000",
-  title: "Example module",
-  au: "3",
-  ...overrides
-})
+import { testModule as mod } from "../fixtures/module"
 
 const MODULES: AllModule[] = [
   mod({ code: "AA1001", noExam: true, noPrerequisites: true }),
   mod({ code: "AA1002", noExam: true }),
   mod({ code: "AA1003", noPrerequisites: true }),
   mod({ code: "AA1004", noExam: true, gradeType: "Pass/Fail" }),
-  mod({ code: "AA1005", gradeType: "Pass/Fail", au: "4" }),
-  mod({ code: "AA1006", au: "4" })
+  mod({ code: "AA1005", gradeType: "Pass/Fail", au: 4 }),
+  mod({ code: "AA1006", au: 4 })
 ]
 
 const button = (container: HTMLElement, startsWith: string) => {
