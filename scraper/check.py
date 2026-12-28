@@ -39,7 +39,8 @@ WARN_KEEP = 0.95
 MIN_PROGRAMME = 3
 #: Committed semesters older than this predate the current converter.
 COMMITTED_FROM = ("2025", "2")
-#: More than this share of surviving courses or indexes losing a field means the scrape failed.
+#: More than this share of surviving courses or indexes losing a field means the
+#: scrape failed. Real refreshes: at most 0.2%, for any field.
 MAX_FIELD_LOSS = 0.05
 #: Real semesters: courses without an index are at most 0.5%.
 MAX_NO_INDEX = 0.1
@@ -168,8 +169,8 @@ def check(
                 lost = [k for k in common if old[k].get(f) and not new[k].get(f)]
                 if lost:
                     notes.append(f"mdata: {len(lost)} surviving courses lost {f}: {sorted(lost)[:10]}")
-                if f != "prerequisite" and common and len(lost) > len(common) * MAX_FIELD_LOSS:
-                    problems.append(f"mdata: {len(lost)}/{len(common)} surviving courses lost {f} — content scrape (step 2b) failed")
+                if len(lost) > len(common) * MAX_FIELD_LOSS:
+                    problems.append(f"mdata: {len(lost)}/{len(common)} surviving courses lost {f}: course scrape failed")
     return problems, notes
 
 
@@ -226,7 +227,7 @@ def _index_checks(old: dict, new: dict) -> tuple[list[str], list[str]]:
     if not surviving:
         return blocking, notes
 
-    for field in ("venue", "time", "day", "type"):
+    for field in ("venue", "time", "day", "type", "remarks"):  # remarks hold the teaching weeks
         lost = [f"{c}/{i}" for c, i in surviving if _has_field(old[c][i], field) and not _has_field(new[c][i], field)]
         if lost and len(lost) > len(surviving) * MAX_FIELD_LOSS:
             blocking.append(f"indexes: {len(lost)}/{len(surviving)} surviving indexes lost {field}: class scrape failed")

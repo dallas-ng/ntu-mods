@@ -231,8 +231,27 @@ class Check(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertTrue(any(n.startswith("WARNING indexes: 11 fewer than live (200 -> 189)") for n in notes), notes)
 
+    def test_blocks_surviving_courses_losing_a_field(self):
+        for field, value in (("description", "x"), ("gradeType", "x"), ("prerequisite", [["AB1000"]])):
+            with self.subTest(field):
+                live = semester()
+                for m in live["mdata"].values():
+                    m[field] = value
+                new = copy.deepcopy(live)
+                for i in range(5):
+                    del new["mdata"][f"AA{i:04d}"][field]
+                problems, notes = run(new, live)
+                self.assertEqual(problems, [])
+                self.assertTrue(any(f"mdata: 5 surviving courses lost {field}" in n for n in notes), notes)
+                del new["mdata"]["AA0005"][field]
+                problems, _ = run(new, live)
+                self.assertTrue(any(f"mdata: 6/100 surviving courses lost {field}" in p for p in problems), problems)
+
     def test_blocks_surviving_indexes_losing_a_field(self):
-        for field, value in (("venue", ""), ("time", ""), ("day", 0), ("type", "")):
+        for by_index in self.live["indexes"].values():
+            for slots in by_index.values():
+                slots[0]["remarks"] = "Teaching Wk2-13"
+        for field, value in (("venue", ""), ("time", ""), ("day", 0), ("type", ""), ("remarks", "")):
             with self.subTest(field):
                 new = copy.deepcopy(self.live)
                 for i in range(6):
