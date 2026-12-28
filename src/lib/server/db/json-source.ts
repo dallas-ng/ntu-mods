@@ -14,7 +14,6 @@ import path from "path"
 import { courseFields } from "@/lib/course-fields"
 import { deriveCategories, deriveFaculty } from "@/lib/course-rules"
 import {
-  getModulePrefix,
   groupByPrefix,
   MODULE_CODE_RE,
   relatedModules
@@ -397,9 +396,8 @@ export function getCourse(code: string): CourseFile | null {
     titles: Object.fromEntries(
       linked.flatMap((c) => (graph[c] ? [[c, graph[c].title]] : []))
     ),
-    related: relatedModules(
-      prefixGroups(semesters[0]).get(getModulePrefix(code)) ?? [],
-      code
-    ).map(({ code, title }) => ({ code, title }))
+    related: relatedModules(prefixGroups(semesters[0]), code).map(
+      ({ code, title }) => ({ code, title })
+    )
   }
 }

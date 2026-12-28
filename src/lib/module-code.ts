@@ -1,6 +1,6 @@
 /**
  * What an NTU module code looks like, and what its prefix and level are, for
- * the site, the build and the database scripts.
+ * the site and the build.
  *
  * Plain `node` runs this file as is, so it uses only types that can be
  * stripped.
@@ -61,21 +61,32 @@ export function groupByPrefix<T extends { code: string }>(
     if (group) group.push(module)
     else groups.set(prefix, [module])
   }
-  for (const group of groups.values()) {
-    group.sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0))
-  }
+  for (const group of groups.values()) group.sort(byCode)
   return groups
 }
+
+const byCode = (a: { code: string }, b: { code: string }) =>
+  a.code < b.code ? -1 : a.code > b.code ? 1 : 0
 
 /** How many related modules a module page links to. */
 export const RELATED_LIMIT = 9
 
 /**
  * The modules a module page links to: the first ones with the same prefix, in
- * code order. `samePrefix` is one `groupByPrefix` list.
+ * code order. A module alone under its prefix (AAB20D) gets the ones that share
+ * its first two letters. `groups` is what `groupByPrefix` returned.
  */
-export const relatedModules = <T extends { code: string }>(
-  samePrefix: T[],
+export function relatedModules<T extends { code: string }>(
+  groups: Map<string, T[]>,
   code: string
-): T[] =>
-  samePrefix.filter((module) => module.code !== code).slice(0, RELATED_LIMIT)
+): T[] {
+  const firstOthers = (modules: T[]) =>
+    modules.filter((module) => module.code !== code).slice(0, RELATED_LIMIT)
+  const prefix = getModulePrefix(code)
+  const same = firstOthers(groups.get(prefix) ?? [])
+  if (same.length) return same
+  const similar = [...groups].filter(([other]) =>
+    other.startsWith(prefix.slice(0, 2))
+  )
+  return firstOthers(similar.flatMap(([, modules]) => modules).sort(byCode))
+}

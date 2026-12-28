@@ -76,8 +76,18 @@ describe("related modules", () => {
   })
 
   it("links the first few with the same prefix, never the module itself", () => {
-    const related = relatedModules(groupByPrefix(all).get("SC")!, "SC1001")
+    const related = relatedModules(groupByPrefix(all), "SC1001")
     expect(related).toHaveLength(RELATED_LIMIT)
     expect(related[0].code).toBe("SC1003")
+  })
+
+  it("goes by the first two letters when nothing else has the prefix", () => {
+    const codes = ["AAE18A", "AB1201", "AAB20D", "AAA18D", "AAA08B"]
+    const groups = groupByPrefix(codes.map((code) => ({ code })))
+    const related = (code: string) =>
+      relatedModules(groups, code).map((module) => module.code)
+    expect(related("AAB20D")).toEqual(["AAA08B", "AAA18D", "AAE18A"])
+    expect(related("AAA08B")).toEqual(["AAA18D"])
+    expect(related("AB1201")).toEqual([])
   })
 })
