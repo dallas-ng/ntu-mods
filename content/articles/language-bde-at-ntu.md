@@ -144,7 +144,7 @@ Chinese language BDEs sit in a different category from the other languages at NT
 
 The Centre for Modern Languages offers a Chinese language progression for students who have little or no Mandarin background:
 
-{{table.titles bde LC5001 LC5002 LC5003 LC5004 LC5005}}
+{{table.picks LC5001 LC5002 LC5003 LC5004 LC5005}}
 
 These follow the same structure as other language BDEs: two sessions per week, cumulative content, attendance requirements. They are designed for students who are not native or heritage Mandarin speakers.
 
@@ -152,7 +152,7 @@ Heritage speakers or students with strong secondary school Chinese background sh
 
 Business Chinese is also available as a standalone module:
 
-{{table.titles bde LC5101}}
+{{table.picks LC5101}}
 
 ### Chinese creative writing and literature
 

@@ -97,7 +97,7 @@ Browse: {{pick AAA18E DR2000 DV2008}}
 
 ## Computing BDEs: a note for non-computing students reading this
 
-If you are not a computing student and are looking at computing BDEs such as [SC5002 Artificial Intelligence Fundamentals](/mods/SC5002), [SC1003 Computational Thinking & Programming](/mods/SC1003), or [BC2406 Analytics I](/mods/BC2406): these are designed for you. They provide computing exposure without a computing background.
+If you are not a computing student and are looking at computing BDEs such as {{pick SC5002}}, {{pick BS1009}} or {{pick BC2406}}: these are designed for you. They provide computing exposure without a computing background.
 
 Check prerequisites before bidding. Some computing BDEs have no prerequisites and are fully open. Others require foundational programming or mathematics knowledge that computing core modules provide but non-computing students may not have.
 

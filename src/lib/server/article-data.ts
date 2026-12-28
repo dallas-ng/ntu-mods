@@ -8,7 +8,9 @@
  * @semester}}` is then one of the `fillers` below, with `moduleTest` filters
  * and module codes as arguments: `{{table prefix:MA level:1-3 au:3}}`,
  * `{{modules.count bde @previous}}`, `{{modules.change previous school:EEE}}`.
- * A module not offered that semester is left out.
+ * A module not offered that semester is left out, except from `pick` and
+ * `table.picks`. Those are for modules an article recommends: they always show,
+ * with a note when not offered, and the article keeps its author's `updated`.
  *
  * Everything that reads an article's Markdown reads it through `fillArticle`:
  * the pages, the sitemap and the share images.
@@ -218,7 +220,25 @@ function selectSlots(args: string[], sem: string): Slot[] {
   )
 }
 
+/** A recommended module, whether or not it runs that semester. */
+function pickOf(code: string, sem: string) {
+  const running = modulesOf(sem).get(known(code))
+  const { title } =
+    running ?? modulesOf(json.getModuleSemesters(code)[0].sem).get(code)!
+  const { year, semester } = parseSem(sem)
+  const term = formatSemesterSlash(year, semester)
+  const note = !running
+    ? ` (not offered in ${term})`
+    : isBde(running)
+      ? ""
+      : ` (not a BDE in ${term})`
+  return { code, title, note }
+}
+
 const codeLink = (code: string) => `[${code}](${getModuleUrl(code)})`
+
+const titleLink = ({ code, title }: Pick<DbModule, "code" | "title">) =>
+  `[${code} ${escapeMarkdown(title)}](${getModuleUrl(code)})`
 
 const listNames = (names: string[]) =>
   new Intl.ListFormat("en-GB").format(names)
@@ -263,6 +283,7 @@ interface Uses {
   courses: Set<string>
   timetables: boolean
   exams: boolean
+  picks: boolean
 }
 
 type Filler = (args: string[], sem: string) => Fill
@@ -270,6 +291,8 @@ type Filler = (args: string[], sem: string) => Fill
 const SLOT_FILTER = new RegExp(
   `^(day:[0-7]|type:(${INDEX_TYPES.join("|")})|from:\\d{4})$`
 )
+
+const PICKS = /^(pick|table\.picks)$/
 
 /** What follows each name that does not take module filters. */
 const ARGUMENTS: [names: RegExp, args: RegExp, hint: string][] = [
@@ -284,7 +307,8 @@ const ARGUMENTS: [names: RegExp, args: RegExp, hint: string][] = [
     /^(grew|shrank) \S+ [1-9]\d*$/,
     '"grew" or "shrank", a semester and a number'
   ],
-  [/^(modules|indexes)\.change$/, /^\S+/, "a semester, then filters"]
+  [/^(modules|indexes)\.change$/, /^\S+/, "a semester, then filters"],
+  [PICKS, /^\S+/, "module codes"]
 ]
 
 /** Placeholders about the article itself, which has one semester. */
@@ -300,12 +324,21 @@ function checkCall(key: string, args: string[], at: string | undefined) {
 const PLACEHOLDER = /(?<!\{)\{\{\s*([^{}]*?)\s*\}\}(?!\})/g
 
 function createFillers(own: SemesterKey, body: string) {
-  const uses: Uses = { courses: new Set(), timetables: false, exams: false }
+  const uses: Uses = {
+    courses: new Set(),
+    timetables: false,
+    exams: false,
+    picks: false
+  }
   const used = (modules: DbModule[]) => {
     for (const { code } of modules) uses.courses.add(code)
     return modules
   }
   const modules = (args: string[], sem: string) => used(select(args, sem))
+  const picks = (codes: string[], sem: string) => {
+    uses.picks = true
+    return codes.map((code) => pickOf(code, sem))
+  }
   const slots = (args: string[], sem: string) => {
     uses.timetables = true
     return selectSlots(args, sem)
@@ -421,20 +454,27 @@ function createFillers(own: SemesterKey, body: string) {
       formatCount(VENUES.buildings.filter(({ indoor }) => indoor).length),
     "places.count": () => formatCount(VENUES.landmarks.length),
 
-    // Links to modules that run this semester, and the BDEs among them.
+    // Links to modules that run this semester, or to the ones recommended.
     modules: (args, sem) =>
-      modules(args, sem)
-        .map(
-          (m) =>
-            `[${m.code} ${escapeMarkdown(m.title)}](${getModuleUrl(m.code)})`
-        )
-        .join(", ") || null,
-    pick: (args, sem) => fillers.modules(["bde", ...args], sem),
+      modules(args, sem).map(titleLink).join(", ") || null,
+    pick: (codes, sem) =>
+      picks(codes, sem)
+        .map((pick) => titleLink(pick) + pick.note)
+        .join(", "),
     first: (args, sem) => codeLinkWithTitle(modules(args, sem)[0]),
     last: (args, sem) => codeLinkWithTitle(modules(args, sem).at(-1)),
 
     table: (args, sem) => moduleTable(modules(args, sem)),
     "table.titles": (args, sem) => moduleTable(modules(args, sem), true),
+    "table.picks": (codes, sem) =>
+      markdownTable(
+        ["Module", "Title"],
+        picks(codes, sem).map(({ code, title, note }) => [
+          codeLink(code),
+          title + note
+        ]),
+        { formattedColumns: [0] }
+      ),
     "table.rest": (args) => restTable(rest(args)),
     "table.titles.rest": (args) => restTable(rest(args), true),
     "table.with-school": (args, sem) => {
@@ -526,8 +566,13 @@ function createFillers(own: SemesterKey, body: string) {
 const codeLinkWithTitle = (m: DbModule | undefined): Fill =>
   m ? `${codeLink(m.code)} (${escapeMarkdown(m.title)})` : null
 
-/** The newest data update that changed something the article shows. */
+/**
+ * The newest data update that changed something the article shows. None for an
+ * article with picks: it is advice, so its date is when someone last edited
+ * it.
+ */
 const lastUpdate = (uses: Uses, sem: SemesterKey) =>
+  !uses.picks &&
   getAutomatedDataUpdates().find(
     ({ semesters, items }) =>
       semesters.includes(sem.code) &&

@@ -1,5 +1,5 @@
 ---
-title: "Most Popular BDEs at NTU ({{semester.year}}): What Students Pick and Why"
+title: "Most Popular BDEs at NTU: What Students Pick and Why"
 shortTitle: "Most Popular BDEs"
 description: "Explore popular NTU BDEs, compare why students choose them, what to watch out for, and how to pick an elective that fits your workload and timetable."
 summary: "Everyone says take a popular BDE. See why students pick them and what to watch for."
@@ -12,7 +12,7 @@ tags: ["NTU BDE", "popular BDE NTU", "NTU electives", "NTUMods", "NTU electives 
 related: ["complete-ntu-bde-list", "easy-bde-at-ntu", "bde-for-computing-students-ntu"]
 ---
 
-# Most Popular BDEs at NTU ({{semester.year}}): What Students Pick and Why
+# Most Popular BDEs at NTU: What Students Pick and Why
 
 If you are a freshman at NTU, one of the first things you will eventually hear from seniors is some variation of:
 

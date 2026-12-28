@@ -58,7 +58,7 @@ Good fit for engineering semesters, especially if you want something that feels 
 
 These modules are not cumulative the way language BDEs are. Missing a lecture in a humanities module is recoverable from a classmate's notes in a way that missing a language session is not. The main demand is reading and writing: essays are common. If writing is something you find effortful, factor that in. If you do not mind it, psychology and humanities BDEs tend to have a flexible enough rhythm to pair reasonably well with engineering core loads.
 
-Browse: {{pick BU5341 HR1004 AED10A}}
+Browse: {{pick BU5341 HR1001 HR1004 AED10A}}
 
 ### Design and arts BDEs
 

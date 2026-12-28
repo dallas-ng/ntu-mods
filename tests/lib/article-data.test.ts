@@ -46,6 +46,47 @@ describe("fillArticle", () => {
     expect(empty).toEqual([])
   })
 
+  it("shows every recommended module, whether or not it runs", () => {
+    for (const file of readdirSync(DIR)) {
+      const source = readFileSync(path.join(DIR, file), "utf8")
+      const codes = [
+        ...source.matchAll(/\{\{(?:pick|table\.picks) ([^}@]+)\}\}/g)
+      ].flatMap(([, list]) => list.split(" "))
+      if (!codes.length || file.startsWith("_")) continue
+      for (const semester of ["2026_1", "2025_2"]) {
+        const filled = fillArticle(
+          source.replace('semester: "current"', `semester: "${semester}"`),
+          file
+        )
+        for (const code of codes)
+          expect(filled, file).toContain(`](/mods/${code})`)
+      }
+    }
+  })
+
+  it("says when a recommended module does not run or is not a BDE", () => {
+    expect(fill("{{pick HP1000 HP2400}}")).toBe(
+      "[HP1000 Introduction to Psychology](/mods/HP1000), [HP2400 Social Psychology](/mods/HP2400) (not offered in AY2026/27 Semester 1)"
+    )
+    expect(fill("{{table.picks HP2400}}")).toContain(
+      "Social Psychology (not offered in AY2026/27 Semester 1) |"
+    )
+    expect(fill("{{pick MA0218}}")).toContain(
+      "(not a BDE in AY2026/27 Semester 1)"
+    )
+  })
+
+  it("moves the updated date of a list, but not of an article with picks", () => {
+    const updated = (body: string) =>
+      /^updated: "(.*)"$/m.exec(
+        fillArticle(
+          `---\nupdated: "2020-01-01"\nsemester: "2026_2"\n---\n${body}`
+        )
+      )?.[1]
+    expect(updated("{{modules.count bde}}")).not.toBe("2020-01-01")
+    expect(updated("{{modules.count bde}} {{pick HP1000}}")).toBe("2020-01-01")
+  })
+
   it("keeps to the last regular semester during a special term", () => {
     const of = (sem: string) => articleSemester(parseSem(sem)).sem
     expect(of("2025_S")).toBe("2025_2")
@@ -104,6 +145,8 @@ describe("fillArticle", () => {
     ["{{slots.count type:LECT}}", "no class filter"],
     ["{{semester 2026_1}}", "takes nothing"],
     ["{{schools.largest}}", "takes a number"],
+    ["{{pick}}", "takes module codes"],
+    ["{{pick prefix:HP}}", "never been offered"],
     ["{{schools.changed grrew previous 2}}", 'takes "grew" or "shrank"'],
     ["{{listed.count @previous}}", "takes no @semester"],
     ["See {{table bde}}", "line of its own"],

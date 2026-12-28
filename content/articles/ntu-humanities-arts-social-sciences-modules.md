@@ -130,11 +130,11 @@ For the most current course offerings, search "art history" in the [Module Brows
 
 Many CoHASS modules are popular BDE choices for students outside the humanities faculty. Popular picks include:
 
-- **{{pick HP1000}}** (available as BDE for most programmes, one of NTU's most taken modules)
-- **{{pick HY2025}}** (a popular pick for science, health, and engineering students)
-- **{{pick HG4051}}** (crossover with computing and data students)
-- **{{pick HH2008}}** (approachable history module)
-- **{{pick HL1005}}** (introductory, suits non-literature students)
+- **{{modules bde HP1000}}** (available as BDE for most programmes, one of NTU's most taken modules)
+- **{{modules bde HY2025}}** (a popular pick for science, health, and engineering students)
+- **{{modules bde HG4051}}** (crossover with computing and data students)
+- **{{modules bde HH2008}}** (approachable history module)
+- **{{modules bde HL1005}}** (introductory, suits non-literature students)
 
 For more BDE options and planning advice, see [Complete NTU BDE List](/articles/complete-ntu-bde-list).
 

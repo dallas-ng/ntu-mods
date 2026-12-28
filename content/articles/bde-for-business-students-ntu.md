@@ -56,7 +56,7 @@ Good fit for business semesters. These modules are primarily reading and essay-b
 
 The content is genuinely different from business coursework: a philosophy or ethics BDE does not feel like an extension of your degree, which for many business students is the break they want.
 
-Browse: {{pick BU5341 HY2025 AAF08B}}
+Browse: {{pick BU5341 HR1001 HY2025 AAF08B}}
 
 ### Psychology and social science BDEs
 
@@ -64,7 +64,7 @@ Popular among business students because they feel relevant without being redunda
 
 Assessment is typically essay or short-response based: individual work, which is a good break if your semester is heavy on group projects.
 
-Browse: {{pick AED10A HP1000 AED28R}}
+Browse: {{pick AED10A CS2056 HP1000 AED28R}}
 
 ### Computing and analytics BDEs
 
