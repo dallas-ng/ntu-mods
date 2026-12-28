@@ -4,7 +4,7 @@ shortTitle: "NTU CEE Modules"
 description: "Every NTU Civil & Environmental Engineering module offered in AY2026/27 Semester 2: structures, geotechnics, transport and sustainability, with AU."
 summary: "Every CEE module this semester, from structures to sustainability, with AUs."
 date: "2026-08-06"
-updated: "2026-10-15"
+updated: "2026-12-28"
 author: "NTUMods"
 category: "Module Planning"
 tags: ["ntu cee modules", "ntu cee course content", "civil and environmental engineering ntu", "ntu cv modules", "cee ntu courses", "ntu civil engineering modules"]
@@ -43,9 +43,22 @@ The School of Civil & Environmental Engineering (CEE) uses the module code prefi
 | [CV1012](/mods/CV1012) | Fluid Mechanics | 3 |
 | [CV2020](/mods/CV2020) | Water Resources Engineering | 3 |
 | [CV4116](/mods/CV4116) | Coastal Engineering | 3 |
-| [EN2003](/mods/EN2003) | Water Supply Engineering | 3 |
 | [SU2001](/mods/SU2001) | Urban Planning & Design | 3 |
 | [SU4001](/mods/SU4001) | Leaders in Urban Systems & Policy | 3 |
+
+## Environmental engineering
+
+| Module | Title | AU |
+|---|---|---|
+| [EN2002](/mods/EN2002) | Microbiological Principles of Environmental Engineering | 3 |
+| [EN2003](/mods/EN2003) | Water Supply Engineering | 3 |
+| [EN2005](/mods/EN2005) | Environmental Health & Safety Management | 3 |
+| [EN2712](/mods/EN2712) | Environmental Engineering Laboratory B | 1 |
+| [EN3003](/mods/EN3003) | Environmental Transport Processes | 3 |
+| [EN4003](/mods/EN4003) | Environmental Systems Analysis | 2 |
+| [EN4102](/mods/EN4102) | Membranes for Environmental Applications | 3 |
+| [EN4107](/mods/EN4107) | Sustainability Management & Reporting | 3 |
+| [EN4912](/mods/EN4912) | Integrated Design Project | 3 |
 
 ## Transportation, project management & practice
 
@@ -59,7 +72,7 @@ The School of Civil & Environmental Engineering (CEE) uses the module code prefi
 ## How to browse NTU CEE modules on NTUMods
 
 1. Go to the [Module Browser filtered to CEE](/mods?moduleFaculty=CEE)
-2. Or search by prefix `CV` for the core civil engineering track
+2. Or search by prefix `CV` for the core civil engineering track, and `EN` for environmental engineering
 3. Each module page shows prerequisites, exclusions, index timeslots, venues, and exam dates for the current semester
 
 Add modules to your [timetable](/timetable) to check clashes before STARS opens, see [How to Plan NTU Modules Before STARS Opens](/articles/how-to-plan-for-modules) for the full pre-registration workflow.
@@ -68,11 +81,11 @@ Add modules to your [timetable](/timetable) to check clashes before STARS opens,
 
 ### What module prefix does CEE use?
 
-Most CEE modules use the `CV` prefix. Some cross-listed environmental and urban systems modules appear under `EN` and `SU`. All are grouped under the CEE faculty filter on NTUMods.
+Most CEE modules use the `CV` prefix. Environmental engineering modules use `EN` and urban systems modules use `SU`. The CEE faculty filter on NTUMods does not include every `EN` module, so search by that prefix too.
 
 ### How many CEE modules does NTU offer in AY2026/2027 Semester 2?
 
-NTUMods shows approximately 19 CEE modules for AY2026/2027 Semester 2. CEE cohorts are smaller than some other engineering schools, so the module list is shorter, check the [Module Browser](/mods?moduleFaculty=CEE) for the current live list.
+This page lists 27 CEE modules for AY2026/2027 Semester 2, including the environmental engineering modules. Check the [Module Browser](/mods?moduleFaculty=CEE) for the current live list.
 
 ### Are CEE modules available as BDEs for non-CEE students?
 

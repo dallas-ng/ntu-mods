@@ -4,7 +4,7 @@ shortTitle: "BDEs for Computing"
 description: "Computing students at NTU: which BDEs count toward your degree, which categories complement your major, and how to avoid the most common registration mistakes."
 summary: "Labs and assignments already fill your week. Find a BDE that fits around them."
 date: "2026-06-14"
-updated: "2026-12-06"
+updated: "2026-12-28"
 author: "NTUMods"
 category: "BDE"
 tags: ["bde for computing students ntu", "ntu computing bde", "scse bde ntu", "ntu computing electives", "bde guide ntu computing", "NTU BDE", "NTU electives", "NTUMods", "cs ntu bde", "ntu scse electives"]
@@ -70,7 +70,7 @@ Popular options:
 Consistently undervalued by computing students and consistently useful in careers. Communication modules that develop presentation, writing, or media skills are a different kind of challenge from problem sets, and the skills transfer directly to technical writing, documentation, and client-facing work.
 
 Popular options:
-- [CS2026 Media Presentation & Performance](/mods/CS2026)
+- [CS2030 Audio in Media](/mods/CS2030)
 - [CS2033 Corporate Communications Management](/mods/CS2033)
 - [CS2101 Public Relations Writing](/mods/CS2101)
 
@@ -81,7 +81,7 @@ Good fit for heavy computing semesters. The reading-and-writing format is genuin
 Popular options:
 - [HP1000 Introduction to Psychology](/mods/HP1000) (see the [HP1000 BDE Guide](/articles/hp1000-ntu-bde-guide))
 - [HP2400 Social Psychology](/mods/HP2400)
-- [HY2002 Moral Philosophy](/mods/HY2002)
+- [HY2025 Medical Ethics](/mods/HY2025)
 - [AED10A Educational Psychology I](/mods/AED10A)
 
 ### Language BDEs
@@ -100,7 +100,7 @@ Browse: [AAA18E Drawing](/mods/AAA18E), [DR2000 Conceptual Design](/mods/DR2000)
 
 ## Computing BDEs: a note for non-computing students reading this
 
-If you are not a computing student and are looking at computing BDEs such as [SC5002 Artificial Intelligence Fundamentals](/mods/SC5002), [MA0218 Introduction to Data Science & AI](/mods/MA0218), or [BC2406 Analytics I](/mods/BC2406): these are designed for you. They provide computing exposure without a computing background.
+If you are not a computing student and are looking at computing BDEs such as [SC5002 Artificial Intelligence Fundamentals](/mods/SC5002), [SC1003 Computational Thinking & Programming](/mods/SC1003), or [BC2406 Analytics I](/mods/BC2406): these are designed for you. They provide computing exposure without a computing background.
 
 Check prerequisites before bidding. Some computing BDEs have no prerequisites and are fully open. Others require foundational programming or mathematics knowledge that computing core modules provide but non-computing students may not have.
 

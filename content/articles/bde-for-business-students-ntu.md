@@ -4,6 +4,7 @@ shortTitle: "BDEs for Business"
 description: "Which BDEs suit NTU business students: categories that fit project-heavy semesters, what to avoid, and how to use BDE space alongside your NBS modules."
 summary: "Your modules already end in group projects. Pick a BDE that does not add another."
 date: "2026-06-08"
+updated: "2026-12-28"
 author: "NTUMods"
 category: "BDE"
 tags: ["NTU BDE", "business BDE NTU", "NTU business electives", "NTUMods", "NTU electives", "NTU module planning", "bde ntu business", "ntu business modules", "bde guide ntu", "nbs bde ntu", "accountancy bde ntu"]
@@ -54,7 +55,7 @@ Good fit for business semesters. These modules are primarily reading and essay-b
 
 The content is genuinely different from business coursework: a philosophy or ethics BDE does not feel like an extension of your degree, which for many business students is the break they want.
 
-Browse: [BU5341 Practical Ethics](/mods/BU5341), [HR1001 Ways of Seeing](/mods/HR1001), [AAF08B Appreciating Multiculturalism Through Story](/mods/AAF08B)
+Browse: [BU5341 Practical Ethics](/mods/BU5341), [HY2025 Medical Ethics](/mods/HY2025), [AAF08B Appreciating Multiculturalism Through Story](/mods/AAF08B)
 
 ### Psychology and social science BDEs
 
@@ -62,7 +63,7 @@ Popular among business students because they feel relevant without being redunda
 
 Assessment is typically essay or short-response based: individual work, which is a good break if your semester is heavy on group projects.
 
-Browse: [AED10A Educational Psychology](/mods/AED10A), [CS2056 Psychology & Communication](/mods/CS2056), [AED28R Developmental Issues in Childhood & Adolescence](/mods/AED28R)
+Browse: [AED10A Educational Psychology](/mods/AED10A), [HP1000 Introduction to Psychology](/mods/HP1000), [AED28R Developmental Issues in Childhood & Adolescence](/mods/AED28R)
 
 ### Computing and analytics BDEs
 

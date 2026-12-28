@@ -227,8 +227,6 @@ A large category with options across general management, finance, marketing, ent
 | [BS3006](/mods/BS3006) | Bioentrepreneurship |
 | [ET5001](/mods/ET5001) | Foundations of Innovation & Entrepreneurship |
 | [ET5053](/mods/ET5053) | Entrepreneurship Simulation |
-| [NH5001](/mods/NH5001) | Startup Sprint: Entrepreneurship in Action |
-
 ---
 
 ## Computing, Data Science & AI
@@ -408,8 +406,6 @@ Philosophy, history, literature, economics, linguistics, art history. Reading an
 | [HY2012](/mods/HY2012) | Early Modern Philosophy |
 | [HY3022](/mods/HY3022) | Comparative Philosophy: East & West |
 | [HY4013](/mods/HY4013) | Philosophy of Language |
-| [NH0003](/mods/NH0003) | Ethics & Society in a Changing World |
-
 ### History
 | Module | Title |
 | --- | --- |
@@ -529,9 +525,7 @@ Mostly offered by the College of Science (SPMS, SBS) and the Asian School of the
 | [ES1007](/mods/ES1007) | Climate Change |
 | [ES2203](/mods/ES2203) | Global Environmental Politics & Governance |
 | [ES2303](/mods/ES2303) | Introduction to Ecology |
-| [ES3201](/mods/ES3201) | Coupled Human & Natural Systems |
-| [ES3302](/mods/ES3302) | Tropical Ecology |
-| [ES3802](/mods/ES3802) | The Urban Environment: Issues, Assessment, & Management |
+| [ES3201](/mods/ES3201) | Coupled Human & Natural Systems || [ES3802](/mods/ES3802) | The Urban Environment: Issues, Assessment, & Management |
 | [ES5006](/mods/ES5006) | Environmental Sustainability |
 | [ES5007](/mods/ES5007) | Climate & Climate Change |
 

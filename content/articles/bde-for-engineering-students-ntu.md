@@ -4,7 +4,7 @@ shortTitle: "BDEs for Engineering"
 description: "Which BDEs suit NTU engineering students: categories that fit around labs and dense core modules, workload by year, and mistakes to avoid when registering."
 summary: "Labs and deadlines already stack up. Pick a BDE that does not make it worse."
 date: "2026-05-19"
-updated: "2026-05-19"
+updated: "2026-12-28"
 author: "NTUMods"
 category: "BDE"
 tags: ["NTU BDE", "engineering BDE NTU", "NTU engineering electives", "NTUMods", "NTU electives", "NTU module planning", "bde ntu engineering", "ntu engineering modules", "bde guide ntu"]
@@ -57,7 +57,7 @@ Good fit for engineering semesters, especially if you want something that feels 
 
 These modules are not cumulative the way language BDEs are. Missing a lecture in a humanities module is recoverable from a classmate's notes in a way that missing a language session is not. The main demand is reading and writing: essays are common. If writing is something you find effortful, factor that in. If you do not mind it, psychology and humanities BDEs tend to have a flexible enough rhythm to pair reasonably well with engineering core loads.
 
-Browse: [BU5341 Practical Ethics](/mods/BU5341), [HR1001 Ways of Seeing](/mods/HR1001), [AED10A Educational Psychology](/mods/AED10A)
+Browse: [BU5341 Practical Ethics](/mods/BU5341), [HR1004 Introduction to the Histories of Art II](/mods/HR1004), [AED10A Educational Psychology](/mods/AED10A)
 
 ### Design and arts BDEs
 
