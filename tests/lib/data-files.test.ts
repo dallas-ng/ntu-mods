@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+vi.hoisted(() => {
+  // Test files share modules, so an earlier one may have loaded the real thing.
+  vi.resetModules()
+})
+
 import { modulesFile } from "@/lib/data-files"
 
 afterEach(() => vi.unstubAllGlobals())
