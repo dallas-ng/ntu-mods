@@ -73,7 +73,7 @@ const mod = (over: Partial<AllModule> = {}) =>
   testModule({
     code: "AB1000",
     title: "Algebra",
-    au: "3.0",
+    au: 3,
     categories: [],
     ...over
   })

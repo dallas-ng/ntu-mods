@@ -4,7 +4,7 @@
 export interface CourseRecord {
   code: string
   title: string
-  au: string
+  au: number
   /**
    * Raw programme keys ("CSC;;1;F"). Server-side only — the client gets the
    * precomputed faculty/categories below instead, and never re-derives them.

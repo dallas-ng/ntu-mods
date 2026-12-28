@@ -1,5 +1,6 @@
 import { isBde } from "@/lib/module-labels"
 import type { DbModule } from "@/lib/server/db/types"
+import { formatAu } from "@/lib/format"
 
 /**
  * Head title/description for /mods/CODE, from its latest offering — shared by
@@ -10,10 +11,10 @@ export function buildModuleMeta(code: string, moduleData: DbModule) {
   const trimmed = moduleData.description?.replace(/\s+/g, " ").trim()
   const description = trimmed
     ? `${trimmed.slice(0, 100)}${trimmed.length > 100 ? "…" : ""}`
-    : `${code} ${moduleData.title} is a ${moduleData.au} AU NTU module. See index schedules, class times, exams, venues and prerequisites.`
+    : `${code} ${moduleData.title} is a ${formatAu(moduleData.au)} AU NTU module. See index schedules, class times, exams, venues and prerequisites.`
 
   return {
-    title: `${code} ${moduleData.title} (${moduleData.au} AU) | NTUMods`,
+    title: `${code} ${moduleData.title} (${formatAu(moduleData.au)} AU) | NTUMods`,
     description
   }
 }

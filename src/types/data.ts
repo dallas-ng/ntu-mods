@@ -55,7 +55,7 @@ export interface SearchFile {
 export interface RandomSample {
   code: string
   title: string
-  au: string
+  au: number
   indexKey: string
   index: Index
 }

@@ -50,6 +50,7 @@ import {
   DetectedProgrammeNote,
   OlderIntakeNotice
 } from "@/components/programme-au/au-shared"
+import { formatAu } from "@/lib/format"
 import { ProgrammePicker } from "@/components/programme-au/programme-picker"
 import { RelatedTools } from "@/components/tools/related-tools"
 import { ToolSteps } from "@/components/tools/tool-steps"
@@ -378,7 +379,7 @@ const CgpaPlanner = () => {
     const { mods } = parsed
     const { points, au } = gradedTotals(mods)
     if (au === 0) throw new Error("no modules found")
-    const done = String(au)
+    const done = formatAu(au)
     const earned = summariseModBuckets(mods).total
     const earnedStr = String(earned)
     const activeCohort = context?.cohort ?? programmeCohort

@@ -24,7 +24,12 @@ import {
 } from "@/lib/developers/webmcp-docs"
 import { STATUS_CODES } from "@/lib/developers/status-codes"
 import { PUBLIC_SURFACES } from "@/lib/developers/surfaces"
-import { formatCount, formatExamTime, shortDayName } from "@/lib/format"
+import {
+  formatAu,
+  formatCount,
+  formatExamTime,
+  shortDayName
+} from "@/lib/format"
 import { formatUpdatedDate } from "@/lib/freshness"
 import { getIndexType } from "@/lib/get-index-type"
 import {
@@ -34,7 +39,7 @@ import {
   MCP_SEARCH_MAX_LIMIT
 } from "@/lib/mcp/limits"
 import type { McpToolName } from "@/lib/mcp/tools"
-import { auLabel, type CardNode } from "@/lib/og/cards"
+import { type CardNode } from "@/lib/og/cards"
 import { formatSemesterSlash } from "@/lib/semesters"
 import { getLastDataUpdate } from "@/lib/server/data-updates"
 import {
@@ -133,7 +138,7 @@ const ANSWERS = {
     return {
       question: "What is SC1004?",
       tool: "get_module",
-      answer: `SC1004 is ${m.title}, a ${auLabel(m.au)} module. ${exam ? `Its exam is on ${examText()}.` : "It has no exam listed."}`
+      answer: `SC1004 is ${m.title}, a ${formatAu(m.au)} AU module. ${exam ? `Its exam is on ${examText()}.` : "It has no exam listed."}`
     }
   },
   requiredBy: (): Exchange => {
@@ -187,7 +192,7 @@ export const DEVELOPER_CARDS: Record<string, Draw> = {
       code: `{
   "code": "${m.code}",
   "title": "${m.title}",
-  "au": ${Number(m.au)},
+  "au": ${m.au},
   "school": "${m.faculty}",
   ...
 }`

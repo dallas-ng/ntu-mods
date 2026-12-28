@@ -25,7 +25,7 @@ import {
   PopoverContent,
   PopoverTrigger
 } from "@/components/ui/popover"
-import { fmtAu } from "./au-shared"
+import { formatAu } from "@/lib/format"
 
 const MAX_VISIBLE = 50
 
@@ -153,7 +153,7 @@ export function ProgrammePicker({
                         <span className="text-muted-foreground shrink-0 pt-0.5 text-xs tabular-nums">
                           {formatMeta
                             ? formatMeta(entry)
-                            : `${fmtAu(entry.totals.total.au)} AU`}
+                            : `${formatAu(entry.totals.total.au)} AU`}
                         </span>
                       </CommandItem>
                     ))}

@@ -7,8 +7,8 @@ import type { AllModule } from "@/types/mods"
 vi.mock("@/lib/data-files", () => ({ modulesFile: { load: vi.fn() } }))
 
 const MODULES = [
-  { code: "OLD100", title: "Retired", au: "3.0", isCurrentSemester: false },
-  { code: "SC1003", title: "100% Code", au: "3.0", isCurrentSemester: true }
+  { code: "OLD100", title: "Retired", au: 3, isCurrentSemester: false },
+  { code: "SC1003", title: "100% Code", au: 3, isCurrentSemester: true }
 ] as AllModule[]
 
 describe("takeaway()", () => {

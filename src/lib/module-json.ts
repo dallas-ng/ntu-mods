@@ -20,7 +20,7 @@ export function toModuleJson({
   return {
     code: moduleData.code,
     title: moduleData.title,
-    au: Number(moduleData.au),
+    au: moduleData.au,
     description: moduleData.description ?? null,
     gradeType: moduleData.gradeType ?? null,
     school: moduleData.faculty || null,

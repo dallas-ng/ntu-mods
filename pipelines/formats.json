@@ -107,7 +107,7 @@
       "properties": {
         "code": { "type": "string", "pattern": "^[A-Z0-9]+$" },
         "title": { "type": "string", "minLength": 1 },
-        "au": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$" },
+        "au": { "type": "number", "minimum": 0 },
         "searchKeys": {
           "description": "Programme keys as NTU writes them, such as \"CSC;;1;F\".",
           "type": "array",
@@ -799,7 +799,7 @@
       "properties": {
         "code": { "type": "string", "pattern": "^[A-Z0-9]+$" },
         "title": { "type": "string", "minLength": 1 },
-        "au": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$" },
+        "au": { "type": "number", "minimum": 0 },
         "faculty": {
           "description": "A key of MODULE_FACULTY, or empty.",
           "type": "string",
@@ -963,7 +963,7 @@
       "properties": {
         "code": { "type": "string", "pattern": "^[A-Z0-9]+$" },
         "title": { "type": "string", "minLength": 1 },
-        "au": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$" },
+        "au": { "type": "number", "minimum": 0 },
         "indexKey": { "type": "string", "pattern": "^[0-9]+$" },
         "index": { "$ref": "#/$defs/Index" }
       }

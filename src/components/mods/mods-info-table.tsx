@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 import { cardVariants } from "@/components/ui/card"
 import { TextLink } from "@/components/ui/text-link"
 import { ModuleLabelChips } from "@/components/mods/module-label-chips"
-import { formatExam } from "@/lib/format"
+import { formatAu, formatExam } from "@/lib/format"
 
 interface Props {
   module: DbModule
@@ -57,7 +57,7 @@ const ModsInfoTable = ({ module, exam, pages }: Props) => {
       <dl className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
         <div className={ROW_CLASS}>
           <dt className="text-muted-foreground">AUs</dt>
-          <dd>{module.au} AUs</dd>
+          <dd>{formatAu(module.au)} AU</dd>
         </div>
 
         <div className={ROW_CLASS}>

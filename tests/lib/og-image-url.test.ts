@@ -17,7 +17,7 @@ const offering = {
   moduleData: {
     code: "SC1005",
     title: "Digital Logic",
-    au: "3.0",
+    au: 3,
     faculty: "CSC" as const,
     categories: [],
     searchKeys: []
@@ -39,7 +39,7 @@ describe("social card URLs", () => {
       moduleImageUrl(
         moduleCardData({
           ...offering,
-          moduleData: { ...offering.moduleData, au: "4.0" }
+          moduleData: { ...offering.moduleData, au: 4 }
         })
       )
     ).not.toBe(url)

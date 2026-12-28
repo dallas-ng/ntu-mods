@@ -108,7 +108,7 @@ export function searchModuleList(
     descriptions
   })
   if (args.au !== undefined) {
-    results = results.filter((m) => parseFloat(m.au) === args.au)
+    results = results.filter((m) => m.au === args.au)
   }
   if (args.topic) {
     const topic = getTopic(args.topic)
@@ -133,7 +133,7 @@ export function searchModuleList(
     modules: results.slice(0, args.limit).map((m) => ({
       code: m.code,
       title: m.title,
-      au: parseFloat(m.au),
+      au: m.au,
       school: m.faculty || null,
       categories: m.categories,
       isBde: isBde(m),

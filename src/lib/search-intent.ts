@@ -9,7 +9,7 @@
 
 import { MODULE_LABELS, type ModuleLabelId } from "@/lib/module-labels"
 import { getTopic } from "@/lib/module-topics"
-import { DAYS, dayName, shortDayName } from "@/lib/format"
+import { dayName, DAYS, formatAu, shortDayName } from "@/lib/format"
 
 export interface SearchChip {
   id: string
@@ -252,7 +252,7 @@ export function parseSearchIntent(query: string): SearchIntent {
     chips.push({ id: `notOn${label}`, label: `Not on ${label}` })
   }
   if (parsed.au) {
-    chips.push({ id: `au${parsed.au}`, label: `${parsed.au} AU` })
+    chips.push({ id: `au${parsed.au}`, label: `${formatAu(parsed.au)} AU` })
   }
   if (parsed.topic) {
     const topic = getTopic(parsed.topic)

@@ -8,7 +8,7 @@
  */
 
 import { TIMETABLE_STYLE_PRESETS } from "@/config/appearance-settings"
-import { MONTHS, SHORT_DAYS, shortDayName } from "@/lib/format"
+import { formatAu, MONTHS, SHORT_DAYS, shortDayName } from "@/lib/format"
 import type { WeekKind } from "@/lib/academic-calendar-days"
 import { getIndexType } from "@/lib/get-index-type"
 import { ownSessions } from "@/lib/own-sessions"
@@ -142,9 +142,6 @@ export function frame({
   )
 }
 
-/** "3.0" -> "3 AU"; "1.5" -> "1.5 AU". */
-export const auLabel = (au: string) => `${Number(au)} AU`
-
 // Modules
 
 export const hsl = (token: string, alpha = "1") =>
@@ -166,7 +163,7 @@ const MAX_SESSIONS = 2
 export interface ModuleCardInput {
   code: string
   title: string
-  au: string
+  au: number
   /** One line of text, "" when NTU gives none. */
   description: string
   prerequisites: string[]
@@ -379,7 +376,7 @@ export function moduleCard(input: ModuleCardInput) {
   const notRunning = input.lastOffered ?? input.nextOffered
   // NTU writes "Change:Conceptual,Analytical", which cannot wrap.
   const title = `${code} ${input.title.replace(/([:,])(?=[A-Za-z])/g, "$1 ")}`
-  const au = auLabel(input.au)
+  const au = `${formatAu(input.au)} AU`
   const count = Object.keys(indexes).length
   // Older semesters have no exam data, which is not the same as no exam.
   const showExam = Boolean(exam || !input.semester)
@@ -458,7 +455,7 @@ export function moduleCard(input: ModuleCardInput) {
 export interface ListRow {
   code: string
   title: string
-  au: string
+  au: number
   /** Left out of the row when empty. */
   faculty: string
 }
@@ -515,7 +512,7 @@ const listPanel = (rows: ListRow[], matched = "") =>
               color: MUTED,
               fontSize: 24
             },
-            auLabel(row.au)
+            `${formatAu(row.au)} AU`
           ),
           ...(row.faculty
             ? [

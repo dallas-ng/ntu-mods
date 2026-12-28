@@ -5,7 +5,7 @@ import { currentSemester, currentYear } from "@/lib/semesters"
 export const testModule = (overrides: Partial<AllModule> = {}): AllModule => ({
   code: "CZ2001",
   title: "Algorithms",
-  au: "3",
+  au: 3,
   faculty: "CSC",
   categories: ["CORE"],
   latestYear: currentYear,

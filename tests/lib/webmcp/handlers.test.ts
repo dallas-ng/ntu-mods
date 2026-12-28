@@ -49,9 +49,9 @@ const slot = (key: string, day: number, time: string): Index => ({
 })
 
 const modules = [
-  { code: "AA1001", title: "Alpha", au: "3.0", isCurrentSemester: true },
-  { code: "BB1002", title: "Beta", au: "3.0", isCurrentSemester: true },
-  { code: "CC1003", title: "Gamma", au: "4.0", isCurrentSemester: true }
+  { code: "AA1001", title: "Alpha", au: 3, isCurrentSemester: true },
+  { code: "BB1002", title: "Beta", au: 3, isCurrentSemester: true },
+  { code: "CC1003", title: "Gamma", au: 4, isCurrentSemester: true }
 ]
 
 // AA1001 has one index. BB1002 has a clashing one and a free one.
@@ -465,14 +465,14 @@ describe("data tools", () => {
       {
         code: "AA1001",
         title: "Alpha",
-        au: "3.0",
+        au: 3,
         categories: ["GLOAD"],
         isCurrentSemester: true
       },
       {
         code: "BB1002",
         title: "Beta",
-        au: "3.0",
+        au: 3,
         categories: ["CORE"],
         isCurrentSemester: true
       }

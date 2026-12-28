@@ -14,8 +14,8 @@ const MODULES: AllModule[] = [
   mod({ code: "AA1002", noExam: true }),
   mod({ code: "AA1003", noPrerequisites: true }),
   mod({ code: "AA1004", noExam: true, gradeType: "Pass/Fail" }),
-  mod({ code: "AA1005", gradeType: "Pass/Fail", au: "4" }),
-  mod({ code: "AA1006", au: "4" })
+  mod({ code: "AA1005", gradeType: "Pass/Fail", au: 4 }),
+  mod({ code: "AA1006", au: 4 })
 ]
 
 const button = (container: HTMLElement, startsWith: string) => {

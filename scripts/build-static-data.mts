@@ -134,7 +134,7 @@ function buildSearchIndex(
 /** 200 sampled modules with one real timetabled slot each, for the settings preview. */
 function buildRandomSamples(
   sem: string,
-  metadata: Record<string, { title: string; au: string }>
+  metadata: Record<string, { title: string; au: number }>
 ) {
   const indexes = json.readIndexes(sem)
 

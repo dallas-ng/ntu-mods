@@ -5,6 +5,7 @@ import { MODULE_LABELS, isBde, shownCategories } from "@/lib/module-labels"
 import { MODULE_CATEGORY, MODULE_FACULTY } from "@/lib/module-constants"
 import { searchModules, type SearchMatch } from "@/lib/module-search"
 import { parseTimeNumber } from "@/lib/parse-time"
+import { formatAu } from "@/lib/format"
 
 export const TYPE_PRIORITY: ModuleType[] = [
   "CNY",
@@ -20,7 +21,7 @@ export function getGroupKey(module: AllModule, groupBy: ModsGroupBy): string {
     case "level":
       return getModuleLevel(module.code)
     case "au":
-      return module.au ?? "?"
+      return formatAu(module.au)
     case "faculty":
       return module.faculty || "OTHER"
     case "type": {

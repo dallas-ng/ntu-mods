@@ -23,7 +23,7 @@ const OLDER = { year: "2018", semester: "1" }
 const moduleData: DbModule = {
   code: "SC1005",
   title: "Digital Logic",
-  au: "3.0",
+  au: 3,
   faculty: "CSC",
   categories: [],
   searchKeys: []

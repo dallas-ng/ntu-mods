@@ -11,6 +11,7 @@ import { ModuleLabelChips } from "@/components/mods/module-label-chips"
 import { Skeleton } from "./ui/skeleton"
 import { OFFERING_LABEL, formatAcademicYear } from "@/lib/semesters"
 import { semesterStatus } from "@/lib/semester-terms"
+import { formatAu } from "@/lib/format"
 
 function highlightText(text: string, query: string) {
   if (!query) return <>{text}</>
@@ -111,9 +112,7 @@ export const ModuleCardDetail = ({
           <span className="shrink-0 font-mono">
             {highlightText(code, searchTerm)}
           </span>
-          {moduleData.au && (
-            <span className="shrink-0">· {moduleData.au} AU</span>
-          )}
+          <span className="shrink-0">· {formatAu(moduleData.au)} AU</span>
           {faculty && <span className="truncate">· {faculty}</span>}
         </div>
         <p className="mt-1 line-clamp-2 text-base leading-snug font-semibold tracking-tight">
@@ -263,7 +262,7 @@ export const ModuleListRow = ({
         </div>
 
         <span className="text-muted-foreground hidden shrink-0 text-xs sm:block">
-          {moduleData.au && `${moduleData.au} AU`}
+          {formatAu(moduleData.au)} AU
         </span>
 
         <span className="text-muted-foreground hidden w-10 shrink-0 text-right text-xs sm:block">

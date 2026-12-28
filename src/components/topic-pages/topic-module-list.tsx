@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react"
 import type { AllModule } from "@/types/mods"
 import { track } from "@/lib/analytics"
 import { filterModules, type FilterModulesOptions } from "@/lib/filter-modules"
-import { formatCount } from "@/lib/format"
+import { formatAu, formatCount } from "@/lib/format"
 import { getModuleLevel } from "@/lib/module-code"
 import { MODULE_LABELS } from "@/lib/module-labels"
 import { unpackModules } from "@/lib/packed-modules"
@@ -41,9 +41,6 @@ import { ModuleListRow } from "@/components/module-card"
 /** Rows shown before "Show more"; also how many the page's JSON-LD lists. */
 export const PAGE_SIZE = 50
 
-/** "3.0" reads as "3" in the AU chips; "3.5" keeps its point. */
-const formatAu = (au: string) => (au.endsWith(".0") ? au.slice(0, -2) : au)
-
 /** "Any AU" is the only value that is not a specific AU. */
 const ANY_AU = "all"
 
@@ -56,7 +53,9 @@ const applyFilters = (
   }: { au: string } & Omit<FilterModulesOptions, "moduleType" | "currentOnly">
 ) =>
   filterModules(
-    au === ANY_AU ? modules : modules.filter((module) => module.au === au),
+    au === ANY_AU
+      ? modules
+      : modules.filter((module) => formatAu(module.au) === au),
     { ...filters, moduleType: "all", currentOnly: false }
   )
 
@@ -115,9 +114,9 @@ const TopicModuleList = ({ page, packed, year, semester }: Props) => {
 
   const auOptions = useMemo(
     () =>
-      [...new Set(modules.map((module) => module.au).filter(Boolean))].sort(
-        (a, b) => Number(a) - Number(b)
-      ),
+      [...new Set(modules.map((module) => module.au))]
+        .sort((a, b) => a - b)
+        .map(formatAu),
     [modules]
   )
 
@@ -364,7 +363,7 @@ const TopicModuleList = ({ page, packed, year, semester }: Props) => {
                   au !== ANY_AU &&
                     cn(ACTIVE, "[&_svg:not([class*='text-'])]:text-background")
                 )}>
-                {au === ANY_AU ? "AU" : `AU: ${formatAu(au)}`}
+                {au === ANY_AU ? "AU" : `AU: ${au}`}
               </SelectTrigger>
               <SelectContent align="start">
                 <SelectItem value={ANY_AU}>Any AU</SelectItem>
@@ -377,7 +376,7 @@ const TopicModuleList = ({ page, packed, year, semester }: Props) => {
                       disabled={count === 0}
                       // Stretch the item text so the count sits at the right.
                       className="*:[span]:last:flex-1 *:[span]:last:justify-between">
-                      {formatAu(option)} AU
+                      {option} AU
                       <span className="text-muted-foreground text-xs tabular-nums">
                         {count}
                       </span>

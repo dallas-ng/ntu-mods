@@ -1,6 +1,6 @@
 import { TABLE_SETTINGS } from "@/config/table-settings"
 import type { ModuleOffering } from "@/lib/course-file"
-import { formatExam, formatTitle, shortDayName } from "@/lib/format"
+import { formatAu, formatExam, formatTitle, shortDayName } from "@/lib/format"
 import {
   generateTimetableMatrix,
   getFirstTsIndex
@@ -364,7 +364,7 @@ export function renderOfferingBodyHtml(props: ModuleOffering): string {
     html += `<p class="${escapeAttr(CLASSES.description)}">${escapeHtml(moduleData.description)}</p>`
   }
   html += `</div><div class="${escapeAttr(CLASSES.tableColumn)}"><table class="${escapeAttr(CLASSES.dataTable)}"><tbody>`
-  html += `<tr><td>AUs</td><td>${escapeHtml(moduleData.au)} AUs</td></tr>`
+  html += `<tr><td>AUs</td><td>${formatAu(moduleData.au)} AU</td></tr>`
 
   if (categories.length > 0) {
     html += `<tr><td>Categories</td><td><div class="${escapeAttr(CLASSES.categories)}">`

@@ -10,7 +10,7 @@ import {
 import type { DbExam, DbModule } from "@/lib/server/db/types"
 
 import { escapeMarkdown, markdownTable } from "./format"
-import { dayName, formatExam } from "@/lib/format"
+import { dayName, formatAu, formatExam } from "@/lib/format"
 import { additionalInfo } from "@/lib/course-fields"
 import { semesterStatus } from "@/lib/semester-terms"
 
@@ -59,7 +59,7 @@ export function renderModuleMarkdown(data: ModuleMarkdownData) {
   const { code } = moduleData
   const period = termNameLong(offeringSemester)
   const details = [
-    ["Academic units", moduleData.au],
+    ["Academic units", formatAu(moduleData.au)],
     ["Grade type", moduleData.gradeType],
     [
       "Categories",

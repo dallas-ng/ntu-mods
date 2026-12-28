@@ -76,6 +76,7 @@ import {
   TranscriptDropzone
 } from "@/components/tools/transcript-dropzone"
 import { TranscriptSource } from "@/components/tools/transcript-source"
+import { formatAu } from "@/lib/format"
 
 // Events carry counts and flags only: never module codes, names or grades.
 const track = (event: EventSuffix<"fgo_">, props?: Record<string, unknown>) =>
@@ -302,7 +303,7 @@ export default function FgoOptimiser() {
 
   const copyText = () =>
     pickedMods
-      .map((m) => `${m.code} ${m.name} (${m.grade}, ${m.au} AU)`)
+      .map((m) => `${m.code} ${m.name} (${m.grade}, ${formatAu(m.au)} AU)`)
       .join("\n")
 
   const fileInput = (
@@ -709,7 +710,7 @@ export default function FgoOptimiser() {
                             {m.grade}
                           </span>
                           <span className="text-muted-foreground hidden w-8 shrink-0 text-center text-xs sm:block">
-                            {m.au}
+                            {formatAu(m.au)}
                           </span>
                           <span
                             className={cn(

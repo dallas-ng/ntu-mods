@@ -177,7 +177,7 @@ async function loadPlan(planIndex: number) {
       key: code,
       code,
       title: byCode.get(code)?.title ?? code,
-      au: parseFloat(byCode.get(code)?.au ?? "0") || 0,
+      au: byCode.get(code)?.au ?? 0,
       isCustom: false,
       indexKey,
       slots: indexes[code]?.[indexKey] ?? []

@@ -45,7 +45,7 @@ describe("search_modules", () => {
       {
         code: "DP2001",
         title: "Digital Photography",
-        au: "3.0",
+        au: 3,
         faculty: "ADM",
         categories: ["GLOAD"],
         noExam: true,
@@ -55,7 +55,7 @@ describe("search_modules", () => {
       {
         code: "DP2002",
         title: "Film Production",
-        au: "3.0",
+        au: 3,
         faculty: "ADM",
         categories: ["GLOAD"],
         noExam: true,
@@ -65,7 +65,7 @@ describe("search_modules", () => {
       {
         code: "AB1000",
         title: "Algebra",
-        au: "3.0",
+        au: 3,
         faculty: "CSC",
         categories: ["CORE"],
         noExam: true,

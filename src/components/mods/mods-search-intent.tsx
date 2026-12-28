@@ -3,7 +3,7 @@
 import { X } from "lucide-react"
 
 import { dayWords, type SearchIntent } from "@/lib/search-intent"
-import { DAYS, dayName } from "@/lib/format"
+import { dayName, DAYS, formatAu } from "@/lib/format"
 import type { ModuleLabelId } from "@/lib/module-labels"
 import { getTopic } from "@/lib/module-topics"
 import { TextLink } from "@/components/ui/text-link"
@@ -43,7 +43,7 @@ export function describeIntent(intent: SearchIntent): string {
     ...intent.moduleLabels.map((id) => LABEL_PHRASE[id]),
     ...intent.excludeDays.map((day) => `no ${dayName(day)} classes`)
   ]
-  if (intent.au) parts.push(`${intent.au} AU`)
+  if (intent.au) parts.push(`${formatAu(intent.au)} AU`)
 
   return `Showing ${head}${parts.length > 0 ? ` with ${joinWithAnd(parts)}` : ""}.`
 }

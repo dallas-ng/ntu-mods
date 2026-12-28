@@ -85,7 +85,7 @@ describe("toModuleJson", () => {
           moduleData: {
             code: "AB5601",
             title: "Leading Team Performance",
-            au: "3.0",
+            au: 3,
             categories: ["CORE", "GLOAD"],
             ...(notOfferedAsBde && { notOfferedAsBde })
           } as LatestOffering["moduleData"]
@@ -104,7 +104,7 @@ describe("toModuleJson", () => {
         moduleData: {
           code: "SC2001",
           title: "Algorithms",
-          au: "4.0",
+          au: 4,
           searchKeys: [],
           faculty: "CSC",
           categories: ["CORE"],

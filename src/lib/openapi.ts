@@ -398,7 +398,7 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
     {
       "code": "AAA08A",
       "title": "Art As Commodity",
-      "au": "3.0",
+      "au": 3,
       "faculty": "NIE",
       "categories": ["CORE", "GLOAD"],
       "latestYear": "2019",
@@ -986,8 +986,8 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
                   code: { type: "string", description: "Module code." },
                   title: { type: "string", description: "Module title." },
                   au: {
-                    type: "string",
-                    description: "Academic units, as text such as `3.0`."
+                    type: "number",
+                    description: "Academic units."
                   },
                   faculty: {
                     type: "string",

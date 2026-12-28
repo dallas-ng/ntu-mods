@@ -12,7 +12,6 @@ import COHORTS from "@/data/api/programme-au/cohorts.json"
 import { siteConfig } from "@/config/site"
 import {
   AU_SEGMENTS,
-  fmtAu,
   iccDetail,
   minorFitLabel,
   type AuSegmentKey
@@ -61,6 +60,7 @@ import {
   YELLOW,
   RED
 } from "./docs-designs"
+import { formatAu } from "@/lib/format"
 
 const muted = (text: string, fontSize: number) =>
   el({ fontSize, color: MUTED }, text)
@@ -199,7 +199,7 @@ const auRequirements = (logo: string) => {
     {
       label: "Major",
       au: targets.core + targets.majorPe,
-      detail: `Core ${fmtAu(targets.core)}, Major PE ${fmtAu(targets.majorPe)}`
+      detail: `Core ${formatAu(targets.core)}, Major PE ${formatAu(targets.majorPe)}`
     },
     { label: "ICC", au: targets.icc, detail: iccDetail(programme.totals) },
     { label: "BDE", au: targets.bde, detail: minorFitLabel(targets.bde) }
@@ -222,7 +222,7 @@ const auRequirements = (logo: string) => {
             )
           ]),
           column({ alignItems: "flex-end" }, [
-            bold(fmtAu(targets.total), { fontSize: 50, lineHeight: 1 }),
+            bold(formatAu(targets.total), { fontSize: 50, lineHeight: 1 }),
             muted("AU total", 20)
           ])
         ]),
@@ -234,7 +234,7 @@ const auRequirements = (logo: string) => {
               el({ alignItems: "center", marginRight: 28 }, [
                 dot(18, SEGMENT_COLOURS[key]),
                 el({ marginRight: 7, color: MUTED }, label),
-                fmtAu(au)
+                formatAu(au)
               ])
             )
           )
@@ -252,7 +252,7 @@ const auRequirements = (logo: string) => {
               [
                 muted(label, 21),
                 el({ alignItems: "baseline", margin: "4px 0" }, [
-                  bold(fmtAu(au), { marginRight: 8, fontSize: 36 }),
+                  bold(formatAu(au), { marginRight: 8, fontSize: 36 }),
                   muted("AU", 21)
                 ]),
                 muted(detail, 19)
@@ -325,7 +325,7 @@ const compareProgrammes = (logo: string) => {
           ...rows.map(([label, key]) =>
             cells(
               el({ fontSize: 23 }, label),
-              totals.map((t) => el({ fontSize: 23 }, fmtAu(t[key]))),
+              totals.map((t) => el({ fontSize: 23 }, formatAu(t[key]))),
               { height: 57, borderTop: `2px solid ${LINE}` }
             )
           )
@@ -346,13 +346,13 @@ const degreeAudit = (logo: string) =>
       panel({ height: HEIGHT, padding: 28, justifyContent: "space-between" }, [
         column({}, [
           bold(programme.name, { ...ONE_LINE, fontSize: 28 }),
-          muted(`${fmtAu(targets.total)} AU required, ${intake}`, 22)
+          muted(`${formatAu(targets.total)} AU required, ${intake}`, 22)
         ]),
         ...progress.map(({ label, done, target }) =>
           column({}, [
             row([
               el({ fontSize: 24 }, label),
-              muted(`${fmtAu(done)} / ${fmtAu(target)} AU`, 22)
+              muted(`${formatAu(done)} / ${formatAu(target)} AU`, 22)
             ]),
             el({ marginTop: 8 }, [
               bar([{ au: done, colour: BLUE }], target, WIDTH - 56, 13)
@@ -570,7 +570,7 @@ const index = (logo: string) => {
         .map(({ label, done, target }) =>
           line(
             label,
-            `${fmtAu(done)} / ${fmtAu(target)} AU`,
+            `${formatAu(done)} / ${formatAu(target)} AU`,
             bar([{ au: done, colour: BLUE }], target, WIDE, 7, PANEL)
           )
         )
@@ -588,7 +588,7 @@ const index = (logo: string) => {
                     dot(10, SEGMENT_COLOURS[key]),
                     label
                   ]),
-                  muted(fmtAu(au), 16)
+                  muted(formatAu(au), 16)
                 ],
                 {
                   width: 156,

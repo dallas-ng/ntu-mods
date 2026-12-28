@@ -13,7 +13,7 @@ export type Semester = "s1" | "s2" | "all"
 export interface AllModule {
   code: string
   title: string
-  au: string
+  au: number
   /**
    * Precomputed at load from the offering's own programmes, replacing the raw
    * `searchKeys` array that used to ship to the browser and be re-parsed on

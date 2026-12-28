@@ -33,7 +33,7 @@ content = {"CSC;;1;F": [{"course_code": "SC1005", "course_title": "DIGITAL LOGIC
                          "fields": {"Grade Type:": "Pass/Fail", "Mutually exclusive with": "SC1006, SC1007"},
                          "description": "Gates.And more"}]}
 m = convert.to_mdata(courses, content)["SC1005"]
-assert m["searchKeys"] == ["CSC;;1;F", "CSC;;2;F"] and m["au"] == "3.0"
+assert m["searchKeys"] == ["CSC;;1;F", "CSC;;2;F"] and m["au"] == 3
 assert m["prerequisite"] == [["SC1003"]] and "notAvailableToProgramme" not in m  # content portal wins
 assert m["mutuallyExclusiveWith"] == ["SC1006", "SC1007"] and m["description"] == "Gates. And more"
 assert m["extras"] == {"Grade Type:": "Pass/Fail"}  # label with trailing colon is unknown -> extras

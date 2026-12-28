@@ -49,7 +49,9 @@ export const searchFile = dataFile<SearchDescriptions, Partial<SearchFile>>({
 export const modulesFile = dataFile<AllModule[], Partial<ModulesFile>>({
   errorName: "modules_fetch",
   url: () => "/data/api/modules.json",
-  read: (file) => file.modules ?? []
+  // A copy a browser saved before AU became a number still holds "3.0".
+  read: (file) =>
+    (file.modules ?? []).map((module) => ({ ...module, au: Number(module.au) }))
 })
 
 /** What the site covers today, for the menus. */

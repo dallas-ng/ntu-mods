@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   compareCodePoints,
   dayName,
+  formatAu,
   formatDisplayDateShort,
   formatDisplayDateWeekday,
   formatExam,
@@ -56,6 +57,17 @@ describe("display date helpers", () => {
       "CH1104",
       "CS2008",
       "ZZ1001"
+    ])
+  })
+})
+
+describe("formatAu", () => {
+  it("drops an empty decimal and keeps a real one", () => {
+    expect([0, 3, 1.5, 0.1 + 0.2].map(formatAu)).toEqual([
+      "0",
+      "3",
+      "1.5",
+      "0.3"
     ])
   })
 })

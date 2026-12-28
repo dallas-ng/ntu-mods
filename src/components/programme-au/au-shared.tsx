@@ -9,10 +9,7 @@ import { cn } from "@/lib/utils"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ExternalLinkIcon, TextLink } from "@/components/ui/text-link"
 import { formatAcademicYear } from "@/lib/semesters"
-import { formatShortDate } from "@/lib/format"
-
-export const fmtAu = (value: number) =>
-  Number.isInteger(value) ? String(value) : value.toFixed(1)
+import { formatAu, formatShortDate } from "@/lib/format"
 
 export function CohortNotice({
   label,
@@ -168,15 +165,15 @@ export function minorFitLabel(bde: number): string {
   if (bde >= MINOR_AU_REQUIREMENT) {
     const spare = bde - MINOR_AU_REQUIREMENT
     return spare > 0
-      ? `A 15-AU minor fits: ${fmtAu(spare)} AU spare`
+      ? `A 15-AU minor fits: ${formatAu(spare)} AU spare`
       : "A 15-AU minor fits exactly"
   }
-  return `A 15-AU minor is ${fmtAu(MINOR_AU_REQUIREMENT - bde)} AU short`
+  return `A 15-AU minor is ${formatAu(MINOR_AU_REQUIREMENT - bde)} AU short`
 }
 
 export function minorFitShort(bde: number): string {
   if (bde >= MINOR_AU_REQUIREMENT) return "Fits"
-  return `Short by ${fmtAu(MINOR_AU_REQUIREMENT - bde)} AU`
+  return `Short by ${formatAu(MINOR_AU_REQUIREMENT - bde)} AU`
 }
 
 export function SegmentedAuBar({ summary }: { summary: BucketSummary }) {
@@ -191,7 +188,7 @@ export function SegmentedAuBar({ summary }: { summary: BucketSummary }) {
 
   const label = segments
     .filter((segment) => segment.value > 0)
-    .map((segment) => `${segment.label} ${fmtAu(segment.value)} AU`)
+    .map((segment) => `${segment.label} ${formatAu(segment.value)} AU`)
     .join(", ")
 
   return (
@@ -222,7 +219,7 @@ export function SegmentedAuBar({ summary }: { summary: BucketSummary }) {
               <span className="text-muted-foreground">
                 {segment.label}{" "}
                 <span className="text-foreground tabular-nums">
-                  {fmtAu(segment.value)}
+                  {formatAu(segment.value)}
                 </span>
               </span>
             </li>
@@ -237,7 +234,7 @@ export function bucketSubLabels(
 ): string {
   return values
     .filter((item) => item.value > 0)
-    .map((item) => `${item.label} ${fmtAu(item.value)}`)
+    .map((item) => `${item.label} ${formatAu(item.value)}`)
     .join(", ")
 }
 

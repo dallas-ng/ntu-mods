@@ -51,7 +51,7 @@ export function unpackModules(packed: string): AllModule[] {
     const module: AllModule = {
       code,
       title,
-      au,
+      au: Number(au),
       faculty: faculty as AllModule["faculty"],
       categories: (categories
         ? categories.split(",")

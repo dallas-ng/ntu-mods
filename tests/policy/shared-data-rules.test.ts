@@ -193,6 +193,30 @@ const RULES: Rule[] = [
     catches: ['n.toLocaleString("en-US")', "views.toLocaleString()"]
   },
   {
+    name: "AU kept as text, or written on a page by hand",
+    pattern:
+      /\bau\??:\s*string\b|\b(?:parseFloat|Number|String)\((?:[^()\n]|\([^()\n]*\))*\bau\b|\\?\.0\$\/|endsWith\(\s*["']\.0["']|[aA]u\.toFixed\(|\.au\}\s*AU\b|isInteger\((\w+)\)\s*\?\s*String\(\1\)/,
+    home: [FORMAT],
+    use: `the number as it is, and formatAu from ${FORMAT} to show it`,
+    allow: {
+      "src/lib/data-files.ts": "copies browsers saved while AU was text",
+      "src/lib/packed-modules.ts": "a packed list is all text",
+      "src/components/topic-pages/topic-module-list.tsx": "its menu's value",
+      "src/lib/fgo.ts": "reads a transcript, which is text",
+      "src/lib/mcp/validate.ts": "checks what an agent sends"
+    },
+    catches: [
+      "  au: string",
+      "Number(module.au) || 0",
+      'parseFloat(byCode.get(code)?.au ?? "0")',
+      'module.au.replace(/\\.0$/, "")',
+      'au.endsWith(".0") ? au.slice(0, -2) : au',
+      "{totalAu.toFixed(1)}",
+      "`${module.au} AU`",
+      "Number.isInteger(value) ? String(value) : value.toFixed(1)"
+    ]
+  },
+  {
     name: "loading a data file in the browser",
     pattern: /\b(?:fetch|fetchCachedJson)(?:<[^>]*>)?\(\s*["'`]\/data\/api\//,
     home: ["src/lib/data-files.ts"],

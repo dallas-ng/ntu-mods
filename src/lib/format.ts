@@ -13,6 +13,9 @@ export function formatHhmm(hhmm: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`
 }
 
+/** 3 -> "3" and 1.5 -> "1.5", for AU written on a page. */
+export const formatAu = (au: number) => String(Math.round(au * 10) / 10)
+
 /** 1138 -> "1,138". Fixed locale so builds do not depend on the host. */
 export const formatCount = (n: number) => n.toLocaleString("en-US")
 

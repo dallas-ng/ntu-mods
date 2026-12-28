@@ -6,7 +6,7 @@ import type { AuTargets } from "@/lib/au-targets"
 import { editAuTargets, parseAuInput } from "@/lib/au-targets"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { fmtAu } from "./au-shared"
+import { formatAu } from "@/lib/format"
 
 const BUCKET_FIELDS = [
   { key: "core", label: "Core" },
@@ -82,7 +82,7 @@ export function AuTargetEditor({
         className="text-muted-foreground text-xs tabular-nums"
         aria-live="polite">
         {next
-          ? `Total required: ${fmtAu(next.total)} AU`
+          ? `Total required: ${formatAu(next.total)} AU`
           : "Enter an AU for every field."}
       </p>
       <div className="flex flex-wrap gap-2">

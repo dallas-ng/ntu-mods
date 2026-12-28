@@ -183,7 +183,7 @@ def metadata_changes(old: dict, new: dict) -> list[str]:
         for f in sorted(set(a) | set(b), key=lambda f: (f not in SHORT_FIELDS, f)):
             if a.get(f) == b.get(f):
                 continue
-            if f in SHORT_FIELDS and a.get(f) and b.get(f):
+            if f in SHORT_FIELDS and f in a and f in b:
                 parts.append(f"{label(f)} {a[f]} → {b[f]}")
             elif isinstance(a.get(f), list) and isinstance(b.get(f), list) and f != "prerequisite":
                 gained = len([x for x in b[f] if x not in a[f]])

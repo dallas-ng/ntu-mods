@@ -26,7 +26,7 @@ export const modules = Array.from({ length: 150 }, (_, i) =>
   testModule({
     code: `AB${String(1000 + i)}`,
     title: `Algebra ${i}`,
-    au: i === 0 ? "4.0" : "3.0"
+    au: i === 0 ? 4 : 3
   })
 )
 

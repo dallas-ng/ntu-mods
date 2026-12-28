@@ -13,7 +13,7 @@ export const testOffering = ({
   course: {
     code: "SC1003",
     title: "Intro to CS",
-    au: "3.0",
+    au: 3,
     searchKeys: [],
     ...course
   },

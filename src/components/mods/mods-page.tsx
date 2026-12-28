@@ -202,7 +202,7 @@ const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
     }
 
     if (intent.au !== undefined) {
-      list = list.filter((m) => parseFloat(m.au) === intent.au)
+      list = list.filter((m) => m.au === intent.au)
     }
 
     const topic = intent.topic ? getTopic(intent.topic) : undefined

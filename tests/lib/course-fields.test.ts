@@ -6,7 +6,7 @@ import type { CourseRecord } from "@/lib/server/db/types"
 const course: CourseRecord = {
   code: "XX1000",
   title: "Example",
-  au: "3.0",
+  au: 3,
   searchKeys: [],
   description: "About the course",
   gradeType: "Pass/Fail",
@@ -28,7 +28,7 @@ describe("course fields", () => {
     const bare: CourseRecord = {
       code: "XX1000",
       title: "Example",
-      au: "3.0",
+      au: 3,
       searchKeys: []
     }
     expect(courseFields(bare)).toEqual({})

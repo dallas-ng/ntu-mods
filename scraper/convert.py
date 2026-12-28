@@ -121,6 +121,11 @@ def _apply_fields(entry: dict, raw: dict[str, str], extras: dict[str, str], over
                 entry[key] = value
 
 
+def au_number(credits: float) -> float:
+    """3.0 as 3, so the files hold "au": 3. 1.5 stays 1.5."""
+    return int(credits) if credits.is_integer() else credits
+
+
 def to_mdata(courses: dict[str, list[dict]], content: dict[str, list[dict]]) -> dict[str, dict]:
     """Merge the schedule and content scrapes into one entry per course code.
 
@@ -138,7 +143,7 @@ def to_mdata(courses: dict[str, list[dict]], content: dict[str, list[dict]]) -> 
         for course in course_list:
             code = course["course_code"]
             if code not in result:
-                entry = {"searchKeys": [], "code": code, "title": smart_title(course["course_title"]), "au": str(course["credits"])}
+                entry = {"searchKeys": [], "code": code, "title": smart_title(course["course_title"]), "au": au_number(course["credits"])}
                 extras: dict[str, str] = {}
                 _apply_fields(entry, course.get("fields") or {}, extras, overwrite=False)
                 if c := content_by_code.get(code):

@@ -13,47 +13,47 @@ const modules = [
   testModule({
     code: "AI1001",
     title: "AI Basics",
-    au: "3.0",
+    au: 3,
     categories: ["GLOAD"]
   }),
   testModule({
     code: "LK5001",
     title: "Korean Language Level 1",
-    au: "3.0",
+    au: 3,
     categories: ["GLOAD"],
     noExam: true
   }),
   testModule({
     code: "NOBDE1",
     title: "Not a BDE",
-    au: "3.0",
+    au: 3,
     categories: ["GLOAD"],
     notOfferedAsBde: true
   }),
   testModule({
     code: "OLD5001",
     title: "Old AI Module",
-    au: "3.0",
+    au: 3,
     categories: ["GLOAD"],
     isCurrentSemester: false
   }),
   testModule({
     code: "PF5001",
     title: "Pass or Fail Module",
-    au: "4.0",
+    au: 4,
     categories: ["GLOAD"],
     gradeType: "Pass/Fail"
   }),
   testModule({
     code: "SC1005",
     title: "Digital Logic",
-    au: "3.0",
+    au: 3,
     categories: ["CORE"]
   }),
   testModule({
     code: "SS5101",
     title: "Badminton",
-    au: "3.0",
+    au: 3,
     categories: ["GLOAD"],
     noExam: true,
     noPrerequisites: true

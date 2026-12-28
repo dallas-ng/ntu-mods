@@ -12,7 +12,7 @@ SEM = "2026;2"
 
 
 def course(code: str, *programmes: str) -> dict:
-    return {"code": code, "title": f"Course {code}", "au": "3.0", "searchKeys": list(programmes)}
+    return {"code": code, "title": f"Course {code}", "au": 3, "searchKeys": list(programmes)}
 
 
 def slot(index: str, day: int = 1) -> dict:
@@ -115,7 +115,7 @@ class Check(unittest.TestCase):
     def test_blocks_a_record_in_the_wrong_format(self):
         for kind, change, words in (
             ("mdata", {"title": ""}, "mdata.AA0000.title: empty"),
-            ("mdata", {"au": 3}, "mdata.AA0000.au: 3 is not string"),
+            ("mdata", {"au": "3.0"}, "mdata.AA0000.au: '3.0' is not number"),
             ("mdata", {"prerequisite": ["AA0001"]}, "mdata.AA0000.prerequisite[0]: 'AA0001' is not array"),
             ("mdata", {"credits": "3.0"}, "mdata.AA0000: unknown field credits"),
             ("mdata", {"code": "AA0001"}, "mdata AA0000: code='AA0001'"),
