@@ -165,7 +165,13 @@ describe("the pipeline registry", () => {
       expect(source).toContain("workflow_dispatch:")
       expect(lastDue(p.schedule, Date.now()), "one fixed time").not.toBeNull()
     }
-    expect(source).toMatch(new RegExp(`^name: ${p.name}\n`))
+    // GitHub lists workflows by name, so the first word groups them by what
+    // they do. "Data" is for those that change the site's data.
+    expect(source).toMatch(
+      p.approval === "pull-request"
+        ? new RegExp(`^name: "Data: ${p.name}"\n`)
+        : /^name: "(Backup|Check): .+"\n/
+    )
     expect(crons(source)).toEqual(p.schedule ? [p.schedule] : [])
     if (source.includes(`uses: ./${WORKFLOWS}${SHARED_WORKFLOW}\n`)) {
       expect(source).toContain(`      pipeline: ${p.id}\n`)

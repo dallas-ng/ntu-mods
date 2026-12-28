@@ -1,4 +1,4 @@
-name: Live site check
+name: "Check: Live site"
 
 on:
   # Workers Builds reports each deploy as a check run. Verify as soon as the

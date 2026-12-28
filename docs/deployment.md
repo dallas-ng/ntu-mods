@@ -40,7 +40,7 @@ At 8:30am, then every half hour from 9am to 10pm, the site checks each pipeline 
 - `ALERT_EMAIL`: where alerts go.
 - `GITHUB_READ_TOKEN`: a fine-grained token for this repository with read access to Actions and Pull requests.
 
-Test it with "Send test email" under System on `/cmd`. If alerts stop, the daily "Live site check" workflow fails and GitHub emails you instead.
+Test it with "Send test email" under System on `/cmd`. If alerts stop, the daily "Check: Live site" workflow fails and GitHub emails you instead.
 
 ## Cloudflare zone
 

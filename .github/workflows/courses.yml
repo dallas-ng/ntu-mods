@@ -1,4 +1,4 @@
-name: Courses and exams
+name: "Data: Courses and exams"
 
 on:
   schedule:

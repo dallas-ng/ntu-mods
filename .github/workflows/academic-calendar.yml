@@ -1,4 +1,4 @@
-name: Academic calendar
+name: "Data: Academic calendar"
 
 # Re-reads NTU's academic calendar PDF and opens a PR when it no longer matches
 # src/data/api/calendar.json.

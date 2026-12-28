@@ -1,4 +1,4 @@
-name: Campus maps
+name: "Data: Campus maps"
 
 # Rebuilds the campus maps from MazeMap and NTU's location list, and opens a PR
 # when they changed or when a merged timetable uses a venue that is not on them.

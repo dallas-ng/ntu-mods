@@ -1,4 +1,4 @@
-name: Blood parser comparison
+name: "Check: Blood parser (experimental)"
 
 # Scrapes NTU once with the Python scraper and has the Blood parser read the
 # same pages, then reports any difference. Publishes nothing. By hand only, and
