@@ -46,16 +46,15 @@ jobs:
       - name: Detect code changes
         id: changes
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # A dispatch is for a pipeline's data PR, so compare it with main.
+          BASE: ${{ github.event.pull_request.base.sha || 'main' }}
         run: |
           code=true
           diff_ok=false
-          # Scraper tests run only when a file they read changes. A dispatch has no
-          # BASE: it is the daily data PR, which never touches these.
+          # Scraper tests run only when a file they read changes.
           scraper=true
-          if [ -z "$BASE" ]; then scraper=false; fi
-          if [ -n "$BASE" ] && [ "${BASE//0/}" != "" ] && git fetch --no-tags --depth=1 origin "$BASE" 2>/dev/null; then
-            files=$(git diff --name-only "$BASE" HEAD || true)
+          if git fetch --no-tags --depth=1 origin "$BASE" 2>/dev/null; then
+            files=$(git diff --name-only FETCH_HEAD HEAD || true)
             if [ -n "$files" ]; then
               diff_ok=true
               code=false
@@ -70,7 +69,7 @@ jobs:
                   *) code=true ;;
                 esac
               done <<< "$files"
-              git diff --name-only --diff-filter=ACMR "$BASE" HEAD -- '*.ts' '*.tsx' '*.mdx' '*.astro' 'package.json' > "$RUNNER_TEMP/format-files.txt" || true
+              git diff --name-only --diff-filter=ACMR FETCH_HEAD HEAD -- '*.ts' '*.tsx' '*.mdx' '*.astro' 'package.json' > "$RUNNER_TEMP/format-files.txt" || true
             fi
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"

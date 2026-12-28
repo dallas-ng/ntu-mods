@@ -27,6 +27,8 @@ jobs:
     steps:
       - name: Checkout main
         uses: actions/checkout@v5
+        with:
+          ref: main
 
       # The runner image already has 3.12, so this only puts it on PATH.
       - name: Set up Python 3.12
@@ -101,6 +103,7 @@ jobs:
           title=$(python3 scraper/pr_summary.py --title)
           if [ "$CHANGELOG" != success ]; then git checkout -- src/data/data-updates.json; fi
 
+          base=$(git rev-parse HEAD) # the main that was scraped onto
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B data/courses
@@ -111,10 +114,9 @@ jobs:
           # refresh PR merged, say). If main now holds this exact data, there
           # is nothing to open. Otherwise move the refresh commit onto the new
           # main, keeping the old base only if it does not apply cleanly.
-          base="$GITHUB_SHA"
           git fetch --quiet --no-tags --depth=1 origin main
           latest=$(git rev-parse FETCH_HEAD)
-          if [ "$latest" != "$GITHUB_SHA" ]; then
+          if [ "$latest" != "$base" ]; then
             if [ "$(git rev-parse HEAD:src/data/api)" = "$(git rev-parse "$latest:src/data/api")" ] &&
               [ "$(git rev-parse HEAD:scraper/data/exams)" = "$(git rev-parse "$latest:scraper/data/exams" 2>/dev/null)" ]; then
               echo "main already has this data (merged during the scrape). Nothing to open."
