@@ -7,7 +7,7 @@ tools: Bash, Read, Grep, Glob
 The `courses` pipeline in [registry.json](../../pipelines/registry.json) does this every morning, so start with what it already did. Options: `python3 scraper/courses.py --help`. Which semester is current: [semesters.md](../../docs/semesters.md).
 
 1. Look: `pnpm pipelines status`, then `gh pr list --head data/courses`. An open pull request may already hold the new data.
-2. Check freely: `pnpm pipelines run courses --dry-run`, with `-s "2026;2"` for one semester (quote it, `;` ends a shell command) or `--scope exams`. It leaves `src/data/api` alone but rewrites the CSV files in `scraper/data/exams`, so restore the ones you changed.
+2. Check freely: `pnpm pipelines run courses --dry-run`, with `-s "2026;2"` for one semester (quote it, `;` ends a shell command) or `--scope exams`. It changes no committed file.
 3. Show the `[Check]` report and ask. One yes covers one refresh.
 4. On a yes: `gh workflow run courses.yml`. It scrapes again and opens or updates the one pull request on `data/courses`, changelog entry included.
 

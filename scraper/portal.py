@@ -464,18 +464,26 @@ def fetch_au_requirements_urls() -> dict[int, str]:
 T = TypeVar("T")
 
 
+def is_dead_link(e: requests.RequestException) -> bool:
+    """A 4xx. A 5xx, retried or not, is an outage."""
+    return isinstance(e, requests.HTTPError) and (e.response is None or e.response.status_code < 500)
+
+
 def download_listed(download: Callable[[], T], page: str) -> T:
     """``download()``, which reads ``page`` and fetches a PDF it links, telling
     a dead link from an outage."""
     try:
         try:
             return download()
-        except requests.HTTPError as e:  # 4xx: the PDF was replaced since the page was read
+        except requests.HTTPError as e:
+            if not is_dead_link(e):
+                raise
+            # The PDF was replaced since the page was read.
             print(f"[Download] {e}; reading the page again")
             return download()
-    except requests.HTTPError as e:
-        raise SystemExit(f"PROBLEM: {page} or the PDF it links is dead: {e}")
-    except requests.RequestException as e:  # no answer, or 5xx after the retries above
+    except requests.RequestException as e:
+        if is_dead_link(e):
+            raise SystemExit(f"PROBLEM: {page} or the PDF it links is dead: {e}")
         print(f"[Download] NTU's site is down: {e}")
         sys.exit(EXIT_SITE_DOWN)
 

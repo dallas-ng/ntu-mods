@@ -137,7 +137,12 @@ class Process(unittest.TestCase):
                 mock.patch.object(courses, "process", fake_process),
             ):
                 courses.process_all(["2026;2"], self.args)
-            self.assertEqual(csv.read_text(), left)
+                self.assertEqual(csv.read_text(), left)
+                self.args.dry_run = True
+                csv.write_text("committed")
+                courses.process_all(["2026;2"], self.args)
+                self.args.dry_run = False
+            self.assertEqual(csv.read_text(), "committed")
 
     def test_current_semester_file_follows_the_calendar(self):
         for key in ("2026_2", "2026_S"):

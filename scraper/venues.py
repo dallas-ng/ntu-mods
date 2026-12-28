@@ -689,8 +689,7 @@ if __name__ == "__main__":
     try:
         main()
     except requests.RequestException as e:
-        answer = getattr(e, "response", None)
-        if answer is not None and 400 <= answer.status_code < 500:
+        if portal.is_dead_link(e):
             raise SystemExit(f"PROBLEM: {e}")
         print(f"[venues] NTU's or MazeMap's site is down: {e}")
         sys.exit(portal.EXIT_SITE_DOWN)

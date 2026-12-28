@@ -5,6 +5,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import check
 
@@ -67,6 +68,8 @@ class Check(unittest.TestCase):
 
     def test_empty_data_is_never_accepted(self):
         self.assert_blocked({"mdata": {}, "indexes": {}, "exams": {}}, "mdata: empty", accept_drop=True)
+        self.assert_blocked({**self.live, "exams": {}}, "exams: empty", accept_drop=True)
+        self.assert_blocked({"mdata": {}, "indexes": {}, "exams": {}}, "exams: empty", scope="exams", accept_drop=True)
 
     def test_an_exams_only_run_ignores_courses(self):
         new = {"mdata": {}, "indexes": {}, "exams": self.live["exams"]}
@@ -326,6 +329,23 @@ class Check(unittest.TestCase):
                 problems, notes = run(new, live, accept_drop=True)
                 self.assertEqual(problems, [])
                 self.assertTrue(any(words in n for n in notes), notes)
+
+
+class Scope(unittest.TestCase):
+    def test_files_an_earlier_run_left_behind_are_not_read(self):
+        live = semester()
+        old = {"mdata": {"AA0000": {"au": "3.0"}}, "indexes": {}, "exams": {"AA0000": {}}}
+        names = {"mdata": ("03_mdata", "metadata"), "indexes": ("04_indexes", "indexes"), "exams": ("05_exams", "exams")}
+        for scope, scraped in (("exams", {"exams"}), ("courses", {"mdata", "indexes"})):
+            with self.subTest(scope), tempfile.TemporaryDirectory() as tmp:
+                data, api = Path(tmp) / "data", Path(tmp) / "api"
+                data.mkdir()
+                for kind, (name, folder) in names.items():
+                    (api / folder).mkdir(parents=True)
+                    (api / folder / "2026_2.json").write_text(json.dumps(live[kind]))
+                    (data / f"{name}_2026_2.json").write_text(json.dumps((live if kind in scraped else old)[kind]))
+                with mock.patch.object(check, "DATA_DIR", data), mock.patch.object(check, "API_DIR", api):
+                    self.assertEqual(check.check_semester("2026;2", scope), [])
 
 
 class Committed(unittest.TestCase):

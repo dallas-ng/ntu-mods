@@ -25,6 +25,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 FORMATS = json.loads((REPO_ROOT / "pipelines" / "formats.json").read_text())
 
 SOURCE, COPIED, BUILT = "src/data/", "src/data/api/", "public/data/api/"
+#: What pnpm data reads from COPIED without serving it. It must copy the rest.
+NOT_COPIED = {"metadata", "semesters.json", "current-semester.json"}
 
 Check = Callable[[Any, str], Iterator[str]]
 
@@ -144,11 +146,10 @@ def check_built(root: Path = REPO_ROOT) -> list[str]:
             found.append(f"{name.as_posix()}: not in pipelines/formats.json")
         elif json.loads((built / name).read_text()) != json.loads((source / name).read_text()):
             found.append(f"{name.as_posix()}: differs from {COPIED}{name.as_posix()}. Run pnpm data")
-    for folder in sorted({name.parent for name in copies if name.parent.name}):
-        for original in sorted((source / folder).glob("*.json")):
-            name = original.relative_to(source)
-            if not (built / name).is_file():
-                found.append(f"{name.as_posix()}: missing. Run pnpm data")
+    for original in sorted(source.rglob("*.json")):
+        name = original.relative_to(source)
+        if name.parts[0] not in NOT_COPIED and not (built / name).is_file():
+            found.append(f"{name.as_posix()}: missing. Run pnpm data")
     return found
 
 

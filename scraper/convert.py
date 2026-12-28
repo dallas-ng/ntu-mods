@@ -121,9 +121,10 @@ def _apply_fields(entry: dict, raw: dict[str, str], extras: dict[str, str], over
                 entry[key] = value
 
 
-def au_number(credits: float) -> float:
-    """3.0 as 3, so the files hold "au": 3. 1.5 stays 1.5."""
-    return int(credits) if credits.is_integer() else credits
+def au_number(credits: float | None) -> float | None:
+    """3.0 as 3, so the files hold "au": 3. 1.5 stays 1.5. None, when NTU's page
+    has no AU, is left for check.py, which names the course."""
+    return int(credits) if credits is not None and credits.is_integer() else credits
 
 
 def to_mdata(courses: dict[str, list[dict]], content: dict[str, list[dict]]) -> dict[str, dict]:

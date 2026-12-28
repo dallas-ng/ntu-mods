@@ -147,8 +147,10 @@ def check(
 
     for kind, new in (("mdata", mdata), ("indexes", indexes), ("exams", exams)):
         old = live[kind]
-        if scope and (kind == "exams") != (scope == "exams"):
-            continue  # not part of this run
+        if not _in_scope(kind, scope):
+            continue
+        if old and not new:
+            problems.append(f"{kind}: empty, but the site has {len(old)}")
         common = set(new) & set(old)
         changed = sum(new[k] != old[k] for k in common)
         notes.append(f"{kind}: live {len(old)} -> new {len(new)} | +{len(set(new) - set(old))} -{len(set(old) - set(new))} ~{changed}")
@@ -172,6 +174,11 @@ def check(
                 if len(lost) > len(common) * MAX_FIELD_LOSS:
                     problems.append(f"mdata: {len(lost)}/{len(common)} surviving courses lost {f}: course scrape failed")
     return problems, notes
+
+
+def _in_scope(kind: str, scope: str | None) -> bool:
+    """Whether a run with this ``scope`` scraped ``kind``."""
+    return not scope or (kind == "exams") == (scope == "exams")
 
 
 def _local_index_checks(mdata: dict, indexes: dict, scope: str | None) -> list[str]:
@@ -285,8 +292,13 @@ def check_semester(acadsem: str, scope: str | None = None, accept_drop: bool = F
             k: _read(_contained(API_DIR, API_DIR / d / f"{key}.json"))
             for k, d in (("mdata", "metadata"), ("indexes", "indexes"), ("exams", "exams"))
         }
+    # A file outside the scope is from an earlier run, and is not published now.
+    scraped = (
+        _read(_contained(DATA_DIR, DATA_DIR / f"{n}_{key}.json")) if _in_scope(kind, scope) else {}
+        for kind, n in (("mdata", "03_mdata"), ("indexes", "04_indexes"), ("exams", "05_exams"))
+    )
     problems, notes = check(
-        *(_read(_contained(DATA_DIR, DATA_DIR / f"{n}_{key}.json")) for n in ("03_mdata", "04_indexes", "05_exams")),
+        *scraped,
         live,
         acadsem,
         scope,

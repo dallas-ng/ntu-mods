@@ -183,7 +183,7 @@ def process_all(targets: list[str], a: argparse.Namespace) -> list[dict[str, str
         except Exception as e:  # noqa: BLE001 - reported below, and the exit code is 1
             traceback.print_exc()
             status, detail = "error", f"{type(e).__name__}: {e}"
-        if a.upsync and status != "ok":
+        if a.upsync and (status != "ok" or a.dry_run):
             # The exam CSV is committed next to src/data/api, so put it back too.
             if committed is None:
                 exam_csv.unlink(missing_ok=True)

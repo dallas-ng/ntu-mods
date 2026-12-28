@@ -68,6 +68,7 @@ class Formats(unittest.TestCase):
                 write("public/data/api/exams/2026_1.json", {"SC1003": {}})
                 write("public/data/api/extra.json", {})
                 write("src/data/api/exams/2026_2.json", {})
+                write("src/data/api/indexes/2026_1.json", {})  # its whole folder is missing
                 self.assertEqual(
                     formats.check_built(root),
                     [
@@ -75,6 +76,7 @@ class Formats(unittest.TestCase):
                         "exams/2026_1.json: differs from src/data/api/exams/2026_1.json. Run pnpm data",
                         "extra.json: not in pipelines/formats.json",
                         "exams/2026_2.json: missing. Run pnpm data",
+                        "indexes/2026_1.json: missing. Run pnpm data",
                     ],
                 )
 
