@@ -91,14 +91,14 @@ test.describe("crawl", () => {
     expect(dupes).toEqual([])
   })
 
-  test("internal links on sampled pages are clean and resolve", async ({
+  test("internal links on sampled pages and articles are clean and resolve", async ({
     playwright
   }) => {
     const request = await playwright.request.newContext({ baseURL: BASE_URL })
     const problems: string[] = []
     const targets = new Map<string, string>() // target -> first page linking it
-    for (const { path: p } of pages) {
-      for (const { tag, href } of hrefsOf(html.get(p) ?? "")) {
+    for (const [p, page] of html) {
+      for (const { tag, href } of hrefsOf(page)) {
         if (href === "" || href === "#") {
           problems.push(`${p}: empty href ${tag.slice(0, 80)}`)
           continue

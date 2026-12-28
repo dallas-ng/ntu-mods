@@ -1,5 +1,8 @@
-import { readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
+import { satteri } from "@astrojs/markdown-satteri"
+// @ts-expect-error jsdom ships no types. Its vitest environment breaks Shiki.
+import { JSDOM } from "jsdom"
 import { describe, expect, it } from "vitest"
 
 import { SHORT_MONTHS } from "@/lib/format"
@@ -10,8 +13,11 @@ import { getModuleSemesters } from "@/lib/server/db/json-source"
 /**
  * Articles take course data from `{{ }}` placeholders, so a data update cannot
  * leave an old figure behind. `fillArticle` fails the build on a wrong
- * placeholder. This fails on data typed by hand and on frontmatter limits.
+ * placeholder. The schema in content.config.ts checks the frontmatter. This
+ * fails on data typed by hand and on Markdown that would show up broken.
  */
+
+const renderer = satteri().createRenderer({})
 
 const DIR = path.join(process.cwd(), "content/articles")
 const ARTICLES = readdirSync(DIR)
@@ -69,6 +75,53 @@ const RULES: Rule[] = [
   }
 ]
 
+const TABLE = "| A | B |\n| --- | --- |"
+
+/** Markdown left in the text, because something in it was not closed. */
+const LEFTOVER = /\*\*|__|\]\s?\(|^#{1,6}\S|^\s*\||\| ?-{3}|```/m
+
+/** Rendered as the site renders it, what a reader would see broken. */
+async function markdownProblems(filled: string): Promise<string[]> {
+  const body = filled.replace(/^---\n[\s\S]*?\n---\n/, "")
+  const problems: string[] = []
+
+  const { code } = await (await renderer).render(body)
+  const page: DocumentFragment = JSDOM.fragment(code)
+
+  const headings = new Set([...page.querySelectorAll("[id]")].map((e) => e.id))
+  for (const link of page.querySelectorAll("a")) {
+    const href = link.getAttribute("href")
+    if (!href) problems.push(`empty link: ${link.textContent}`)
+    else if (href.startsWith("#") && !headings.has(href.slice(1)))
+      problems.push(`no heading for ${href}`)
+  }
+  for (const image of page.querySelectorAll("img")) {
+    const src = image.getAttribute("src") ?? ""
+    if (!image.getAttribute("alt")) problems.push(`no description: ${src}`)
+    if (src.startsWith("/") && !existsSync(path.join("public", src)))
+      problems.push(`no such image: ${src}`)
+  }
+
+  for (const block of page.querySelectorAll("pre, code")) block.remove()
+  for (const block of page.querySelectorAll("p, li, td, th, h1, h2, h3, h4")) {
+    const text = block.textContent ?? ""
+    if (LEFTOVER.test(text)) problems.push(`not closed: ${text.slice(0, 80)}`)
+  }
+
+  // An unclosed block or a wrong row still renders, with the text lost.
+  const fences = body.match(/^\s*(?:>\s*)*```/gm) ?? []
+  if (fences.length % 2) problems.push("a code block is not closed")
+  let columns = 0
+  for (const line of body.replace(/^```[\s\S]*?^```/gm, "").split("\n")) {
+    const row = /^\|(.*)\|\s*$/.exec(line)?.[1]
+    const cells = row?.split(/(?<!\\)\|/).length ?? 0
+    if (cells && columns && cells !== columns)
+      problems.push(`${cells} cells, not ${columns}: ${line.slice(0, 80)}`)
+    columns = cells && (columns || cells)
+  }
+  return problems
+}
+
 describe("articles", () => {
   for (const { name, pattern, use, allow = {}, catches, ignores } of RULES)
     it(`take ${name} from the data`, () => {
@@ -107,13 +160,35 @@ describe("articles", () => {
     expect(missing).toEqual([])
   })
 
-  it("fit their card and share image once filled", () => {
-    const long = ARTICLES.flatMap(({ file, filled }) =>
-      Object.entries({ summary: 90, shortTitle: 26 }).flatMap(([key, max]) => {
-        const value = new RegExp(`^${key}: *"(.*)"`, "m").exec(filled)?.[1]
-        return value && value.length > max ? [`${file}: ${key} > ${max}`] : []
-      })
+  it("are well-formed Markdown", async () => {
+    const problems = await Promise.all(
+      ARTICLES.map(async ({ file, filled }) =>
+        (await markdownProblems(filled)).map((p) => `${file}: ${p}`)
+      )
     )
-    expect(long).toEqual([])
+    expect(problems.flat()).toEqual([])
+  })
+
+  it.each([
+    ["an unclosed code block", "```\ncode", "code block"],
+    ["unclosed bold", "**bold", "**bold"],
+    ["an unclosed link", "[link](/mods", "[link](/mods"],
+    ["a link with a space in it", "[link] (/mods)", "[link] (/mods)"],
+    ["a heading without its space", "##Heading", "##Heading"],
+    ["a table without its line", "| A | B |\n| 1 | 2 |", "| A | B |"],
+    ["a table row with too many cells", `${TABLE}\n| 1 | 2 | 3 |`, "3 cells"],
+    ["a table row with too few cells", `${TABLE}\n| 1 |`, "1 cells"],
+    ["a missing image", "![Map](/articles/nope.webp)", "/articles/nope.webp"],
+    ["an image without a description", "![](/logo.png)", "no description"],
+    ["a link to a missing heading", "## One\n\n[x](#two)", "#two"],
+    ["an empty link", "[x]()", "empty link"]
+  ])("cannot have %s", async (_, body, problem) => {
+    expect((await markdownProblems(body)).join()).toContain(problem)
+  })
+
+  it("may show Markdown and braces as code", async () => {
+    expect(
+      await markdownProblems(`${TABLE}\n| \`**a**\` | b \\| c |\n\n5 * 3`)
+    ).toEqual([])
   })
 })

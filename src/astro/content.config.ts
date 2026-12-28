@@ -57,13 +57,14 @@ const articles = defineCollection({
     pattern: ["*.md", "!_*.md"],
     base: fileURLToPath(new URL("../../content/articles", import.meta.url))
   }),
-  schema: z.object({
-    title: z.string(),
+  // Strict, so a misspelt field fails instead of being ignored.
+  schema: z.strictObject({
+    title: z.string().min(1),
     /** The share image's title, when the one before the colon is too long. */
     shortTitle: z.string().max(26).optional(),
-    description: z.string().default("Read the latest NTUMods article."),
+    description: z.string().min(1),
     /** The line on article cards. `description` is for search results. */
-    summary: z.string().max(90),
+    summary: z.string().min(1).max(90),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     updated: z
       .string()
