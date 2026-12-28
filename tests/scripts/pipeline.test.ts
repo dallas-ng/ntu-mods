@@ -60,7 +60,7 @@ describe("pipeline run", () => {
   })
 
   it("fails when what was written is in the wrong format", async () => {
-    const exec = vi.fn((bin: string, [script]: string[]) => ({
+    const exec = vi.fn((_bin: string, [script]: string[]) => ({
       status: script === "scraper/formats.py" ? 1 : 0
     }))
     expect(await run("courses", [], { ...on, exec })).toBe(1)

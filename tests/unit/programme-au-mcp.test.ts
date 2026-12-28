@@ -57,9 +57,9 @@ describe("programmeAuArgs", () => {
 })
 
 describe("get_programme_au", () => {
-  it("searches programmes by query and caps the result count", async () => {
+  it("searches programmes by query and caps the result count", () => {
     const { handlers } = setup()
-    const result = await handlers.get_programme_au({
+    const result = handlers.get_programme_au({
       query: "accountancy",
       limit: 5
     })
@@ -82,9 +82,9 @@ describe("get_programme_au", () => {
     expect(result.programmes[0].years).toBeUndefined()
   })
 
-  it("includes year-by-year totals when ten or fewer programmes match", async () => {
+  it("includes year-by-year totals when ten or fewer programmes match", () => {
     const { handlers } = setup()
-    const result = await handlers.get_programme_au({ query: "renaissance" })
+    const result = handlers.get_programme_au({ query: "renaissance" })
     expect(result.total).toBe(2)
     expect(result.shown).toBe(2)
     for (const programme of result.programmes) {
@@ -96,9 +96,9 @@ describe("get_programme_au", () => {
     }
   })
 
-  it("filters by category", async () => {
+  it("filters by category", () => {
     const { handlers } = setup()
-    const result = await handlers.get_programme_au({
+    const result = handlers.get_programme_au({
       category: "usp",
       limit: 25
     })
@@ -108,9 +108,9 @@ describe("get_programme_au", () => {
     ).toBe(true)
   })
 
-  it("returns an exact programme id with its year-by-year breakdown", async () => {
+  it("returns an exact programme id with its year-by-year breakdown", () => {
     const { handlers } = setup()
-    const result = await handlers.get_programme_au({
+    const result = handlers.get_programme_au({
       id: "single-major/accountancy-group-a"
     })
     expect(result.found).toBe(true)
@@ -123,9 +123,9 @@ describe("get_programme_au", () => {
     expect(result.programmes[0].years?.length).toBeGreaterThan(0)
   })
 
-  it("returns a structured not-found result for an unknown id", async () => {
+  it("returns a structured not-found result for an unknown id", () => {
     const { handlers } = setup()
-    const result = await handlers.get_programme_au({
+    const result = handlers.get_programme_au({
       id: "not/a-real-programme"
     })
     expect(result).toMatchObject({
@@ -144,25 +144,25 @@ describe("get_programme_au", () => {
     expect(call).toThrow(getLatestProgrammeAuCohort().cohort)
   })
 
-  it("follows includeYears over the default in both directions", async () => {
+  it("follows includeYears over the default in both directions", () => {
     const { handlers } = setup()
-    const off = await handlers.get_programme_au({
+    const off = handlers.get_programme_au({
       query: "renaissance",
       includeYears: false
     })
     expect(off.programmes[0].years).toBeUndefined()
-    const on = await handlers.get_programme_au({
+    const on = handlers.get_programme_au({
       query: "accountancy",
       includeYears: true
     })
     expect(on.programmes[0].years?.length).toBeGreaterThan(0)
   })
 
-  it("switches to no-physics totals when noPhysics is true", async () => {
+  it("switches to no-physics totals when noPhysics is true", () => {
     const { handlers } = setup()
     const id = "single-major/aerospace-engineering-pi"
-    const standard = await handlers.get_programme_au({ id })
-    const noPhysics = await handlers.get_programme_au({ id, noPhysics: true })
+    const standard = handlers.get_programme_au({ id })
+    const noPhysics = handlers.get_programme_au({ id, noPhysics: true })
     expect(standard.programmes[0].totals.total).toBe(135)
     expect(noPhysics.programmes[0].totals.total).toBe(136)
     expect(standard.programmes[0].years?.[0].total).toBe(30)
