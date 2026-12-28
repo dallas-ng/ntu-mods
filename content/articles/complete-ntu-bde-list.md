@@ -352,12 +352,7 @@ Project-based and mostly exam-free. Good change of pace in a semester full of te
 | [AAI38Q](/mods/AAI38Q) | Voice |
 | [AAI48A](/mods/AAI48A) | Studies in Chinese Music |
 | [AAI48B](/mods/AAI48B) | Studies in Malay Music |
-| [AAI08C](/mods/AAI08C) | Popular Music Arrangement with Technology |
-| [AAI16H](/mods/AAI16H) | Aural Skills for the 21st Century Musician |
-| [AAI16K](/mods/AAI16K) | Ethnomusicology in the Singapore Context |
 | [AAI26B](/mods/AAI26B) | Music Theory for Diverse Sonic Worlds II |
-| [AAI48A](/mods/AAI48A) | Studies in Chinese Music |
-| [AAI48B](/mods/AAI48B) | Studies in Malay Music |
 
 ### Theatre & Performance
 | Module | Title |
@@ -365,9 +360,6 @@ Project-based and mostly exam-free. Good change of pace in a semester full of te
 | [ADP16A](/mods/ADP16A) | Introduction to Theatre  & Performance |
 | [AAU08A](/mods/AAU08A) | Theatre Games: Engagement Through Play |
 | [AAU28C](/mods/AAU28C) | Twenty-First Century Learning Through Theatre & Drama |
-| [AAU08A](/mods/AAU08A) | Theatre Games: Engagement Through Play |
-| [AAU28C](/mods/AAU28C) | Twenty-First Century Learning Through Theatre & Drama |
-| [ADP16A](/mods/ADP16A) | Introduction to Theatre  & Performance |
 | [ADP26D](/mods/ADP26D) | Theatre & Technology |
 
 ---

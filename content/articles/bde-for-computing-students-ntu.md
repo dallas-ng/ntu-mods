@@ -23,14 +23,10 @@ Not sure what a BDE is or how many you need? Start with [What Is a BDE at NTU](/
 
 NTU has several computing-related programmes across different schools, and BDE requirements vary between them. The major programmes and their typical BDE structure:
 
-**School of Computer Science and Engineering (SCSE)**
-- Programmes include CS, CE, DS (Data Science), AI (Artificial Intelligence)
-- BDE requirements vary by programme and cohort year
+**College of Computing and Data Science (CCDS), formerly SCSE**
+- Programmes include CS, CE, DS (Data Science), AI (Artificial Intelligence) and BCG (Business and Computing)
+- BDE requirements vary by programme and cohort year, and differ for single-degree and joint-degree tracks
 - Some programmes allow selected cross-listed modules (SC-prefix) to fulfil specific requirements: check whether they count as BDE or as prescribed electives under your own curriculum
-
-**College of Computing and Data Science (CCDS)**
-- Programmes include Computing and Data Science, BCG (Business and Computing)
-- BDE requirements differ for single-degree vs joint-degree tracks
 
 **Wee Kim Wee School / CoHAS**
 - Some computing-adjacent degrees (information systems, digital humanities, etc.) have their own BDE structures
