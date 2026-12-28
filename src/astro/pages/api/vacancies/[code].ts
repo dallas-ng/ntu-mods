@@ -1,11 +1,13 @@
 import type { APIRoute } from "astro"
-import { env, waitUntil } from "cloudflare:workers"
+import { env } from "cloudflare:workers"
 
-import { VACANCY_CACHE_CONTROL } from "@/lib/edge-cache"
 import { rateLimit } from "@/lib/server/guard"
-import { json, jsonError, NOINDEX_HEADER } from "@/lib/server/json"
+import { jsonError, NOINDEX_HEADER } from "@/lib/server/json"
 import { type MetricContext, withApiMetric } from "@/lib/server/metrics"
-import { readCourseVacancies } from "@/lib/server/vacancy/feed"
+import {
+  cachedCourseVacancies,
+  freshCourseVacancies
+} from "@/lib/server/vacancy/feed"
 import { MODULE_CODE_INPUT } from "@/lib/module-code"
 
 export const prerender = false
@@ -32,8 +34,7 @@ async function serve(
   if (!MODULE_CODE_INPUT.test(code))
     return jsonError("Invalid module code", 400, NOINDEX_HEADER)
 
-  const cacheKey = new Request(`${url.origin}/api/vacancies/${code}`)
-  const hit = await caches.default.match(cacheKey)
+  const hit = await cachedCourseVacancies(url.origin, code)
   metric.detail = hit ? "hit" : "miss"
   if (hit) return hit
 
@@ -43,9 +44,8 @@ async function serve(
   const limited = await rateLimit("COURSE_VACANCIES_LIMITER", request)
   if (limited) return limited
 
-  let feed: Awaited<ReturnType<typeof readCourseVacancies>>
   try {
-    feed = await readCourseVacancies(env.DB, code, Date.now())
+    return await freshCourseVacancies(env.DB, url.origin, code, Date.now())
   } catch (error) {
     console.error("[api/vacancies/code] read failed", error)
     return jsonError("Temporarily unavailable", 503, {
@@ -53,13 +53,4 @@ async function serve(
       "Retry-After": "30"
     })
   }
-  // Before the first sweep there is nothing worth keeping.
-  if (feed.semester === null)
-    return json(feed, 200, { ...NOINDEX_HEADER, "Cache-Control": "no-store" })
-  const response = json(feed, 200, {
-    ...NOINDEX_HEADER,
-    "Cache-Control": VACANCY_CACHE_CONTROL
-  })
-  waitUntil(caches.default.put(cacheKey, response.clone()))
-  return response
 }

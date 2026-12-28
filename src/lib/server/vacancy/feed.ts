@@ -1,6 +1,9 @@
+import { waitUntil } from "cloudflare:workers"
+
 import { VACANCY_CACHE_CONTROL } from "@/lib/edge-cache"
+import { noTable } from "@/lib/server/db/no-table"
 import { readSession } from "@/lib/server/db/read-session"
-import { json, PUBLIC_API_HEADERS } from "@/lib/server/json"
+import { json, NOINDEX_HEADER, PUBLIC_API_HEADERS } from "@/lib/server/json"
 import type { VacancyFeed } from "@/lib/vacancy/feed"
 import { type HistoryRow, timeToFull } from "@/lib/vacancy/history"
 import type { VacancyCounts } from "@/lib/vacancy/parse"
@@ -56,13 +59,10 @@ function toFeed(rows: LatestRow[], now: number): VacancyFeed {
   }
 }
 
-/** No table yet means no sweep has run, which reads as an empty feed. */
-const noTable = (error: unknown) =>
-  (error instanceof Error ? error.message : String(error)).includes(
-    "no such table"
-  )
-
-/** Every course's newest reading for the semester the sweep last read. */
+/**
+ * Every course's newest reading for the semester the sweep last read. No table
+ * yet means no sweep has run, which reads as an empty feed.
+ */
 export async function readVacancyFeed(
   db: D1Database | undefined,
   now: number
@@ -106,6 +106,34 @@ export async function readCourseVacancies(
   return feed
 }
 
+// One key per course, whoever asks: the module page and the MCP tool share it,
+// so a location reads D1 at most once a minute for a course.
+const courseKey = (origin: string, code: string) =>
+  new Request(`${origin}/api/vacancies/${code}`)
+
+/** This location's copy of a course's feed. `code` is in capitals. */
+export const cachedCourseVacancies = (origin: string, code: string) =>
+  caches.default.match(courseKey(origin, code))
+
+/** The same from D1, kept here for a minute. */
+export async function freshCourseVacancies(
+  db: D1Database | undefined,
+  origin: string,
+  code: string,
+  now: number
+): Promise<Response> {
+  const feed = await readCourseVacancies(db, code, now)
+  // Before the first sweep there is nothing worth keeping.
+  if (feed.semester === null)
+    return json(feed, 200, { ...NOINDEX_HEADER, "Cache-Control": "no-store" })
+  const response = json(feed, 200, {
+    ...NOINDEX_HEADER,
+    "Cache-Control": VACANCY_CACHE_CONTROL
+  })
+  waitUntil(caches.default.put(courseKey(origin, code), response.clone()))
+  return response
+}
+
 const PAGE_ROWS = 10_000
 const PAGE_SQL = `SELECT sem, code, index_key, at, vacancies, waitlist
   FROM vacancy_history WHERE (sem, code, index_key, at) > (?1, ?2, ?3, ?4)
@@ -117,7 +145,7 @@ export async function readHistoryPage(
   after: string
 ): Promise<{ rows: string[]; next: string | null }> {
   const [sem = "", code = "", index = "", at] = after.split(",")
-  const { results = [] } = await db
+  const { results = [] } = await readSession(db)
     .prepare(PAGE_SQL)
     .bind(sem, code, index, Number(at) || 0)
     .all<{ sem: string; code: string; index_key: string } & HistoryRow>()
