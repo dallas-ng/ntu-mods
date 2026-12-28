@@ -164,7 +164,7 @@ function moduleTest(filter: string, sem: string): Test {
     }
     if (name === "school") {
       check(filter, values, (school) => Object.hasOwn(MODULE_FACULTY, school))
-      return (m) => values.includes(m.faculty ?? "")
+      return (m) => values.includes(m.faculty || "OTHERS")
     }
     if (name === "level")
       return (m) => inRange(value, Number(getModuleLevel(m.code)))

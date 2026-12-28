@@ -114,8 +114,9 @@ This is how class slots fall across the week compared with Semester 1, which mat
 | Wednesday | {{slots.count day:3}} | {{slots.count day:3 @previous}} |
 | Thursday  | {{slots.count day:4}} | {{slots.count day:4 @previous}} |
 | Friday    | {{slots.count day:5}} | {{slots.count day:5 @previous}} |
+| Saturday  | {{slots.count day:6}} | {{slots.count day:6 @previous}} |
 
-The lightest day is {{slots.quietest-day}} in Semester 2 and {{slots.quietest-day @previous}} in Semester 1. {{slots.count from:1800}} slots start at 6pm or later, against {{slots.count from:1800 @previous}} in Semester 1. Use the day and time filters in the [Module Browser](/mods) to narrow your search.
+The lightest weekday is {{slots.quietest-day}} in Semester 2 and {{slots.quietest-day @previous}} in Semester 1. {{slots.count from:1800}} slots start at 6pm or later, against {{slots.count from:1800 @previous}} in Semester 1. Use the day and time filters in the [Module Browser](/mods) to narrow your search.
 
 By type, the {{slots.count}} slots are made up of {{slots.count type:TUT}} tutorials, {{slots.count type:LEC}} lectures, {{slots.count type:SEM}} seminars, {{slots.count type:LAB}} labs, {{slots.count type:PRJ}} project sessions and {{slots.count type:DES}} design sessions. The data also has {{slots.count day:0}} slots with no fixed day or time, which usually means online or flexible delivery. The [timetable planner guide](/articles/ntu-timetable-planner-guide) shows how those appear in your plan.
 

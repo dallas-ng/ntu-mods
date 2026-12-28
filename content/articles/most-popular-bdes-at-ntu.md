@@ -4,7 +4,7 @@ shortTitle: "Most Popular BDEs"
 description: "Explore popular NTU BDEs, compare why students choose them, what to watch out for, and how to pick an elective that fits your workload and timetable."
 summary: "Everyone says take a popular BDE. See why students pick them and what to watch for."
 date: "2026-04-29"
-updated: "2026-12-06"
+updated: "2026-12-28"
 semester: "current"
 author: "NTUMods"
 category: "BDE"
@@ -81,7 +81,7 @@ Common examples students usually look at include:
 - Arabic
 - Chinese
 - Spanish
-- Tamil (new from AY2026 Semester 1)
+- Tamil (back since AY2026/27 Semester 1)
 
 Other languages offered include Italian, Thai, Vietnamese, Bahasa Indonesia, Hindi, Portuguese, and Singapore Sign Language. See [Language BDEs at NTU](/articles/language-bde-at-ntu) for the full breakdown.
 

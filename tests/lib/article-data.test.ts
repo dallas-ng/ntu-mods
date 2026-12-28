@@ -35,6 +35,12 @@ describe("fillArticle", () => {
     expect(fill("{{modules.count prefix:MA level:2 au:3}}")).toBe(String(count))
   })
 
+  it("counts the modules without a school as Others", () => {
+    const count = modules.filter((m) => !m.faculty).length
+    expect(count).toBeGreaterThan(0)
+    expect(fill("{{modules.count school:OTHERS}}")).toBe(String(count))
+  })
+
   it("reads another semester when asked", () => {
     expect(fill("{{semester @previous}}", "2026_2")).toBe(
       fill("{{semester}}", "2026_1")

@@ -23,6 +23,8 @@ NTU offers {{modules.count}} modules across its schools in {{semester.full}}. Th
 
 {{table.schools}}
 
+Another {{modules.count school:OTHERS}} modules have no school in NTU's data, so they count towards the total but not towards any school above.
+
 Module counts change every semester as offerings are added, removed, or moved between semesters: the [Module Browser](/mods) always reflects the current live count.
 
 ## Guides for specific schools

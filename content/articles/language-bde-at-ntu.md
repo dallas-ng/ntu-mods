@@ -3,7 +3,7 @@ title: "Language BDEs at NTU: What to Expect Before You Register"
 description: "NTU language BDEs: how the levels work, which language to pick, attendance rules, weekly workload, and whether prior knowledge helps or rules you out."
 summary: "Levels, attendance and prior knowledge work differently here. Read before you register."
 date: "2026-05-19"
-updated: "2026-12-06"
+updated: "2026-12-28"
 semester: "current"
 author: "NTUMods"
 category: "BDE"
@@ -48,7 +48,7 @@ The Centre for Modern Languages offers a range of languages with established lev
 - {{pick LM5001}}: relevant for regional career contexts, has some specific considerations for prior speakers (covered below)
 - {{pick LA5001}}: less common choice, different script investment required
 - {{pick LS5001}}: Latin alphabet, moderate demand
-- {{pick LZ5001}}: new offering from AY2026 Semester 1
+- {{pick LZ5001}}: back since AY2026/27 Semester 1, after last running in AY2021/22
 - {{pick LT5001 LI5001 LV5001 LB5001 LH5001 LL5001 LP5001}}: additional offerings, availability varies by semester
 
 Not every language runs every semester. Upper levels have smaller cohorts and may not run if there are not enough registered students. Always check [NTUMods](/mods) for what is actually available in your target semester before building your plan around a specific language.

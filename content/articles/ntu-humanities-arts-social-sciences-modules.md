@@ -3,7 +3,7 @@ title: "NTU Humanities Modules: English, History, Linguistics ({{semester.year}}
 description: "Every NTU humanities module in {{semester}}: English literature (HL), linguistics (HG), history (HH), philosophy (HY) and NIE visual arts (AAA)."
 summary: "Every humanities module this semester: literature, linguistics, history and philosophy."
 date: "2026-06-20"
-updated: "2026-12-06"
+updated: "2026-12-28"
 semester: "current"
 author: "NTUMods"
 category: "Module Planning"
@@ -13,9 +13,9 @@ related: ["complete-ntu-bde-list", "ntu-course-catalogue", "language-bde-at-ntu"
 
 # NTU Humanities Modules: English, History, Linguistics ({{semester.year}})
 
-NTU's College of Humanities, Arts, and Social Sciences (CoHASS) offers modules in English literature, linguistics, history, philosophy, art and design, and other humanities disciplines. This page lists all CoHASS modules available in {{semester.full}} organised by subject area.
+NTU's College of Humanities, Arts, and Social Sciences (CoHASS) offers modules in English literature, linguistics, history, philosophy, art and design, and other humanities disciplines. This page lists every literature, linguistics, history, philosophy, art history and NIE visual arts module available in {{semester.full}}, organised by subject area. For other CoHASS subjects, such as languages and Chinese, use the Module Browser.
 
-> **Browse all CoHASS modules on NTUMods:** Use the [Module Browser](/mods) and search by code prefix, `HL` for literature, `HG` for linguistics, `HH` for history, `HY` for philosophy, `AAA` for visual arts.
+> **Browse all CoHASS modules on NTUMods:** Use the [Module Browser](/mods) and search by code prefix, `HL` for literature, `HG` for linguistics, `HH` for history, `HY` for philosophy, `HR` for art history, `AAA` for visual arts.
 
 Many CoHASS modules are available as BDEs open to students from other faculties. Module availability varies by programme, check the module page for restrictions.
 
@@ -29,6 +29,7 @@ Many CoHASS modules are available as BDEs open to students from other faculties.
 | Linguistics | HG | [Go](#linguistics-hg) |
 | History | HH | [Go](#history-hh) |
 | Philosophy | HY | [Go](#philosophy-hy) |
+| Art History | HR | [Go](#art-history-hr) |
 | Visual Arts & Design (NIE) | AAA | [Go](#visual-arts--design-aaa) |
 
 ---
@@ -93,6 +94,14 @@ Philosophy modules cover ethics, logic, metaphysics, philosophy of science and t
 
 ---
 
+## Art History (HR)
+
+Art history modules cover modern, Chinese and Southeast Asian art, visual culture, and how exhibitions are made.
+
+{{table prefix:HR}}
+
+---
+
 ## Visual Arts & Design (AAA)
 
 Visual arts and design modules are offered through NIE (National Institute of Education) at NTU. They cover fine arts, printmaking, ceramics, and digital media. These modules are available to students from other faculties as BDEs under the NIE Visual & Performing Arts electives programme.
@@ -101,7 +110,7 @@ Visual arts and design modules are offered through NIE (National Institute of Ed
 
 {{table prefix:AAA}}
 
-{{table.rest prefix:HL,HG,HH,HY,AAA}}
+{{table.rest prefix:HL,HG,HH,HY,HR,AAA}}
 
 ---
 
@@ -109,7 +118,7 @@ Visual arts and design modules are offered through NIE (National Institute of Ed
 
 NTU does not offer a standalone Art History degree programme, but art history content appears in several modules across faculties:
 
-- [HR2002](/mods/HR2002): Issues in Art History & Theory (3 AU)
+- HR-prefix modules are the main set: {{modules.count prefix:HR}} run this semester ([see the list](#art-history-hr))
 - AAA-prefix modules from NIE include art history context (see list above)
 - Some HL and HH modules touch on visual culture and cultural history
 
@@ -139,7 +148,7 @@ NTU's School of Humanities (part of CoHASS) offers English literature modules un
 
 ### Does NTU have an art history programme?
 
-NTU does not offer a standalone Art History degree. Art history content is available in individual modules such as [HR2002](/mods/HR2002) Issues in Art History & Theory, and through NIE's visual arts electives (AAA prefix). History students at NTU can also take modules in cultural and visual history through the HH programme.
+NTU does not offer a standalone Art History degree. Art history content is available in the HR-prefix modules listed above, and through NIE's visual arts electives (AAA prefix). History students at NTU can also take modules in cultural and visual history through the HH programme.
 
 ### What history modules does NTU currently offer?
 

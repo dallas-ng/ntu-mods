@@ -67,7 +67,7 @@ Each module page shows prerequisites, exclusions, available indexes with timeslo
 
 ## Business modules available as BDEs
 
-Some NBS modules are open to non-business students as BDEs. This semester they are {{modules prefix:AB bde}}. Module restrictions vary, always check the module page to confirm it is available as a BDE for your specific programme.
+Some NBS modules are open to non-business students as BDEs. This semester the AB ones are {{modules prefix:AB bde}}. NTU's data also lists {{modules.count prefix:BF bde}} of the [BF modules above](#banking--finance-bf) as BDEs. Module restrictions vary, always check the module page to confirm it is available as a BDE for your specific programme.
 
 For a full list of BDE options across all faculties, see [Complete NTU BDE List](/articles/complete-ntu-bde-list).
 
