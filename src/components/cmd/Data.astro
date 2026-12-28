@@ -12,6 +12,7 @@ import Tile from "@/components/cmd/Tile.astro"
 import { buttonVariants } from "@/components/ui/button"
 import { getScrapeStatus, type RunOutcome } from "@/lib/server/admin/scrapes"
 import { getDataStats } from "@/lib/server/admin/stats"
+import { nextDue, PIPELINES } from "@/lib/pipelines"
 import type { loadPipelineStatus } from "@/lib/server/pipelines/status"
 import {
   formatSemesterLong,
@@ -32,6 +33,8 @@ const pull =
     ? scrapes.pullRequest
     : null
 const runs = "error" in scrapes.runs ? [] : scrapes.runs
+const refresh = PIPELINES.find((pipeline) => pipeline.id === "courses")
+const nextRefresh = nextDue(refresh?.schedule ?? null, Date.now())
 const copies = (sem: string): Cell => {
   const match = pipelines.state?.match?.find((entry) => entry.sem === sem)
   if (match?.state === "same") return { text: "In step", tone: "good" }
@@ -97,7 +100,7 @@ const runRows = runs.map((run) => {
   />
   <Tile
     label="Next refresh"
-    value={dateTime(scrapes.nextRunAt)}
+    value={nextRefresh ? dateTime(nextRefresh) : "Not scheduled"}
     sub="Compares NTU with the site"
   />
   <Tile

@@ -5,7 +5,7 @@ name: Degree requirements
 
 on:
   schedule:
-    - cron: "45 0 * * 1" # Mondays 08:45 SGT
+    - cron: "30 0 * * 1" # Mondays 08:30 SGT
   workflow_dispatch:
 
 permissions:

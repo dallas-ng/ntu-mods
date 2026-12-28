@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { alreadyRan, lastDue, PIPELINES } from "@/lib/pipelines"
+import { alreadyRan, lastDue, nextDue, PIPELINES } from "@/lib/pipelines"
 
 const at = (time: string) => Date.parse(`${time}:00+08:00`)
 
@@ -13,6 +13,15 @@ describe("when a pipeline was last due", () => {
     ["30 0 * * 1", "2030-12-02T08:29", "2030-11-25T08:30"]
   ])("%s at %s was due at %s", (schedule, now, due) => {
     expect(lastDue(schedule, at(now))).toBe(at(due))
+  })
+
+  it.each([
+    ["30 0 * * *", "2030-12-04T08:29", "2030-12-04T08:30"],
+    ["30 0 * * *", "2030-12-04T08:30", "2030-12-05T08:30"],
+    ["30 0 * * 1", "2030-12-04T12:00", "2030-12-09T08:30"],
+    ["30 0 * * 1", "2030-12-02T08:30", "2030-12-09T08:30"]
+  ])("%s at %s is next due at %s", (schedule, now, due) => {
+    expect(nextDue(schedule, at(now))).toBe(at(due))
   })
 
   it("is not known without one fixed time", () => {

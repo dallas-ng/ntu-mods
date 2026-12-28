@@ -4,9 +4,11 @@ import path from "node:path"
 import { describe, expect, it } from "vitest"
 
 import {
+  DAILY,
   lastDue,
   PIPELINES,
   startedBySite,
+  WEEKLY,
   type Pipeline
 } from "@/lib/pipelines"
 
@@ -125,6 +127,19 @@ describe("the pipeline registry", () => {
     expect(problems).toEqual([])
   })
 
+  it("runs every scheduled pipeline at one time", () => {
+    const others = PIPELINES.filter(
+      (p) =>
+        p.runsOn === "github" &&
+        p.schedule !== null &&
+        ![DAILY, WEEKLY].includes(p.schedule)
+    )
+    expect(
+      others.map((p) => `${p.id}: ${p.schedule}`),
+      "Use DAILY or WEEKLY from src/lib/pipelines.ts."
+    ).toEqual([])
+  })
+
   it("lists every workflow", () => {
     const workflows = files
       .filter((file) => file.startsWith(WORKFLOWS))
@@ -192,7 +207,8 @@ describe("the pipeline registry", () => {
     const listed = PIPELINES.filter((p) => p.runsOn === "worker").flatMap(
       (p) => p.schedule ?? []
     )
-    expect(JSON.parse(list ?? "[]")).toEqual(listed)
+    // DAILY wakes the site when the refreshes are due, so they start on time.
+    expect(JSON.parse(list ?? "[]")).toEqual([...listed, DAILY])
     expect(read("archive/wrangler.jsonc")).not.toContain('"crons"')
   })
 

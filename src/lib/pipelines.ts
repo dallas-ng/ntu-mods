@@ -43,6 +43,11 @@ export const PIPELINES = (registry.pipelines as RegistryEntry[]).map(
   }
 )
 
+/** 8:30 am in Singapore, when every scheduled pipeline is due. */
+export const DAILY = "30 0 * * *"
+/** The same time on Mondays. */
+export const WEEKLY = "30 0 * * 1"
+
 /** A cron at one time of the day, every day or on one weekday. */
 const FIXED_TIME = /^(\d+) (\d+) \* \* (\*|[0-6])$/
 
@@ -60,6 +65,10 @@ export function lastDue(schedule: string | null, now: number): number | null {
     due.setUTCDate(due.getUTCDate() - 1)
   return due.getTime()
 }
+
+/** When such a schedule comes round next, or null for any other. */
+export const nextDue = (schedule: string | null, now: number) =>
+  lastDue(schedule, now + (schedule?.endsWith("*") ? 1 : 7) * 24 * 3_600_000)
 
 /** Whether the site starts it (src/lib/server/pipelines/start.ts). */
 export const startedBySite = (pipeline: Pipeline): boolean =>

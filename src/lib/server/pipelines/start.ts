@@ -13,7 +13,7 @@ import { isOn, type Switches } from "@/lib/server/pipelines/switches"
 
 /**
  * Starts the refreshes. GitHub runs its schedules hours late, so the site
- * starts each one at its first check after the scheduled time, and the courses
+ * checks at the scheduled time and starts each one that is due, and the courses
  * once more when NTU's vacancy page lists classes the site does not have.
  * GitHub's own schedule is the fallback: scripts/pipeline.mjs does nothing
  * there when the site was first.

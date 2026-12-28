@@ -1,5 +1,6 @@
 import astro from "@astrojs/cloudflare/entrypoints/server"
 
+import { DAILY } from "@/lib/pipelines"
 import { CURRENT_SEM, TERM_PATTERN } from "@/lib/semester-terms"
 import { readBuiltFile } from "@/lib/server/edge/built-file"
 import { githubGet, startWorkflow } from "@/lib/server/pipelines/github"
@@ -16,8 +17,9 @@ import { checkRouter, clearOldRoutes } from "@/lib/server/walks"
  * assets, which are proxied to the `ntu-mods-archive` worker via the ARCHIVE
  * service binding when present. This file also adds the cron trigger, which
  * runs one slice of the vacancy sweep a minute while NTU's vacancy page is
- * open, and each half hour checks every data pipeline, starts the ones that are
- * due and deletes walking routes saved under an older map.
+ * open. At 8:30 am, and each half hour while that runs, it checks every data
+ * pipeline, starts the ones that are due and deletes walking routes saved under
+ * an older map.
  */
 
 const ARCHIVE_OFFERING_PATH = new RegExp(
@@ -70,8 +72,9 @@ export function shouldProxyToArchive(
   )
 }
 
-/** Minutes past the hour, away from :00 when the scheduled workflows start. */
-const isWatchdogMinute = (time: number) => Math.floor(time / 60_000) % 30 === 5
+/** When the refreshes are due, then twice an hour while the page is open. */
+const isWatchdogTime = ({ cron, scheduledTime }: ScheduledController) =>
+  cron === DAILY || Math.floor(scheduledTime / 60_000) % 30 === 5
 
 async function checkPipelines(db: D1Database, env: WorkerEnv, now: number) {
   try {
@@ -218,7 +221,7 @@ export default {
     ctx: ExecutionContext
   ) {
     if (!env.DB) return
-    if (isWatchdogMinute(controller.scheduledTime)) {
+    if (isWatchdogTime(controller)) {
       ctx.waitUntil(checkPipelines(env.DB, env, controller.scheduledTime))
       ctx.waitUntil(clearOldWalks(env.DB))
     }

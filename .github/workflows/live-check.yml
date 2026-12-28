@@ -7,7 +7,7 @@ on:
     types: [completed]
   # Daily backstop for code-only deploys. GitHub can start schedules hours late.
   schedule:
-    - cron: "17 2 * * *" # 10:17 SGT
+    - cron: "30 0 * * *" # 08:30 SGT
   workflow_dispatch:
     inputs:
       url:

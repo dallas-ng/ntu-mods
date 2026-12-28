@@ -27,14 +27,14 @@ Course data on `/cmd` says In step for each semester once everything is back, wi
 
 ## Vacancy history backup
 
-NTU never shows an old vacancy count again, so each Sunday night the whole history is copied to this repository's `backups` release. The last 8 copies are kept. It is public, like the numbers it holds.
+NTU never shows an old vacancy count again, so each Monday morning the whole history is copied to this repository's `backups` release. The last 8 copies are kept. It is public, like the numbers it holds.
 
 - To put lost rows back, download a copy, then run `node scripts/vacancy-backup.mjs --to-sql <file> > restore.sql` and `npx wrangler d1 execute DB --remote --file restore.sql`. Rows still there are left alone.
 - A backup that lacks rows of the last one fails and saves nothing. If you removed them on purpose, run it once from GitHub with "accept_drop" ticked.
 
 ## Pipeline alerts
 
-Every half hour from 9am to 10pm the site checks each pipeline in `pipelines/registry.json` and emails what broke, then again each week until it is fixed. It needs three Worker secrets, set with `npx wrangler secret put <NAME>`:
+At 8:30am, then every half hour from 9am to 10pm, the site checks each pipeline in `pipelines/registry.json`, starts the refreshes that are due and emails what broke, then again each week until it is fixed. It needs three Worker secrets, set with `npx wrangler secret put <NAME>`:
 
 - `RESEND_KEY`: also used by the feedback form.
 - `ALERT_EMAIL`: where alerts go.

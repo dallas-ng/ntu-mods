@@ -47,7 +47,6 @@ export interface CheckReportSemester {
 }
 export interface ScrapeStatus {
   runs: ScrapeRun[] | { error: string }
-  nextRunAt: string
   pullRequest:
     | {
         number: number
@@ -61,17 +60,6 @@ export interface ScrapeStatus {
 }
 const DIFF_RE = /^(\w+): live (\d+) -> new (\d+) \| \+(\d+) -(\d+) ~(\d+)$/
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
-function nextRunAt(now: number): string {
-  const date = new Date(now)
-  const midnight = Date.UTC(
-    date.getUTCFullYear(),
-    date.getUTCMonth(),
-    date.getUTCDate()
-  )
-  return new Date(
-    midnight > now ? midnight : midnight + 86_400_000
-  ).toISOString()
-}
 function classifyRun(
   run: WorkflowRun,
   jobs?: Jobs
@@ -218,5 +206,5 @@ async function readPullRequest(): Promise<ScrapeStatus["pullRequest"]> {
 }
 export const getScrapeStatus = cached<ScrapeStatus>(5 * 60_000, async () => {
   const [runs, pullRequest] = await Promise.all([readRuns(), readPullRequest()])
-  return { runs, nextRunAt: nextRunAt(Date.now()), pullRequest }
+  return { runs, pullRequest }
 })

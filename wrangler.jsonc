@@ -40,7 +40,8 @@
   // The handler itself decides whether this minute has
   // work (cadence, opening hours, breaker, VACANCY_SWEEP_DISABLED). Keep the
   // hours in step with NTU_VACANCY_HOURS in src/lib/vacancy/schedule.ts.
-  "triggers": { "crons": ["* 1-13 * * *"] },
+  // And once at 8:30am, when the refreshes in pipelines/registry.json are due.
+  "triggers": { "crons": ["* 1-13 * * *", "30 0 * * *"] },
   // Workers Cache is config-as-code only (no dashboard-only toggle) —
   // unset here means off, so the Cache-Control headers this app already
   // sets (404.astro, [semester].astro, public/_headers) do nothing without

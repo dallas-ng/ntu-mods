@@ -1,11 +1,10 @@
 name: Vacancy history backup
 
-# Copies the vacancy history to the "backups" release. Runs while NTU's vacancy
-# page is closed, so nothing is being added.
+# Copies the vacancy history to the "backups" release.
 
 on:
   schedule:
-    - cron: "23 15 * * 0" # Sunday 23:23 SGT
+    - cron: "30 0 * * 1" # Mondays 08:30 SGT
   workflow_dispatch:
     inputs:
       accept_drop:
