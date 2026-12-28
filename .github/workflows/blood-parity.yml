@@ -38,7 +38,7 @@ jobs:
             scraper/requirements.txt > "$RUNNER_TEMP/requirements-scrape.txt"
           pip install --disable-pip-version-check -q -r "$RUNNER_TEMP/requirements-scrape.txt"
 
-      - name: Build the Blood 0.0.21 parser
+      - name: Build the Blood 0.0.25 parser
         id: blood_build
         timeout-minutes: 5
         shell: bash
@@ -47,12 +47,12 @@ jobs:
           work="$RUNNER_TEMP/blood-shadow"
           rm -rf "$work"
           mkdir -p "$work"
-          ver=0.0.21
+          ver=0.0.25
           platform=$(uname -sm)
           case "$platform" in
-            "Linux x86_64") host=linux-x86_64; sha=d04da5052614a835d88a8b8f8e6a49d1a0351bdb8d20b0428f71d397247ab53c ;;
-            "Linux aarch64") host=linux-arm64; sha=6b64e1616218c160e4d42788cf559bff881f454b457e60e7df96f60ffa298870 ;;
-            "Darwin arm64") host=macos-arm64; sha=6e9ab48ee402bbec2d22ac5fcf414ab01d2fe5faec5a52c6204df1d299245f5a ;;
+            "Linux x86_64") host=linux-x86_64; sha=0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84 ;;
+            "Linux aarch64") host=linux-arm64; sha=68a0dd09f4386ee8a39c4120857e015fc94afa1830ca98341bb7a0fb294b2249 ;;
+            "Darwin arm64") host=macos-arm64; sha=d480f13c805a11a829297fd5dcc9cb0cef71fbcbbacae87725dd3edaabdbe566 ;;
             *) echo "No prebuilt Blood $ver for $platform" >&2; exit 1 ;;
           esac
           if ! command -v clang >/dev/null; then

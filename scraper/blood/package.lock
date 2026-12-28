@@ -3,10 +3,10 @@ Lock {
     LockedDep {
       name: "bsoup"
       url: "https://github.com/dallas-ng/bsoup.git"
-      version: "0.1.0"
-      ref: "refs/tags/v0.1.0"
-      commit: "d275ddd261b6c80d74670490e7899e621ec7f0d6"
-      hash: "blake3:c346fb9b444f7dcfecff11de85872bcecbb7c41df694b78be87bb2cce1e67b3a"
+      version: "0.3.1"
+      ref: "refs/tags/v0.3.1"
+      commit: "d0010c41f01ec4afc5c6794c8a0310cccb3b5b60"
+      hash: "blake3:3a9cdd7d4cf1f523634dbcdfd9ff2d4d92591a4f03c00127ef734953c395f87c"
       path: "pkg/bsoup"
       deps: ["regex"]
     }
@@ -14,9 +14,9 @@ Lock {
       name: "regex"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"
-      ref: "refs/tags/v0.0.21"
-      commit: "37743b769c9addf5c6ed0357caede6d6e8979992"
-      hash: "blake3:1600775bc9c6924a394a8f544fa6cff30806f789688640cd02c9d9d86bae07dd"
+      ref: "refs/tags/v0.0.25"
+      commit: "427981f4d5a53da52eaa1f70b75170bd23c2de46"
+      hash: "blake3:e872fa29f55fc1729be6d6f2e55ee4ea6b66c0b7a0e097bbde3ee8ccb839b60d"
       path: "pkg/regex"
     }
   ]
