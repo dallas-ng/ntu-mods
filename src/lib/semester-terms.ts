@@ -1,8 +1,7 @@
 /**
- * Semester names, order and the site's current semester, for the site, the
- * build and the database scripts. The term list is
- * src/config/semester-terms.json, which the scraper reads too
- * (scraper/semesters.py).
+ * Semester names, order and the site's current semester, for the site and its
+ * build. The term list is src/config/semester-terms.json, which the scraper
+ * reads too (scraper/semesters.py).
  *
  * Plain `node` runs this file as is, so it uses relative imports and only types
  * that can be stripped.
