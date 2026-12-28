@@ -2,7 +2,7 @@
 title: "NTU BDE List by Category ({{semester.full}})"
 shortTitle: "NTU BDE List"
 description: "Browse NTU BDEs for {{semester}} by category, including languages and sports. Check module prerequisites, indexes and exam dates before registering."
-summary: "{{modules.count bde}} BDEs run this semester. Find yours by category."
+summary: "{{modules.count bde}} BDEs run in {{semester}}. Find yours by category."
 date: "2026-05-21"
 updated: "2026-12-28"
 semester: "current"

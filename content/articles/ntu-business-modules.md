@@ -2,7 +2,7 @@
 title: "NTU Business Modules for {{semester}} (NBS Course List)"
 shortTitle: "NTU Business Modules"
 description: "Every Nanyang Business School module offered in {{semester}}: accountancy and business (AB) and banking and finance (BF), with AU and BDE options."
-summary: "Every NBS module this semester, from accounting to fintech, with AUs."
+summary: "Every NBS module in {{semester}}, from accounting to fintech, with AUs."
 date: "2026-06-20"
 updated: "2026-12-28"
 semester: "current"
@@ -37,7 +37,7 @@ These modules cover the fundamentals of business, finance, marketing, management
 
 ## Banking & Finance (BF)
 
-BF modules are specialised finance courses covering investments, corporate finance, commodities, fintech, and capital markets. Most require AB1201 Financial Management as a prerequisite. They are primarily for Banking & Finance and Accountancy students. NTU's data lists {{modules.count prefix:BF bde}} of them as BDEs this semester, so check the programme restrictions on the module page.
+BF modules are specialised finance courses covering investments, corporate finance, commodities, fintech, and capital markets. Most require AB1201 Financial Management as a prerequisite. They are primarily for Banking & Finance and Accountancy students. NTU's data lists {{modules.count prefix:BF bde}} of them as BDEs in {{semester}}, so check the programme restrictions on the module page.
 
 ### Foundations
 
@@ -67,7 +67,7 @@ Each module page shows prerequisites, exclusions, available indexes with timeslo
 
 ## Business modules available as BDEs
 
-Some NBS modules are open to non-business students as BDEs. This semester the AB ones are {{modules prefix:AB bde}}. NTU's data also lists {{modules.count prefix:BF bde}} of the [BF modules above](#banking--finance-bf) as BDEs. Module restrictions vary, always check the module page to confirm it is available as a BDE for your specific programme.
+Some NBS modules are open to non-business students as BDEs. In {{semester}} the AB ones are {{modules prefix:AB bde}}. NTU's data also lists {{modules.count prefix:BF bde}} of the [BF modules above](#banking--finance-bf) as BDEs. Module restrictions vary, always check the module page to confirm it is available as a BDE for your specific programme.
 
 For a full list of BDE options across all faculties, see [Complete NTU BDE List](/articles/complete-ntu-bde-list).
 

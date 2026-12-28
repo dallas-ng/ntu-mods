@@ -2,7 +2,7 @@
 title: "NTU MAE Modules for {{semester}}: Full Course List"
 shortTitle: "NTU MAE Modules"
 description: "Every NTU Mechanical & Aerospace Engineering module offered in {{semester}}, from mechanics and thermodynamics to aerospace, robotics and design."
-summary: "Every MAE module this semester, from thermodynamics to robotics and aerospace."
+summary: "Every MAE module in {{semester}}, from thermodynamics to aerospace."
 date: "2026-08-06"
 updated: "2026-12-28"
 semester: "current"

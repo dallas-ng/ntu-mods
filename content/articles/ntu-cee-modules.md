@@ -2,7 +2,7 @@
 title: "NTU CEE Modules for {{semester}}: Full Course List"
 shortTitle: "NTU CEE Modules"
 description: "Every NTU Civil & Environmental Engineering module offered in {{semester}}: structures, geotechnics, transport and sustainability, with AU."
-summary: "Every CEE module this semester, from structures to sustainability, with AUs."
+summary: "Every CEE module in {{semester}}, from structures to sustainability, with AUs."
 date: "2026-08-06"
 updated: "2026-12-28"
 semester: "current"

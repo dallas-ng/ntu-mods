@@ -2,7 +2,7 @@
 title: "NTU EEE Modules for {{semester}}: Full Course List"
 shortTitle: "NTU EEE Modules"
 description: "Every NTU EEE module offered in {{semester}}: circuits, signals, power, the IE data science and AI electives, and lab modules, with AU and prerequisites."
-summary: "Every EEE module this semester, from circuits and power to data science and AI."
+summary: "Every EEE module in {{semester}}, from circuits and power to AI."
 date: "2026-08-06"
 updated: "2026-12-28"
 semester: "current"

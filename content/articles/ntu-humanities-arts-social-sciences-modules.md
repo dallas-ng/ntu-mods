@@ -1,7 +1,7 @@
 ---
 title: "NTU Humanities Modules: English, History, Linguistics ({{semester.year}})"
 description: "Every NTU humanities module in {{semester}}: English literature (HL), linguistics (HG), history (HH), philosophy (HY) and NIE visual arts (AAA)."
-summary: "Every humanities module this semester: literature, linguistics, history and philosophy."
+summary: "Every humanities module in {{semester}}, from literature to philosophy."
 date: "2026-06-20"
 updated: "2026-12-28"
 semester: "current"
@@ -118,7 +118,7 @@ Visual arts and design modules are offered through NIE (National Institute of Ed
 
 NTU does not offer a standalone Art History degree programme, but art history content appears in several modules across faculties:
 
-- HR-prefix modules are the main set: {{modules.count prefix:HR}} run this semester ([see the list](#art-history-hr))
+- HR-prefix modules are the main set: {{modules.count prefix:HR}} run in {{semester}} ([see the list](#art-history-hr))
 - AAA-prefix modules from NIE include art history context (see list above)
 - Some HL and HH modules touch on visual culture and cultural history
 

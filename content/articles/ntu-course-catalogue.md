@@ -19,7 +19,7 @@ NTU offers {{modules.count}} modules across its schools in {{semester.full}}. Th
 
 ## Modules by school
 
-{{modules.count new}} modules appear for the first time this semester. For one semester in detail, see [what changed in AY2026/2027 Semester 2](/articles/ntu-ay2026-semester-2-whats-new).
+{{modules.count new}} modules appear for the first time in {{semester}}. For one semester in detail, see [what changed in AY2026/2027 Semester 2](/articles/ntu-ay2026-semester-2-whats-new).
 
 {{table.schools}}
 
