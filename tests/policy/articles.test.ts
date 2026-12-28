@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 
+import { SHORT_MONTHS } from "@/lib/format"
+import { MODULE_CODE_PATTERN } from "@/lib/module-code"
 import { fillArticle } from "@/lib/server/article-data"
 import { getModuleSemesters } from "@/lib/server/db/json-source"
 
@@ -29,7 +31,7 @@ interface Rule {
   ignores?: string[]
 }
 
-const MONTH = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*"
+const MONTH = `(?:${SHORT_MONTHS.join("|")})[a-z]*`
 const DATED_EXAMPLE = {
   "ntu-chatgpt-claude-module-planning.md":
     "shows one answer an assistant gave on a stated date"
@@ -38,7 +40,7 @@ const DATED_EXAMPLE = {
 const RULES: Rule[] = [
   {
     name: "module tables",
-    pattern: /^\| *\[?[A-Z]{2,3}\d[A-Z\d]{2,4}\b/,
+    pattern: new RegExp(`^\\| *\\[?${MODULE_CODE_PATTERN}\\b`),
     use: "{{table CODES}} or {{table prefix:MA level:2}}",
     allow: DATED_EXAMPLE,
     catches: ["| [MA2001](/mods/MA2001) | Mechanics | 3 |", "| AAM18G | x |"]

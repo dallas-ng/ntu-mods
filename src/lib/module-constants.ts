@@ -104,19 +104,6 @@ export const MODULE_FACULTY = {
 } as const
 
 /**
- * A school's name in running text and article tables, where the short name the
- * filters use is not enough.
- */
-export const schoolName = (school: ModuleFaculty | "") =>
-  school === "ME"
-    ? "Mechanical & Aerospace Engineering"
-    : school === "NIE"
-      ? "National Institute of Education"
-      : school
-        ? MODULE_FACULTY[school]
-        : "Other"
-
-/**
  * School labels for exam module prefixes. Shared prefixes reuse MODULE_FACULTY
  * so /mods and /exams never call the same school two different names; legacy
  * exam-only prefixes map to the same labels as their current prefix.
