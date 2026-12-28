@@ -309,8 +309,9 @@ async function checkOff(
   now: number
 ): Promise<Checked> {
   const { id, workflow } = pipeline
+  let last = lastOkAt
   const off = (detail: string, url?: string): Checked => ({
-    health: { id, state: "off", lastOkAt, detail, url }
+    health: { id, state: "off", lastOkAt: last, detail, url }
   })
   const ranAnyway = (url?: string): Checked => {
     const text = "It ran after you switched it off."
@@ -333,11 +334,10 @@ async function checkOff(
   }
   if (id !== "vacancies") return off("Only saved routes are served.")
   const reading = await latestReading(db)
-  const checked = off("Confirmed. No readings since it was switched off.")
-  checked.health.lastOkAt = reading
+  last = reading
   if (reading !== null && reading > switchedAt + SWEEP_MS) return ranAnyway()
   return now > switchedAt + SWEEP_MS
-    ? checked
+    ? off("Confirmed. No readings since it was switched off.")
     : off("Not confirmed yet. The next check will show it.")
 }
 
@@ -719,23 +719,33 @@ export async function runWatchdog(
     emailedAt: previous?.emailedAt ?? now,
     emailError: previous?.emailError ?? null
   }
-  const email = alertEmail(
+  const news = alertEmail(
     state.notified,
     state.problems,
     now,
     now - state.emailedAt >= REMIND_MS
   )
+  // The problem of a failed email may be gone, but /cmd says "Not sending"
+  // until one gets through.
+  const email =
+    news ??
+    (state.emailError
+      ? {
+          subject: "NTUMods alert emails work again",
+          text: `An earlier email could not be sent: ${state.emailError}\n\nIf it was about a problem, that problem has ended. All pipelines: https://ntumods.com/cmd`
+        }
+      : null)
   if (email) {
     try {
       await deps.send(email.subject, email.text)
       state.emailError = null
-      state.emailedAt = now
+      if (news) state.emailedAt = now
     } catch (error) {
       // Not marked as sent, so the next check tries again.
       state.emailError = errorMessage(error)
     }
   }
-  if (!email || state.emailError === null) state.notified = state.problems
+  if (!news || state.emailError === null) state.notified = state.problems
   await saveWatchdogState(deps.db, state)
   return state
 }

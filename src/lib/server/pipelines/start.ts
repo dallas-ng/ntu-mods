@@ -113,7 +113,8 @@ export async function startPipelines(
   const at = { ...previous?.at }
   const bySite = { ...previous?.bySite }
   let newClasses = previous?.newClasses ?? {}
-  let failing = previous?.failing ?? null
+  let error: string | undefined
+  let startedAny = false
   try {
     newClasses = await findNewClasses(deps, newClasses, now)
   } catch (error) {
@@ -151,13 +152,18 @@ export async function startPipelines(
       await deps.start(workflow)
       at[id] = now
       bySite[id] = [...(bySite[id] ?? []), now].slice(-SITE_STARTS_KEPT)
-      failing = null
-    } catch (error) {
-      failing = {
-        since: failing?.since ?? now,
-        error: error instanceof Error ? error.message : String(error)
-      }
+      startedAny = true
+    } catch (failed) {
+      error = failed instanceof Error ? failed.message : String(failed)
     }
   }
+  // One that starts does not hide another that cannot.
+  const before = previous?.failing ?? null
+  const failing =
+    error !== undefined
+      ? { since: before?.since ?? now, error }
+      : startedAny
+        ? null
+        : before
   return { at, bySite, newClasses, failing }
 }

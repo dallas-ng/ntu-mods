@@ -146,6 +146,8 @@ let routerError: string | null
 /** The workflows the site started, or null without a token for it. */
 let started: string[] | null
 let startError: string | null
+/** The only workflow that `startError` stops, or null for all of them. */
+let failsToStart: string | null
 let classes: Record<string, Record<string, unknown>> | null
 
 beforeEach(() => {
@@ -158,7 +160,7 @@ beforeEach(() => {
   emails = []
   mailWorks = true
   website = archive = routerError = null
-  started = startError = classes = null
+  started = startError = failsToStart = classes = null
 })
 afterEach(() => sqlite.close())
 
@@ -184,7 +186,8 @@ const tick = (
       },
       start: started
         ? async (workflow) => {
-            if (startError) throw new Error(startError)
+            if (startError && (failsToStart ?? workflow) === workflow)
+              throw new Error(startError)
             started?.push(workflow)
           }
         : undefined,
@@ -431,7 +434,8 @@ describe("the vacancy sweep", () => {
     })
     expect(emails).toEqual([])
     readAt(NOW)
-    await tick(github({}), NOW, only)
+    const ran = await tick(github({}), NOW, only)
+    expect(ran.health[0].lastOkAt).toBe(NOW)
     expect(emails[0]).toContain("It ran after you switched it off.")
   })
 
@@ -509,6 +513,19 @@ it("sends the alert again when the email did not go out", async () => {
   expect((await tick(broken)).emailError).toBe("Resend 403")
   mailWorks = true
   expect((await tick(broken, NOW + HOUR)).emailError).toBeNull()
+  expect(emails).toHaveLength(1)
+})
+
+it("proves that emails work again when the problem is gone by then", async () => {
+  mailWorks = false
+  await tick(github({ failure: iso(1), step: "Checkout" }))
+  const fine = github({ success: iso(-1) })
+  expect((await tick(fine, NOW + HOUR)).emailError).toBe("Resend 403")
+  mailWorks = true
+  expect((await tick(fine, NOW + 2 * HOUR)).emailError).toBeNull()
+  expect(emails).toHaveLength(1)
+  expect(emails[0]).toContain("could not be sent: Resend 403")
+  await tick(fine, NOW + 3 * HOUR)
   expect(emails).toHaveLength(1)
 })
 
@@ -590,6 +607,19 @@ describe("starting pipelines on time", () => {
     await tick(ran, NOW + 21 * HOUR)
     expect(started).toEqual(["courses.yml"])
     expect(emails[1]).toContain("NTUMods fixed: Automatic starts")
+  })
+
+  it("still emails about one that cannot start when another can", async () => {
+    const both = [
+      pipeline({}),
+      pipeline({ id: "calendar", workflow: "calendar.yml" })
+    ]
+    startError = "GitHub 422: Workflow is disabled"
+    failsToStart = "courses.yml"
+    await tick(github(yesterday), NOW, both)
+    expect(started).toEqual(["calendar.yml"])
+    await tick(github(yesterday), NOW + HOUR, both)
+    expect(emails[0]).toContain("GitHub 422: Workflow is disabled")
   })
 
   it("refreshes the courses once when NTU adds an index", async () => {

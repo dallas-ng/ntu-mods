@@ -7,7 +7,9 @@ import Tile from "@/components/cmd/Tile.astro"
 import { Button } from "@/components/ui/button"
 import { CURRENT_SEM } from "@/lib/semester-terms"
 import { getSystemStats, killSwitches } from "@/lib/server/admin/stats"
+import { PIPELINES } from "@/lib/pipelines"
 import type { loadPipelineStatus } from "@/lib/server/pipelines/status"
+import { isOn } from "@/lib/server/pipelines/switches"
 import {
   ntuVacancyPageOpen,
   VACANCY_INTERVAL_MINUTES,
@@ -19,7 +21,7 @@ interface Props {
   pipelines: Awaited<ReturnType<typeof loadPipelineStatus>>
 }
 
-const { emailError } = Astro.props.pipelines
+const { emailError, switches } = Astro.props.pipelines
 const stats = await getSystemStats()
 const now = Date.now()
 const error = "error" in stats ? stats.error : null
@@ -28,11 +30,18 @@ const { tables, vacancy, articles } =
 const { mcpDisabled, vacancySweepDisabled } = killSwitches()
 const mode = vacancyMode(now, CURRENT_SEM)
 const every = VACANCY_INTERVAL_MINUTES[mode]
+const switchedOff = PIPELINES.some(
+  (p) => p.id === "vacancies" && !isOn(p, switches)
+)
+const vacanciesOff = vacancySweepDisabled || switchedOff
+// Two readings missed, and NTU's page was open for both.
+const lateAfter = 2 * every * 60_000
 const late =
-  !vacancySweepDisabled &&
+  !vacanciesOff &&
   mode !== "off" &&
   ntuVacancyPageOpen(now) &&
-  now - (vacancy?.latestAt ?? now) > 2 * every * 60_000
+  ntuVacancyPageOpen(now - lateAfter) &&
+  now - (vacancy?.latestAt ?? now) > lateAfter
 const breaker = vacancy?.breaker
 const paused = (breaker?.pausedUntil ?? 0) > now
 const facts = vacancy
@@ -66,15 +75,11 @@ const facts = vacancy
   />
   <Tile
     label="Vacancy reading"
-    value={vacancySweepDisabled
-      ? "Off"
-      : paused
-        ? "Paused"
-        : late
-          ? "Late"
-          : "On"}
-    sub="Secret: VACANCY_SWEEP_DISABLED"
-    tone={vacancySweepDisabled || paused || late ? "warn" : "good"}
+    value={vacanciesOff ? "Off" : paused ? "Paused" : late ? "Late" : "On"}
+    sub={switchedOff && !vacancySweepDisabled
+      ? "Switched off"
+      : "Secret: VACANCY_SWEEP_DISABLED"}
+    tone={vacanciesOff || paused || late ? "warn" : "good"}
   />
   <Tile
     label="Alert emails"
