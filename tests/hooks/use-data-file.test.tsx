@@ -125,6 +125,24 @@ describe("useDataFile", () => {
     await second.unmount()
   })
 
+  it("is loading again, not failed, while the same reader retries", async () => {
+    vi.stubGlobal("fetch", answer({}, 500))
+    const { seen, render, unmount } = await mount(makeFile())
+    expect(seen.at(-1)?.failed).toBe(true)
+    await render(false)
+
+    let send = (_response: Response) => {}
+    vi.stubGlobal(
+      "fetch",
+      () => new Promise<Response>((resolve) => (send = resolve))
+    )
+    await render(true)
+    expect(seen.at(-1)).toMatchObject({ failed: false, isLoading: true })
+    await act(async () => send(Response.json({ list: ["a"] })))
+    expect(seen.at(-1)?.data).toEqual(["a"])
+    await unmount()
+  })
+
   it("does not fetch while disabled, but uses a copy already loaded", async () => {
     const fetchMock = answer({ list: ["a"] })
     vi.stubGlobal("fetch", fetchMock)

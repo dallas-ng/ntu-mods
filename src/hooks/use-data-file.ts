@@ -8,7 +8,7 @@ import type { DataFile } from "@/lib/data-file"
  * A published data file (lib/data-files.ts), fetched the first time a component
  * asks for it and shared by the rest. `enabled` false never fetches, but still
  * returns the data if it is already on the page. A failed file is tried again
- * by the next component that mounts.
+ * by the next component that asks for it.
  */
 export function useDataFile<T>(file: DataFile<T>, key = "", enabled = true) {
   const subscribe = useCallback(
@@ -29,6 +29,7 @@ export function useDataFile<T>(file: DataFile<T>, key = "", enabled = true) {
     file.load(key).catch(() => live && setFailedKey(key))
     return () => {
       live = false
+      setFailedKey(null)
     }
   }, [file, key, enabled])
 
