@@ -1,4 +1,5 @@
 import { PIPELINES, type Pipeline } from "@/lib/pipelines"
+import { noTable } from "@/lib/server/db/no-table"
 
 export type PipelineAction = "on" | "off" | "run"
 
@@ -15,10 +16,22 @@ export type Switches = Map<string, { on: boolean; at: number }>
 const SWITCHES_SQL = `SELECT pipeline, action, at, MAX(id) FROM pipeline_events
   WHERE action IN ('on', 'off') GROUP BY pipeline`
 
+/**
+ * Without the table nothing was ever switched off, so every pipeline is on. Any
+ * other error is thrown: a pipeline must not run because its switch is unread.
+ */
+async function events(query: D1PreparedStatement): Promise<PipelineEvent[]> {
+  try {
+    return (await query.all<PipelineEvent>()).results ?? []
+  } catch (error) {
+    if (noTable(error)) return []
+    throw error
+  }
+}
+
 export async function readSwitches(db: D1Database): Promise<Switches> {
-  const { results = [] } = await db.prepare(SWITCHES_SQL).all<PipelineEvent>()
   return new Map(
-    results.map(({ pipeline, action, at }) => [
+    (await events(db.prepare(SWITCHES_SQL))).map(({ pipeline, action, at }) => [
       pipeline,
       { on: action === "on", at }
     ])
@@ -26,15 +39,13 @@ export async function readSwitches(db: D1Database): Promise<Switches> {
 }
 
 /** Every time a pipeline was switched on or off, newest first. */
-export async function readSwitchLog(db: D1Database): Promise<PipelineEvent[]> {
-  const { results = [] } = await db
-    .prepare(
+export const readSwitchLog = (db: D1Database): Promise<PipelineEvent[]> =>
+  events(
+    db.prepare(
       `SELECT at, pipeline, action FROM pipeline_events
   WHERE action IN ('on', 'off') ORDER BY id DESC LIMIT 200`
     )
-    .all<PipelineEvent>()
-  return results
-}
+  )
 
 /** Off in pipelines/registry.json wins: /cmd cannot turn that back on. */
 export const isOn = (pipeline: Pipeline, switches: Switches): boolean =>
@@ -65,15 +76,14 @@ export async function recordEvent(
     .run()
 }
 
-export async function recentEvents(
+export const recentEvents = (
   db: D1Database,
   limit: number
-): Promise<PipelineEvent[]> {
-  const { results = [] } = await db
-    .prepare(
-      "SELECT at, pipeline, action FROM pipeline_events ORDER BY id DESC LIMIT ?1"
-    )
-    .bind(limit)
-    .all<PipelineEvent>()
-  return results
-}
+): Promise<PipelineEvent[]> =>
+  events(
+    db
+      .prepare(
+        "SELECT at, pipeline, action FROM pipeline_events ORDER BY id DESC LIMIT ?1"
+      )
+      .bind(limit)
+  )

@@ -119,6 +119,20 @@ describe("the switch on /cmd", () => {
     expect(await recentEvents(d1(sqlite), 10)).toEqual([])
   })
 
+  it.each(["vacancies", "courses"])(
+    "leaves %s on before migration 0007, and says that switching failed",
+    async (pipeline) => {
+      sqlite.exec("DROP TABLE pipeline_events")
+      expect(await works(pipeline)).toBe(true)
+      expect(await press("switch-off", { pipeline })).toBe("action-failed")
+    }
+  )
+
+  it("counts as off while the database cannot be read", async () => {
+    sqlite.exec("ALTER TABLE pipeline_events RENAME COLUMN action TO other")
+    expect(await works("vacancies")).toBe(false)
+  })
+
   it("logs a change once", async () => {
     await press("switch-off", { pipeline: "courses" })
     await press("switch-off", { pipeline: "courses" })
