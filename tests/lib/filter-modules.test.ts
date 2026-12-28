@@ -58,6 +58,12 @@ describe("groupModules", () => {
     expect(groups[0].modules).toHaveLength(1)
   })
 
+  it("sorts AU groups numerically", () => {
+    const modules = [10, 1.5, 2, 1].map((au) => mod({ au }))
+    const groups = groupModules(modules, "au")
+    expect(groups.map((g) => g.key)).toEqual(["1", "1.5", "2", "10"])
+  })
+
   it("sorts non-level/au groupings alphabetically by label", () => {
     const modules = [
       mod({ code: "A", faculty: "EEE" }),
