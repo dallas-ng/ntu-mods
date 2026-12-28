@@ -4,7 +4,7 @@ shortTitle: "NTU EEE Modules"
 description: "Every NTU EEE module offered in AY2026/27 Semester 2: circuits, signals, power, the IE data science and AI electives, and lab modules, with AU and prerequisites."
 summary: "Every EEE module this semester, from circuits and power to data science and AI."
 date: "2026-08-06"
-updated: "2026-11-18"
+updated: "2026-12-28"
 author: "NTUMods"
 category: "Module Planning"
 tags: ["ntu eee modules", "ntu eee curriculum", "ntu electrical and electronic engineering modules", "ntu ee modules", "ntu ie modules", "eee ntu courses", "ntu eee electives"]
@@ -94,6 +94,28 @@ The IE-prefix track covers data structures, signals, and, at the higher levels, 
 | [IE4756](/mods/IE4756) | Computer Architecture | 3 |
 | [IE4791](/mods/IE4791) | Database Systems | 3 |
 
+## Laboratory modules
+
+NTU's data lists these laboratory modules at 0 AU. Check your programme requirements for how they count.
+
+| Module | Title | AU |
+|---|---|---|
+| [E1102L](/mods/E1102L) | Physics Foundation for Electrical & Electronic Engineering | 0 |
+| [E2005L](/mods/E2005L) | Electrical Devices & Machines | 0 |
+| [E2101L](/mods/E2101L) | Circuit Analysis | 0 |
+| [E2103L](/mods/E2103L) | Semiconductor Fundamentals | 0 |
+| [E2104L](/mods/E2104L) | Digital Electronics | 0 |
+| [E2110L](/mods/E2110L) | Signals & Systems | 0 |
+| [E3011L](/mods/E3011L) | Modelling & Control | 0 |
+| [E3012L](/mods/E3012L) | Communication Principles | 0 |
+| [E3013L](/mods/E3013L) | Semiconductor Devices & Processing | 0 |
+| [E3014L](/mods/E3014L) | Digital Signal Processing | 0 |
+| [E3015L](/mods/E3015L) | Power Systems & Conversion | 0 |
+| [E3017L](/mods/E3017L) | Computer Communications | 0 |
+| [E3019L](/mods/E3019L) | Integrated Electronics | 0 |
+| [E3101L](/mods/E3101L) | Engineering Electromagnetics | 0 |
+| [E3102L](/mods/E3102L) | Microprocessors | 0 |
+
 ## Common modules taken alongside EEE
 
 EEE students also take [HW0288](/mods/HW0288) Engineering Communication as a required communication module, see [NTU Common Core Modules](/articles/ntu-cc-modules-what-they-actually-feel-like) for how CC requirements fit around your faculty's core curriculum.
@@ -114,7 +136,7 @@ EE-prefix modules cover the core electrical engineering curriculum, circuits, po
 
 ### How many EEE modules does NTU offer in AY2026/2027 Semester 2?
 
-NTUMods shows approximately 51 EEE modules (EE + IE) available for AY2026/2027 Semester 2. Check the [Module Browser](/mods?moduleFaculty=EEE) for the current live count and availability, since offerings change each semester.
+NTUMods shows approximately 51 EEE modules (EE + IE) available for AY2026/2027 Semester 2, plus 15 laboratory modules with codes ending in L. Check the [Module Browser](/mods?moduleFaculty=EEE) for the current live count and availability, since offerings change each semester.
 
 ### Can non-EEE students take EEE modules as BDEs?
 

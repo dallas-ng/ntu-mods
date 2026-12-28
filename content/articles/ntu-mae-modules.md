@@ -4,7 +4,7 @@ shortTitle: "NTU MAE Modules"
 description: "Every NTU Mechanical & Aerospace Engineering module offered in AY2026/27 Semester 2, from mechanics and thermodynamics to aerospace, robotics and design."
 summary: "Every MAE module this semester, from thermodynamics to robotics and aerospace."
 date: "2026-08-06"
-updated: "2026-12-06"
+updated: "2026-12-28"
 author: "NTUMods"
 category: "Module Planning"
 tags: ["ntu mae modules", "ntu mechanical engineering modules", "mechanical and aerospace engineering ntu", "ntu mae curriculum", "ntu me modules", "mae ntu courses"]
@@ -71,6 +71,8 @@ The School of Mechanical & Aerospace Engineering (MAE) uses the module code pref
 | [MA1602](/mods/MA1602) | Robotics Programming Fundamentals | 3 |
 | [MA1603](/mods/MA1603) | Introduction to Embedded Systems | 3 |
 | [MA2012](/mods/MA2012) | Introduction to Mechatronics Systems Design | 3 |
+| [MA2602](/mods/MA2602) | Introduction to Embodied AI: Machine Learning Foundations | 3 |
+| [MA2603](/mods/MA2603) | Mechanics & Modelling of Robot Manipulators | 3 |
 | [MA2604](/mods/MA2604) | Classical Control Theory for Robotic Applications | 3 |
 | [MA3004](/mods/MA3004) | Mathematical Methods In Engineering | 3 |
 | [MA3005](/mods/MA3005) | Control Theory | 3 |
@@ -126,7 +128,7 @@ NTU's internal faculty code for the School of Mechanical & Aerospace Engineering
 
 ### How many MAE modules does NTU offer in AY2026/2027 Semester 2?
 
-NTUMods shows approximately 61 MAE modules for AY2026/2027 Semester 2. Check the [Module Browser](/mods?moduleFaculty=ME) for the current live list, since offerings change each semester.
+NTUMods shows approximately 62 MAE modules for AY2026/2027 Semester 2. Check the [Module Browser](/mods?moduleFaculty=ME) for the current live list, since offerings change each semester.
 
 ### What is the difference between the general MAE track and Aerospace Engineering?
 

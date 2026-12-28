@@ -4,7 +4,7 @@ shortTitle: "NTU Calendar 2026/27"
 description: "The NTU academic calendar 2026/27 (AY26/27): semester start dates, recess weeks, exam periods and school holidays for Nanyang Technological University."
 summary: "Semester 2 starts 11 January 2027. See recess week, exam dates and holidays."
 date: "2026-06-20"
-updated: "2026-12-06"
+updated: "2026-12-28"
 author: "NTUMods"
 category: "Module Planning"
 tags: ["ntu academic calendar", "ntu academic calendar 2026", "ntu calendar 26/27", "ntu calendar 2026/2027", "ntu term dates", "ntu semester calendar", "ntu semester dates", "ntu exam period 2026", "ntu stars dates", "ntu recess week", "ntu semester 1 2026", "ntu ay2026 dates", "ntu timetable dates", "ntu academic year 2026", "ntu academic calendar 2027", "ntu 2027 academic calendar", "ntu academic calendar pdf", "ntu school holidays 2026", "ntu school holidays 2027", "ntu calendar 25/26", "ntu academic calendar 2027/28", "ntu public holidays 2026", "ntu recess week 2026", "ntu calendar", "ntu academic calendar 2026 27", "ntu ay 26/27 calendar", "ntu term break 2026"]
@@ -57,7 +57,7 @@ Term dates come from the [official NTU academic calendar](https://www.ntu.edu.sg
 
 **Semester 2** runs from January to early May 2027.
 
-The Semester 2 exam timetable is also out: 401 modules, from 26 April to 6 May 2027, on the same [exam schedule](/exams). Module and class index data for this semester is live: see [what is new in Semester 2](/articles/ntu-ay2026-semester-2-whats-new).
+The Semester 2 exam timetable is also out: 403 modules, from 26 April to 6 May 2027, on the same [exam schedule](/exams). Module and class index data for this semester is live: see [what is new in Semester 2](/articles/ntu-ay2026-semester-2-whats-new).
 
 | Phase | Approximate timing |
 |---|---|
@@ -121,7 +121,7 @@ For step-by-step module planning before STARS opens, see [How to Plan NTU Module
 NTUMods provides tools that align with each phase of the academic calendar:
 
 - **Before STARS opens:** use the [Timetable Planner](/timetable) to build your ideal schedule and check for index clashes before you bid.
-- **During STARS:** know exactly which index numbers you want before the window opens. The timetable planner shows timeslots, venues, and class types for all 4,846 indexes.
+- **During STARS:** know exactly which index numbers you want before the window opens. The timetable planner shows timeslots, venues, and class types for all 4,472 Semester 2 indexes.
 - **During add/drop:** use the [Module Browser](/mods) to check whether alternative modules still have seats.
 - **Before the exam period:** use the [Exam Schedule](/exams) to check all your exam dates, identify any clashes, and plan your revision timetable around the exam period.
 

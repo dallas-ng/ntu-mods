@@ -4,7 +4,7 @@ shortTitle: "NTU Business Modules"
 description: "Every Nanyang Business School module offered in AY2026/27 Semester 2: accountancy and business (AB) and banking and finance (BF), with AU and BDE options."
 summary: "Every NBS module this semester, from accounting to fintech, with AUs."
 date: "2026-06-20"
-updated: "2026-11-18"
+updated: "2026-12-28"
 author: "NTUMods"
 category: "Module Planning"
 tags: ["ntu business modules", "ntu nanyang business school modules", "ntu nbs modules", "ntu business courses", "ntu finance modules", "ntu accounting modules", "ntu business school courses", "ntumods business", "ntu ab modules", "ntu bf modules", "ntu business ay2026"]
@@ -48,6 +48,7 @@ These modules cover the fundamentals of business, finance, marketing, management
 | [AB3602](/mods/AB3602) | Strategic Management | 3 |
 | [AB5102](/mods/AB5102) | Forensic Accounting & Fraud Investigation | 3 |
 | [AB5103](/mods/AB5103) | Accounting & Audit Analytics | 3 |
+| [AB5202](/mods/AB5202) | Finance Workshop II: Corporate Finance & Advisory | 2 |
 | [AB5203](/mods/AB5203) | Finance Workshop II: Global Markets & Investment Management | 2 |
 | [AB5401](/mods/AB5401) | Sustainability, Business, & Operations Management | 3 |
 | [AB5601](/mods/AB5601) | Negotiate To Get What You Want: Strategy & Practice | 4 |
@@ -139,4 +140,4 @@ Some AB modules are open to non-business students as BDEs. Most BF modules are r
 
 ### How many NTU business modules are available in AY2026/2027 Semester 2?
 
-NTUMods shows approximately 53 NBS modules (AB + BF) available for AY2026/2027 Semester 2. Not all are open to all students.
+NTUMods shows approximately 54 NBS modules (AB + BF) available for AY2026/2027 Semester 2. Not all are open to all students.

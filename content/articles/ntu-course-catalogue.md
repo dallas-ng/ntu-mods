@@ -3,7 +3,7 @@ title: "NTU Course Catalogue: Browse All Modules by School (AY2026/2027 Semester
 description: "The NTU course catalogue for AY2026/27 Semester 2: every school, its module prefix and how many modules it offers, with links to browse each on NTUMods."
 summary: "Around 1,100 modules across every school. Pick a school and start browsing."
 date: "2026-08-06"
-updated: "2026-12-06"
+updated: "2026-12-28"
 author: "NTUMods"
 category: "Module Planning"
 tags: ["ntu course catalogue", "ntu courses", "ntu course list", "ntu course index", "ntu course search", "ntu all courses", "ntu modules list", "ntu course codes"]
@@ -23,33 +23,33 @@ New this semester: see [what is new in AY2026/2027 Semester 2](/articles/ntu-ay2
 | School | Code | Modules (AY2026/27 Sem 2) |
 |---|---|---|
 | Business (Nanyang Business School) | [BUS](/mods?moduleFaculty=BUS) | 115 |
-| Art, Design & Media | [ADM](/mods?moduleFaculty=ADM) | 83 |
-| Humanities (School of Humanities) | [SOH](/mods?moduleFaculty=SOH) | 79 |
+| Art, Design & Media | [ADM](/mods?moduleFaculty=ADM) | 81 |
+| Humanities (School of Humanities) | [SOH](/mods?moduleFaculty=SOH) | 80 |
 | Electrical & Electronic Engineering | [EEE](/mods?moduleFaculty=EEE) | 69 |
-| NIE (National Institute of Education) | [NIE](/mods?moduleFaculty=NIE) | 63 |
-| Computer Science | [CSC](/mods?moduleFaculty=CSC) | 56 |
-| Mechanical & Aerospace Engineering | [ME](/mods?moduleFaculty=ME) | 51 |
+| NIE (National Institute of Education) | [NIE](/mods?moduleFaculty=NIE) | 66 |
+| Computer Science | [CSC](/mods?moduleFaculty=CSC) | 55 |
+| Mechanical & Aerospace Engineering | [ME](/mods?moduleFaculty=ME) | 52 |
 | Communication Studies | [CS](/mods?moduleFaculty=CS) | 42 |
-| Mathematical Sciences | [MATH](/mods?moduleFaculty=MATH) | 36 |
-| Biological Sciences | [BS](/mods?moduleFaculty=BS) | 33 |
+| Mathematical Sciences | [MATH](/mods?moduleFaculty=MATH) | 37 |
 | Materials Engineering | [MAT](/mods?moduleFaculty=MAT) | 33 |
-| Psychology | [PSY](/mods?moduleFaculty=PSY) | 31 |
-| Sociology | [SOC](/mods?moduleFaculty=SOC) | 30 |
+| Physics and Applied Physics | [PHY](/mods?moduleFaculty=PHY) | 32 |
+| Sociology | [SOC](/mods?moduleFaculty=SOC) | 31 |
+| Psychology | [PSY](/mods?moduleFaculty=PSY) | 30 |
 | English | [ELH](/mods?moduleFaculty=ELH) | 29 |
-| Physics and Applied Physics | [PHY](/mods?moduleFaculty=PHY) | 29 |
-| Economics | [ECON](/mods?moduleFaculty=ECON) | 26 |
-| Accountancy | [ACC](/mods?moduleFaculty=ACC) | 26 |
+| Biological Sciences | [BS](/mods?moduleFaculty=BS) | 29 |
+| Accountancy | [ACC](/mods?moduleFaculty=ACC) | 28 |
 | Sport Science and Management | [SSM](/mods?moduleFaculty=SSM) | 26 |
-| Chinese | [CHIN](/mods?moduleFaculty=CHIN) | 24 |
+| Environmental Earth Systems Science | [EESS](/mods?moduleFaculty=EESS) | 25 |
+| Economics | [ECON](/mods?moduleFaculty=ECON) | 25 |
 | Linguistics & Multilingual Studies | [LMS](/mods?moduleFaculty=LMS) | 24 |
-| Environmental Earth Systems Science | [EESS](/mods?moduleFaculty=EESS) | 23 |
 | Chemical & Biomolecular Engineering | [CBE](/mods?moduleFaculty=CBE) | 23 |
+| Chinese | [CHIN](/mods?moduleFaculty=CHIN) | 23 |
 | History | [HIST](/mods?moduleFaculty=HIST) | 23 |
 | Chemistry and Biological Chemistry | [CHEM](/mods?moduleFaculty=CHEM) | 18 |
 | Public Policy And Global Affairs | [PPGA](/mods?moduleFaculty=PPGA) | 18 |
-| Civil & Environmental Engineering | [CEE](/mods?moduleFaculty=CEE) | 17 |
+| Civil & Environmental Engineering | [CEE](/mods?moduleFaculty=CEE) | 16 |
 | Philosophy | [PHIL](/mods?moduleFaculty=PHIL) | 15 |
-| Maritime Studies | [MS](/mods?moduleFaculty=MS) | 12 |
+| Maritime Studies | [MS](/mods?moduleFaculty=MS) | 11 |
 | Nanyang Technopreneurship Centre | [NTC](/mods?moduleFaculty=NTC) | 9 |
 
 Module counts change every semester as offerings are added, removed, or moved between semesters: the [Module Browser](/mods) always reflects the current live count.

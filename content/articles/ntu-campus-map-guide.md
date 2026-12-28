@@ -4,7 +4,7 @@ shortTitle: "NTU Campus Map"
 description: "A free NTU campus map (NTU Maps) with indoor floor plans for every level. Search any lecture theatre or room, get walking times and share the exact view."
 summary: "Type LT19A or any room code and see the building, the level and the walk there."
 date: "2026-10-19"
-updated: "2026-12-06"
+updated: "2026-12-28"
 author: "NTUMods"
 category: "General"
 tags: ["ntu campus map", "ntu lecture theatre map", "ntu map", "ntu classroom location", "find ntu lecture theatre", "ntu indoor map", "ntu venue finder", "ntu walking time between classes", "ntu north spine map", "ntu south spine map", "ntu halls map", "ntu car park map", "ntu toilet map", "ntu room code", "ntu maps", "ntumaps"]
@@ -15,7 +15,7 @@ related: ["ntu-timetable-planner-guide", "ntu-exam-timetable-seating-past-papers
 
 The first week of a semester has a familiar problem. Your timetable says LT19A, TR+12 or S2-B5C-02, and you have no idea where that is. The NTU campus is large, many of its buildings have several levels, and a room code on STARS tells you almost nothing about how to get there.
 
-The [NTUMods campus map](/maps) is built to answer that question quickly. It covers the main NTU campus in Nanyang, with 615 class venues from the last two semesters, indoor floor plans on every level of the teaching buildings, and walking routes with times. It is free, needs no login, and works on a phone.
+The [NTUMods campus map](/maps) is built to answer that question quickly. It covers the main NTU campus in Nanyang, with 625 class venues from the last two semesters, indoor floor plans on every level of the teaching buildings, and walking routes with times. It is free, needs no login, and works on a phone.
 
 > **Quick summary:** Open the [campus map](/maps) and type the venue from your timetable, for example LT19A or TR+3. The map jumps to the building and the right level. Use Directions for the walking time and the stairs or lifts to take. Use the chips to find halls, food, bus stops, car parks and toilets. Copy the link to share exactly what you see.
 
@@ -139,4 +139,4 @@ Yes. The map is free and needs no account. It runs in your browser and works on 
 
 ### Are all NTU rooms on the map?
 
-The map covers the 615 venues used by classes in the last two semesters, plus 1,066 other places such as food, halls, bus stops and toilets. Online classes and a few special venues have no location. If you cannot find a room, send feedback from the site so it can be checked.
+The map covers the 625 venues used by classes in the last two semesters, plus 1,066 other places such as food, halls, bus stops and toilets. Online classes and a few special venues have no location. If you cannot find a room, send feedback from the site so it can be checked.

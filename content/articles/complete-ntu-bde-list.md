@@ -2,9 +2,9 @@
 title: "NTU BDE List by Category (AY2026/2027 Semester 2)"
 shortTitle: "NTU BDE List"
 description: "Browse NTU BDEs for AY2026/27 Semester 2 by category, including languages and sports. Check module prerequisites, indexes and exam dates before registering."
-summary: "Over 780 BDEs run this semester. Find yours by category."
+summary: "Over 830 BDEs run this semester. Find yours by category."
 date: "2026-05-21"
-updated: "2026-12-06"
+updated: "2026-12-28"
 author: "NTUMods"
 category: "BDE"
 tags: ["ntu bde list", "bde list ntu", "ntu bde 2026", "all bde ntu", "bde courses ntu", "NTU BDE", "NTU electives", "NTUMods", "bde ntu", "ntu bde ay2026", "ntu bde semester 2 2026", "ntu bde ay2026 s2", "ntu bde ay2026/2027", "ntu bde list 2026"]
@@ -13,9 +13,9 @@ related: ["most-popular-bdes-at-ntu", "easy-bde-at-ntu", "how-to-bid-for-bde-at-
 
 # NTU BDE List by Category (AY2026/2027 Semester 2)
 
-Updated for AY2026/2027 Semester 2 (October 2026).
+Updated for AY2026/2027 Semester 2 (December 2026).
 
-NTU has over 780 BDE modules available in AY2026/27 Semester 2. Browse examples by category below, or [see all BDE modules for the semester](/bde) in the module browser.
+NTU has over 830 BDE modules available in AY2026/27 Semester 2. Browse examples by category below, or [see all BDE modules for the semester](/bde) in the module browser.
 
 > **Planning around exams?** The [NTU Exam Schedule](/exams) shows AY2026/2027 Semester 1 and Semester 2 exam dates. Semester 2 exams run from 26 April to 6 May 2027. Check exam clashes before you finalise your BDE shortlist.
 
@@ -227,7 +227,6 @@ A large category with options across general management, finance, marketing, ent
 | [BS3006](/mods/BS3006) | Bioentrepreneurship |
 | [ET5001](/mods/ET5001) | Foundations of Innovation & Entrepreneurship |
 | [ET5053](/mods/ET5053) | Entrepreneurship Simulation |
-| [ET5092](/mods/ET5092) | Experiencing Entrepreneurship |
 | [NH5001](/mods/NH5001) | Startup Sprint: Entrepreneurship in Action |
 
 ---
@@ -605,7 +604,7 @@ Engineering BDEs are available to students from other faculties who want technic
 
 ## Finding the full BDE list
 
-This page covers the major BDE categories and representative modules. NTU has over 780 BDE modules in the current semester, far more than can be listed here comprehensively.
+This page covers the major BDE categories and representative modules. NTU has over 830 BDE modules in the current semester, far more than can be listed here comprehensively.
 
 To browse everything:
 

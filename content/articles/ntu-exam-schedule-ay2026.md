@@ -1,10 +1,10 @@
 ---
 title: "NTU Exam Schedule and Timetable AY2026/27 (Semester 2)"
 shortTitle: "NTU Exam Schedule"
-description: "NTU Semester 2 exams run from 26 April to 6 May 2027. Search the exam timetable for all 401 papers by module code, see Semester 1 dates and find your seat."
-summary: "401 papers, 26 April to 6 May 2027. Search yours by module code."
+description: "NTU Semester 2 exams run from 26 April to 6 May 2027. Search the exam timetable for all 403 papers by module code, see Semester 1 dates and find your seat."
+summary: "403 papers, 26 April to 6 May 2027. Search yours by module code."
 date: "2026-07-27"
-updated: "2026-12-06"
+updated: "2026-12-28"
 author: "NTUMods"
 category: "Module Planning"
 tags: ["ntu exam schedule", "ntu exams ay2026", "ntu exam timetable", "ntu exam dates 2026", "ntumods exams", "ntu final exam schedule", "ntu exam ay2026 s1", "ntu exam ay2026 s2", "ntu semester 2 exam timetable", "ntu exam period 2026", "ntu exam period 2027", "ntu finals schedule", "exam timetable ntu"]
@@ -13,11 +13,11 @@ related: ["ntu-exam-timetable-seating-past-papers", "ntu-academic-calendar-ay202
 
 # NTU Exam Schedule AY2026/27: Semester 2 Dates (Apr to May 2027)
 
-NTU's Semester 2 exams for AY2026/2027 run from 26 April to 6 May 2027, and all 401 modules with a centrally scheduled exam are on NTUMods. Semester 1 (385 modules, 23 November to 3 December 2026) stays on the page for reference. You can check exam dates before you finalise your registration, which makes it much easier to avoid exam clashes and heavy exam stretches.
+NTU's Semester 2 exams for AY2026/2027 run from 26 April to 6 May 2027, and all 403 modules with a centrally scheduled exam are on NTUMods. Semester 1 (385 modules, 23 November to 3 December 2026) stays on the page for reference. You can check exam dates before you finalise your registration, which makes it much easier to avoid exam clashes and heavy exam stretches.
 
 > **Go straight to the schedule:** [NTU Exam Schedule on NTUMods](/exams)
 >
-> **Last synced with NTU's official timetable:** 3 December 2026
+> **Last synced with NTU's official timetable:** 28 December 2026
 
 ## AY2026/27 exam dates
 
