@@ -86,7 +86,7 @@ Every module page shows prerequisites, exclusions, mutually exclusive modules, i
 
 ### How many modules does NTU offer in total?
 
-NTUMods shows approximately 1,150 module offerings across all schools for AY2026/2027 Semester 2. This count changes each semester: check the [Module Browser](/mods) for the current live total.
+NTUMods shows approximately 1,152 module offerings across all schools for AY2026/2027 Semester 2. This count changes each semester: check the [Module Browser](/mods) for the current live total.
 
 ### How do I find which school offers a specific module code?
 
