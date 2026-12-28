@@ -21,6 +21,7 @@ import {
   type CardArticle
 } from "@/lib/og/article-image"
 import { el, PAPER } from "@/lib/og/cards"
+import { fillArticle } from "@/lib/server/article-data"
 import { getReadingTime } from "@/lib/server/articles"
 
 import { bold, card, GAP, HEIGHT, panel, WIDTH } from "./docs-designs"
@@ -35,7 +36,10 @@ export const readArticles = (): (CardArticle & { date: string })[] =>
     .filter((file) => file.endsWith(".md") && !file.startsWith("_"))
     .sort()
     .map((file) => {
-      const source = readFileSync(path.join(ARTICLES, file), "utf8")
+      const source = fillArticle(
+        readFileSync(path.join(ARTICLES, file), "utf8"),
+        file
+      )
       const [, frontmatter, body] =
         /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(source) ?? []
       // Astro has checked the frontmatter by now. Values may be quoted or not.

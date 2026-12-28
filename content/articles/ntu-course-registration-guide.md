@@ -3,6 +3,8 @@ title: "NTU Course Registration: How STARS, BDE Allocation and Add/Drop Fit Toge
 description: "How NTU course registration works from start to finish: check Degree Audit, register in your STARS slot, wait for BDE allocation, then use add/drop and live vacancies."
 summary: "Four steps across a few weeks. See which one you are in and what comes next."
 date: "2026-12-18"
+updated: "2026-12-28"
+semester: "current"
 author: "NTUMods"
 category: "STARS"
 tags: ["ntu course registration", "ntu module registration", "ntu course registration period", "ntu registration timeline", "ntu course registration semester 2", "ntu course registration full module", "ntu stars registration"]
@@ -27,7 +29,7 @@ NTU's Schedule of Key Academic Activities sets the same order every year. Exact 
 | GERPE, UE and BDE allocation results | Early August | Early January |
 | Add/drop | Teaching Weeks 1 and 2 | Teaching Weeks 1 and 2 |
 
-For AY2026/27 Semester 2, Teaching Week 1 starts on 11 January 2027. Term dates are in the [NTU academic calendar](/calendar).
+For {{semester}}, Teaching Week 1 starts on {{semester.start}}. Term dates are in the [NTU academic calendar](/calendar).
 
 ## 1. Check your Degree Audit first
 

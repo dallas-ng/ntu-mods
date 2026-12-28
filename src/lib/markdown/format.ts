@@ -26,7 +26,7 @@ function escapeTableCell(value: string) {
     const marker = value.slice(tick, end)
     const close = value.indexOf(marker, end)
     if (close === -1) {
-      escaped += `\\${marker}`
+      escaped += marker.replaceAll("`", "\\`")
       index = end
       continue
     }

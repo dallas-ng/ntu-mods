@@ -1,10 +1,11 @@
 ---
 title: "NTU AY2026/2027 Semester 2 Modules: What Is New and What Changed"
 shortTitle: "New Semester 2 Modules"
-description: "NTU Semester 2 AY2026/2027 modules are live on NTUMods: 1,150 modules, 4,468 indexes, 100 new modules and what changed since Semester 1."
-summary: "1,150 modules are in. See what is new, what grew and what shrank."
+description: "NTU Semester 2 AY2026/2027 modules are live on NTUMods: {{modules.count}} modules, {{indexes.count}} indexes, {{modules.count new}} new modules and what changed since Semester 1."
+summary: "{{modules.count}} modules are in. See what is new, what grew and what shrank."
 date: "2026-10-15"
-updated: "2026-12-06"
+updated: "2026-12-28"
+semester: "2026_2"
 author: "NTUMods"
 category: "Module Planning"
 tags:
@@ -25,62 +26,60 @@ related: ["ntu-course-catalogue", "complete-ntu-bde-list", "ntu-exam-schedule-ay
 
 # NTU AY2026/2027 Semester 2 Modules: What Is New and What Changed
 
-AY2026/2027 Semester 2 module and class index data is now live on NTUMods. Semester 2 teaching begins on Monday 11 January 2027, so this is the right time to shortlist modules, compare indexes and test timetables before registration opens. This page goes through what is in the data, which schools changed the most, the modules that appear for the first time, and how the weekly timetable differs from Semester 1.
+AY2026/2027 Semester 2 module and class index data is now live on NTUMods. Semester 2 teaching begins on Monday {{semester.start}}, so this is the right time to shortlist modules, compare indexes and test timetables before registration opens. This page goes through what is in the data, which schools changed the most, the modules that appear for the first time, and how the weekly timetable differs from Semester 1.
 
 > **Start planning for Semester 2**
 >
-> Browse 1,150 modules, compare class indexes and build a clash-free timetable. NTUMods now defaults to AY2026/2027 Semester 2.
+> Browse {{modules.count}} modules, compare class indexes and build a clash-free timetable. NTUMods now defaults to AY2026/2027 Semester 2.
 >
 > [Browse Semester 2 modules](/mods "cta")
 
-> **Quick summary:** 1,150 modules and 4,468 class indexes are offered. That is about the same number of modules as Semester 1 (1,139 modules and 4,604 indexes). 99 modules are new to the data. Art, Design & Media grew the most, while Communication Studies and NIE shrank the most. The Semester 2 exam timetable is now out: 401 modules sit exams from 26 April to 6 May 2027.
+> **Quick summary:** {{modules.count}} modules and {{indexes.count}} class indexes are offered. Semester 1 had {{modules.count @previous}} modules and {{indexes.count @previous}} indexes. {{modules.count new}} modules are new to the data. {{schools.changed grew previous 1}} grew the most, while {{schools.changed shrank previous 2}} shrank the most. The Semester 2 exam timetable is now out: {{exams.count}} modules sit exams from {{exams.period}}.
 
 ## Semester 2 at a glance
 
 |                                         | AY2026/27 Sem 2 | AY2026/27 Sem 1 | AY2025/26 Sem 2 |
 | --------------------------------------- | --------------- | --------------- | --------------- |
-| Modules offered                         | 1,150           | 1,139           | 1,085           |
-| Class indexes                           | 4,468           | 4,604           | 4,230           |
-| Class slots (lectures, tutorials, labs) | 7,547           | 7,840           | n/a             |
+| Modules offered                         | {{modules.count}}           | {{modules.count @previous}} | {{modules.count @last-year}}           |
+| Class indexes                           | {{indexes.count}}           | {{indexes.count @previous}} | {{indexes.count @last-year}}           |
+| Class slots (lectures, tutorials, labs) | {{slots.count}} | {{slots.count @previous}}           | n/a             |
 
-Compared with the same semester last year, Semester 2 has 65 more modules and 238 more indexes. Compared with Semester 1, it has 11 more modules and 136 fewer indexes. Class slots count each type, day and time once per index, so a lecture split across several venues or teaching weeks is one slot.
+Compared with the same semester last year, Semester 2 has {{modules.change last-year}} modules and {{indexes.change last-year}} indexes. Compared with Semester 1, it has {{modules.change previous}} modules and {{indexes.change previous}} indexes. Class slots count each type, day and time once per index, so a lecture split across several venues or teaching weeks is one slot.
 
 How much of the list carries over:
 
 |                                                                    | Modules |
 | ------------------------------------------------------------------ | ------- |
-| Also offered in AY2026/27 Semester 1                               | 408     |
-| Offered in Semester 2 only (not in Semester 1)                     | 742     |
-| Also offered in AY2025/26 Semester 2                               | 896     |
-| New to NTUMods (never offered in any earlier semester in the data) | 100     |
+| Also offered in AY2026/27 Semester 1                               | {{modules.count in:previous}} |
+| Offered in Semester 2 only (not in Semester 1)                     | {{modules.count not-in:previous}} |
+| Also offered in AY2025/26 Semester 2                               | {{modules.count in:last-year}} |
+| New to NTUMods (never offered in any earlier semester in the data) | {{modules.count new}} |
 
-Most modules run in only one semester each year, which is why only about 410 modules appear in both. If a module you wanted is missing, open its module page and check which semesters it has been offered in. Modules that ran in Semester 2 last year are the best guide: 896 of this semester's modules did.
+Most modules run in only one semester each year, which is why only {{modules.count in:previous}} modules appear in both. If a module you wanted is missing, open its module page and check which semesters it has been offered in. Modules that ran in Semester 2 last year are the best guide: {{modules.count in:last-year}} of this semester's modules did.
 
 ## Modules by level
 
 | Level                                                       | Sem 2 | Sem 1 |
 | ----------------------------------------------------------- | ----- | ----- |
-| Level 0 (common core and career modules, such as CC and ML) | 58    | 48    |
-| Level 1000                                                  | 121   | 109   |
-| Level 2000                                                  | 274   | 259   |
-| Level 3000                                                  | 238   | 239   |
-| Level 4000                                                  | 223   | 243   |
-| Level 5000                                                  | 171   | 157   |
-
-Year 1 and Year 2 modules are more plentiful than in Semester 1, the count of 3000-level modules is about the same, and Year 4 modules are fewer. There are also more 5000-level modules.
+| Level 0 (common core and career modules, such as CC and ML) | {{modules.count level:0}} | {{modules.count level:0 @previous}} |
+| Level 1000                                                  | {{modules.count level:1}} | {{modules.count level:1 @previous}} |
+| Level 2000                                                  | {{modules.count level:2}} | {{modules.count level:2 @previous}} |
+| Level 3000                                                  | {{modules.count level:3}} | {{modules.count level:3 @previous}} |
+| Level 4000                                                  | {{modules.count level:4}} | {{modules.count level:4 @previous}} |
+| Level 5000 and above | {{modules.count level:5+}} | {{modules.count level:5+ @previous}} |
 
 ## Modules by AU
 
 | AU             | Sem 2 | Sem 1 |
 | -------------- | ----- | ----- |
-| 0 AU           | 16    | 1     |
-| 1 AU           | 25    | 32    |
-| 2 AU           | 49    | 49    |
-| 3 AU           | 863   | 838   |
-| 4 AU           | 192   | 212   |
-| 5 AU and above | 5     | 7     |
+| 0 AU           | {{modules.count au:0}} | {{modules.count au:0 @previous}} |
+| 1 AU           | {{modules.count au:1}} | {{modules.count au:1 @previous}} |
+| 2 AU           | {{modules.count au:2}} | {{modules.count au:2 @previous}} |
+| 3 AU           | {{modules.count au:3}} | {{modules.count au:3 @previous}} |
+| 4 AU           | {{modules.count au:4}} | {{modules.count au:4 @previous}} |
+| 5 AU and above | {{modules.count au:5+}} | {{modules.count au:5+ @previous}} |
 
-Three-AU modules remain the large majority. Most of the jump in 0 AU modules comes from the new EEE laboratory modules described below. Check your programme requirements for how those count before you plan around them.
+{{modules.count au:3}} of the {{modules.count}} modules carry 3 AU. {{modules.count au:0 school:EEE new}} of the {{modules.count au:0}} modules at 0 AU are new EEE laboratory modules, described below. Check your programme requirements for how those count before you plan around them.
 
 ## Which schools grew and shrank
 
@@ -88,139 +87,21 @@ These are the biggest changes in module count from Semester 1 to Semester 2, usi
 
 **Grew the most**
 
-| School                                    | Sem 2 | Sem 1 | Change |
-| ----------------------------------------- | ----- | ----- | ------ |
-| Art, Design & Media (ADM)                 | 83    | 61    | +22    |
-| Electrical & Electronic Engineering (EEE) | 69    | 56    | +13    |
-| Humanities (SOH)                          | 79    | 70    | +9     |
-| Business (BUS)                            | 115   | 106   | +9     |
-| Psychology (PSY)                          | 31    | 27    | +4     |
-| Physics and Applied Physics (PHY)         | 29    | 25    | +4     |
-| Biological Sciences (BS)                  | 33    | 29    | +4     |
+{{table.schools.changed grew previous 8}}
 
 **Shrank the most**
 
-| School                                  | Sem 2 | Sem 1 | Change |
-| --------------------------------------- | ----- | ----- | ------ |
-| Communication Studies (CS)              | 42    | 69    | -27    |
-| National Institute of Education (NIE)   | 63    | 72    | -9     |
-| Computer Science (CSC)                  | 56    | 62    | -6     |
-| English (ELH)                           | 29    | 33    | -4     |
-| Public Policy And Global Affairs (PPGA) | 18    | 22    | -4     |
-| Chemical & Biomolecular Engineering (CBE) | 23  | 26    | -3     |
-| Chinese (CHIN)                          | 24    | 26    | -2     |
-| Maritime Studies (MS)                   | 12    | 14    | -2     |
+{{table.schools.changed shrank previous 8}}
 
-Business is still the largest school with 115 modules, followed by Art, Design & Media with 83 and Humanities with 80. See the [NTU Course Catalogue](/articles/ntu-course-catalogue) for every school's count.
+The largest schools are {{schools.largest 3}}. See the [NTU Course Catalogue](/articles/ntu-course-catalogue) for every school's count.
 
 ## What is new this semester
 
-100 modules appear in the data for the first time. The biggest groups are 15 EEE laboratory modules, 12 first-year Art, Design & Media studios, 9 CT-prefix computing modules and 5 language modules. The EEE laboratory modules carry 0 AU in the data, so check your programme requirements for how they count. Language modules are also worth a look if you want a BDE: see [Language BDEs at NTU](/articles/language-bde-at-ntu).
+{{modules.count new}} modules appear in the data for the first time. They include {{modules.count new school:EEE au:0}} EEE laboratory modules, {{modules.count new school:ADM level:1}} first-year Art, Design & Media studios, {{modules.count new prefix:CT}} CT-prefix computing modules and {{modules.count new prefix:LA,LB,LC,LF,LG,LH,LI,LJ,LK,LL,LM,LP,LS,LT,LV,LZ}} language modules. The EEE laboratory modules carry 0 AU in the data, so check your programme requirements for how they count. Language modules are also worth a look if you want a BDE: see [Language BDEs at NTU](/articles/language-bde-at-ntu).
 
-All 100 new modules:
+All {{modules.count new}} new modules:
 
-| Module | Title | AU | School |
-| --- | --- | --- | --- |
-| [AAM18G](/mods/AAM18G) | History of Mathematics I | 3 | NIE |
-| [AB5203](/mods/AB5203) | Finance Workshop II: Global Markets & Investment Management | 2 | Accountancy |
-| [AB5401](/mods/AB5401) | Sustainability, Business, & Operations Management | 3 | Accountancy |
-| [AC3106](/mods/AC3106) | Sustainability Assurance | 3 | Accountancy |
-| [BA2215](/mods/BA2215) | Vibe Coding for Algorithmic Trading | 3 | Business |
-| [BC2417](/mods/BC2417) | Analytics II: Advanced Predictive Techniques | 3 | Business |
-| [BF3225](/mods/BF3225) | Mergers, Acquisitions & Corporate Restructurings | 3 | Business |
-| [BF3229](/mods/BF3229) | Generative AI & Finance | 3 | Business |
-| [BS2030](/mods/BS2030) | Modern Genomics: How to Measure & Model the Cell | 3 | Biological Sciences |
-| [BS3040](/mods/BS3040) | Plant-Microbe Interactions | 3 | Biological Sciences |
-| [BS3115](/mods/BS3115) | Internal Medicine of Chinese Medicine II | 4 | Biological Sciences |
-| [BS3116](/mods/BS3116) | Cm Classic: Synopsis of the Golden Chamber | 2 | Biological Sciences |
-| [BS3117](/mods/BS3117) | Chinese Medicine Pediatrics | 3 | Biological Sciences |
-| [BS3118](/mods/BS3118) | Chinese Medicine Geriartrics | 3 | Biological Sciences |
-| [BS3119](/mods/BS3119) | Western Medicine for Safe Chinese Medicine Practice 1 | 3 | Biological Sciences |
-| [BS3120](/mods/BS3120) | Cm Clinical Training 5 | 3 | Biological Sciences |
-| [BS3355](/mods/BS3355) | UAEB Workshop (Series I) - How to Make a Peptide? | 3 | Biological Sciences |
-| [BS3356](/mods/BS3356) | Uaeb(series I)-Atomic Scale Imaging of Biomolecules Using Em | 3 | Biological Sciences |
-| [BS3357](/mods/BS3357) | UAEB Series I: Real-Time Analysis on Protein-Ligand Binding | 3 | Biological Sciences |
-| [CB2002](/mods/CB2002) | Introduction to Chemical & Biological Safety | 1 | Chemical & Biomolecular Engineering |
-| [CB4251](/mods/CB4251) | Specialty Chemicals - From Concept to Commercialization | 3 | Chemical & Biomolecular Engineering |
-| [CL0107](/mods/CL0107) | Supporting Reintegration Through Service-Learning | 3 | Sociology |
-| [CL0108](/mods/CL0108) | Partnering Migrant Workers Through Service-Learning | 3 | Sociology |
-| [CL0109](/mods/CL0109) | Caring for Shelter-Based Communities Through S-L | 3 | Sociology |
-| [CS2060](/mods/CS2060) | Communication in the Age of Generative AI | 3 | Communication Studies |
-| [CS4274](/mods/CS4274) | Cultural Studies of Artificial Intelligence | 4 | Communication Studies |
-| [CT3101](/mods/CT3101) | UX/UI Design | 3 | Other |
-| [CT3202](/mods/CT3202) | Machine Learning Fundamentals | 3 | Other |
-| [CT3301](/mods/CT3301) | Software Security Principles | 3 | Other |
-| [CT3302](/mods/CT3302) | Application Security | 3 | Other |
-| [CT3303](/mods/CT3303) | Security Management | 3 | Other |
-| [CT3307](/mods/CT3307) | Network Security | 3 | Other |
-| [CT3401](/mods/CT3401) | Big Data Management | 3 | Other |
-| [CT3402](/mods/CT3402) | Data Visualisation | 3 | Other |
-| [CT3403](/mods/CT3403) | Cloud Computing | 3 | Other |
-| [DA1100](/mods/DA1100) | Drawing: Line & Form | 3 | Art, Design & Media |
-| [DA1101](/mods/DA1101) | Drawing: Figures, Space & Composition | 3 | Art, Design & Media |
-| [DC1100](/mods/DC1100) | Typographic Form | 3 | Art, Design & Media |
-| [DC1101](/mods/DC1101) | Visual Form, Colour & Composition | 3 | Art, Design & Media |
-| [DC1102](/mods/DC1102) | Photography for Designers | 3 | Art, Design & Media |
-| [DF1100](/mods/DF1100) | Sight & Sound | 3 | Art, Design & Media |
-| [DF1101](/mods/DF1101) | Story & Script | 3 | Art, Design & Media |
-| [DS1100](/mods/DS1100) | Transversal Studio: Form & Space | 3 | Art, Design & Media |
-| [DS1101](/mods/DS1101) | Transversal Studio: Sense & Interaction | 3 | Art, Design & Media |
-| [DT1100](/mods/DT1100) | Dynamic Drawing & Motion | 3 | Art, Design & Media |
-| [DT1101](/mods/DT1101) | Sequential Art | 3 | Art, Design & Media |
-| [DT1102](/mods/DT1102) | Gameplay | 3 | Art, Design & Media |
-| [E1102L](/mods/E1102L) | Physics Foundation for Electrical & Electronic Engineering | 0 | Electrical & Electronic Engineering |
-| [E2005L](/mods/E2005L) | Electrical Devices & Machines | 0 | Electrical & Electronic Engineering |
-| [E2101L](/mods/E2101L) | Circuit Analysis | 0 | Electrical & Electronic Engineering |
-| [E2103L](/mods/E2103L) | Semiconductor Fundamentals | 0 | Electrical & Electronic Engineering |
-| [E2104L](/mods/E2104L) | Digital Electronics | 0 | Electrical & Electronic Engineering |
-| [E2110L](/mods/E2110L) | Signals & Systems | 0 | Electrical & Electronic Engineering |
-| [E3011L](/mods/E3011L) | Modelling & Control | 0 | Electrical & Electronic Engineering |
-| [E3012L](/mods/E3012L) | Communication Principles | 0 | Electrical & Electronic Engineering |
-| [E3013L](/mods/E3013L) | Semiconductor Devices & Processing | 0 | Electrical & Electronic Engineering |
-| [E3014L](/mods/E3014L) | Digital Signal Processing | 0 | Electrical & Electronic Engineering |
-| [E3015L](/mods/E3015L) | Power Systems & Conversion | 0 | Electrical & Electronic Engineering |
-| [E3017L](/mods/E3017L) | Computer Communications | 0 | Electrical & Electronic Engineering |
-| [E3019L](/mods/E3019L) | Integrated Electronics | 0 | Electrical & Electronic Engineering |
-| [E3101L](/mods/E3101L) | Engineering Electromagnetics | 0 | Electrical & Electronic Engineering |
-| [E3102L](/mods/E3102L) | Microprocessors | 0 | Electrical & Electronic Engineering |
-| [ET5003](/mods/ET5003) | Leading & Managing Growing Enterprises | 3 | Nanyang Technopreneurship Centre |
-| [ET5054](/mods/ET5054) | Rethinking Innovation & Entrepreneurship for Sustainability | 3 | Nanyang Technopreneurship Centre |
-| [ET5056](/mods/ET5056) | Entrepreneurial Sales & Marketing | 3 | Nanyang Technopreneurship Centre |
-| [HA3039](/mods/HA3039) | Democracy, Populism, & Political Extremism | 3 | Public Policy And Global Affairs |
-| [HC4045](/mods/HC4045) | Cultural History of Late Imperial China | 4 | Chinese |
-| [HC5100](/mods/HC5100) | Chinese Worlds: Culture, Society, & Methods | 3 | Chinese |
-| [HC7006](/mods/HC7006) | Special Topics in Modern/Contemporary Chinese Literature | 3 | Chinese |
-| [HH2003](/mods/HH2003) | Environmental History of Modern Japan | 3 | History |
-| [HH3048](/mods/HH3048) | Political Geology | 3 | History |
-| [HH3077](/mods/HH3077) | Other Natures: Disease & Ecologies in Oceanic Worlds | 3 | History |
-| [HH4032](/mods/HH4032) | World War III: A History? | 4 | History |
-| [HL4090](/mods/HL4090) | Special Topic in Literature III | 4 | English |
-| [HP4210](/mods/HP4210) | Data Analytics for Neuroimaging | 4 | Psychology |
-| [HR1004](/mods/HR1004) | Introduction to the Histories of Art II | 3 | Humanities |
-| [HR3013](/mods/HR3013) | Interdisciplinary Approaches to Art History | 3 | Humanities |
-| [HR3014](/mods/HR3014) | Ways of Seeing: Exploring Visual Culture II | 3 | Humanities |
-| [HW0211](/mods/HW0211) | Academic Communication in the Arts, Design & Media Studies | 2 | Philosophy |
-| [IM1010](/mods/IM1010) | Digital Media Production & Strategies | 3 | Other |
-| [LB5002](/mods/LB5002) | Bahasa Indonesia Level 2 | 3 | Humanities |
-| [LF5902](/mods/LF5902) | "French Touch" - French Culture & Arts | 3 | Humanities |
-| [LG5006](/mods/LG5006) | German Language Level 6 | 3 | Humanities |
-| [LJ5008](/mods/LJ5008) | Japanese Language Level 8 | 3 | Humanities |
-| [LP5001](/mods/LP5001) | Portuguese Language Level 1 | 3 | Humanities |
-| [MA2602](/mods/MA2602) | Introduction to Embodied AI: Machine Learning Foundations | 3 | Mechanical & Aerospace Engineering |
-| [MA2603](/mods/MA2603) | Mechanics & Modelling of Robot Manipulators | 3 | Mechanical & Aerospace Engineering |
-| [MA2604](/mods/MA2604) | Classical Control Theory for Robotic Applications | 3 | Mechanical & Aerospace Engineering |
-| [MA5010](/mods/MA5010) | Managing Human Resources in Organizations | 3 | Mechanical & Aerospace Engineering |
-| [MS5001](/mods/MS5001) | Innovating with Materials: Thinking Deep | 3 | Materials Engineering |
-| [NH0001](/mods/NH0001) | Tech-for-Good Service Learning | 3 | Sport Science and Management |
-| [PH3412](/mods/PH3412) | Plasma Astrophysics | 3 | Physics and Applied Physics |
-| [PH3414](/mods/PH3414) | Introduction to Spintronics | 3 | Physics and Applied Physics |
-| [SC1002](/mods/SC1002) | AI Foundation | 2 | Computer Science |
-| [SC2003](/mods/SC2003) | Object Oriented Design & Programming | 2 | Computer Science |
-| [SC3099](/mods/SC3099) | Capstone Project | 4 | Computer Science |
-| [SC4018](/mods/SC4018) | Security Operations & Detection Engineering | 3 | Computer Science |
-| [SP0057](/mods/SP0057) | Dress to Express? Style-Fashion-Dress in Global Contexts | 3 | Sport Science and Management |
-| [SP0059](/mods/SP0059) | Our-More-Than-Human World | 3 | Sport Science and Management |
-| [SP0060](/mods/SP0060) | AI & the Making of Tomorrow's Society: Global Lessons | 3 | Sport Science and Management |
+{{table.with-school new}}
 
 ## How the weekly timetable looks
 
@@ -228,28 +109,22 @@ This is how class slots fall across the week compared with Semester 1, which mat
 
 | Day       | Class slots, Sem 2 | Class slots, Sem 1 |
 | --------- | ------------------ | ------------------ |
-| Monday    | 1,522              | 1,689              |
-| Tuesday   | 1,661              | 1,634              |
-| Wednesday | 1,650              | 1,589              |
-| Thursday  | 1,565              | 1,646              |
-| Friday    | 1,110              | 1,230              |
+| Monday    | {{slots.count day:1}} | {{slots.count day:1 @previous}} |
+| Tuesday   | {{slots.count day:2}} | {{slots.count day:2 @previous}} |
+| Wednesday | {{slots.count day:3}} | {{slots.count day:3 @previous}} |
+| Thursday  | {{slots.count day:4}} | {{slots.count day:4 @previous}} |
+| Friday    | {{slots.count day:5}} | {{slots.count day:5 @previous}} |
+| Saturday  | {{slots.count day:6}} | {{slots.count day:6 @previous}} |
 
-Monday to Thursday carry a similar load in both semesters, and Friday is the lightest day in both. Slots that start at 6pm or later are about the same, at 350 in Semester 2 and 329 in Semester 1. Use the day and time filters in the [Module Browser](/mods) to narrow your search.
+{{slots.quietest-day}} is the lightest weekday. {{slots.count from:1800}} slots start at 6pm or later, against {{slots.count from:1800 @previous}} in Semester 1. Use the day and time filters in the [Module Browser](/mods) to narrow your search.
 
-By type, the 7,547 slots are made up of 3,138 tutorials, 2,596 lectures, 893 seminars, 885 labs and a small number of project and design sessions. Eight slots have no fixed day or time, which usually means online or flexible delivery. The [timetable planner guide](/articles/ntu-timetable-planner-guide) shows how those appear in your plan.
+By type, the {{slots.count}} slots are made up of {{slots.count type:TUT}} tutorials, {{slots.count type:LEC}} lectures, {{slots.count type:SEM}} seminars, {{slots.count type:LAB}} labs, {{slots.count type:PRJ}} project sessions and {{slots.count type:DES}} design sessions. The data also has {{slots.count day:0}} slots with no fixed day or time, which usually means online or flexible delivery. The [timetable planner guide](/articles/ntu-timetable-planner-guide) shows how those appear in your plan.
 
 ### Modules with the most indexes
 
 Large common modules have the most index choices, which makes them the easiest to fit around other classes:
 
-| Module                                                                        | Indexes |
-| ----------------------------------------------------------------------------- | ------- |
-| [CC0001](/mods/CC0001) Inquiry & Communication in an Interdisciplinary World  | 153     |
-| [CC0007](/mods/CC0007) Science & Technology for Humanity                      | 117     |
-| [ML0004](/mods/ML0004) Career Design & Workplace Readiness in a Dynamic World | 90      |
-| [CC0006](/mods/CC0006) Sustainability: Society, Economy & Environment         | 83      |
-| [HW0218](/mods/HW0218) Communication Across the Sciences                      | 62      |
-| [CC0015](/mods/CC0015) Health & Wellbeing                                     | 58      |
+{{table.most-indexes 6}}
 
 See [Best CC Modules at NTU](/articles/best-cc-modules-ntu) if you are choosing between common core options.
 
@@ -257,8 +132,8 @@ See [Best CC Modules at NTU](/articles/best-cc-modules-ntu) if you are choosing 
 
 |                                      | Date                        |
 | ------------------------------------ | --------------------------- |
-| Teaching Week 1 begins               | Monday 11 January 2027      |
-| Recess Week                          | 1 to 5 March 2027           |
+| Teaching Week 1 begins               | Monday {{semester.start}} |
+| Recess Week                          | {{semester.recess}} |
 | Add/drop                             | Teaching Weeks 1 and 2      |
 | Revision and examinations            | Mid April to early May 2027 |
 | BDE, UE and GERPE allocation results | Early January 2027          |
@@ -267,7 +142,7 @@ NTU lists the Semester 2 course registration period as December, and your own re
 
 ## Semester 2 exam timetable
 
-NTU has released the Semester 2 exam timetable. 401 modules have a centrally scheduled exam, from 26 April to 6 May 2027. The [exam schedule](/exams) opens on Semester 2. Semester 1 exams are still there after they finish: pick Semester 1 in the Semester filter, or search for a module code, which covers both semesters. See [NTU Exam Schedule AY2026/2027](/articles/ntu-exam-schedule-ay2026) for how to use it, and [NTU Exam Timetable and Seating](/articles/ntu-exam-timetable-seating-past-papers) for seating and venues.
+NTU has released the Semester 2 exam timetable. {{exams.count}} modules have a centrally scheduled exam, from {{exams.period}}. The [exam schedule](/exams) opens on Semester 2. Semester 1 exams are still there after they finish: pick Semester 1 in the Semester filter, or search for a module code, which covers both semesters. See [NTU Exam Schedule AY2026/2027](/articles/ntu-exam-schedule-ay2026) for how to use it, and [NTU Exam Timetable and Seating](/articles/ntu-exam-timetable-seating-past-papers) for seating and venues.
 
 ## How to plan your Semester 2 timetable
 
@@ -282,11 +157,11 @@ NTU has released the Semester 2 exam timetable. 401 modules have a centrally sch
 
 ### When does NTU Semester 2 AY2026/2027 start?
 
-Teaching Week 1 begins on Monday 11 January 2027. Recess Week is 1 to 5 March 2027.
+Teaching Week 1 begins on Monday {{semester.start}}. Recess Week is {{semester.recess}}.
 
 ### How many modules does NTU offer in Semester 2 AY2026/2027?
 
-NTUMods lists 1,150 modules and 4,468 class indexes for AY2026/2027 Semester 2.
+NTUMods lists {{modules.count}} modules and {{indexes.count}} class indexes for AY2026/2027 Semester 2.
 
 ### Why is a Semester 1 module missing from Semester 2?
 
@@ -294,11 +169,11 @@ Many modules are offered in only one semester each year. Open the module page on
 
 ### What are the new modules in Semester 2?
 
-100 modules appear for the first time, led by the EEE laboratory modules and the Art, Design & Media first-year studios. The list above has the highlights.
+{{modules.count new}} modules appear for the first time, including the EEE laboratory modules and the Art, Design & Media first-year studios. The full list is above.
 
 ### Are the Semester 2 exam dates available?
 
-Yes. Exams run from 26 April to 6 May 2027 and cover 401 modules. Find yours on the [exam schedule](/exams), which opens on Semester 2.
+Yes. Exams run from {{exams.period}} and cover {{exams.count}} modules. Find yours on the [exam schedule](/exams), which opens on Semester 2.
 
 ### Why do some modules show 0 AU?
 

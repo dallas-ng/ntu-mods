@@ -1,19 +1,20 @@
 ---
-title: "NTU EEE Modules for AY2026/27 Semester 2: Full Course List"
+title: "NTU EEE Modules for {{semester}}: Full Course List"
 shortTitle: "NTU EEE Modules"
-description: "Every NTU EEE module offered in AY2026/27 Semester 2: circuits, signals, power, the IE data science and AI electives, and lab modules, with AU and prerequisites."
-summary: "Every EEE module this semester, from circuits and power to data science and AI."
+description: "Every NTU EEE module offered in {{semester}}: circuits, signals, power, the IE data science and AI electives, and lab modules, with AU and prerequisites."
+summary: "Every EEE module in {{semester}}, from circuits and power to AI."
 date: "2026-08-06"
-updated: "2026-11-18"
+updated: "2026-12-28"
+semester: "current"
 author: "NTUMods"
 category: "Module Planning"
 tags: ["ntu eee modules", "ntu eee curriculum", "ntu electrical and electronic engineering modules", "ntu ee modules", "ntu ie modules", "eee ntu courses", "ntu eee electives"]
 related: ["ntu-mae-modules", "ntu-cee-modules", "bde-for-engineering-students-ntu"]
 ---
 
-# NTU EEE Modules for AY2026/27 Semester 2: Full Course List
+# NTU EEE Modules for {{semester}}: Full Course List
 
-The School of Electrical & Electronic Engineering (EEE) is one of NTU's largest engineering schools. It offers two main module tracks, the core **EE**-prefix electrical engineering curriculum, and the **IE**-prefix track covering data science, AI, and information engineering. This page lists EEE modules available in AY2026/2027 Semester 2 and how to browse them on NTUMods.
+The School of Electrical & Electronic Engineering (EEE) is one of NTU's largest engineering schools. It offers two main module tracks, the core **EE**-prefix electrical engineering curriculum, and the **IE**-prefix track covering data science, AI, and information engineering. This page lists EEE modules available in {{semester.full}} and how to browse them on NTUMods.
 
 > **Browse all EEE modules on NTUMods:** Use the [Module Browser filtered to EEE](/mods?moduleFaculty=EEE), or search by prefix (`EE` or `IE`) or by topic.
 
@@ -21,78 +22,29 @@ The School of Electrical & Electronic Engineering (EEE) is one of NTU's largest 
 
 Foundational and core modules for the electrical engineering track, circuits, signals, semiconductors, and power.
 
-| Module | Title | AU |
-|---|---|---|
-| [EE1071](/mods/EE1071) | Introduction to EEE Laboratories | 1 |
-| [EE1102](/mods/EE1102) | Physics Foundation For Electrical & Electronic Engineering | 3 |
-| [EE2005](/mods/EE2005) | Electrical Devices & Machines | 3 |
-| [EE2073](/mods/EE2073) | Introduction To EEE Design & Project | 2 |
-| [EE2101](/mods/EE2101) | Circuit Analysis | 3 |
-| [EE2102](/mods/EE2102) | Analog Electronics | 3 |
-| [EE2103](/mods/EE2103) | Semiconductor Fundamentals | 3 |
-| [EE3011](/mods/EE3011) | Modelling & Control | 3 |
-| [EE3013](/mods/EE3013) | Semiconductor Devices & Processing | 3 |
-| [EE3015](/mods/EE3015) | Power Systems & Conversion | 3 |
-| [EE3019](/mods/EE3019) | Integrated Electronics | 3 |
-| [EE3101](/mods/EE3101) | Engineering Electromagnetics | 3 |
-| [EE3180](/mods/EE3180) | Design & Innovation Project | 3 |
+{{table prefix:EE level:0-3}}
 
 ## Advanced electrical engineering electives (Year 4+)
 
-| Module | Title | AU |
-|---|---|---|
-| [EE4228](/mods/EE4228) | Intelligent Systems Design | 3 |
-| [EE4273](/mods/EE4273) | Digital Control Systems | 3 |
-| [EE4285](/mods/EE4285) | Computational Intelligence | 3 |
-| [EE4324](/mods/EE4324) | Radio Frequency Integrated System Design | 3 |
-| [EE4343](/mods/EE4343) | Radio Frequency Circuits | 3 |
-| [EE4344](/mods/EE4344) | Analysis & Design of Integrated Circuits | 3 |
-| [EE4524](/mods/EE4524) | Design of Clean Energy Systems | 3 |
-| [EE4533](/mods/EE4533) | Power Apparatus & System Protection | 3 |
-| [EE4534](/mods/EE4534) | Modern Distribution Systems with Renewable Resources | 3 |
-| [EE4624](/mods/EE4624) | Device Parameter Extraction & Layout Implementation | 3 |
-| [EE4645](/mods/EE4645) | Microfabrication Engineering | 3 |
-| [EE4904](/mods/EE4904) | Biomedical Instrumentation | 3 |
+{{table prefix:EE level:4}}
 
 ## Postgraduate-crossover electives (5000–6000 level)
 
 These are commonly taken as BDEs by non-EEE students, or as advanced electives by EEE seniors.
 
-| Module | Title | AU |
-|---|---|---|
-| [EE5093](/mods/EE5093) | Energy Devices for Sustainable Urban Environment | 3 |
-| [EE6111](/mods/EE6111) | 5G Communication & Beyond | 3 |
-| [EE6309](/mods/EE6309) | VLSI Systems | 3 |
-| [EE6403](/mods/EE6403) | Distributed Multimedia Systems | 3 |
-| [EE6405](/mods/EE6405) | Natural Language Processing | 3 |
-| [EE6427](/mods/EE6427) | Video Signal Processing | 3 |
-| [EE6601](/mods/EE6601) | Advanced Wafer Processing | 3 |
+{{table prefix:EE level:5+}}
 
 ## Information Engineering & AI track (IE)
 
 The IE-prefix track covers data structures, signals, and, at the higher levels, the AI/data science electives EEE is known for. Many IE electives are popular BDE picks across all faculties.
 
-| Module | Title | AU |
-|---|---|---|
-| [IE0005](/mods/IE0005) | Introduction To Data Science & Artificial Intelligence | 3 |
-| [IE2104](/mods/IE2104) | Digital Electronics | 3 |
-| [IE2106](/mods/IE2106) | Engineering Mathematics I | 3 |
-| [IE2107](/mods/IE2107) | Engineering Mathematics II | 3 |
-| [IE2108](/mods/IE2108) | Data Structures & Algorithms In Python | 3 |
-| [IE2110](/mods/IE2110) | Signals & Systems | 3 |
-| [IE3012](/mods/IE3012) | Communication Principles | 3 |
-| [IE3014](/mods/IE3014) | Digital Signal Processing | 3 |
-| [IE3017](/mods/IE3017) | Computer Communications | 3 |
-| [IE3102](/mods/IE3102) | Microprocessors | 3 |
-| [IE4001](/mods/IE4001) | Software Engineering | 3 |
-| [IE4129](/mods/IE4129) | Wireless System Design | 3 |
-| [IE4155](/mods/IE4155) | Wireless Communications & Mobile Networks | 3 |
-| [IE4422](/mods/IE4422) | Multimodal Large Language Models - Theory & Applications | 3 |
-| [IE4424](/mods/IE4424) | Machine Learning Design & Application | 3 |
-| [IE4497](/mods/IE4497) | Pattern Recognition & Deep Learning | 3 |
-| [IE4728](/mods/IE4728) | Enterprise Network Design | 3 |
-| [IE4756](/mods/IE4756) | Computer Architecture | 3 |
-| [IE4791](/mods/IE4791) | Database Systems | 3 |
+{{table prefix:IE}}
+
+## Laboratory modules
+
+NTU's data lists these laboratory modules at 0 AU. Check your programme requirements for how they count.
+
+{{table prefix:E school:EEE}}
 
 ## Common modules taken alongside EEE
 
@@ -112,9 +64,9 @@ Add modules directly to your [timetable](/timetable) to check for clashes before
 
 EE-prefix modules cover the core electrical engineering curriculum, circuits, power, semiconductors, and control systems. IE-prefix modules cover information engineering, data structures, and the AI/data science electives that make EEE's later-year offerings popular even outside the school. Both tracks sit under the same faculty.
 
-### How many EEE modules does NTU offer in AY2026/2027 Semester 2?
+### How many EEE modules does NTU offer in {{semester.full}}?
 
-NTUMods shows approximately 51 EEE modules (EE + IE) available for AY2026/2027 Semester 2. Check the [Module Browser](/mods?moduleFaculty=EEE) for the current live count and availability, since offerings change each semester.
+NTUMods shows {{modules.count prefix:EE,IE}} EEE modules (EE + IE) available for {{semester.full}}, plus {{modules.count prefix:E school:EEE}} laboratory modules with codes ending in L. Check the [Module Browser](/mods?moduleFaculty=EEE) for the current live count and availability, since offerings change each semester.
 
 ### Can non-EEE students take EEE modules as BDEs?
 

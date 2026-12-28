@@ -2,13 +2,15 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 
+import { fillArticle } from "@/lib/server/article-data"
+
 const DIR = path.join(process.cwd(), "content/articles")
 const SLUGS = readdirSync(DIR)
   .filter((file) => file.endsWith(".md") && !file.startsWith("_"))
   .map((file) => file.slice(0, -3))
 
 const read = (slug: string) =>
-  readFileSync(path.join(DIR, `${slug}.md`), "utf8")
+  fillArticle(readFileSync(path.join(DIR, `${slug}.md`), "utf8"), slug)
 
 const frontmatter = (text: string) => text.split(/\n---\n/, 1)[0]
 

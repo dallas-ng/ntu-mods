@@ -10,6 +10,8 @@ import { webMcpHandlers } from "@/lib/webmcp/handlers"
 // the session already holds an answer (no fetch) and `window` can take the
 // event it dispatches.
 vi.hoisted(() => {
+  // Test files share modules, so an earlier one may have loaded the course data.
+  vi.resetModules()
   const memory = (entries: [string, string][] = []) => {
     const data = new Map(entries)
     return {

@@ -4,7 +4,8 @@ shortTitle: "NTU Calendar 2026/27"
 description: "The NTU academic calendar 2026/27 (AY26/27): semester start dates, recess weeks, exam periods and school holidays for Nanyang Technological University."
 summary: "Semester 2 starts 11 January 2027. See recess week, exam dates and holidays."
 date: "2026-06-20"
-updated: "2026-12-06"
+updated: "2026-12-28"
+semester: "2026_2"
 author: "NTUMods"
 category: "Module Planning"
 tags: ["ntu academic calendar", "ntu academic calendar 2026", "ntu calendar 26/27", "ntu calendar 2026/2027", "ntu term dates", "ntu semester calendar", "ntu semester dates", "ntu exam period 2026", "ntu stars dates", "ntu recess week", "ntu semester 1 2026", "ntu ay2026 dates", "ntu timetable dates", "ntu academic year 2026", "ntu academic calendar 2027", "ntu 2027 academic calendar", "ntu academic calendar pdf", "ntu school holidays 2026", "ntu school holidays 2027", "ntu calendar 25/26", "ntu academic calendar 2027/28", "ntu public holidays 2026", "ntu recess week 2026", "ntu calendar", "ntu academic calendar 2026 27", "ntu ay 26/27 calendar", "ntu term break 2026"]
@@ -19,7 +20,7 @@ Nanyang Technological University (NTU Singapore) divides its academic year 2026/
 
 For this week's teaching week, every week's dates and a calendar you can subscribe to, see the [NTU academic calendar](/calendar) page.
 
-Looking ahead to Semester 2? Teaching starts **11 January 2027**, recess week is **1 to 5 March 2027**, and scheduled exams run **26 April to 6 May 2027**. [Find exam dates by module code](/exams) or check your assigned registration slot in the [STARS guide](/articles/ntu-stars-guide).
+Looking ahead to Semester 2? Teaching starts **{{semester.start}}**, recess week is **{{semester.recess}}**, and scheduled exams run **{{exams.period}}**. [Find exam dates by module code](/exams) or check your assigned registration slot in the [STARS guide](/articles/ntu-stars-guide).
 
 For the following year, see the [indicative NTU academic calendar for 2027/28](/articles/ntu-academic-calendar-ay2027).
 
@@ -33,7 +34,7 @@ For the following year, see the [indicative NTU academic calendar for 2027/28](/
 | Add/drop period | Teaching Weeks 1 and 2 | Teaching Weeks 1 and 2 |
 | Recess Week | 28 Sep to 2 Oct 2026 | 1 to 5 Mar 2027 |
 | Teaching Week 13 ends | 13 Nov 2026 | 16 Apr 2027 |
-| Scheduled exams | 23 Nov to 3 Dec 2026 | 26 Apr to 6 May 2027 |
+| Scheduled exams | {{exams.period @previous}} | {{exams.period}} |
 
 Term dates come from the [official NTU academic calendar](https://www.ntu.edu.sg/admissions/matriculation/academic-calendars). Scheduled exam dates come from the published [module exam timetable](/exams). Check your personal STARS schedule for exact registration and add/drop times.
 
@@ -51,13 +52,13 @@ Term dates come from the [official NTU academic calendar](https://www.ntu.edu.sg
 | Teaching Week 13 ends | 13 Nov 2026 |
 | Revision and exams | 16 Nov to 4 Dec 2026 |
 
-**Exam data for AY2026/2027 Semester 1** is available at [NTUMods Exam Schedule](/exams): 385 modules had exams scheduled from 23 November to 3 December 2026, searchable by module code.
+**Exam data for AY2026/2027 Semester 1** is available at [NTUMods Exam Schedule](/exams): {{exams.count @previous}} modules had exams scheduled from {{exams.period @previous}}, searchable by module code.
 
 ## AY2026/2027 Semester 2
 
 **Semester 2** runs from January to early May 2027.
 
-The Semester 2 exam timetable is also out: 401 modules, from 26 April to 6 May 2027, on the same [exam schedule](/exams). Module and class index data for this semester is live: see [what is new in Semester 2](/articles/ntu-ay2026-semester-2-whats-new).
+The Semester 2 exam timetable is also out: {{exams.count}} modules, from {{exams.period}}, on the same [exam schedule](/exams). Module and class index data for this semester is live: see [what is new in Semester 2](/articles/ntu-ay2026-semester-2-whats-new).
 
 | Phase | Approximate timing |
 |---|---|
@@ -100,7 +101,7 @@ Each NTU semester is roughly 17 weeks long, based on the pattern below. The offi
 2. **Teaching Weeks 3 to 7:** regular lectures, tutorials and labs.
 3. **Recess Week:** the week between Teaching Weeks 7 and 8. No scheduled classes. Used for self-study, catching up on assignments, or midterm preparation.
 4. **Teaching Weeks 8 to 13:** teaching continues. Project submissions and midterms often fall in this window.
-5. **Revision and examination weeks:** three weeks after Teaching Week 13. The first is for revision, and centrally scheduled exams run in the last two (23 November to 3 December 2026 in Semester 1).
+5. **Revision and examination weeks:** three weeks after Teaching Week 13. The first is for revision, and centrally scheduled exams run in the last two ({{exams.period @previous}} in Semester 1).
 
 Not all modules have a final exam. Project-based modules and some BDEs use continuous assessment only, so they do not appear in the exam schedule.
 
@@ -121,7 +122,7 @@ For step-by-step module planning before STARS opens, see [How to Plan NTU Module
 NTUMods provides tools that align with each phase of the academic calendar:
 
 - **Before STARS opens:** use the [Timetable Planner](/timetable) to build your ideal schedule and check for index clashes before you bid.
-- **During STARS:** know exactly which index numbers you want before the window opens. The timetable planner shows timeslots, venues, and class types for all 4,846 indexes.
+- **During STARS:** know exactly which index numbers you want before the window opens. The timetable planner shows timeslots, venues, and class types for all {{indexes.count}} Semester 2 indexes.
 - **During add/drop:** use the [Module Browser](/mods) to check whether alternative modules still have seats.
 - **Before the exam period:** use the [Exam Schedule](/exams) to check all your exam dates, identify any clashes, and plan your revision timetable around the exam period.
 
@@ -148,7 +149,7 @@ NTU lists the Semester 1 course registration period as mid to end June, and the 
 
 ### When is the NTU exam period?
 
-Semester 1 revision and examination weeks run from 16 November to 4 December 2026, with scheduled exams from 23 November to 3 December. Semester 2 revision and examination weeks run from 19 April to 7 May 2027, with scheduled exams from 26 April to 6 May. Specific exam dates for each module are listed at [NTUMods Exam Schedule](/exams), and the release timetable is in [NTU Exam Timetable and Seating](/articles/ntu-exam-timetable-seating-past-papers).
+Semester 1 revision and examination weeks run from 16 November to 4 December 2026, with scheduled exams from {{exams.period @previous}}. Semester 2 revision and examination weeks run from 19 April to 7 May 2027, with scheduled exams from {{exams.period}}. Specific exam dates for each module are listed at [NTUMods Exam Schedule](/exams), and the release timetable is in [NTU Exam Timetable and Seating](/articles/ntu-exam-timetable-seating-past-papers).
 
 ### How long is each NTU semester?
 

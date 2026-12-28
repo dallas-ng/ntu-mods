@@ -19,6 +19,7 @@ In code, ask `semesterStatus(year, semester)` or `isCurrentSemester(year, semest
 | `/mods/CODE/YEAR/SEMESTER` | No note | A note that says old or later semester, and whether the module runs now. Canonical to `/mods/CODE` when it reads the same |
 | Markdown pages, share images, module JSON | Same rule as the page they belong to | Same rule as the page they belong to |
 | Topic and BDE pages, landing counts, search descriptions | Only the current semester | Not shown |
+| Articles with `semester: "current"` | The current semester, or the last regular one during a special term | Not shown, except modules the article recommends, labelled "not offered in" |
 | Timetable, generator, class change checks, calendar export, vacancies | Only the current semester | A saved plan remembers its semester and shows a notice when that is no longer the current one |
 | `/exams` | Opens on the newest semester with exams | Only from the same academic year, so Semester 1 exams stay listed once Semester 2's are out |
 | MCP and WebMCP tools | The default | `year` and `semester`, or `currentSemesterOnly: false`, reach the others |
