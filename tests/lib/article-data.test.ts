@@ -13,11 +13,11 @@ const fill = (body: string, semester = "2026_1") =>
 const modules = Object.values(getAllModuleMetadata("2026", "1"))
 
 describe("fillArticle", () => {
-  it("fills every article, for the current semester and for earlier ones", () => {
+  it("fills every article, for the current semester and for earlier ones without exams", () => {
     for (const file of readdirSync(DIR)) {
       if (!file.endsWith(".md") || file.startsWith("_")) continue
       const source = readFileSync(path.join(DIR, file), "utf8")
-      for (const semester of ["current", "2026_1", "2025_2"])
+      for (const semester of ["current", "2026_1", "2025_2", "2025_1"])
         expect(
           fillArticle(
             source.replace('semester: "current"', `semester: "${semester}"`),
@@ -61,11 +61,35 @@ describe("fillArticle", () => {
     expect(fill("a\nExams: {{exams.period}}\nb", "2020_1")).toBe("a\nb")
   })
 
-  it("fails on mistakes", () => {
-    expect(() => fill("{{module.count}}")).toThrow("no such placeholder")
-    expect(() => fill("{{table ZZ9999}}")).toThrow("never been offered")
-    expect(() => fill("{{modules.count sch:EEE}}")).toThrow("no filter")
+  it.each([
+    ["{{module.count}}", "no such placeholder"],
+    ["{{table ZZ9999}}", "never been offered"],
+    ["{{modules.count sch:EEE}}", "no filter"],
+    ["{{modules.count prefix:EEEE}}", '"EEEE" in prefix:EEEE is unknown'],
+    ["{{modules.count school:EE}}", '"EE" in school:EE is unknown'],
+    ["{{modules.count level:three}}", "not a range"],
+    ["{{modules.count @2031_1}}", "no semester"],
+    ["{{modules.change}}", "takes a semester"],
+    ["{{slots.count type:LECT}}", "no class filter"],
+    ["{{semester 2026_1}}", "takes nothing"],
+    ["{{schools.largest}}", "takes a number"],
+    ["{{schools.changed grrew previous 2}}", 'takes "grew" or "shrank"'],
+    ["{{listed.count @previous}}", "takes no @semester"],
+    ["See {{table bde}}", "line of its own"],
+    ["| Module |\n| --- |\n{{table bde}}", "line of its own"],
+    ["{{semester}", "unfinished"],
+    ["{semester}}", "unfinished"]
+  ])("fails on %s", (body, message) => {
+    expect(() => fill(body)).toThrow(message)
+  })
+
+  it("fails on a missing tag, and on frontmatter with nothing to show", () => {
     expect(() => fillArticle("{{semester}}")).toThrow('add "semester"')
+    expect(() =>
+      fillArticle(
+        '---\nsemester: "2020_1"\ndescription: "{{exams.period}}"\n---\n'
+      )
+    ).toThrow("frontmatter needs")
   })
 
   it("leaves an article without a semester alone", () => {

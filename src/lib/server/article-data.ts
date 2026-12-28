@@ -31,7 +31,7 @@ import {
   getModulePrefix,
   MODULE_CODE_RE
 } from "@/lib/module-code"
-import { schoolName } from "@/lib/module-constants"
+import { INDEX_TYPES, MODULE_FACULTY, schoolName } from "@/lib/module-constants"
 import { isBde } from "@/lib/module-labels"
 import { getModuleUrl } from "@/lib/module-url"
 import { parseTimeNumber } from "@/lib/parse-time"
@@ -117,7 +117,10 @@ const examDates = memo((sem) =>
 /** "previous", "last-year" or "2026_1", seen from the article's semester. */
 function resolveSemester(name: string, from: SemesterKey): string {
   if (name === "last-year")
-    return semKey(String(Number(from.year) - 1), from.semester)
+    return resolveSemester(
+      semKey(String(Number(from.year) - 1), from.semester),
+      from
+    )
   if (name === "previous") {
     const [previous] = json
       .semestersWithOfferings()
@@ -125,7 +128,7 @@ function resolveSemester(name: string, from: SemesterKey): string {
       .sort((a, b) => b.sortKey - a.sortKey)
     if (previous) return previous.sem
   }
-  if (parseSemesterCode(name)) return name
+  if (parseSemesterCode(name) && modulesOf(name).size) return name
   throw new Error(`no semester called "${name}"`)
 }
 
@@ -138,6 +141,22 @@ function inRange(range: string, value: number): boolean {
   return value >= Number(low) && value <= Number(high ?? low)
 }
 
+/** Every code prefix in any semester, to catch a misspelt one. */
+const prefixes = memo(
+  () =>
+    new Set(
+      json
+        .semestersWithOfferings()
+        .flatMap(({ sem }) => [...modulesOf(sem).keys()].map(getModulePrefix))
+    )
+)
+
+/** Throws unless the filter's every value is one the data knows. */
+function check(filter: string, values: string[], ok: (v: string) => boolean) {
+  const wrong = values.find((value) => !ok(value))
+  if (wrong !== undefined) throw new Error(`"${wrong}" in ${filter} is unknown`)
+}
+
 type Test = (module: DbModule) => boolean
 
 function moduleTest(filter: string, sem: string): Test {
@@ -147,9 +166,14 @@ function moduleTest(filter: string, sem: string): Test {
     if (name === "new") return (m) => !codesBefore(sem).has(m.code)
   } else {
     const values = value.split(",")
-    if (name === "prefix")
+    if (name === "prefix") {
+      check(filter, values, (prefix) => prefixes("").has(prefix))
       return (m) => values.includes(getModulePrefix(m.code))
-    if (name === "school") return (m) => values.includes(m.faculty ?? "")
+    }
+    if (name === "school") {
+      check(filter, values, (school) => Object.hasOwn(MODULE_FACULTY, school))
+      return (m) => values.includes(m.faculty ?? "")
+    }
     if (name === "level")
       return (m) => inRange(value, Number(getModuleLevel(m.code)))
     if (name === "au") return (m) => inRange(value, m.au)
@@ -183,13 +207,14 @@ function select(args: string[], sem: string): DbModule[] {
 }
 
 function selectSlots(args: string[], sem: string): Slot[] {
+  for (const arg of args)
+    if (!SLOT_FILTER.test(arg)) throw new Error(`no class filter "${arg}"`)
   return slotsOf(sem).filter((slot) =>
     args.every((arg) => {
       const [name, value] = arg.split(":")
       if (name === "day") return slot.day === Number(value)
       if (name === "type") return slot.type === value
-      if (name === "from") return slot.start >= Number(value)
-      throw new Error(`no class filter called "${arg}"`)
+      return slot.start >= Number(value)
     })
   )
 }
@@ -250,6 +275,37 @@ interface Uses {
 
 type Filler = (args: string[], sem: string) => Fill
 
+const SLOT_FILTER = new RegExp(
+  `^(day:[0-7]|type:(${INDEX_TYPES.join("|")})|from:\\d{4})$`
+)
+
+/** What follows each name that does not take module filters. */
+const ARGUMENTS: [names: RegExp, args: RegExp, hint: string][] = [
+  [
+    /^(semester|exams|venues|places|listed|table\.schools$|slots\.quietest)/,
+    /^$/,
+    "nothing"
+  ],
+  [/^title$/, /^\S+$/, "one module code"],
+  [/^(table\.most-indexes|schools\.largest)$/, /^[1-9]\d*$/, "a number"],
+  [
+    /schools\.changed$/,
+    /^(grew|shrank) \S+ [1-9]\d*$/,
+    '"grew" or "shrank", a semester and a number'
+  ],
+  [/^(modules|indexes)\.change$/, /^\S+/, "a semester, then filters"]
+]
+
+/** Placeholders about the article itself, which has one semester. */
+const OWN_SEMESTER = /^(listed\.count|table\.(titles\.)?rest)$/
+
+function checkCall(key: string, args: string[], at: string | undefined) {
+  for (const [names, pattern, hint] of ARGUMENTS)
+    if (names.test(key) && !pattern.test(args.join(" ")))
+      throw new Error(`takes ${hint}`)
+  if (at && OWN_SEMESTER.test(key)) throw new Error("takes no @semester")
+}
+
 const PLACEHOLDER = /\{\{\s*([^{}]*?)\s*\}\}/g
 
 function createFillers(own: SemesterKey, body: string) {
@@ -273,6 +329,7 @@ function createFillers(own: SemesterKey, body: string) {
   const restFilters: string[][] = []
   for (const [, call] of body.matchAll(PLACEHOLDER)) {
     const [name, ...args] = call.split(/\s+/)
+    if (args.some((arg) => arg.startsWith("@"))) continue
     if (name === "table" || name === "table.titles")
       for (const { code } of select(args, own.sem)) listed.add(code)
     if (name === "table.rest" || name === "table.titles.rest")
@@ -479,6 +536,11 @@ const lastUpdate = (uses: Uses, sem: SemesterKey) =>
       )
   )?.date
 
+/** Markdown joins a table to any text or row on the line above or below. */
+const standsAlone = (line: string, i: number, lines: string[]) =>
+  /^\{\{[^{}]*\}\}$/.test(line) &&
+  [lines[i - 1], lines[i + 1]].every((next) => !next?.startsWith("|"))
+
 const FRONTMATTER = /^---\n[\s\S]*?\n---\n/
 
 const filled = new Map<string, string>()
@@ -495,7 +557,7 @@ export function fillArticle(source: string, name = "article"): string {
   const [frontmatter = ""] = FRONTMATTER.exec(source) ?? []
   const [, tag] = /^semester: *"?(\w+)"?/m.exec(frontmatter) ?? []
   if (!tag) {
-    if (source.includes("{{"))
+    if (/\{\{|\}\}/.test(source))
       throw new Error(
         `${name}: add "semester" to use {{ }} (src/lib/server/article-data.ts)`
       )
@@ -511,7 +573,7 @@ export function fillArticle(source: string, name = "article"): string {
   const fillLines = (lines: string, quote: (value: string) => string) =>
     lines
       .split("\n")
-      .flatMap((line) => {
+      .flatMap((line, i, all) => {
         let leaveOut = false
         const out = line.replace(PLACEHOLDER, (whole, call: string) => {
           const [key, ...rest] = call.split(/\s+/)
@@ -521,11 +583,25 @@ export function fillArticle(source: string, name = "article"): string {
               throw new Error(
                 `no such placeholder, only ${Object.keys(fillers).join(", ")}`
               )
+            checkCall(
+              key,
+              rest.filter((arg) => arg !== at),
+              at
+            )
+            if (key.startsWith("table") && !standsAlone(line, i, all))
+              throw new Error(
+                "a table needs a line of its own, with no row next to it"
+              )
             const value = fillers[key](
               rest.filter((arg) => arg !== at),
               at ? resolveSemester(at.slice(1), own) : own.sem
             )
-            if (value === null) leaveOut = true
+            if (value === null) {
+              // A page without its title or description breaks the build.
+              if (lines === frontmatter)
+                throw new Error("has no value, which frontmatter needs")
+              leaveOut = true
+            }
             return quote(value ?? "")
           } catch (error) {
             throw new Error(`${name}: ${whole}: ${(error as Error).message}`, {
@@ -545,7 +621,7 @@ export function fillArticle(source: string, name = "article"): string {
         const data = lastUpdate(uses, own)
         return data && data > date ? `updated: "${data}"` : line
       }) + filledBody
-  if (result.includes("{{")) throw new Error(`${name}: unfinished {{ }}`)
+  if (/\{\{|\}\}/.test(result)) throw new Error(`${name}: unfinished {{ }}`)
   filled.set(source, result)
   return result
 }
