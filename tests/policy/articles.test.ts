@@ -80,14 +80,14 @@ const TABLE = "| A | B |\n| --- | --- |"
 
 /** Markdown left in the text, because something in it was not closed. */
 const LEFTOVER =
-  /\*\*|__|~~|`|\]\s?[[(]|(?<![\w*])\*\w|\w\*(?![\w*])|(?<!\w)_\w|^\s*\||\| ?-{3}/m
+  /\*\*|__|`|\]\s?[[(]|(?<![\w*])\*\w|(?<!\w)_\w|^\s*\||\| ?-{3}/m
 
 /** The Markdown outside code blocks, and whether the last block is closed. */
 function splitCode(body: string) {
   let fence = ""
   const text = body.split("\n").filter((line) => {
     const [, mark = "", rest = ""] =
-      /^(?:\s*>)*\s*(`{3,}|~{3,})(.*)$/.exec(line) ?? []
+      /^(?:\s*>)*\s*(`{3,}(?!.*`)|~{3,})(.*)$/.exec(line) ?? []
     if (!fence) {
       fence = mark
       return !mark
@@ -103,10 +103,12 @@ async function markdownProblems(filled: string): Promise<string[]> {
   const body = filled.replace(/^---\n[\s\S]*?\n---\n/, "")
   const problems: string[] = []
 
-  // An escaped character is meant to show, as in a course title.
-  const { code } = await (
-    await renderer
-  ).render(body.replace(/\\[^a-z\d\s|]/gi, ""))
+  // An escaped character is meant to show, as in a course title. In code, a
+  // backslash is only a backslash.
+  const shown = body.replace(/(`+)[^`]+\1|\\[^a-z\d\s|]/gi, (match) =>
+    match.startsWith("`") ? match : ""
+  )
+  const { code } = await (await renderer).render(shown)
   const page: DocumentFragment = JSDOM.fragment(code)
 
   const headings = new Set([...page.querySelectorAll("[id]")].map((e) => e.id))
@@ -137,7 +139,7 @@ async function markdownProblems(filled: string): Promise<string[]> {
   let columns = 0
   for (const line of text) {
     const prose = line.replace(/(`+).*?\1/g, "")
-    if (/<[/!]?[a-z-][^>]*(>|$)/i.test(prose))
+    if (/<(!--|\/?[a-z](?!ttps?:))/i.test(prose))
       problems.push(`HTML: ${line.slice(0, 80)}`)
     if (/^#{1,6}[^#\s]/.test(line))
       problems.push(`a heading needs a space: ${line.slice(0, 80)}`)
@@ -232,7 +234,9 @@ describe("articles", () => {
 
   it("may show Markdown and braces as code", async () => {
     expect(
-      await markdownProblems(`${TABLE}\n| \`**a**\` | b \\| c |\n\n5 * 3 < 20`)
+      await markdownProblems(
+        `${TABLE}\n| \`**a**\` | b \\| c |\n\n5 * 3 < 20 <- an A* at <https://ntu.edu.sg>\n\n\`C:\\\\Users\\\\\` path`
+      )
     ).toEqual([])
     expect(
       await markdownProblems("~~~\na | b\n~~~\n\n````\n```\n<b>\n````")
@@ -240,7 +244,7 @@ describe("articles", () => {
   })
 
   it("may take any course title", async () => {
-    const title = "#Me **Core** [Part] (2) | <b> __x__ `tick"
+    const title = "#Me **Core** [Part] (2) | <b> __x__ ~~ ``tick"
     expect(await markdownProblems(markdownTable(["Title"], [[title]]))).toEqual(
       []
     )

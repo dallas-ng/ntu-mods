@@ -86,7 +86,7 @@ HP1000 has high demand. Add it during your registration slot if it is on your sh
 
 Psychology at NTU has multiple BDE options beyond HP1000. If HP1000 fills before you can bid:
 
-{{table.titles bde HP2300 HP2400 HP2600 HP2700 HP3002 AED10A}}
+{{table.titles bde HP2200 HP2300 HP2400 HP2500 HP2600 HP2700 HP3002 AED10A}}
 
 The higher-level psychology BDEs (HP2000-level and above) may require HP1000 or equivalent as a prerequisite: check prerequisites on [NTUMods](/mods) before you bid.
 

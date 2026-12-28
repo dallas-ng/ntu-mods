@@ -244,7 +244,8 @@ These modules often feel more intellectually refreshing than technically demandi
 Real modules to browse:
 
 - {{pick BU5341}}
-- {{pick HR1004}}
+- {{pick HH1001}}
+- {{pick HR1003 HR1004}}
 - {{pick AAF08B}}
 
 ### What to watch out for

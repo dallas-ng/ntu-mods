@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { fillArticle } from "@/lib/server/article-data"
+import { articleSemester, fillArticle } from "@/lib/server/article-data"
+import { parseSem } from "@/lib/semester-terms"
 import { getAllModuleMetadata } from "@/lib/server/db/json-source"
 
 const DIR = path.join(process.cwd(), "content/articles")
@@ -25,6 +26,30 @@ describe("fillArticle", () => {
           )
         ).not.toMatch(/undefined|NaN/)
     }
+  })
+
+  it("leaves no list or table empty, as other modules run in Semester 1", () => {
+    const empty = readdirSync(DIR)
+      .filter((file) => file.endsWith(".md") && !file.startsWith("_"))
+      .flatMap((file) => {
+        const source = readFileSync(path.join(DIR, file), "utf8")
+        if (!source.includes('semester: "current"')) return []
+        return ["2026_1", "2025_2"].flatMap((semester) =>
+          [
+            ...fillArticle(
+              source.replace('semester: "current"', `semester: "${semester}"`),
+              file
+            ).matchAll(/.*:\n+(?=#|No modules in this group)/g)
+          ].map(([line]) => `${file} in ${semester}: ${line.trim()}`)
+        )
+      })
+    expect(empty).toEqual([])
+  })
+
+  it("keeps to the last regular semester during a special term", () => {
+    const of = (sem: string) => articleSemester(parseSem(sem)).sem
+    expect(of("2025_S")).toBe("2025_2")
+    expect(of("2026_1")).toBe("2026_1")
   })
 
   it("counts the modules that pass every filter", () => {
@@ -84,6 +109,7 @@ describe("fillArticle", () => {
     ["See {{table bde}}", "line of its own"],
     ["| Module |\n| --- |\n{{table bde}}", "line of its own"],
     ["{{table bde}}\n---", "line of its own"],
+    ["{{{semester}}}", "unfinished"],
     ["{{semester}", "unfinished"],
     ["{semester}}", "unfinished"]
   ])("fails on %s", (body, message) => {

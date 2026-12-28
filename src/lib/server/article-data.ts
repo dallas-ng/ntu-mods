@@ -2,12 +2,13 @@
  * Fills the course data into articles at build time, so an article is right as
  * soon as a data update is published.
  *
- * `semester: "current"` in the frontmatter follows the site's semester, and
- * "2026_2" stays on that one. `{{name arguments @semester}}` is then one of the
- * `fillers` below, with `moduleTest` filters and module codes as arguments:
- * `{{table prefix:MA level:1-3 au:3}}`, `{{modules.count bde @previous}}`,
- * `{{modules.change previous school:EEE}}`. A module not offered that semester
- * is left out.
+ * `semester: "current"` in the frontmatter follows the site's semester, except
+ * into a special term, and "2026_2" stays on that one. `{{name arguments
+ *
+ * @semester}}` is then one of the `fillers` below, with `moduleTest` filters
+ * and module codes as arguments: `{{table prefix:MA level:1-3 au:3}}`,
+ * `{{modules.count bde @previous}}`, `{{modules.change previous school:EEE}}`.
+ * A module not offered that semester is left out.
  *
  * Everything that reads an article's Markdown reads it through `fillArticle`:
  * the pages, the sitemap and the share images.
@@ -37,7 +38,7 @@ import { isBde } from "@/lib/module-labels"
 import { getModuleUrl } from "@/lib/module-url"
 import { parseTimeNumber } from "@/lib/parse-time"
 import {
-  CURRENT_SEM,
+  CURRENT_SEMESTER,
   parseSem,
   parseSemesterCode,
   type SemesterKey,
@@ -124,6 +125,12 @@ function resolveSemester(name: string, from: SemesterKey): string {
   if (parseSemesterCode(name) && modulesOf(name).size) return name
   throw new Error(`no semester called "${name}"`)
 }
+
+/** What "current" means: a special term has too few modules to write about. */
+export const articleSemester = (current: SemesterKey): SemesterKey =>
+  isSpecialTermCode(current.semester)
+    ? parseSem(resolveSemester("previous", current))
+    : current
 
 /** "1-3", "5+" or "4". */
 function inRange(range: string, value: number): boolean {
@@ -290,7 +297,7 @@ function checkCall(key: string, args: string[], at: string | undefined) {
   if (at && OWN_SEMESTER.test(key)) throw new Error("takes no @semester")
 }
 
-const PLACEHOLDER = /\{\{\s*([^{}]*?)\s*\}\}/g
+const PLACEHOLDER = /(?<!\{)\{\{\s*([^{}]*?)\s*\}\}(?!\})/g
 
 function createFillers(own: SemesterKey, body: string) {
   const uses: Uses = { courses: new Set(), timetables: false, exams: false }
@@ -364,7 +371,6 @@ function createFillers(own: SemesterKey, body: string) {
       return `${formatAcademicYear(year, "full")} ${termNameLong(semester)}`
     },
     "semester.year": (_, sem) => formatAcademicYearSlash(parseSem(sem).year),
-    "semester.term": (_, sem) => termNameLong(parseSem(sem).semester),
     "semester.start": (_, sem) => {
       const start = getSemesterCalendar(parseSem(sem).code)?.teachingWeeks["1"]
       return start ? formatLongDate(start) : null
@@ -553,7 +559,7 @@ export function fillArticle(source: string, name = "article"): string {
   if (done !== undefined) return done
 
   const [frontmatter = ""] = FRONTMATTER.exec(source) ?? []
-  const [, tag] = /^semester: *["']?(\w+)/m.exec(frontmatter) ?? []
+  const [, , tag] = /^semester: *(["']?)(\w+)\1 *$/m.exec(frontmatter) ?? []
   if (!tag) {
     if (/\{\{|\}\}/.test(source))
       throw new Error(
@@ -561,7 +567,8 @@ export function fillArticle(source: string, name = "article"): string {
       )
     return source
   }
-  const own = parseSem(tag === "current" ? CURRENT_SEM : tag)
+  const own =
+    tag === "current" ? articleSemester(CURRENT_SEMESTER) : parseSem(tag)
   if (!parseSemesterCode(own.sem) || !modulesOf(own.sem).size)
     throw new Error(`${name}: no course data for semester "${tag}"`)
 

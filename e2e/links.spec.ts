@@ -70,11 +70,10 @@ test.describe("crawl", () => {
     await request.dispose()
   })
 
-  test("sampled titles and descriptions are unique", () => {
+  test("titles and descriptions of sampled pages and articles are unique", () => {
     const seen = new Map<string, string>()
     const dupes: string[] = []
-    for (const { path: p } of pages) {
-      const h = html.get(p) ?? ""
+    for (const [p, h] of html) {
       const title = h.match(/<title>(.*?)<\/title>/s)?.[1]
       const desc = h.match(/<meta name="description" content="([^"]*)"/)?.[1]
       for (const [k, v] of [
