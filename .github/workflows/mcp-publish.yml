@@ -1,4 +1,4 @@
-name: Publish MCP registry entry
+name: "Publish: MCP registry"
 
 # Publishes server.json to the official MCP registry
 # (registry.modelcontextprotocol.io, mirrored by github.com/mcp) when the

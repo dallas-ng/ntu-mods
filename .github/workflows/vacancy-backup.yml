@@ -1,4 +1,4 @@
-name: Vacancy history backup
+name: "Backup: Vacancy history"
 
 # Copies the vacancy history to the "backups" release.
 

@@ -1,4 +1,4 @@
-name: Refresh and open a pull request
+name: "Data: Shared steps"
 
 # The steps the Monday pipelines share. Each has its own workflow, with its
 # schedule and the text of its pull request, that calls this one.

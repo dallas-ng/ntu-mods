@@ -1,4 +1,4 @@
-name: Degree requirements
+name: "Data: Degree requirements"
 
 # Re-reads the academic unit requirements PDF NTU lists for the newest intake and
 # opens a PR when it no longer matches src/data/api/programme-au.
