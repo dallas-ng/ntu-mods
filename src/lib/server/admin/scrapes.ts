@@ -10,6 +10,8 @@ import {
   type WorkflowRun,
   type WorkflowStep
 } from "@/lib/server/pipelines/github"
+import { startedBy } from "@/lib/server/pipelines/start"
+import { readSiteStarts } from "@/lib/server/pipelines/status"
 
 export type RunOutcome =
   | "changed"
@@ -24,7 +26,7 @@ export type RunOutcome =
 export interface ScrapeRun {
   id: number
   url: string
-  event: string
+  startedBy: ReturnType<typeof startedBy>
   startedAt: string
   durationMs: number | null
   outcome: RunOutcome
@@ -89,9 +91,12 @@ function classifyRun(
 }
 async function readRuns(): Promise<ScrapeRun[] | { error: string }> {
   try {
-    const data = await githubGet<{ workflow_runs?: WorkflowRun[] }>(
-      "/actions/workflows/courses.yml/runs?per_page=5"
-    )
+    const [data, siteStarts] = await Promise.all([
+      githubGet<{ workflow_runs?: WorkflowRun[] }>(
+        "/actions/workflows/courses.yml/runs?per_page=5"
+      ),
+      readSiteStarts()
+    ])
     const runs = (data.workflow_runs ?? []).slice(0, 5)
     const jobs = new Map<number, Jobs>()
     await Promise.all(
@@ -122,7 +127,7 @@ async function readRuns(): Promise<ScrapeRun[] | { error: string }> {
       return {
         id: run.id,
         url: run.html_url,
-        event: run.event,
+        startedBy: startedBy(run, siteStarts.courses),
         startedAt: run.run_started_at,
         durationMs,
         ...classifyRun(run, jobs.get(run.id))

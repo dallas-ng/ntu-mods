@@ -56,6 +56,33 @@ describe("run history", () => {
     expect(runs.map((run) => run.durationMs)).toEqual([null, 540_000, 540_000])
   })
 
+  it("tells a run the site started from one a person did", () => {
+    const dispatched = { event: "workflow_dispatch" }
+    const runs = toRuns(
+      [
+        workflowRun("2026-12-25T00:30:40Z", dispatched),
+        workflowRun("2026-12-25T05:00:00Z", dispatched),
+        workflowRun("2026-12-26T00:30:40Z", {
+          ...dispatched,
+          path: ".github/workflows/venues.yml"
+        }),
+        workflowRun("2026-12-26T02:00:00Z")
+      ],
+      [],
+      {
+        courses: ["2026-12-25T00:30:00Z", "2026-12-26T00:30:00Z"].map(
+          Date.parse
+        )
+      }
+    )
+    expect(runs.map((run) => [run.pipeline, run.byHand])).toEqual([
+      ["courses", false],
+      ["venues", true],
+      ["courses", true],
+      ["courses", false]
+    ])
+  })
+
   it("leaves out cancelled runs, other workflows and repeats", () => {
     const twice = workflowRun("2026-12-26T00:10:00Z")
     const runs = toRuns(
@@ -133,7 +160,7 @@ describe("what needs attention", () => {
     mismatchSince: null,
     firstSeen: {},
     githubFailingSince: null,
-    starts: { at: {}, newClasses: {}, failing: null },
+    starts: { at: {}, bySite: {}, newClasses: {}, failing: null },
     emailedAt: NOW,
     emailError: null,
     ...extra

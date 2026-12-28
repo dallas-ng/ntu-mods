@@ -7,7 +7,8 @@ import {
 import {
   startedAt,
   type GithubGet,
-  type Runs
+  type Runs,
+  type WorkflowRun
 } from "@/lib/server/pipelines/github"
 import { isOn, type Switches } from "@/lib/server/pipelines/switches"
 
@@ -24,10 +25,16 @@ const HOUR = 3_600_000
 const NEW_CLASSES_WAIT_MS = 3 * HOUR
 /** An older reading can hold classes NTU has dropped since. */
 const READING_FRESH_MS = 24 * HOUR
+/** One every three hours for the two weeks that /cmd shows. */
+const SITE_STARTS_KEPT = 112
+/** The site checks everything else first, and GitHub takes a moment. */
+const RUN_BEGINS_WITHIN_MS = HOUR / 6
 
 export interface Starts {
   /** When each pipeline last started, as far as the site saw or did it. */
   at: Record<string, number>
+  /** When the site itself started each one, oldest first. */
+  bySite: Record<string, number[]>
   /** "MA1700:23397" -> when the vacancy page first listed it without the site. */
   newClasses: Record<string, number>
   /** Kept until a start works again. */
@@ -43,6 +50,23 @@ export interface StartDeps {
   start?: (workflow: string) => Promise<void>
   /** This deployment's classes of `sem`, by course and index. */
   classes: () => Promise<Record<string, Record<string, unknown>> | null>
+}
+
+/**
+ * What started a run. To GitHub, one the site started looks the same as one a
+ * person did, so the site's own starts of that pipeline tell them apart.
+ */
+export function startedBy(
+  run: WorkflowRun,
+  siteStarts: number[] = []
+): "github" | "site" | "hand" {
+  if (run.event !== "workflow_dispatch") return "github"
+  const begun = startedAt(run)
+  return siteStarts.some(
+    (at) => begun >= at && begun - at < RUN_BEGINS_WITHIN_MS
+  )
+    ? "site"
+    : "hand"
 }
 
 /** Classes on NTU's vacancy page that the site does not have. */
@@ -87,6 +111,7 @@ export async function startPipelines(
   now: number
 ): Promise<Starts> {
   const at = { ...previous?.at }
+  const bySite = { ...previous?.bySite }
   let newClasses = previous?.newClasses ?? {}
   let failing = previous?.failing ?? null
   try {
@@ -94,7 +119,7 @@ export async function startPipelines(
   } catch (error) {
     console.error("[pipelines] new classes", error)
   }
-  if (!deps.start) return { at, newClasses, failing: null }
+  if (!deps.start) return { at, bySite, newClasses, failing: null }
 
   for (const pipeline of pipelines) {
     const { id, workflow, schedule } = pipeline
@@ -125,6 +150,7 @@ export async function startPipelines(
     try {
       await deps.start(workflow)
       at[id] = now
+      bySite[id] = [...(bySite[id] ?? []), now].slice(-SITE_STARTS_KEPT)
       failing = null
     } catch (error) {
       failing = {
@@ -133,5 +159,5 @@ export async function startPipelines(
       }
     }
   }
-  return { at, newClasses, failing }
+  return { at, bySite, newClasses, failing }
 }

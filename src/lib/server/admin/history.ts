@@ -7,6 +7,8 @@ import {
   workflowOf,
   type WorkflowRun
 } from "@/lib/server/pipelines/github"
+import { startedBy, type Starts } from "@/lib/server/pipelines/start"
+import { readSiteStarts } from "@/lib/server/pipelines/status"
 import {
   readSwitchLog,
   type PipelineEvent
@@ -45,7 +47,11 @@ const wasOff = (log: PipelineEvent[], pipeline: string, at: number) =>
   log.find((event) => event.pipeline === pipeline && event.at <= at)?.action ===
   "off"
 
-export function toRuns(raw: WorkflowRun[], log: PipelineEvent[]): Run[] {
+export function toRuns(
+  raw: WorkflowRun[],
+  log: PipelineEvent[],
+  siteStarts: Starts["bySite"] = {}
+): Run[] {
   const seen = new Map<number, Run>()
   for (const run of raw) {
     const file = workflowOf(run)
@@ -68,7 +74,7 @@ export function toRuns(raw: WorkflowRun[], log: PipelineEvent[]): Run[] {
           : wasOff(log, pipeline, startedAt)
             ? "off"
             : "finished",
-      byHand: run.event === "workflow_dispatch",
+      byHand: startedBy(run, siteStarts[pipeline]) === "hand",
       startedAt,
       durationMs: done ? Date.parse(run.updated_at) - startedAt : null
     })
@@ -108,8 +114,9 @@ export const getRunHistory = cached<RunHistory>(2 * 60_000, async () => {
   const since = sgDay(Date.now() - (HISTORY_DAYS - 1) * 24 * HOUR)
   const from = encodeURIComponent(`>=${since}T00:00:00+08:00`)
   try {
-    const [log, ...pages] = await Promise.all([
+    const [log, siteStarts, ...pages] = await Promise.all([
       env.DB ? readSwitchLog(env.DB) : [],
+      readSiteStarts(),
       ...QUESTIONS.map((question) =>
         githubGet<{ workflow_runs?: WorkflowRun[] }>(
           `/actions/runs?${question}&branch=main&per_page=100&created=${from}`
@@ -117,7 +124,7 @@ export const getRunHistory = cached<RunHistory>(2 * 60_000, async () => {
       )
     ])
     const raw = pages.flatMap((page) => page.workflow_runs ?? [])
-    return { runs: toRuns(raw, log), error: null }
+    return { runs: toRuns(raw, log, siteStarts), error: null }
   } catch (error) {
     return {
       runs: [],

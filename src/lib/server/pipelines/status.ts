@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers"
 
 import { PIPELINES, type Pipeline } from "@/lib/pipelines"
 import { sendEmail } from "@/lib/server/email"
+import type { Starts } from "@/lib/server/pipelines/start"
 import {
   isOn,
   readSwitches,
@@ -100,6 +101,12 @@ export async function getPipelineStatus(
     switches,
     emailError: missingEmailSetting() ?? state?.emailError ?? null
   }
+}
+
+/** When the site itself started each pipeline, for /cmd's lists of runs. */
+export async function readSiteStarts(): Promise<Starts["bySite"]> {
+  const state = env.DB ? await readWatchdogState(env.DB) : null
+  return state?.starts.bySite ?? {}
 }
 
 export interface PipelineRow extends Omit<Health, "id"> {

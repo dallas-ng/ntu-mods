@@ -538,14 +538,19 @@ describe("starting pipelines on time", () => {
     // Still running, or failed: not again until tomorrow.
     await tick(github(yesterday), NOW + HOUR)
     expect(started).toHaveLength(1)
-    await tick(github({ ...yesterday, success: iso(0) }), NOW + 21 * HOUR)
+    const next = github({ ...yesterday, success: iso(0) })
+    const { starts } = await tick(next, NOW + 21 * HOUR)
     expect(started).toHaveLength(2)
+    // For /cmd, which would otherwise say that a person started them.
+    expect(starts.bySite).toEqual({ courses: [NOW, NOW + 21 * HOUR] })
   })
 
   it("leaves one that GitHub has already started", async () => {
     await tick(github({ ...yesterday, newest: iso(1) }))
-    await tick(github({ success: iso(1), newest: iso(1) }), NOW + HOUR)
+    const ran = github({ success: iso(1), newest: iso(1) })
+    const { starts } = await tick(ran, NOW + HOUR)
     expect(started).toEqual([])
+    expect(starts.bySite).toEqual({})
   })
 
   it("starts nothing that is off, or while GitHub cannot be read", async () => {
