@@ -62,9 +62,9 @@ export function groupModules(modules: AllModule[], groupBy: ModsGroupBy) {
     modules: mods
   }))
   if (groupBy === "level" || groupBy === "au") {
-    entries.sort((a, b) =>
-      a.key.localeCompare(b.key, "en-US", { numeric: true })
-    )
+    // Both keys are numbers, so compare them as numbers: a browser where a key
+    // was not a string crashed the page on `localeCompare` (#522).
+    entries.sort((a, b) => Number(a.key) - Number(b.key))
   } else {
     entries.sort((a, b) => a.label.localeCompare(b.label, "en-US"))
   }
