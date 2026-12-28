@@ -23,7 +23,7 @@ describe("fillArticle", () => {
             source.replace('semester: "current"', `semester: "${semester}"`),
             file
           )
-        ).not.toMatch(/\{\{|undefined|NaN/)
+        ).not.toMatch(/undefined|NaN/)
     }
   })
 
@@ -83,6 +83,7 @@ describe("fillArticle", () => {
     ["{{listed.count @previous}}", "takes no @semester"],
     ["See {{table bde}}", "line of its own"],
     ["| Module |\n| --- |\n{{table bde}}", "line of its own"],
+    ["{{table bde}}\n---", "line of its own"],
     ["{{semester}", "unfinished"],
     ["{semester}}", "unfinished"]
   ])("fails on %s", (body, message) => {
@@ -96,6 +97,31 @@ describe("fillArticle", () => {
         '---\nsemester: "2020_1"\ndescription: "{{exams.period}}"\n---\n'
       )
     ).toThrow("frontmatter needs")
+  })
+
+  it("fails on a link in frontmatter, which shows it as text", () => {
+    expect(() =>
+      fillArticle('---\nsemester: "2026_1"\ntitle: "{{first bde}}"\n---\n')
+    ).toThrow("is a link")
+  })
+
+  it("takes a course title with braces in it", () => {
+    const [course] = modules
+    const { title } = course
+    course.title = "Prompts `{{name}}`"
+    try {
+      expect(fill(`{{table ${course.code}}}`)).toContain("`{{name}}`")
+    } finally {
+      course.title = title
+    }
+  })
+
+  it("leaves out what has no change, and says when no module runs", () => {
+    expect(fill("while {{schools.changed shrank 2026_1 2}} shrank")).toBe("")
+    expect(fill("{{table.schools.changed grew 2026_1 2}}")).toBe("")
+    expect(fill("{{table.with-school prefix:MA au:99}}")).toContain(
+      "No modules in this group run"
+    )
   })
 
   it("leaves an article without a semester alone", () => {

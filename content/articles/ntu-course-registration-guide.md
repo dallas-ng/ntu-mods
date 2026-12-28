@@ -3,6 +3,7 @@ title: "NTU Course Registration: How STARS, BDE Allocation and Add/Drop Fit Toge
 description: "How NTU course registration works from start to finish: check Degree Audit, register in your STARS slot, wait for BDE allocation, then use add/drop and live vacancies."
 summary: "Four steps across a few weeks. See which one you are in and what comes next."
 date: "2026-12-18"
+updated: "2026-12-28"
 semester: "current"
 author: "NTUMods"
 category: "STARS"

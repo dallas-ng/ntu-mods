@@ -6,6 +6,7 @@ import { JSDOM } from "jsdom"
 import { describe, expect, it } from "vitest"
 
 import { SHORT_MONTHS } from "@/lib/format"
+import { markdownTable } from "@/lib/markdown/format"
 import { MODULE_CODE_PATTERN } from "@/lib/module-code"
 import { fillArticle } from "@/lib/server/article-data"
 import { getModuleSemesters } from "@/lib/server/db/json-source"
@@ -78,14 +79,34 @@ const RULES: Rule[] = [
 const TABLE = "| A | B |\n| --- | --- |"
 
 /** Markdown left in the text, because something in it was not closed. */
-const LEFTOVER = /\*\*|__|\]\s?\(|^#{1,6}\S|^\s*\||\| ?-{3}|```/m
+const LEFTOVER =
+  /\*\*|__|~~|`|\]\s?[[(]|(?<![\w*])\*\w|\w\*(?![\w*])|(?<!\w)_\w|^\s*\||\| ?-{3}/m
+
+/** The Markdown outside code blocks, and whether the last block is closed. */
+function splitCode(body: string) {
+  let fence = ""
+  const text = body.split("\n").filter((line) => {
+    const [, mark = "", rest = ""] =
+      /^(?:\s*>)*\s*(`{3,}|~{3,})(.*)$/.exec(line) ?? []
+    if (!fence) {
+      fence = mark
+      return !mark
+    }
+    if (mark.startsWith(fence) && !rest.trim()) fence = ""
+    return false
+  })
+  return { text, closed: !fence }
+}
 
 /** Rendered as the site renders it, what a reader would see broken. */
 async function markdownProblems(filled: string): Promise<string[]> {
   const body = filled.replace(/^---\n[\s\S]*?\n---\n/, "")
   const problems: string[] = []
 
-  const { code } = await (await renderer).render(body)
+  // An escaped character is meant to show, as in a course title.
+  const { code } = await (
+    await renderer
+  ).render(body.replace(/\\[^a-z\d\s|]/gi, ""))
   const page: DocumentFragment = JSDOM.fragment(code)
 
   const headings = new Set([...page.querySelectorAll("[id]")].map((e) => e.id))
@@ -103,17 +124,26 @@ async function markdownProblems(filled: string): Promise<string[]> {
   }
 
   for (const block of page.querySelectorAll("pre, code")) block.remove()
-  for (const block of page.querySelectorAll("p, li, td, th, h1, h2, h3, h4")) {
+  for (const block of page.querySelectorAll(
+    "p, li, td, th, h1, h2, h3, h4, h5, h6"
+  )) {
     const text = block.textContent ?? ""
     if (LEFTOVER.test(text)) problems.push(`not closed: ${text.slice(0, 80)}`)
   }
 
   // An unclosed block or a wrong row still renders, with the text lost.
-  const fences = body.match(/^\s*(?:>\s*)*```/gm) ?? []
-  if (fences.length % 2) problems.push("a code block is not closed")
+  const { text, closed } = splitCode(body)
+  if (!closed) problems.push("a code block is not closed")
   let columns = 0
-  for (const line of body.replace(/^```[\s\S]*?^```/gm, "").split("\n")) {
+  for (const line of text) {
+    const prose = line.replace(/(`+).*?\1/g, "")
+    if (/<[/!]?[a-z-][^>]*(>|$)/i.test(prose))
+      problems.push(`HTML: ${line.slice(0, 80)}`)
+    if (/^#{1,6}[^#\s]/.test(line))
+      problems.push(`a heading needs a space: ${line.slice(0, 80)}`)
     const row = /^\|(.*)\|\s*$/.exec(line)?.[1]
+    if (row === undefined && /(?<!\\)\|/.test(prose))
+      problems.push(`a row needs a | at each end: ${line.slice(0, 80)}`)
     const cells = row?.split(/(?<!\\)\|/).length ?? 0
     if (cells && columns && cells !== columns)
       problems.push(`${cells} cells, not ${columns}: ${line.slice(0, 80)}`)
@@ -151,6 +181,13 @@ describe("articles", () => {
     expect(unused.map(({ file }) => file)).toEqual([])
   })
 
+  it("have an updated date for data updates to move", () => {
+    const undated = ARTICLES.filter(
+      ({ source }) => /^semester:/m.test(source) && !/^updated:/m.test(source)
+    )
+    expect(undated.map(({ file }) => file)).toEqual([])
+  })
+
   it("link only to modules that have been offered", () => {
     const missing = ARTICLES.flatMap(({ file, filled }) =>
       [...filled.matchAll(/\]\(\/mods\/([^)?#/ ]+)/g)]
@@ -171,7 +208,14 @@ describe("articles", () => {
 
   it.each([
     ["an unclosed code block", "```\ncode", "code block"],
+    ["an unclosed ~~~ block", "~~~\ncode\n\n## Lost", "code block"],
     ["unclosed bold", "**bold", "**bold"],
+    ["unclosed italics", "an *italic word", "*italic"],
+    ["unclosed inline code", "run `pnpm dev", "`pnpm"],
+    ["a link to a missing reference", "[guide][nowhere]", "[guide][nowhere]"],
+    ["raw HTML", "Hi\n\n<div>text", "HTML"],
+    ["a script", "<script>alert(1)</script>", "HTML"],
+    ["a table row without its last |", `${TABLE}\n| 1 | 2 | 3`, "each end"],
     ["an unclosed link", "[link](/mods", "[link](/mods"],
     ["a link with a space in it", "[link] (/mods)", "[link] (/mods)"],
     ["a heading without its space", "##Heading", "##Heading"],
@@ -188,7 +232,17 @@ describe("articles", () => {
 
   it("may show Markdown and braces as code", async () => {
     expect(
-      await markdownProblems(`${TABLE}\n| \`**a**\` | b \\| c |\n\n5 * 3`)
+      await markdownProblems(`${TABLE}\n| \`**a**\` | b \\| c |\n\n5 * 3 < 20`)
     ).toEqual([])
+    expect(
+      await markdownProblems("~~~\na | b\n~~~\n\n````\n```\n<b>\n````")
+    ).toEqual([])
+  })
+
+  it("may take any course title", async () => {
+    const title = "#Me **Core** [Part] (2) | <b> __x__ `tick"
+    expect(await markdownProblems(markdownTable(["Title"], [[title]]))).toEqual(
+      []
+    )
   })
 })

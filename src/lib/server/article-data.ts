@@ -271,7 +271,6 @@ const ARGUMENTS: [names: RegExp, args: RegExp, hint: string][] = [
     /^$/,
     "nothing"
   ],
-  [/^title$/, /^\S+$/, "one module code"],
   [/^(table\.most-indexes|schools\.largest)$/, /^[1-9]\d*$/, "a number"],
   [
     /schools\.changed$/,
@@ -327,6 +326,7 @@ function createFillers(own: SemesterKey, body: string) {
     ...restFilters.flatMap((args) => rest(args).map(({ code }) => code))
   ]).size
 
+  const noneRun = `No modules in this group run in ${formatSemesterSlash(own.year, own.semester)}.`
   const moduleTable = (list: DbModule[], titlesOnly = false) =>
     list.length
       ? markdownTable(
@@ -338,7 +338,7 @@ function createFillers(own: SemesterKey, body: string) {
           ]),
           { formattedColumns: [0] }
         )
-      : `No modules in this group run in ${formatSemesterSlash(own.year, own.semester)}.`
+      : noneRun
   const restTable = (list: DbModule[], titlesOnly = false) =>
     list.length ? `## Other modules\n\n${moduleTable(list, titlesOnly)}` : null
 
@@ -424,11 +424,6 @@ function createFillers(own: SemesterKey, body: string) {
         )
         .join(", ") || null,
     pick: (args, sem) => fillers.modules(["bde", ...args], sem),
-    title: ([code], sem) => {
-      const [latest] = json.getModuleSemesters(known(code))
-      const from = modulesOf(sem).has(code) ? sem : latest.sem
-      return escapeMarkdown(used([modulesOf(from).get(code)!])[0].title)
-    },
     first: (args, sem) => codeLinkWithTitle(modules(args, sem)[0]),
     last: (args, sem) => codeLinkWithTitle(modules(args, sem).at(-1)),
 
@@ -436,17 +431,20 @@ function createFillers(own: SemesterKey, body: string) {
     "table.titles": (args, sem) => moduleTable(modules(args, sem), true),
     "table.rest": (args) => restTable(rest(args)),
     "table.titles.rest": (args) => restTable(rest(args), true),
-    "table.with-school": (args, sem) =>
-      markdownTable(
+    "table.with-school": (args, sem) => {
+      const list = modules(args, sem)
+      if (!list.length) return noneRun
+      return markdownTable(
         ["Module", "Title", "AU", "School"],
-        modules(args, sem).map((m) => [
+        list.map((m) => [
           codeLink(m.code),
           m.title,
           formatAu(m.au),
           nameOf(m.faculty)
         ]),
         { formattedColumns: [0] }
-      ),
+      )
+    },
     "table.most-indexes": ([limit], sem) => {
       uses.timetables = true
       return markdownTable(
@@ -485,19 +483,27 @@ function createFillers(own: SemesterKey, body: string) {
     },
     "schools.changed": ([way, from, limit], sem) => {
       modules([], sem)
-      return listNames(
-        schoolChanges(way, sem, resolveSemester(from, parseSem(sem)))
-          .slice(0, Number(limit))
-          .map(({ name }) => name)
+      return (
+        listNames(
+          schoolChanges(way, sem, resolveSemester(from, parseSem(sem)))
+            .slice(0, Number(limit))
+            .map(({ name }) => name)
+        ) || null
       )
     },
     "table.schools.changed": ([way, from, limit], sem) => {
       modules([], sem)
       const before = resolveSemester(from, parseSem(sem))
-      const term = (key: string) => termNameLong(parseSem(key).semester)
+      const changes = schoolChanges(way, sem, before)
+      if (!changes.length) return null
       return markdownTable(
-        ["School", term(sem), term(before), "Change"],
-        schoolChanges(way, sem, before)
+        [
+          "School",
+          fillers.semester([], sem)!,
+          fillers.semester([], before)!,
+          "Change"
+        ],
+        changes
           .slice(0, Number(limit))
           .map(({ name, count, was, change: by }) => [
             name,
@@ -528,10 +534,10 @@ const lastUpdate = (uses: Uses, sem: SemesterKey) =>
       )
   )?.date
 
-/** Markdown joins a table to any text or row on the line above or below. */
+/** Markdown joins a table to any line above or below it but a heading. */
 const standsAlone = (line: string, i: number, lines: string[]) =>
   /^\{\{[^{}]*\}\}$/.test(line) &&
-  [lines[i - 1], lines[i + 1]].every((next) => !next?.startsWith("|"))
+  [lines[i - 1], lines[i + 1]].every((next) => !next || /^#+ /.test(next))
 
 const FRONTMATTER = /^---\n[\s\S]*?\n---\n/
 
@@ -547,7 +553,7 @@ export function fillArticle(source: string, name = "article"): string {
   if (done !== undefined) return done
 
   const [frontmatter = ""] = FRONTMATTER.exec(source) ?? []
-  const [, tag] = /^semester: *"?(\w+)"?/m.exec(frontmatter) ?? []
+  const [, tag] = /^semester: *["']?(\w+)/m.exec(frontmatter) ?? []
   if (!tag) {
     if (/\{\{|\}\}/.test(source))
       throw new Error(
@@ -566,6 +572,9 @@ export function fillArticle(source: string, name = "article"): string {
     lines
       .split("\n")
       .flatMap((line, i, all) => {
+        // Checked before filling, as a course title may have braces in it.
+        if (/\{\{|\}\}/.test(line.replace(PLACEHOLDER, "")))
+          throw new Error(`${name}: unfinished {{ }}: ${line}`)
         let leaveOut = false
         const out = line.replace(PLACEHOLDER, (whole, call: string) => {
           const [key, ...rest] = call.split(/\s+/)
@@ -582,7 +591,7 @@ export function fillArticle(source: string, name = "article"): string {
             )
             if (key.startsWith("table") && !standsAlone(line, i, all))
               throw new Error(
-                "a table needs a line of its own, with no row next to it"
+                "a table needs a line of its own, with a blank line on each side"
               )
             const value = fillers[key](
               rest.filter((arg) => arg !== at),
@@ -594,6 +603,8 @@ export function fillArticle(source: string, name = "article"): string {
                 throw new Error("has no value, which frontmatter needs")
               leaveOut = true
             }
+            if (lines === frontmatter && value?.includes("]("))
+              throw new Error("is a link, which frontmatter shows as text")
             return quote(value ?? "")
           } catch (error) {
             throw new Error(`${name}: ${whole}: ${(error as Error).message}`, {
@@ -609,11 +620,10 @@ export function fillArticle(source: string, name = "article"): string {
   const result =
     fillLines(frontmatter, (value) => JSON.stringify(value).slice(1, -1))
       // The later of the author's date and the data's.
-      .replace(/^updated: *"([\d-]+)"/m, (line, date: string) => {
+      .replace(/^updated: *["']?([\d-]+)["']?/m, (line, date: string) => {
         const data = lastUpdate(uses, own)
         return data && data > date ? `updated: "${data}"` : line
       }) + filledBody
-  if (/\{\{|\}\}/.test(result)) throw new Error(`${name}: unfinished {{ }}`)
   filled.set(source, result)
   return result
 }
