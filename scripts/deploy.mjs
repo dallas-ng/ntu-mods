@@ -201,15 +201,23 @@ if (!previous) {
   process.exit(0)
 }
 
+const changed = [...current]
+  .filter(([route, hash]) => !previous.has(route) || previous.get(route) !== hash)
+  .map(([route]) => route)
+const dropped = [...previous.keys()].filter((route) => !current.has(route))
+
+// Purge before IndexNow so cache invalidation never depends on readLiveManifest()
+// and HEAD checks on dropped routes see fresh responses.
+await purgeCacheIfDataChanged(localDataVersion, liveDataVersion, [
+  ...changed,
+  ...dropped
+])
+
 try {
   if ((await readLiveManifest()) !== local) {
     throw new Error("The deployed manifest is not live yet")
   }
 
-  const changed = [...current]
-    .filter(([route, hash]) => !previous.has(route) || previous.get(route) !== hash)
-    .map(([route]) => route)
-  const dropped = [...previous.keys()].filter((route) => !current.has(route))
   for (let i = 0; i < dropped.length; i += 20) {
     // Older modules can leave the sitemap while their pages still resolve.
     await Promise.all(dropped.slice(i, i + 20).map(async (route) => {
@@ -225,8 +233,6 @@ try {
       }
     }))
   }
-
-  await purgeCacheIfDataChanged(localDataVersion, liveDataVersion, changed)
 
   console.log(`[IndexNow] ${changed.length} changed URLs`)
   for (let i = 0; i < changed.length; i += BATCH_SIZE) {
