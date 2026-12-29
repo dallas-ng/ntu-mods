@@ -6,7 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { GET } from "@/astro/pages/api/vacancies/[code]"
 import { handleMcpRequest } from "@/lib/server/mcp/runtime"
-import { readCourseVacancies, readVacancyFeed } from "@/lib/server/vacancy/feed"
+import {
+  readCourseVacancies,
+  readVacancyFeed,
+  readVacancyFeedResponse
+} from "@/lib/server/vacancy/feed"
 
 import { d1 } from "../../../fixtures/d1"
 
@@ -92,6 +96,22 @@ describe("readCourseVacancies", () => {
     expect(await readCourseVacancies(db, "SC2002", NOW)).toEqual(EMPTY)
     expect(await readCourseVacancies(undefined, "SC2002", NOW)).toEqual(EMPTY)
     expect(await readCourseVacancies(bare, "SC2002", NOW)).toEqual(EMPTY)
+  })
+})
+
+describe("readVacancyFeedResponse", () => {
+  it("matches readVacancyFeed and skips malformed rows", async () => {
+    latest("2026_2", "SC2002", 300, '{"10204":[0,7]}')
+    latest("2026_2", "XX1000", 310, "not-json")
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      const expected = await readVacancyFeed(db, NOW)
+      const { semester, response } = await readVacancyFeedResponse(db, NOW)
+      expect(semester).toBe("2026_2")
+      expect(await response.json()).toEqual(expected)
+    } finally {
+      errSpy.mockRestore()
+    }
   })
 })
 

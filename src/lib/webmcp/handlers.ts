@@ -32,7 +32,6 @@ import {
   listSemestersResult,
   moduleIndexesResult,
   moduleNotFound,
-  programmeAuToolResult,
   searchModuleList,
   vacancyToolResult
 } from "@/lib/mcp/shared"
@@ -573,7 +572,8 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
     }
   },
 
-  get_programme_au: programmeAuToolResult,
+  get_programme_au: async (args) =>
+    (await import("@/lib/mcp/programme-au-tools")).programmeAuToolResult(args),
 
   get_timetable: (args) => describePlan(planOf(args)),
 
@@ -927,7 +927,7 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
   project_cgpa: async (args) => (await studentTools()).projectCgpaResult(args),
   get_fgo_rules: async () => (await studentTools()).fgoRulesResult(),
   check_degree_progress: async (args) =>
-    (await studentTools()).degreeProgressResult(args),
+    (await import("@/lib/mcp/programme-au-tools")).degreeProgressResult(args),
   get_academic_calendar: async () =>
     (await studentTools()).academicCalendarResult(),
   plan_timetable: async (args) =>

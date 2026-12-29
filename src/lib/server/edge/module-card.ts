@@ -1,6 +1,6 @@
 import { ON_DEMAND_CACHE_CONTROL } from "@/lib/edge-cache"
 import { moduleCard } from "@/lib/og/cards"
-import type { ModuleCardData } from "@/lib/og/image-url"
+import { cardVersion, type ModuleCardData } from "@/lib/og/image-url"
 import type { CourseFile } from "@/types/data"
 import { drawCard } from "@/lib/server/edge/draw-card"
 import { readCourse } from "@/lib/server/edge/built-file"
@@ -9,6 +9,8 @@ import { jsonError, PUBLIC_MISS_HEADERS } from "@/lib/server/json"
 import { MODULE_CODE_INPUT } from "@/lib/module-code"
 
 const VERSION = /^\?v=[a-z0-9]{1,7}$/
+const VERSIONED_CARD_CACHE_CONTROL =
+  "public, max-age=31536000, s-maxage=31536000, immutable"
 
 /**
  * A module's social card, drawn on the first request and then kept at the edge.
@@ -42,7 +44,24 @@ export async function moduleCardResponse(
     const course = await readCourse(code)
     const data = course && toCard(course)
     if (!data) return jsonError("No such card", 404, PUBLIC_MISS_HEADERS)
-    return await drawCard(url.origin, ON_DEMAND_CACHE_CONTROL, (logo) =>
+    const expected = cardVersion(data)
+    if (url.search && url.search !== `?v=${expected}`) {
+      // Redirect mismatched/arbitrary ?v= values to the real content hash so
+      // bots cannot force WASM redraws and stale mid-deploy URLs are not
+      // cached as immutable.
+      return new Response(null, {
+        status: 308,
+        headers: {
+          Location: `${url.pathname}?v=${expected}`,
+          "Cache-Control": "public, max-age=60"
+        }
+      })
+    }
+    const cacheControl =
+      url.search === `?v=${expected}`
+        ? VERSIONED_CARD_CACHE_CONTROL
+        : ON_DEMAND_CACHE_CONTROL
+    return await drawCard(url.origin, cacheControl, (logo) =>
       moduleCard({ ...data, logo })
     )
   } catch (error) {

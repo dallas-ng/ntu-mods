@@ -177,7 +177,7 @@ describe("plan_timetable limits", () => {
 })
 
 describe("programme tools", () => {
-  it("accepts every id, and the full name of an ordinary degree", () => {
+  it("accepts every id, and the full name of an ordinary degree", async () => {
     const { handlers } = setup()
     const { inputSchema } = MCP_TOOLS.find(
       (t) => t.name === "check_degree_progress"
@@ -198,37 +198,40 @@ describe("programme tools", () => {
     )
     for (const p of published) {
       expect(p.id.length).toBeLessThanOrEqual(maxLength)
-      const result = handlers.check_degree_progress({
+      const result = await handlers.check_degree_progress({
         programme: p.id,
         ...done
       })
       expect(result.programme.id).toBe(p.id)
     }
     expect(
-      handlers.check_degree_progress({
-        programme: "Computer Science (PI)",
-        ...done
-      }).programme.id
+      (
+        await handlers.check_degree_progress({
+          programme: "Computer Science (PI)",
+          ...done
+        })
+      ).programme.id
     ).toBe(CS)
   })
 
-  it("lists ids when a name is ambiguous", () => {
+  it("lists ids when a name is ambiguous", async () => {
     const { handlers } = setup()
-    expect(() =>
+    await expect(
       handlers.check_degree_progress({ programme: "computer science" })
-    ).toThrow(CS)
+    ).rejects.toThrow(CS)
   })
 
-  it("does not let extra AU in one bucket clear another", () => {
+  it("does not let extra AU in one bucket clear another", async () => {
     const { handlers } = setup()
-    const result = handlers.check_degree_progress({
+    const result = await handlers.check_degree_progress({
       programme: CS,
       coreCompleted: 300,
       majorPeCompleted: 0,
       iccCompleted: 0,
       bdeCompleted: 0
     })
-    const { totals } = handlers.get_programme_au({ id: CS }).programmes[0]
+    const { totals } = (await handlers.get_programme_au({ id: CS }))
+      .programmes[0]
     expect(result.buckets[0].remaining).toBe(0)
     expect(result.remaining).toBe(totals.majorPe + totals.icc + totals.bde)
   })

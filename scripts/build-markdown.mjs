@@ -167,6 +167,8 @@ function runModuleWorker(pages) {
 const moduleWorkers = Promise.all(workerPages.map(runModuleWorker))
 
 for (const [page, source] of otherPages) {
+  // Internal 404 shell served by src/worker.ts with status 404; no Markdown.
+  if (page === "/not-found") continue
   const url = new URL(page, site)
   const document = createDocument(await readFile(source, "utf8"))
   // Astro emits HTML stubs for redirects. Preserve the ordinary redirect path.

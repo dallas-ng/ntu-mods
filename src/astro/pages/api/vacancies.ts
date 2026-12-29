@@ -3,7 +3,7 @@ import { env, waitUntil } from "cloudflare:workers"
 
 import { jsonError, PUBLIC_API_HEADERS } from "@/lib/server/json"
 import { type MetricContext, withApiMetric } from "@/lib/server/metrics"
-import { readVacancyFeed, vacancyFeedResponse } from "@/lib/server/vacancy/feed"
+import { readVacancyFeedResponse } from "@/lib/server/vacancy/feed"
 
 export const prerender = false
 
@@ -21,9 +21,9 @@ async function serve(url: URL, metric: MetricContext) {
   metric.detail = hit ? "hit" : "miss"
   if (hit) return hit
 
-  let feed: Awaited<ReturnType<typeof readVacancyFeed>>
+  let result: Awaited<ReturnType<typeof readVacancyFeedResponse>>
   try {
-    feed = await readVacancyFeed(env.DB, Date.now())
+    result = await readVacancyFeedResponse(env.DB, Date.now())
   } catch (error) {
     console.error("[api/vacancies] read failed", error)
     return jsonError("Temporarily unavailable", 503, {
@@ -31,9 +31,8 @@ async function serve(url: URL, metric: MetricContext) {
       "Retry-After": "30"
     })
   }
-  const response = vacancyFeedResponse(feed)
-  if (feed.semester !== null) {
-    waitUntil(caches.default.put(cacheKey, response.clone()))
+  if (result.semester !== null) {
+    waitUntil(caches.default.put(cacheKey, result.response.clone()))
   }
-  return response
+  return result.response
 }

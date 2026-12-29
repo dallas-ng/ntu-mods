@@ -10,7 +10,6 @@ import {
   readTextLimited
 } from "@/lib/server/guard"
 import { json, jsonError } from "@/lib/server/json"
-import { getAllArticles } from "@/astro/lib/articles"
 
 export const prerender = false
 
@@ -18,6 +17,31 @@ const SLUG = /^[a-z0-9-]{1,100}$/
 const VISITOR = /^[A-Za-z0-9_-]{8,64}$/
 const MAX_BODY_BYTES = 4_096
 const NO_STORE = { "Cache-Control": "no-store" } as const
+
+// Slugs are validated against prerendered /articles/<slug>.html static assets
+// in production (cached per isolate) so this route does not pull the 1.4 MB
+// Astro content-layer bundle into the Worker.
+const knownArticleSlugs = new Set<string>()
+
+async function isKnownArticle(slug: string): Promise<boolean> {
+  if (knownArticleSlugs.has(slug)) return true
+  if (env.ASSETS) {
+    // Drop .html so Cloudflare Assets answers directly without a 307 hop.
+    const res = await env.ASSETS.fetch(
+      new Request(`https://assets/articles/${slug}`, { method: "HEAD" })
+    )
+    void res.body?.cancel?.()
+    if (!res.ok) return false
+    knownArticleSlugs.add(slug)
+    return true
+  }
+  if (import.meta.env.DEV) {
+    const { getAllArticles } = await import("@/astro/lib/articles")
+    const articles = await getAllArticles()
+    return articles.some((article) => article.slug === slug)
+  }
+  return false
+}
 
 // All counts at once, for the articles list. Briefly cached: a stale list
 // count is harmless and this scans the whole table.
@@ -101,9 +125,19 @@ export const POST: APIRoute = async ({ request, url }) => {
 
   // Only real articles get rows; otherwise anyone can grow the table with
   // made-up slugs.
-  const articles = await getAllArticles()
-  if (!articles.some((article) => article.slug === slug)) {
-    return jsonError("Unknown article", 404)
+  try {
+    if (!(await isKnownArticle(slug))) {
+      return jsonError("Unknown article", 404)
+    }
+  } catch (e) {
+    reportServerError(
+      env.PUBLIC_POSTHOG_TOKEN,
+      waitUntil,
+      "article_views_slug_check",
+      e,
+      { slug }
+    )
+    return jsonError("Temporarily unavailable", 503)
   }
 
   try {

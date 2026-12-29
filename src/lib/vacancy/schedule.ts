@@ -54,6 +54,28 @@ export function ntuVacancyPageOpen(now: number): boolean {
   return hour >= NTU_VACANCY_HOURS.open && hour < NTU_VACANCY_HOURS.close
 }
 
+const SGT_OFFSET_MS = 8 * 3_600_000
+const DAY_MS = 24 * 3_600_000
+
+/** Milliseconds until NTU's vacancy page next opens at 9:00 am SGT (0 if open). */
+export function msUntilVacancyOpen(now: number): number {
+  if (ntuVacancyPageOpen(now)) return 0
+  const sgtMs = now + SGT_OFFSET_MS
+  const startOfDay = sgtMs - (sgtMs % DAY_MS)
+  const openToday = startOfDay + NTU_VACANCY_HOURS.open * 3_600_000
+  const nextOpen = sgtMs < openToday ? openToday : openToday + DAY_MS
+  return Math.max(0, nextOpen - sgtMs)
+}
+
+/** Epoch ms of the most recent 10:00 pm SGT closing time at or before `now`. */
+export function lastVacancyClose(now: number): number {
+  const sgtMs = now + SGT_OFFSET_MS
+  const startOfDay = sgtMs - (sgtMs % DAY_MS)
+  const closeToday = startOfDay + NTU_VACANCY_HOURS.close * 3_600_000
+  const lastCloseSgt = sgtMs >= closeToday ? closeToday : closeToday - DAY_MS
+  return lastCloseSgt - SGT_OFFSET_MS
+}
+
 /** "2026_2" -> the cadence for that semester right now. */
 export const vacancyMode = (now: number, sem: string): VacancyMode =>
   vacancyModeFor(now, getSemesterCalendar(semToCode(sem)))

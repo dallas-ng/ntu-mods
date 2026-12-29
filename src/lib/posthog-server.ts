@@ -1,5 +1,7 @@
-import { PostHog } from "posthog-node"
-
+// Lazy-loaded so routes that only call reportServerError on unexpected faults
+// (e.g. /api/article-views) do not parse the ~509 KB posthog-node bundle on
+// every normal request.
+//
 // A fresh client per call, deliberately not a module-scoped singleton. Callers
 // shut the client down after capturing, and a Worker isolate is reused across
 // many requests — a cached client would be shut down by the first request and
@@ -7,7 +9,8 @@ import { PostHog } from "posthog-node"
 //
 // No explicit host: posthog-node already defaults to https://us.i.posthog.com,
 // the same instance /ingest proxies to.
-export function createPostHogClient(token: string) {
+export async function createPostHogClient(token: string) {
+  const { PostHog } = await import("posthog-node")
   return new PostHog(token, {
     flushAt: 1,
     flushInterval: 0
@@ -35,10 +38,16 @@ export function reportServerError(
   const now = Date.now()
   if (now - (lastReported.get(feature) ?? 0) < REPORT_INTERVAL_MS) return
   lastReported.set(feature, now)
-  const posthog = createPostHogClient(token)
-  posthog.captureException(error, {
-    distinctId: "server",
-    properties: { feature, ...properties }
-  })
-  waitUntil(posthog.shutdown())
+  waitUntil(
+    (async () => {
+      const posthog = await createPostHogClient(token)
+      posthog.captureException(error, {
+        distinctId: "server",
+        properties: { feature, ...properties }
+      })
+      await posthog.shutdown()
+    })().catch((sendError: unknown) => {
+      console.error(`[${feature}] error report failed`, sendError)
+    })
+  )
 }

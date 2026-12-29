@@ -67,6 +67,10 @@
   ! Cache-Control
   Cache-Control: no-cache
 
+# Internal prerendered 404 shell served by src/worker.ts with status 404.
+/not-found
+  X-Robots-Tag: noindex
+
 # Machine-readable discovery files: any agent or crawler may read them.
 /mcp/server-card
   ! Cache-Control

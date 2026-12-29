@@ -3,13 +3,11 @@ import SEMESTERS from "@/data/api/semesters.json"
 import type { SearchDescriptions } from "@/types/data"
 import type { AllModule } from "@/types/mods"
 import { filterModules } from "@/lib/filter-modules"
-import { programmeAuArgs, type Args } from "@/lib/mcp/validate"
 import { VACANCY_INFO } from "@/lib/vacancy/format"
 import type { VacancyFeed } from "@/lib/vacancy/feed"
 import { getModuleLabels, isBde } from "@/lib/module-labels"
 import { getTopic, matchesTopic } from "@/lib/module-topics"
 import { parseClock } from "@/lib/parse-time"
-import { queryProgrammeAu } from "@/lib/programme-au-query"
 import { ToolError } from "@/lib/webmcp/core"
 import { CURRENT_SEMESTER_CODE, semCode, semToCode } from "@/lib/semester-terms"
 import { MONTHS, shortDayName } from "@/lib/format"
@@ -290,9 +288,4 @@ export function findExamClashes(exams: Record<string, Exam>, codes: string[]) {
     }
   }
   return { exams: mine, clashes }
-}
-
-/** Get_programme_au tool result shared by /mcp and WebMCP. */
-export function programmeAuToolResult(args: Args) {
-  return queryProgrammeAu(programmeAuArgs(args))
 }

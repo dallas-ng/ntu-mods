@@ -264,4 +264,72 @@ describe("worker default.fetch archive proxy", () => {
     expect(optionalError).not.toHaveBeenCalled()
     expect(astro.fetch).toHaveBeenCalledOnce()
   })
+
+  it("handles redirects and /api/consent-region directly without invoking astro", async () => {
+    vi.mocked(astro.fetch).mockReset()
+    const slashRes = await worker.fetch(
+      makeRequest("/faq/"),
+      {} as unknown as WorkerEnv,
+      ctx
+    )
+    expect(slashRes.status).toBe(301)
+    expect(slashRes.headers.get("Location")).toBe("/faq")
+
+    const caseRes = await worker.fetch(
+      makeRequest("/mods/sc1003"),
+      {} as unknown as WorkerEnv,
+      ctx
+    )
+    expect(caseRes.status).toBe(301)
+    expect(caseRes.headers.get("Location")).toBe("/mods/SC1003")
+
+    const regionRes = await worker.fetch(
+      new Request("https://ntumods.com/api/consent-region", {
+        headers: { "cf-ipcountry": "SG" }
+      }),
+      {} as unknown as WorkerEnv,
+      ctx
+    )
+    expect(regionRes.status).toBe(200)
+    expect(await regionRes.json()).toEqual({ defaultOn: true })
+    expect(astro.fetch).not.toHaveBeenCalled()
+  })
+
+  it("serves prerendered /not-found from ASSETS for unknown URLs and nonexistent modules without invoking astro", async () => {
+    vi.mocked(astro.fetch).mockReset()
+    const assetsFetch = vi.fn(async (req: Request) => {
+      const path = new URL(req.url).pathname
+      if (path === "/not-found") {
+        return new Response("<html>Not found</html>", { status: 200 })
+      }
+      if (path === "/data/api/courses/SC1003.json") {
+        return new Response(null, { status: 200 })
+      }
+      return new Response("missing", { status: 404 })
+    })
+    const env = { ASSETS: { fetch: assetsFetch } } as unknown as WorkerEnv
+
+    const unknownRes = await worker.fetch(
+      makeRequest("/does-not-exist"),
+      env,
+      ctx
+    )
+    expect(unknownRes.status).toBe(404)
+    expect(await unknownRes.text()).toBe("<html>Not found</html>")
+    expect(unknownRes.headers.get("X-Content-Type-Options")).toBe("nosniff")
+    expect(unknownRes.headers.get("X-Robots-Tag")).toBe("noindex")
+
+    const badModRes = await worker.fetch(makeRequest("/mods/ZZ9999"), env, ctx)
+    expect(badModRes.status).toBe(404)
+    expect(await badModRes.text()).toBe("<html>Not found</html>")
+    expect(astro.fetch).not.toHaveBeenCalled()
+
+    // A real course whose page missed static assets still falls through to Astro.
+    vi.mocked(astro.fetch).mockResolvedValue(
+      new Response("ok", { status: 200 })
+    )
+    const realModRes = await worker.fetch(makeRequest("/mods/SC1003"), env, ctx)
+    expect(realModRes.status).toBe(200)
+    expect(astro.fetch).toHaveBeenCalledOnce()
+  })
 })

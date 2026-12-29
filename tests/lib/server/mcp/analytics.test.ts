@@ -52,7 +52,7 @@ describe("clientProperties", () => {
 })
 
 describe("createMcpCapture", () => {
-  it("sends an anonymous event keyed by the session and flushes later", () => {
+  it("sends an anonymous event keyed by the session and flushes later", async () => {
     const waitUntil = vi.fn()
     const send = createMcpCapture("phc_test", waitUntil)!
     const sessionId = newSessionId()
@@ -62,6 +62,8 @@ describe("createMcpCapture", () => {
       $mcp_error_type: undefined
     })
 
+    expect(waitUntil).toHaveBeenCalledTimes(1)
+    await waitUntil.mock.calls[0][0]
     expect(sessionId).toMatch(/^ses_[0-9a-f-]{36}$/)
     expect(capture).toHaveBeenCalledWith({
       event: "$mcp_tool_call",
@@ -71,18 +73,19 @@ describe("createMcpCapture", () => {
       options: { process_person_profile: false },
       properties: { $mcp_is_error: false, $session_id: sessionId }
     })
-    expect(waitUntil).toHaveBeenCalledTimes(1)
   })
 
-  it("never throws into the request", () => {
+  it("never throws into the request", async () => {
     capture.mockImplementationOnce(() => {
       throw new Error("boom")
     })
     const error = vi.spyOn(console, "error").mockImplementation(() => {})
-    const send = createMcpCapture("phc_test", vi.fn())!
+    const waitUntil = vi.fn()
+    const send = createMcpCapture("phc_test", waitUntil)!
     expect(() =>
       send("$mcp_initialize", newSessionId(), new Date(), {})
     ).not.toThrow()
+    await waitUntil.mock.calls[0][0]
     error.mockRestore()
   })
 })
