@@ -1,5 +1,31 @@
 [
   {
+    "date": "2026-12-29",
+    "displayDate": "29 Dec 2026",
+    "title": "AY 2026/2027 Semester 2 data update",
+    "semesters": [
+      "2026;2"
+    ],
+    "semesterLabels": [
+      "AY 2026/2027 Semester 2"
+    ],
+    "items": [
+      {
+        "kind": "exams",
+        "text": "1 AY 2026/2027 Semester 2 exam is rescheduled on the exam schedule: PH2101 is now on 28 April 2027, 5.00 pm.",
+        "courses": [
+          "PH2101"
+        ],
+        "links": [
+          {
+            "label": "exam schedule",
+            "href": "/exams"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-12-26",
     "displayDate": "26 Dec 2026",
     "title": "AY 2026/2027 Semester 2 data update",
