@@ -155,7 +155,7 @@ def is_content_page(html: str, acadsem: str) -> bool:
     if "</html>" not in html.lower():
         return False
     label = f"Semester {sem}" if sem in ("1", "2") else ""
-    return "No Courses found" in html or re.search(rf">\s*{year}\s+{label}", html) is not None
+    return "No Courses found" in html or re.search(rf">[^<>]*\b{year}\s+{label}", html) is not None
 
 
 def fetch_schedule(acadsem: str, programme: str) -> list[dict]:

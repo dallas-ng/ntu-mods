@@ -27,6 +27,10 @@ class RealPages(unittest.TestCase):
         self.assertTrue(portal.is_schedule_page(fixture("schedule"), SEM))
         self.assertTrue(portal.is_content_page(fixture("content"), SEM))
 
+    def test_a_heading_may_name_the_programme_before_the_semester(self):
+        html = "<html><B><FONT SIZE=2>Minor in Art History 2026 Semester 2</FONT></B></html>"
+        self.assertTrue(portal.is_content_page(html, SEM))
+
     def test_pages_for_a_programme_without_courses_are_real(self):
         self.assertTrue(portal.is_schedule_page(fixture("schedule_empty"), SEM))
         self.assertTrue(portal.is_content_page(fixture("content_empty"), SEM))
