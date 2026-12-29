@@ -21,14 +21,12 @@ import {
   listSemestersResult,
   moduleIndexesResult,
   moduleNotFound,
-  programmeAuToolResult,
   searchModuleList,
   vacancyToolResult
 } from "@/lib/mcp/shared"
 import {
   academicCalendarResult,
   cgpaTargetsResult,
-  degreeProgressResult,
   fgoRulesResult,
   planTimetableResult,
   projectCgpaResult
@@ -224,8 +222,12 @@ export function createMcpHandlers(deps: McpDeps) {
       }
     },
 
-    get_programme_au: programmeAuToolResult,
-    check_degree_progress: degreeProgressResult,
+    get_programme_au: async (args: Args) =>
+      (await import("@/lib/mcp/programme-au-tools")).programmeAuToolResult(
+        args
+      ),
+    check_degree_progress: async (args: Args) =>
+      (await import("@/lib/mcp/programme-au-tools")).degreeProgressResult(args),
 
     plan_timetable: (args: Args) =>
       planTimetableResult(args, {

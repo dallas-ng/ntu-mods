@@ -1,3 +1,4 @@
+import { MODULE_PAGE_PATH } from "@/lib/module-url"
 import { DAILY } from "@/lib/pipelines"
 import { CURRENT_SEM, TERM_PATTERN } from "@/lib/semester-terms"
 import { readBuiltFile } from "@/lib/server/edge/built-file"
@@ -78,6 +79,72 @@ export function isJunkPath(pathname: string): boolean {
     return false
   }
   return pathname.split("/").some((segment) => segment.startsWith("."))
+}
+
+const DYNAMIC_ASTRO_PREFIXES = [
+  "/api/",
+  "/og/",
+  "/.well-known/",
+  "/_server-islands/"
+]
+
+function isDynamicAstroPath(pathname: string): boolean {
+  if (
+    pathname === "/cmd" ||
+    pathname === "/404" ||
+    pathname === "/_image" ||
+    (pathname.startsWith("/mods/") && pathname.endsWith(".md"))
+  ) {
+    return true
+  }
+  return DYNAMIC_ASTRO_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+}
+
+async function staticNotFoundResponse(
+  method: string,
+  assets: WorkerEnv["ASSETS"]
+): Promise<Response | null> {
+  if (!assets) return null
+  try {
+    const res = await assets.fetch(
+      new Request("https://assets/not-found", {
+        method: method === "HEAD" ? "HEAD" : "GET"
+      })
+    )
+    if (!res.ok) {
+      void res.body?.cancel?.()
+      return null
+    }
+    return new Response(method === "HEAD" ? null : res.body, {
+      status: 404,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "X-Content-Type-Options": "nosniff",
+        "X-Robots-Tag": "noindex",
+        "Cache-Control": JUNK_NOT_FOUND_CACHE
+      }
+    })
+  } catch {
+    return null
+  }
+}
+
+async function hasCourseAsset(
+  code: string,
+  assets: WorkerEnv["ASSETS"]
+): Promise<boolean> {
+  if (!assets) return true
+  try {
+    const res = await assets.fetch(
+      new Request(`https://assets/data/api/courses/${code}.json`, {
+        method: "HEAD"
+      })
+    )
+    void res.body?.cancel?.()
+    return res.ok
+  } catch {
+    return true
+  }
 }
 
 function notFoundResponse(method: string, cacheControl: string): Response {
@@ -429,6 +496,23 @@ export default {
         )
       }
       // Fall through to Astro below.
+    }
+    // Serve the prerendered /not-found shell directly from ASSETS for unknown
+    // GET/HEAD URLs (and nonexistent module codes) so typos and scanners never
+    // load the ~1.6 MB Astro/React SSR runtime.
+    if (
+      env.ASSETS &&
+      (request.method === "GET" || request.method === "HEAD") &&
+      !isDynamicAstroPath(pathname)
+    ) {
+      const modPage = MODULE_PAGE_PATH.exec(pathname)
+      const needsAstro = modPage
+        ? await hasCourseAsset(modPage[1], env.ASSETS)
+        : false
+      if (!needsAstro) {
+        const html404 = await staticNotFoundResponse(request.method, env.ASSETS)
+        if (html404) return html404
+      }
     }
     const astro = await loadAstro()
     const response = await astro.fetch(request, env, ctx)

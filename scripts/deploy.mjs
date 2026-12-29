@@ -10,6 +10,18 @@ const ENDPOINT = "https://api.indexnow.org/IndexNow"
 const MANIFEST = "indexnow-manifest.json"
 const DATA_VERSION = "data-version.json"
 const BATCH_SIZE = 100
+const PURGE_BATCH_SIZE = 30
+/** Above this many changed files (e.g. semester rollover), purge everything. */
+const MAX_SELECTIVE_PURGE_URLS = 900
+const SHARED_DATA_PURGE_PATHS = [
+  "/api/programme-au",
+  "/data/api/modules.json",
+  "/data/api/status.json",
+  "/data/api/semesters.json",
+  "/data/api/calendar.json",
+  "/data/api/random-samples.json",
+  "/data/api/site-changes.json"
+]
 
 async function readLiveFile(name) {
   const response = await fetch(`${SITE}/${name}?v=${Date.now()}`, {
@@ -65,7 +77,31 @@ async function readLiveDataVersion() {
   }
 }
 
-async function purgeCacheIfDataChanged(localVersion, liveVersion) {
+async function purgeCache(zone, token, payload) {
+  const response = await fetch(
+    `https://api.cloudflare.com/client/v4/zones/${zone}/purge_cache`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10_000)
+    }
+  )
+  const body = await response.json().catch(() => null)
+  if (!response.ok || body?.success !== true) {
+    throw new Error(`Purge HTTP ${response.status}`)
+  }
+}
+
+/**
+ * Purges only URLs affected by a data change so versioned `?v=` OG cards stay
+ * warm in Cloudflare's edge cache. Falls back to `purge_everything` when there
+ * is no live manifest baseline or when too many routes changed at once.
+ */
+async function purgeCacheIfDataChanged(localVersion, liveVersion, changedRoutes) {
   if (localVersion === null) {
     console.warn("[Cache] No local data version. Cache not purged.")
     return
@@ -85,23 +121,38 @@ async function purgeCacheIfDataChanged(localVersion, liveVersion) {
   }
 
   try {
-    const response = await fetch(
-      `https://api.cloudflare.com/client/v4/zones/${zone}/purge_cache`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ purge_everything: true }),
-        signal: AbortSignal.timeout(10_000)
-      }
-    )
-    const body = await response.json().catch(() => null)
-    if (!response.ok || body?.success !== true) {
-      throw new Error(`Purge HTTP ${response.status}`)
+    if (changedRoutes === null) {
+      await purgeCache(zone, token, { purge_everything: true })
+      console.log("[Cache] data changed (no baseline), purged everything")
+      return
     }
-    console.log("[Cache] data changed, cache purged")
+    const urls = new Set(
+      SHARED_DATA_PURGE_PATHS.map((route) => new URL(route, SITE).href)
+    )
+    for (const route of changedRoutes) {
+      urls.add(new URL(route, SITE).href)
+      const mod = /^\/mods\/([A-Z0-9]+)$/.exec(route)
+      if (mod) {
+        urls.add(new URL(`/api/modules/${mod[1]}`, SITE).href)
+        urls.add(new URL(`/mods/${mod[1]}.md`, SITE).href)
+      }
+    }
+    const list = [...urls]
+    if (list.length > MAX_SELECTIVE_PURGE_URLS) {
+      await purgeCache(zone, token, { purge_everything: true })
+      console.log(
+        `[Cache] data changed (${list.length} URLs), purged everything`
+      )
+      return
+    }
+    for (let i = 0; i < list.length; i += PURGE_BATCH_SIZE) {
+      await purgeCache(zone, token, {
+        files: list.slice(i, i + PURGE_BATCH_SIZE)
+      })
+    }
+    console.log(
+      `[Cache] data changed, selectively purged ${list.length} URL(s) (versioned OG cards kept)`
+    )
   } catch (error) {
     console.warn("[Cache] Purge failed:", error.message)
   }
@@ -144,9 +195,8 @@ const deploy = spawnSync(
 if (deploy.error) throw deploy.error
 if (deploy.status !== 0) process.exit(deploy.status ?? 1)
 
-await purgeCacheIfDataChanged(localDataVersion, liveDataVersion)
-
 if (!previous) {
+  await purgeCacheIfDataChanged(localDataVersion, liveDataVersion, null)
   console.log("[IndexNow] No live baseline. Skipping submission.")
   process.exit(0)
 }
@@ -175,6 +225,8 @@ try {
       }
     }))
   }
+
+  await purgeCacheIfDataChanged(localDataVersion, liveDataVersion, changed)
 
   console.log(`[IndexNow] ${changed.length} changed URLs`)
   for (let i = 0; i < changed.length; i += BATCH_SIZE) {

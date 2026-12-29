@@ -1,0 +1,14 @@
+---
+import { TextLink } from "@/components/ui/text-link"
+import Header from "@/components/header"
+import BaseLayout from "@/astro/layouts/BaseLayout.astro"
+
+// Prerendered 404 shell served directly by src/worker.ts from env.ASSETS for
+// unknown URLs, so typos and scanners never load Astro/React SSR.
+export const prerender = true
+---
+
+<BaseLayout title="Page not found" noindex>
+  <Header title="This page does not exist" />
+  <TextLink href="/" className="mt-3 inline-block"> Return home </TextLink>
+</BaseLayout>
