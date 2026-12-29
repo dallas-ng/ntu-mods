@@ -57,7 +57,7 @@ export const offeringCardData = (offering: CardOffering): ModuleCardData => ({
   semester: formatSemesterSlash(offering.year, offering.semester)
 })
 
-const cardVersion = (data: ModuleCardData) =>
+export const cardVersion = (data: ModuleCardData) =>
   hashCode(JSON.stringify([MODULE_CARD_DESIGN, data])).toString(36)
 
 /**

@@ -4,7 +4,11 @@ import { useEffect, useSyncExternalStore } from "react"
 
 import { reportError } from "@/lib/analytics"
 import type { CourseVacancies, VacancyFeed } from "@/lib/vacancy/feed"
-import { msUntilVacancyOpen, ntuVacancyPageOpen } from "@/lib/vacancy/schedule"
+import {
+  lastVacancyClose,
+  msUntilVacancyOpen,
+  ntuVacancyPageOpen
+} from "@/lib/vacancy/schedule"
 
 const isHidden = () => typeof document !== "undefined" && document.hidden
 
@@ -14,11 +18,27 @@ const isHidden = () => typeof document !== "undefined" && document.hidden
  * registration starting or the feed recovering.
  */
 const FALLBACK_INTERVAL_MINUTES = 60
+/** Grace window after 10pm SGT closing for the final sweep and 60s edge cache. */
+const CLOSE_GRACE_MS = 2 * 60_000
+/** Cap sleep timers at 1h so laptop sleep/wake rechecks promptly. */
+const MAX_TIMER_MS = 60 * 60_000
+/** Jitter after 9am SGT open so sleeping tabs do not stampede at 9:00:00. */
+const OPEN_JITTER_MS = 3 * 60_000
 
 const intervalOf = (feed: VacancyFeed | null) => {
   const minutes = feed?.intervalMinutes ?? 0
   return (minutes > 0 ? minutes : FALLBACK_INTERVAL_MINUTES) * 60_000
 }
+
+/** True only if we already fetched after the latest 10pm SGT closing + grace. */
+const isFreshForOvernight = (
+  loaded: VacancyFeed | null,
+  lastFetchedAt: number,
+  now: number
+) =>
+  loaded !== null &&
+  !ntuVacancyPageOpen(now) &&
+  lastFetchedAt >= lastVacancyClose(now) + CLOSE_GRACE_MS
 
 /**
  * One address, fetched once and shared by every component that reads it, so a
@@ -45,12 +65,24 @@ function createFeedStore(url: string) {
     clearTimer()
     if (subscribers === 0 || isHidden()) return
     const now = Date.now()
-    // Once we have a copy, sleep until 9am SGT while NTU's vacancy page is
-    // closed overnight so tabs do not poll unchanged data for 11 hours.
-    const delay =
-      loaded !== null && !ntuVacancyPageOpen(now)
-        ? msUntilVacancyOpen(now)
-        : Math.max(0, lastFetchedAt + intervalOf(loaded) - now)
+    // Once we have a post-closing copy, sleep until 9am SGT (+ jitter, capped
+    // at 1h to handle laptop sleep) instead of polling unchanged data overnight.
+    if (isFreshForOvernight(loaded, lastFetchedAt, now)) {
+      const untilOpen =
+        msUntilVacancyOpen(now) + Math.floor(Math.random() * OPEN_JITTER_MS)
+      const wait = Math.min(untilOpen, MAX_TIMER_MS)
+      timer = setTimeout(() => {
+        timer = null
+        if (subscribers === 0 || isHidden() || inFlight) return
+        if (isFreshForOvernight(loaded, lastFetchedAt, Date.now())) {
+          schedule()
+          return
+        }
+        void startFetch()
+      }, wait)
+      return
+    }
+    const delay = Math.max(0, lastFetchedAt + intervalOf(loaded) - now)
     timer = setTimeout(() => {
       timer = null
       if (subscribers === 0 || isHidden() || inFlight) return
@@ -69,7 +101,7 @@ function createFeedStore(url: string) {
       return
     }
     const now = Date.now()
-    if (loaded !== null && !ntuVacancyPageOpen(now)) {
+    if (isFreshForOvernight(loaded, lastFetchedAt, now)) {
       schedule()
       return
     }

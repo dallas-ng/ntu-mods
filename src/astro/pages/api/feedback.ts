@@ -135,19 +135,24 @@ export const POST: APIRoute = async ({ request, url: requestUrl }) => {
 
   // The feedback form only sends the visitor's PostHog ID with consent.
   if (PUBLIC_POSTHOG_TOKEN && posthogDistinctId) {
-    const posthog = createPostHogClient(PUBLIC_POSTHOG_TOKEN)
-    posthog.capture({
-      distinctId: posthogDistinctId,
-      event: "feedback_submitted" satisfies AnalyticsEvent,
-      properties: {
-        has_email: !!authorLine && authorLine !== "anon",
-        feedback_length: feedback.length,
-        included_local_data: Boolean(localDataLine),
-        $current_url: pageUrl || undefined
-      }
-    })
-    // Flush after the response is sent instead of blocking on it.
-    waitUntil(posthog.shutdown())
+    waitUntil(
+      (async () => {
+        const posthog = await createPostHogClient(PUBLIC_POSTHOG_TOKEN)
+        posthog.capture({
+          distinctId: posthogDistinctId,
+          event: "feedback_submitted" satisfies AnalyticsEvent,
+          properties: {
+            has_email: !!authorLine && authorLine !== "anon",
+            feedback_length: feedback.length,
+            included_local_data: Boolean(localDataLine),
+            $current_url: pageUrl || undefined
+          }
+        })
+        await posthog.shutdown()
+      })().catch((error: unknown) => {
+        console.error("[feedback] analytics send failed", error)
+      })
+    )
   }
 
   return reply({ success: true }, 200)

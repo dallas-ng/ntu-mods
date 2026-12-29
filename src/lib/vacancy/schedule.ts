@@ -67,6 +67,15 @@ export function msUntilVacancyOpen(now: number): number {
   return Math.max(0, nextOpen - sgtMs)
 }
 
+/** Epoch ms of the most recent 10:00 pm SGT closing time at or before `now`. */
+export function lastVacancyClose(now: number): number {
+  const sgtMs = now + SGT_OFFSET_MS
+  const startOfDay = sgtMs - (sgtMs % DAY_MS)
+  const closeToday = startOfDay + NTU_VACANCY_HOURS.close * 3_600_000
+  const lastCloseSgt = sgtMs >= closeToday ? closeToday : closeToday - DAY_MS
+  return lastCloseSgt - SGT_OFFSET_MS
+}
+
 /** "2026_2" -> the cadence for that semester right now. */
 export const vacancyMode = (now: number, sem: string): VacancyMode =>
   vacancyModeFor(now, getSemesterCalendar(semToCode(sem)))

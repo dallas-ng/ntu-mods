@@ -17,6 +17,9 @@ const ARCHIVE_OFFERING_PATH = new RegExp(
 )
 const ARCHIVE_ASSET_PATH = /^\/_astro\//
 const MODULE_PATH = /^\/mods\/([A-Za-z0-9]+)((?:\/[A-Za-z0-9]+)*)$/
+const MODULE_MD_PATH = /^\/mods\/([^/]+)\.md$/
+const OG_MODULE_PATH = /^\/og\/mods\/([^/]+)\.png$/
+const OG_OFFERING_PATH = /^\/og\/mods\/([^/]+)\/([^/]+)\/([^/]+)\.png$/
 const INGEST_METHODS = new Set(["GET", "POST", "HEAD", "OPTIONS"])
 
 const JUNK_PREFIXES = ["/wp-admin", "/wp-content", "/wp-includes", "/wp-json"]
@@ -103,53 +106,42 @@ export function shouldProxyToArchive(
 const isWatchdogTime = ({ cron, scheduledTime }: ScheduledController) =>
   cron === DAILY || Math.floor(scheduledTime / 60_000) % 30 === 5
 
-// Built files are immutable for the lifetime of a deployed isolate; memoise
-// them so cron runs do not re-parse JSON on every tick.
-let cachedVacancyCodes: Promise<string[]> | undefined
-let cachedClassKeys:
-  Promise<Record<string, Record<string, true>> | null> | undefined
+// Built files are immutable for the lifetime of a deployed isolate; cache
+// resolved values (never in-flight promises, which could wedge if a run is
+// terminated mid-read) so cron ticks do not re-parse JSON.
+let cachedVacancyCodes: string[] | undefined
+let cachedClassKeys: Record<string, Record<string, true>> | undefined
 
 /** The current semester's courses with classes (scripts/build-static-data.mts). */
-function vacancyCodes(): Promise<string[]> {
-  return (cachedVacancyCodes ??= readBuiltFile<string[]>(
-    "/data/api/vacancy-codes.json"
-  )
-    .then((codes) => {
-      if (!codes)
-        throw new Error("vacancy-codes.json is missing from this build")
-      return codes
-    })
-    .catch((error) => {
-      cachedVacancyCodes = undefined
-      throw error
-    }))
+async function vacancyCodes(): Promise<string[]> {
+  if (cachedVacancyCodes) return cachedVacancyCodes
+  const codes = await readBuiltFile<string[]>("/data/api/vacancy-codes.json")
+  if (!codes) throw new Error("vacancy-codes.json is missing from this build")
+  cachedVacancyCodes = codes
+  return codes
 }
 
 /**
  * Only course -> index keys, dropping class slot payloads after the first
  * parse.
  */
-function currentClassKeys(): Promise<Record<
+async function currentClassKeys(): Promise<Record<
   string,
   Record<string, true>
 > | null> {
-  return (cachedClassKeys ??= readBuiltFile<
-    Record<string, Record<string, unknown>>
-  >(`/data/api/indexes/${CURRENT_SEM}.json`)
-    .then((indexes) => {
-      if (!indexes) return null
-      const keys: Record<string, Record<string, true>> = {}
-      for (const [code, byIndex] of Object.entries(indexes)) {
-        const entry: Record<string, true> = {}
-        for (const index of Object.keys(byIndex)) entry[index] = true
-        keys[code] = entry
-      }
-      return keys
-    })
-    .catch((error) => {
-      cachedClassKeys = undefined
-      throw error
-    }))
+  if (cachedClassKeys) return cachedClassKeys
+  const indexes = await readBuiltFile<Record<string, Record<string, unknown>>>(
+    `/data/api/indexes/${CURRENT_SEM}.json`
+  )
+  if (!indexes) return null
+  const keys: Record<string, Record<string, true>> = {}
+  for (const [code, byIndex] of Object.entries(indexes)) {
+    const entry: Record<string, true> = {}
+    for (const index of Object.keys(byIndex)) entry[index] = true
+    keys[code] = entry
+  }
+  cachedClassKeys = keys
+  return keys
 }
 
 async function checkPipelines(db: D1Database, env: WorkerEnv, now: number) {
@@ -231,6 +223,24 @@ interface ExecutionContext {
   waitUntil(promise: Promise<unknown>): void
 }
 
+async function runDirect(
+  fn: () => Response | Promise<Response>
+): Promise<Response> {
+  try {
+    return withNosniff(await fn())
+  } catch (error) {
+    console.error("[worker] direct route error", error)
+    return new Response("Internal Server Error", {
+      status: 500,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store"
+      }
+    })
+  }
+}
+
 export default {
   async fetch(
     request: Request,
@@ -250,13 +260,14 @@ export default {
       return notFoundResponse(request.method, JUNK_NOT_FOUND_CACHE)
     }
     if (pathname.startsWith("/ingest/") && INGEST_METHODS.has(request.method)) {
-      const { GET } = await import("@/astro/pages/ingest/[...path]")
-      const response = await GET({
-        params: { path: pathname.slice("/ingest/".length) },
-        request,
-        url
-      } as unknown as Parameters<typeof GET>[0])
-      return withNosniff(response)
+      return runDirect(async () => {
+        const { GET } = await import("@/astro/pages/ingest/[...path]")
+        return GET({
+          params: { path: pathname.slice("/ingest/".length) },
+          request,
+          url
+        } as unknown as Parameters<typeof GET>[0])
+      })
     }
     const slashless = trailingSlashRedirect(pathname, url.search)
     if (slashless) {
@@ -274,44 +285,109 @@ export default {
     }
     if (pathname === "/api/article-views") {
       if (request.method === "GET") {
-        const { GET } = await import("@/astro/pages/api/article-views")
-        return GET({ request, url } as unknown as Parameters<typeof GET>[0])
+        return runDirect(async () => {
+          const { GET } = await import("@/astro/pages/api/article-views")
+          return GET({ request, url } as unknown as Parameters<typeof GET>[0])
+        })
       }
       if (request.method === "POST") {
-        const { POST } = await import("@/astro/pages/api/article-views")
-        return POST({ request, url } as unknown as Parameters<typeof POST>[0])
+        return runDirect(async () => {
+          const { POST } = await import("@/astro/pages/api/article-views")
+          return POST({ request, url } as unknown as Parameters<typeof POST>[0])
+        })
       }
     }
-    if (request.method === "GET") {
+    // Percent-encoded paths fall through to Astro for consistent decoding.
+    if (request.method === "GET" && !pathname.includes("%")) {
       if (pathname === "/api/consent-region") {
-        const { GET } = await import("@/astro/pages/api/consent-region")
-        return GET({ request, url } as unknown as Parameters<typeof GET>[0])
+        return runDirect(async () => {
+          const { GET } = await import("@/astro/pages/api/consent-region")
+          return GET({ request, url } as unknown as Parameters<typeof GET>[0])
+        })
       }
       if (pathname === "/api/vacancies") {
-        const { GET } = await import("@/astro/pages/api/vacancies")
-        return GET({ request, url } as unknown as Parameters<typeof GET>[0])
+        return runDirect(async () => {
+          const { GET } = await import("@/astro/pages/api/vacancies")
+          return GET({ request, url } as unknown as Parameters<typeof GET>[0])
+        })
       }
       if (pathname.startsWith("/api/vacancies/")) {
         const code = pathname.slice("/api/vacancies/".length)
         if (code && !code.includes("/") && code !== "history") {
-          const { GET } = await import("@/astro/pages/api/vacancies/[code]")
-          return GET({
-            params: { code },
-            request,
-            url
-          } as unknown as Parameters<typeof GET>[0])
+          return runDirect(async () => {
+            const { GET } = await import("@/astro/pages/api/vacancies/[code]")
+            return GET({
+              params: { code },
+              request,
+              url
+            } as unknown as Parameters<typeof GET>[0])
+          })
         }
       }
       if (pathname.startsWith("/api/modules/")) {
         const code = pathname.slice("/api/modules/".length)
         if (code && !code.includes("/")) {
-          const { GET } = await import("@/astro/pages/api/modules/[code]")
+          return runDirect(async () => {
+            const { GET } = await import("@/astro/pages/api/modules/[code]")
+            return GET({
+              params: { code },
+              request,
+              url
+            } as unknown as Parameters<typeof GET>[0])
+          })
+        }
+      }
+      if (pathname === "/api/walk") {
+        return runDirect(async () => {
+          const { GET } = await import("@/astro/pages/api/walk")
+          return GET({ request, url } as unknown as Parameters<typeof GET>[0])
+        })
+      }
+      if (pathname === "/api/programme-au") {
+        return runDirect(async () => {
+          const { GET } = await import("@/astro/pages/api/programme-au")
+          return GET({ request, url } as unknown as Parameters<typeof GET>[0])
+        })
+      }
+      if (pathname === "/og/calendar.png") {
+        return runDirect(async () => {
+          const { GET } = await import("@/astro/pages/og/calendar.png")
+          return GET({ request, url } as unknown as Parameters<typeof GET>[0])
+        })
+      }
+      const ogMod = OG_MODULE_PATH.exec(pathname)
+      if (ogMod) {
+        return runDirect(async () => {
+          const { GET } = await import("@/astro/pages/og/mods/[code].png")
           return GET({
-            params: { code },
+            params: { code: ogMod[1] },
             request,
             url
           } as unknown as Parameters<typeof GET>[0])
-        }
+        })
+      }
+      const ogOff = OG_OFFERING_PATH.exec(pathname)
+      if (ogOff) {
+        return runDirect(async () => {
+          const { GET } =
+            await import("@/astro/pages/og/mods/[code]/[year]/[semester].png")
+          return GET({
+            params: { code: ogOff[1], year: ogOff[2], semester: ogOff[3] },
+            request,
+            url
+          } as unknown as Parameters<typeof GET>[0])
+        })
+      }
+      const modMd = MODULE_MD_PATH.exec(pathname)
+      if (modMd) {
+        return runDirect(async () => {
+          const { GET } = await import("@/astro/pages/mods/[module].md")
+          return GET({
+            params: { module: modMd[1] },
+            request,
+            url
+          } as unknown as Parameters<typeof GET>[0])
+        })
       }
     }
     const isOfferingPath = ARCHIVE_OFFERING_PATH.test(pathname)

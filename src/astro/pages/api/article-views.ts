@@ -26,8 +26,9 @@ const knownArticleSlugs = new Set<string>()
 async function isKnownArticle(slug: string): Promise<boolean> {
   if (knownArticleSlugs.has(slug)) return true
   if (env.ASSETS) {
+    // Drop .html so Cloudflare Assets answers directly without a 307 hop.
     const res = await env.ASSETS.fetch(
-      new Request(`https://assets/articles/${slug}.html`, { method: "HEAD" })
+      new Request(`https://assets/articles/${slug}`, { method: "HEAD" })
     )
     void res.body?.cancel?.()
     if (!res.ok) return false
@@ -124,8 +125,19 @@ export const POST: APIRoute = async ({ request, url }) => {
 
   // Only real articles get rows; otherwise anyone can grow the table with
   // made-up slugs.
-  if (!(await isKnownArticle(slug))) {
-    return jsonError("Unknown article", 404)
+  try {
+    if (!(await isKnownArticle(slug))) {
+      return jsonError("Unknown article", 404)
+    }
+  } catch (e) {
+    reportServerError(
+      env.PUBLIC_POSTHOG_TOKEN,
+      waitUntil,
+      "article_views_slug_check",
+      e,
+      { slug }
+    )
+    return jsonError("Temporarily unavailable", 503)
   }
 
   try {
