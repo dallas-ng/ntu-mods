@@ -9,6 +9,8 @@ import { jsonError, PUBLIC_MISS_HEADERS } from "@/lib/server/json"
 import { MODULE_CODE_INPUT } from "@/lib/module-code"
 
 const VERSION = /^\?v=[a-z0-9]{1,7}$/
+const VERSIONED_CARD_CACHE_CONTROL =
+  "public, max-age=31536000, s-maxage=31536000, immutable"
 
 /**
  * A module's social card, drawn on the first request and then kept at the edge.
@@ -42,7 +44,10 @@ export async function moduleCardResponse(
     const course = await readCourse(code)
     const data = course && toCard(course)
     if (!data) return jsonError("No such card", 404, PUBLIC_MISS_HEADERS)
-    return await drawCard(url.origin, ON_DEMAND_CACHE_CONTROL, (logo) =>
+    const cacheControl = VERSION.test(url.search)
+      ? VERSIONED_CARD_CACHE_CONTROL
+      : ON_DEMAND_CACHE_CONTROL
+    return await drawCard(url.origin, cacheControl, (logo) =>
       moduleCard({ ...data, logo })
     )
   } catch (error) {

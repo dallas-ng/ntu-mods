@@ -63,3 +63,14 @@ it("asks visitors outside Singapore", async () => {
   expect(consent.needsConsentChoice()).toBe(true)
   sessionStorage.clear()
 })
+
+it("reuses a non-expired localStorage region cache across sessions without fetching", async () => {
+  vi.resetModules()
+  const fetchSpy = vi.spyOn(globalThis, "fetch")
+  localStorage.setItem("ntumods-consent-default", `1:${Date.now() + 60_000}`)
+  const consent = await import("@/lib/consent")
+  await Promise.resolve()
+  expect(consent.hasAnalyticsConsent()).toBe(true)
+  expect(fetchSpy).not.toHaveBeenCalled()
+  fetchSpy.mockRestore()
+})

@@ -4,12 +4,41 @@ const EVENT = "ntumods:consent"
 export type Consent = "granted" | "denied"
 
 const REGION_KEY = "ntumods-consent-default"
+const REGION_TTL_MS = 12 * 3_600_000
 
 let sessionChoice: Consent | undefined
 // Singapore visitors with no saved choice are on by default. `null` until the
 // lookup finishes, and for visitors outside Singapore.
 let regionDefault: Consent | null = null
 let regionResolved = false
+
+function readCachedRegion(): boolean | null {
+  try {
+    const raw = localStorage.getItem(REGION_KEY)
+    if (raw) {
+      const [flag, expires] = raw.split(":", 2)
+      if ((flag === "1" || flag === "0") && Number(expires) > Date.now()) {
+        return flag === "1"
+      }
+      localStorage.removeItem(REGION_KEY)
+    }
+  } catch {}
+  try {
+    const legacy = sessionStorage.getItem(REGION_KEY)
+    if (legacy === "1" || legacy === "0") return legacy === "1"
+  } catch {}
+  return null
+}
+
+function writeCachedRegion(defaultOn: boolean) {
+  const flag = defaultOn ? "1" : "0"
+  try {
+    localStorage.setItem(REGION_KEY, `${flag}:${Date.now() + REGION_TTL_MS}`)
+  } catch {}
+  try {
+    sessionStorage.setItem(REGION_KEY, flag)
+  } catch {}
+}
 
 export function getStoredConsent(): Consent | null {
   try {
@@ -40,22 +69,18 @@ function resolveRegion(defaultOn: boolean) {
 }
 
 // The pages are prerendered, so the country is only known at the edge. Asked
-// once per session, and only when the visitor has not chosen. If the lookup
-// fails, they are asked.
+// at most once every 12 hours (matching /api/consent-region's Cache-Control),
+// and only when the visitor has not chosen. If the lookup fails, they are asked.
 if (typeof window !== "undefined" && getStoredConsent() === null) {
-  let cached: string | null = null
-  try {
-    cached = sessionStorage.getItem(REGION_KEY)
-  } catch {}
-  if (cached) queueMicrotask(() => resolveRegion(cached === "1"))
+  const cached = readCachedRegion()
+  if (cached !== null) queueMicrotask(() => resolveRegion(cached))
   else
     void fetch("/api/consent-region")
       .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
       .then(({ defaultOn }: { defaultOn?: boolean }) => {
-        try {
-          sessionStorage.setItem(REGION_KEY, defaultOn ? "1" : "0")
-        } catch {}
-        resolveRegion(defaultOn === true)
+        const on = defaultOn === true
+        writeCachedRegion(on)
+        resolveRegion(on)
       })
       .catch(() => resolveRegion(false))
 }

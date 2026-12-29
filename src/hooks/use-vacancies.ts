@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react"
 
 import { reportError } from "@/lib/analytics"
 import type { CourseVacancies, VacancyFeed } from "@/lib/vacancy/feed"
+import { msUntilVacancyOpen, ntuVacancyPageOpen } from "@/lib/vacancy/schedule"
 
 const isHidden = () => typeof document !== "undefined" && document.hidden
 
@@ -43,7 +44,13 @@ function createFeedStore(url: string) {
   const schedule = () => {
     clearTimer()
     if (subscribers === 0 || isHidden()) return
-    const delay = Math.max(0, lastFetchedAt + intervalOf(loaded) - Date.now())
+    const now = Date.now()
+    // Once we have a copy, sleep until 9am SGT while NTU's vacancy page is
+    // closed overnight so tabs do not poll unchanged data for 11 hours.
+    const delay =
+      loaded !== null && !ntuVacancyPageOpen(now)
+        ? msUntilVacancyOpen(now)
+        : Math.max(0, lastFetchedAt + intervalOf(loaded) - now)
     timer = setTimeout(() => {
       timer = null
       if (subscribers === 0 || isHidden() || inFlight) return
@@ -61,7 +68,12 @@ function createFeedStore(url: string) {
       void startFetch()
       return
     }
-    if (Date.now() - lastFetchedAt >= intervalOf(loaded)) {
+    const now = Date.now()
+    if (loaded !== null && !ntuVacancyPageOpen(now)) {
+      schedule()
+      return
+    }
+    if (now - lastFetchedAt >= intervalOf(loaded)) {
       if (!inFlight) void startFetch()
     } else {
       schedule()

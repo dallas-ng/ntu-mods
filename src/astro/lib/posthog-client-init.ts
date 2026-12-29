@@ -263,7 +263,7 @@ function initPosthog(posthog: typeof import("posthog-js").default) {
     capture_performance: false,
     debug: import.meta.env.DEV,
     disable_session_recording: true,
-    request_batching: false,
+    request_batching: true,
     opt_out_persistence_by_default: true,
     before_send: (event) => {
       if (!event || !hasAnalyticsConsent() || isNoise(event)) return null

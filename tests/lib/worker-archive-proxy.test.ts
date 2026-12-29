@@ -264,4 +264,34 @@ describe("worker default.fetch archive proxy", () => {
     expect(optionalError).not.toHaveBeenCalled()
     expect(astro.fetch).toHaveBeenCalledOnce()
   })
+
+  it("handles redirects and /api/consent-region directly without invoking astro", async () => {
+    vi.mocked(astro.fetch).mockReset()
+    const slashRes = await worker.fetch(
+      makeRequest("/faq/"),
+      {} as unknown as WorkerEnv,
+      ctx
+    )
+    expect(slashRes.status).toBe(301)
+    expect(slashRes.headers.get("Location")).toBe("/faq")
+
+    const caseRes = await worker.fetch(
+      makeRequest("/mods/sc1003"),
+      {} as unknown as WorkerEnv,
+      ctx
+    )
+    expect(caseRes.status).toBe(301)
+    expect(caseRes.headers.get("Location")).toBe("/mods/SC1003")
+
+    const regionRes = await worker.fetch(
+      new Request("https://ntumods.com/api/consent-region", {
+        headers: { "cf-ipcountry": "SG" }
+      }),
+      {} as unknown as WorkerEnv,
+      ctx
+    )
+    expect(regionRes.status).toBe(200)
+    expect(await regionRes.json()).toEqual({ defaultOn: true })
+    expect(astro.fetch).not.toHaveBeenCalled()
+  })
 })

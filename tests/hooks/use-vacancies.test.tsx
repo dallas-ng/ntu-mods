@@ -136,6 +136,7 @@ describe("useCourseVacancies", () => {
 
   it("refetches every 10 minutes in registration, with one shared timer", async () => {
     vi.useFakeTimers()
+    vi.setSystemTime(Date.parse("2026-12-20T10:00:00+08:00"))
     const fetchMock = vi.fn(ok)
     vi.stubGlobal("fetch", fetchMock)
     const { React, mount } = await load()
@@ -162,6 +163,7 @@ describe("useCourseVacancies", () => {
 
   it("refetches every 60 minutes in term", async () => {
     vi.useFakeTimers()
+    vi.setSystemTime(Date.parse("2026-12-20T10:00:00+08:00"))
     const fetchMock = vi.fn(feedResponse(feedWith(60, "term")))
     vi.stubGlobal("fetch", fetchMock)
     const { React, mount } = await load()
@@ -180,6 +182,7 @@ describe("useCourseVacancies", () => {
 
   it("checks hourly when the sweep is off (intervalMinutes 0)", async () => {
     vi.useFakeTimers()
+    vi.setSystemTime(Date.parse("2026-12-20T10:00:00+08:00"))
     const fetchMock = vi.fn(feedResponse(feedWith(0, "off")))
     vi.stubGlobal("fetch", fetchMock)
     const { React, mount } = await load()
@@ -216,6 +219,7 @@ describe("useCourseVacancies", () => {
 
   it("pauses while hidden and catches up when visible", async () => {
     vi.useFakeTimers()
+    vi.setSystemTime(Date.parse("2026-12-20T10:00:00+08:00"))
     const fetchMock = vi.fn(ok)
     vi.stubGlobal("fetch", fetchMock)
     const { React, mount } = await load()
@@ -243,6 +247,7 @@ describe("useCourseVacancies", () => {
 
   it("resumes the timer without a catch-up when hidden for less than the interval", async () => {
     vi.useFakeTimers()
+    vi.setSystemTime(Date.parse("2026-12-20T10:00:00+08:00"))
     const fetchMock = vi.fn(ok)
     vi.stubGlobal("fetch", fetchMock)
     const { React, mount } = await load()
@@ -276,6 +281,29 @@ describe("useCourseVacancies", () => {
       await vi.advanceTimersByTimeAsync(30 * 60_000)
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("pauses overnight until 9:00 am SGT after the initial fetch", async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(Date.parse("2026-12-20T23:00:00+08:00"))
+    const fetchMock = vi.fn(ok)
+    vi.stubGlobal("fetch", fetchMock)
+    const { React, mount } = await load()
+
+    await mount()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    // Still closed at 8:59 am SGT (9h 59m later): no overnight polling.
+    await React.act(async () => {
+      await vi.advanceTimersByTimeAsync(9 * 60 * 60_000 + 59 * 60_000)
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    // Resumes at 9:00 am SGT.
+    await React.act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000)
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
   it("asks for one course on its module page, and the picker there shares it", async () => {

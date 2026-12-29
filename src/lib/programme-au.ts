@@ -97,8 +97,12 @@ export interface ProgrammeAuSearchFilters {
   includeTbc?: boolean
 }
 
+const searchableCache = new WeakMap<ProgrammeAuEntry, string>()
+
 function searchableText(entry: ProgrammeAuEntry): string {
-  return [
+  const cached = searchableCache.get(entry)
+  if (cached !== undefined) return cached
+  const text = [
     entry.id,
     entry.name,
     entry.group ?? "",
@@ -109,6 +113,8 @@ function searchableText(entry: ProgrammeAuEntry): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
+  searchableCache.set(entry, text)
+  return text
 }
 
 export function searchProgrammes(

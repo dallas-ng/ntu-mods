@@ -256,6 +256,13 @@ export async function runVacancySweep(
   const clock = deps.clock ?? Date.now
   const deadline = clock() + RUN_LIMIT_MS
 
+  const interval = VACANCY_INTERVAL_MINUTES[vacancyMode(now, sem)]
+  if (!interval) return { status: "off", sem }
+  // NTU's page is closed overnight. Asking would only get its notice back, and
+  // counting that as a failure would trip the breaker every night. Check both
+  // before touching D1 so off-season and overnight ticks do zero DB work.
+  if (!ntuVacancyPageOpen(now)) return { status: "closed", sem }
+
   let state: { value: string } | null
   try {
     state = await db.prepare(BREAKER_SQL).first<{ value: string }>()
@@ -266,12 +273,6 @@ export async function runVacancySweep(
   }
   const breaker = readBreaker(state?.value)
   if (breaker.pausedUntil > now) return { status: "paused" }
-
-  const interval = VACANCY_INTERVAL_MINUTES[vacancyMode(now, sem)]
-  if (!interval) return { status: "off", sem }
-  // NTU's page is closed overnight. Asking would only get its notice back, and
-  // counting that as a failure would trip the breaker every night.
-  if (!ntuVacancyPageOpen(now)) return { status: "closed", sem }
 
   // The expiry doubles as this run's token, so a run that overran its lease
   // cannot release the next run's.

@@ -16,6 +16,59 @@ export const vacancyFeedResponse = (feed: VacancyFeed) =>
     "Cache-Control": VACANCY_CACHE_CONTROL
   })
 
+const FEED_RESPONSE_HEADERS = {
+  "Content-Type": "application/json; charset=utf-8",
+  "X-Content-Type-Options": "nosniff",
+  ...PUBLIC_API_HEADERS,
+  "Cache-Control": VACANCY_CACHE_CONTROL
+} as const
+
+/**
+ * Serialises `/api/vacancies` directly from D1 rows, splicing each row's
+ * already-JSON `data` payload instead of parsing and re-stringifying ~1,150
+ * course objects on every edge cache miss.
+ */
+export async function readVacancyFeedResponse(
+  db: D1Database | undefined,
+  now: number
+): Promise<{ semester: string | null; response: Response }> {
+  if (!db) {
+    return { semester: null, response: vacancyFeedResponse(toFeed([], now)) }
+  }
+  let rows: LatestRow[]
+  try {
+    const { results } = await readSession(db).prepare(FEED_SQL).all<LatestRow>()
+    rows = results ?? []
+  } catch (error) {
+    if (noTable(error)) {
+      return { semester: null, response: vacancyFeedResponse(toFeed([], now)) }
+    }
+    throw error
+  }
+  if (rows.length === 0) {
+    return { semester: null, response: vacancyFeedResponse(toFeed([], now)) }
+  }
+  const { sem } = rows[0]
+  const mode = vacancyMode(now, sem)
+  const parts: string[] = []
+  for (const { code, at, data } of rows) {
+    if (code === null || at === null || data === null) continue
+    if (!data.startsWith("{") || !data.endsWith("}")) {
+      console.error(`[vacancy] skipping malformed feed row ${code}`)
+      continue
+    }
+    parts.push(`${JSON.stringify(code)}:{"at":${at},"indexes":${data}}`)
+  }
+  const body = `{"semester":${JSON.stringify(sem)},"mode":${JSON.stringify(mode)},"intervalMinutes":${VACANCY_INTERVAL_MINUTES[mode]},"courses":{${parts.join(",")}}}`
+  return {
+    semester: sem,
+    response: new Response(body, {
+      status: 200,
+      headers: FEED_RESPONSE_HEADERS
+    })
+  }
+}
+
 /** A course's newest reading. All but `sem` are null when NTU lists none. */
 interface LatestRow {
   sem: string
