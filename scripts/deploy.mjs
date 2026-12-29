@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process"
 import fs from "node:fs/promises"
 
+import { CURRENT_SEM } from "../src/lib/semester-terms.ts"
 import { runDeployChecks } from "./deploy-checks.mjs"
 
 const KEY = "59b2d3cb6fb844b8b9d417ea7c92c380"
@@ -20,7 +21,10 @@ const SHARED_DATA_PURGE_PATHS = [
   "/data/api/semesters.json",
   "/data/api/calendar.json",
   "/data/api/random-samples.json",
-  "/data/api/site-changes.json"
+  "/data/api/site-changes.json",
+  `/data/api/indexes/${CURRENT_SEM}.json`,
+  `/data/api/exams/${CURRENT_SEM}.json`,
+  `/data/api/search/${CURRENT_SEM}.json`
 ]
 
 async function readLiveFile(name) {
@@ -135,6 +139,7 @@ async function purgeCacheIfDataChanged(localVersion, liveVersion, changedRoutes)
       if (mod) {
         urls.add(new URL(`/api/modules/${mod[1]}`, SITE).href)
         urls.add(new URL(`/mods/${mod[1]}.md`, SITE).href)
+        urls.add(new URL(`/data/api/courses/${mod[1]}.json`, SITE).href)
       }
     }
     const list = [...urls]
