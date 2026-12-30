@@ -73,7 +73,9 @@ const {
 // error pages. Keyed on `canonical`, not the pathname: prerendered pages with
 // build.format "file" see "/feedback.html" there, so the form's own page kept
 // showing a second card.
-const showFeedback = !noindex && canonical !== "/feedback"
+// Index Marketplace asks for it before it is live too.
+const isMarketplace = canonical === SWAP_PATH
+const showFeedback = isMarketplace || (!noindex && canonical !== "/feedback")
 
 const canonicalUrl = canonical
   ? canonical === "/"
@@ -269,7 +271,14 @@ const onSwapPage = Astro.url.pathname.startsWith(SWAP_PATH)
           <slot />
         </div>
       </main>
-      {showFeedback && <FeedbackSection client:interaction />}
+      {
+        showFeedback && (
+          <FeedbackSection
+            client:interaction
+            newFeature={isMarketplace ? "Index Marketplace" : undefined}
+          />
+        )
+      }
       <FooterStatic />
     </div>
     <ConsentBanner />

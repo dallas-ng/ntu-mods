@@ -67,7 +67,7 @@ const NOTES = [
   /* A short list would pull these up into view as it loads, which counts as the
      page jumping. They appear with it instead. */
   html:has([data-state="active"] [data-loading])
-    :is([data-after-swaps], footer) {
+    :is([data-after-swaps], [aria-labelledby="feedback-heading"], footer) {
     display: none;
   }
 </style>
