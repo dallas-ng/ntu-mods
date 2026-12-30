@@ -9,8 +9,8 @@ import { CHANGELOG_IDS_ELEMENT_ID } from "@/lib/changelog-unseen"
 import { BUILD_ENV, IS_PROD } from "@/lib/constants"
 import { markdownPath } from "@/lib/markdown/metadata"
 import { CURRENT_SEM } from "@/lib/semester-terms"
-import { SWAP_BANNER_LIVE, SWAP_PATH } from "@/lib/swap/config"
-import { swapWindow } from "@/lib/swap/phase"
+import { SWAP_PATH } from "@/lib/swap/config"
+import { swapPromoClosesAt } from "@/lib/swap/phase"
 import { cn } from "@/lib/utils"
 import FeedbackSection from "@/components/feedback-section"
 import Analytics from "@/astro/components/Analytics.astro"
@@ -111,8 +111,7 @@ const changelogIds = CHANGELOG_IDS_JSON
 const containerClassNameValue = containerClassName
   ? cn(SIZE_CLASSES[size], `${containerClassName} px-0 md:px-[initial]`)
   : DEFAULT_CONTAINER_CLASSES[size]
-const swapClosesAt = swapWindow(CURRENT_SEM)?.closesAt ?? 0
-const showSwapBanner = SWAP_BANNER_LIVE && Date.now() < swapClosesAt
+const swapClosesAt = swapPromoClosesAt(CURRENT_SEM, Date.now())
 ---
 
 <html lang="en" data-scroll-behavior="smooth">
@@ -248,7 +247,7 @@ const showSwapBanner = SWAP_BANNER_LIVE && Date.now() < swapClosesAt
     {/* Tints the iOS status bar; see .toolbar-edge in globals.css. */}
     <div aria-hidden="true" class="toolbar-edge"></div>
     {
-      showSwapBanner ? (
+      swapClosesAt ? (
         <SwapBanner closesAt={swapClosesAt} />
       ) : (
         <AnnouncementBanner />

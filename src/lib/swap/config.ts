@@ -10,8 +10,8 @@
 export const INDEX_SWAP_LIVE: boolean = true
 
 /**
- * Puts the marketplace's banner on every page in place of the announcement,
- * until swaps close.
+ * Puts the marketplace's banner on every page in place of the announcement, and
+ * its video at the top of the landing page, until swaps close.
  */
 export const SWAP_BANNER_LIVE: boolean = true
 

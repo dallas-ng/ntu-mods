@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import { parseName, parseStudentEmail, SWAP_DATES } from "@/lib/swap/config"
-import { acceptBy, swapPhase, swapWindow } from "@/lib/swap/phase"
+import {
+  acceptBy,
+  swapPhase,
+  swapPromoClosesAt,
+  swapWindow
+} from "@/lib/swap/phase"
 
 const at = (date: string) => Date.parse(`${date}+08:00`)
 
@@ -72,6 +77,12 @@ describe("parseStudentEmail", () => {
   ])("rejects %j", (value) => {
     expect(parseStudentEmail(value)).toBeNull()
   })
+})
+
+it("stops promoting the marketplace once swaps close", () => {
+  const { closesAt } = swapWindow("2026_2")!
+  expect(swapPromoClosesAt("2026_2", closesAt - 1)).toBe(closesAt)
+  expect(swapPromoClosesAt("2026_2", closesAt)).toBeNull()
 })
 
 describe("parseName", () => {

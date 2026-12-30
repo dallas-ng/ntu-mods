@@ -1,13 +1,12 @@
 "use client"
 
-import { useState } from "react"
-
 import { sgtDay } from "@/lib/singapore-time"
 import { MAX_WANTS } from "@/lib/swap/config"
 import type { SwapBoard } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
 import { ModalFooter, ModalNote } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
+import SwapVideo from "@/components/swap/swap-video"
 import { ToolSteps } from "@/components/tools/tool-steps"
 
 const steps = (board: SwapBoard | null) => [
@@ -36,33 +35,6 @@ const steps = (board: SwapBoard | null) => [
   }
 ]
 
-/**
- * What an index swap is and why to want one, for someone new to it; the steps
- * below say how. Silent, with its text in the picture. Only downloaded once the
- * guide opens.
- */
-const GuideVideo = () => {
-  const [src] = useState(
-    () =>
-      `/landing/index-marketplace-guide-${document.documentElement.classList.contains("dark") ? "dark" : "light"}`
-  )
-  const [autoPlay] = useState(
-    () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  )
-  return (
-    <video
-      className="bg-muted aspect-video w-full rounded-lg border"
-      src={`${src}.mp4`}
-      poster={`${src}.webp`}
-      aria-label="A student swaps an 8.30am class for one in the afternoon, in 23 seconds without sound"
-      autoPlay={autoPlay}
-      muted
-      playsInline
-      controls
-    />
-  )
-}
-
 /** How Index Marketplace works, for someone new or reopening it. */
 const SwapGuide = ({
   board,
@@ -90,7 +62,7 @@ const SwapGuide = ({
       </ModalFooter>
     }>
     <div className="space-y-4">
-      <GuideVideo />
+      <SwapVideo />
       <ToolSteps compact steps={steps(board)} />
       <ModalNote>
         We do not change your index for you. Never share your NTU password.
