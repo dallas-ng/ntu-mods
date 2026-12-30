@@ -190,13 +190,8 @@ const RequestForm = ({
           <ModalFooter>{cancel}</ModalFooter>
         </div>
       ) : isLoading ? (
-        <div className="space-y-5" aria-label="Loading indexes">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="space-y-2.5">
-              <Skeleton className="h-4 w-28" />
-              <Skeleton className="h-9 w-full" />
-            </div>
-          ))}
+        <div aria-label="Loading indexes">
+          <Skeleton className="h-136.5 w-full" />
         </div>
       ) : (
         <>
@@ -231,26 +226,20 @@ const RequestForm = ({
                 />
               </Field>
             </div>
-            {held && (
-              <div className="text-sm">
+            {/* Its line is kept, so the dialog does not grow when they pick. */}
+            <div className="text-sm empty:hidden md:min-h-6 md:empty:block">
+              {held && (
                 <IndexClasses code={code} index={held} semester={semester} />
-              </div>
-            )}
+              )}
+            </div>
           </div>
-          {code && (canAdd || wants.length > 0) && (
-            <WantPicker
-              key={code}
-              {...picker}
-              held={held}
-              wants={wants}
-              onChange={editWants}
-            />
-          )}
-          {!canAdd && !wants.length && (
-            <p className="text-muted-foreground text-sm">
-              {code} has no other index to swap for.
-            </p>
-          )}
+          <WantPicker
+            key={code}
+            {...picker}
+            held={held}
+            wants={wants}
+            onChange={editWants}
+          />
           <FieldError error={error} />
           <ModalFooter>
             {cancel}

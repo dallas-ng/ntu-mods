@@ -102,10 +102,17 @@ const ChoiceRow = ({
   </li>
 )
 
+/** What an empty list says, in the middle of it. */
+const EmptyRow = ({ children }: { children: React.ReactNode }) => (
+  <li className="text-muted-foreground grid h-full place-items-center px-3 py-2.5 text-center">
+    {children}
+  </li>
+)
+
 /**
  * Every other index of a module to tick, by time or one by one. Both ways fill
  * the same ranked list beside it. Both keep one height, so the dialog does not
- * grow with each tick.
+ * grow with each tick, or when a module is picked.
  */
 const WantPicker = ({
   code,
@@ -122,7 +129,7 @@ const WantPicker = ({
   wants: Choice[]
   onChange: (change: (wants: Choice[]) => Choice[]) => void
 }) => {
-  const vacancies = useCourseVacancies(code, semester)?.indexes
+  const vacancies = useCourseVacancies(code, semester, !!code)?.indexes
   const { board } = useSwapBoard()
   const plan = useCurrentPlan()
   const all = seasonIndexes[code] ?? {}
@@ -303,7 +310,9 @@ const WantPicker = ({
 
   // The two lists look like one: same box, same height.
   const box = "divide-border divide-y overflow-y-auto rounded-lg border text-sm"
-  const short = indexes.length < FILTER_FROM
+  // With no filters above, the lists take their room: the dialog never moves.
+  const filters = both || search
+  const height = filters ? "md:h-68" : "md:h-79.5"
 
   return (
     <div className={cn("grid gap-x-4 gap-y-5", PICKER_COLUMNS)}>
@@ -323,7 +332,7 @@ const WantPicker = ({
           )
         }>
         <div className="space-y-2.5">
-          {(both || search) && (
+          {filters && (
             <div className="flex flex-wrap items-center gap-2">
               {both && (
                 <Tabs value={mode} onValueChange={setMode}>
@@ -369,12 +378,16 @@ const WantPicker = ({
             // Each way starts at its top. `relative` keeps the hidden checkbox
             // inputs in the list, or they make the dialog scroll.
             key={mode}
-            className={cn("relative", box, short ? "h-44" : "h-68")}>
+            className={cn("relative h-68", box, height)}>
             {rows.map(row)}
             {!rows.length && (
-              <li className="text-muted-foreground px-3 py-2.5">
-                No indexes found
-              </li>
+              <EmptyRow>
+                {!code
+                  ? "Choose a module to see its indexes."
+                  : indexes.length || wants.length
+                    ? "No indexes found"
+                    : `${code} has no other index to swap for.`}
+              </EmptyRow>
             )}
           </ul>
         </div>
@@ -385,11 +398,8 @@ const WantPicker = ({
         // Its list lines up with the one beside it, under the filters.
         className="md:self-end">
         <ol
-          className={cn(
-            box,
-            // Under the list on phones, where the drawer scrolls instead.
-            short ? "md:h-44" : "md:h-68"
-          )}>
+          // Its own height on phones, where the drawer scrolls instead.
+          className={cn(box, height)}>
           {wants.map((choice, i) => (
             <ChoiceRow
               key={choice.indexes[0]}
@@ -403,9 +413,7 @@ const WantPicker = ({
             />
           ))}
           {!wants.length && (
-            <li className="text-muted-foreground px-3 py-2.5">
-              What you tick shows here, best first.
-            </li>
+            <EmptyRow>What you tick shows here, best first.</EmptyRow>
           )}
         </ol>
       </Field>
