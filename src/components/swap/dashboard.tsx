@@ -35,7 +35,7 @@ import MatchCard, { ClosedMatchRow, useSwapDoneToast } from "./match-card"
 import NextSwap from "./next-swap"
 import OutcomeQuestion from "./outcome-question"
 import { AutoAcceptField, NameField } from "./onboarding"
-import { ShareDialog } from "./share-swap"
+import { ShareButton } from "./share-swap"
 import TelegramField from "./telegram-field"
 import { betterChoices, owesAnswer, sgtDay, sgtDayTime } from "./utils"
 
@@ -68,7 +68,6 @@ const RequestRow = ({
 }) => {
   const { busy, error, run } = useAction()
   const [confirming, setConfirming] = useState(false)
-  const [sharing, setSharing] = useState(false)
   const { have, wants, status } = request
   const { start: reopen, dialog } = useAnswerFirst(
     owed,
@@ -129,16 +128,7 @@ const RequestRow = ({
             Reopen
           </Button>
         )}
-        {open && status === "open" && (
-          <Button
-            variant="outline"
-            size="sm"
-            className={cn(ON_CARD, BUTTON_WIDTH)}
-            aria-label="Share request"
-            onClick={() => setSharing(true)}>
-            Share
-          </Button>
-        )}
+        {open && status === "open" && <ShareButton request={request} />}
         {open && isWaiting(request) && (
           <Button
             variant="outline"
@@ -161,9 +151,6 @@ const RequestRow = ({
         </Button>
       </div>
       {dialog}
-      {sharing && (
-        <ShareDialog request={request} onClose={() => setSharing(false)} />
-      )}
       {confirming && (
         <ConfirmDialog
           open

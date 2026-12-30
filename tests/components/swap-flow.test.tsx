@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { BASE_URL } from "@/lib/constants"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Prefill } from "@/components/swap/utils"
@@ -511,6 +512,23 @@ describe("My swaps", () => {
     // What was filled in is still there.
     await click("New swap request")
     expect(find("[role=dialog] form").textContent).toContain("10235")
+  })
+
+  it("copies the share link of a request, counted once", async () => {
+    const writeText = vi.fn(async () => {})
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } })
+    routes["GET /api/swaps/me"] = () => reply(signedIn({ requests: [request] }))
+    const { click, find } = await mySwaps()
+    await click('[aria-label="Copy link to share"]')
+    await click('[aria-label="Copy link to share"]')
+    expect(find("[role=dialog]")).toBeNull()
+    expect(writeText).toHaveBeenCalledTimes(2)
+    expect(writeText).toHaveBeenCalledWith(
+      `${BASE_URL}/index-swap/SC2002/10234/10235`
+    )
+    expect(
+      track.mock.calls.filter(([name]) => name === "index_swap_shared")
+    ).toEqual([["index_swap_shared", { module_code: "SC2002" }]])
   })
 
   it("shows someone back from a vacancy email what is going on", async () => {

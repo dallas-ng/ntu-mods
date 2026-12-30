@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 
-import { ShareButtons } from "./share-swap"
+import { ShareButton } from "./share-swap"
 import { orList, sgtDay } from "./utils"
 
 export interface Posted {
@@ -85,8 +85,8 @@ const RequestPosted = ({
         {request && (
           <ModalSection
             title="Find a match faster"
-            hint="Share it on Telegram or Reddit. Your name and email are not shown.">
-            <ShareButtons request={request} />
+            hint="Post the link on Telegram or Reddit. Your name and email are not shown.">
+            <ShareButton request={request} label="Copy link" />
           </ModalSection>
         )}
         <ModalFooter>
