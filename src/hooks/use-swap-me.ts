@@ -2,6 +2,7 @@
 
 import { track } from "@/lib/analytics"
 import { createPolledStore } from "@/lib/polled-store"
+import { SWAP_TIMING } from "@/lib/swap/config"
 import type {
   IndexRef,
   MatchAction,
@@ -53,13 +54,11 @@ export function useSwapMe(enabled = true) {
 
 type Reply<T> = { data: T; error: null } | { data: null; error: string }
 
-/** A sign-up step takes at least this long, so its button does not flicker. */
-const STEP_MS = 600
-
 const step = <T>(reply: Promise<T>): Promise<T> =>
-  Promise.all([reply, new Promise((r) => setTimeout(r, STEP_MS))]).then(
-    ([result]) => result
-  )
+  Promise.all([
+    reply,
+    new Promise((r) => setTimeout(r, SWAP_TIMING.signUpStepMs))
+  ]).then(([result]) => result)
 
 // Pressing the same button again after a refusal is not another one to count.
 const REFUSAL_REPEAT_MS = 60_000

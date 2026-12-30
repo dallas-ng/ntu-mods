@@ -75,6 +75,8 @@ export const SWAP_DEFAULT_DAYS = {
 }
 
 export const SWAP_TIMING = {
+  /** A sign-up step takes at least this long, so its button does not flicker. */
+  signUpStepMs: 600,
   /** To accept a match found during add/drop. */
   acceptHours: 24,
   /** To accept one found before it, when fewer students check their email. */

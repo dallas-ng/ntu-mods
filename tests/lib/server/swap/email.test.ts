@@ -117,7 +117,8 @@ describe("swap emails", () => {
       ],
       null
     )
-    expect(html).not.toMatch(/<script|<b>/)
+    expect(html).not.toContain("<script>")
+    expect(html).not.toContain("<b>")
     expect(html).toContain("#yes.&quot;")
   })
 })

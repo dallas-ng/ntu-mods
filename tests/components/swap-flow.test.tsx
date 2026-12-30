@@ -86,6 +86,9 @@ let unmount: () => Promise<void>
 
 const load = async () => {
   vi.resetModules()
+  // Real waits add up past the test timeout on a slow machine.
+  const { SWAP_TIMING } = await import("@/lib/swap/config")
+  SWAP_TIMING.signUpStepMs = 0
   const React = await import("react")
   const { createRoot } = await import("react-dom/client")
   const container = document.createElement("div")
@@ -223,7 +226,7 @@ afterEach(async () => {
   vi.resetModules()
 })
 
-/** Waits for a sign-up step: each takes a moment, however fast the reply. */
+/** Waits for a sign-up step to show. */
 const shows = (settle: () => Promise<unknown>, expected: string) =>
   vi.waitFor(
     async () => {
@@ -386,8 +389,12 @@ describe("My swaps", () => {
     })
     expect(text()).toContain("post your request for SC2002 10235")
     await type("[autocomplete=email]", "me@e.ntu.edu.sg")
+    // The reply is instant, but the step still shows that it is sending.
+    const { SWAP_TIMING } = await import("@/lib/swap/config")
+    SWAP_TIMING.signUpStepMs = 600
     await click("Email me a code")
     expect(text()).toContain("Sending")
+    SWAP_TIMING.signUpStepMs = 0
     await shows(settle, "Change email")
     await type("[autocomplete=one-time-code]", "111111")
     // Settings and consent come before the request.
