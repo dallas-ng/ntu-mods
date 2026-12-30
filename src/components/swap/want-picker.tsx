@@ -32,6 +32,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { SearchField } from "@/components/ui/search-field"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import InfoTip from "@/components/timetable/info-tip"
 
 import { Field } from "./form-parts"
 import { clashText, IndexClasses } from "./index-row"
@@ -310,6 +311,7 @@ const WantPicker = ({
               {byDay && (
                 <ToggleGroup
                   type="single"
+                  variant="outline"
                   aria-label="Day"
                   value={day || "all"}
                   onValueChange={(next) => setDay(next === "all" ? "" : next)}>
@@ -351,9 +353,16 @@ const WantPicker = ({
             )}
           </ul>
           {room === 0 && (
-            <p className="text-muted-foreground shrink-0 text-xs">
-              That is the most one request can hold. Untick one to add another.
-            </p>
+            <div className="text-muted-foreground flex shrink-0 items-center gap-1 text-xs">
+              <p>
+                That is the most one request can hold. Untick one to add
+                another.
+              </p>
+              <InfoTip tap title="Why is there a limit?">
+                It stops spammers and bad actors from asking for every index, so
+                the requests you see are real.
+              </InfoTip>
+            </div>
           )}
         </div>
       </Field>
