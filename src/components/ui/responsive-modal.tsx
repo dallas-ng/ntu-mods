@@ -35,6 +35,8 @@ interface Props {
    * a plain drawer for a modal opened from the page itself.
    */
   nested?: boolean
+  /** Off, only a button inside closes it: no mask, Escape, drag or X. */
+  dismissible?: boolean
   children: React.ReactNode
   /** Buttons pinned under the scrolling content, always in view. */
   footer?: React.ReactNode
@@ -56,6 +58,7 @@ export const ResponsiveModal = ({
   description,
   showDescription = false,
   nested = true,
+  dismissible = true,
   children,
   footer,
   className
@@ -65,8 +68,9 @@ export const ResponsiveModal = ({
 
   if (isMobile)
     return (
-      <Root open={open} onOpenChange={onOpenChange}>
+      <Root open={open} onOpenChange={onOpenChange} dismissible={dismissible}>
         <DrawerContent
+          dismissible={dismissible}
           onCloseAutoFocus={onCloseAutoFocus}
           className="border-primary overflow-clip p-2 !duration-150 focus:outline-none data-[vaul-drawer-direction=bottom]:mt-24 data-[vaul-drawer-direction=bottom]:max-h-[calc(100svh-6rem)] data-[vaul-drawer-direction=bottom]:rounded-t-3xl data-[vaul-drawer-direction=bottom]:border-4 data-[vaul-drawer-direction=bottom]:border-b-0">
           <DrawerTitle className="flex items-center px-3 text-left text-base font-semibold">
@@ -93,8 +97,11 @@ export const ResponsiveModal = ({
     )
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => (next || dismissible) && onOpenChange(next)}>
       <DialogContent
+        showCloseButton={dismissible}
         onOpenAutoFocus={
           focusPanel
             ? (event) => {

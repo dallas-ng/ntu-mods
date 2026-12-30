@@ -48,6 +48,8 @@ const SwapGuide = ({
   <ResponsiveModal
     open={open}
     onOpenChange={(next) => !next && onClose()}
+    // Read to the end once: only Got it closes it.
+    dismissible={false}
     nested={false}
     focusPanel
     showDescription

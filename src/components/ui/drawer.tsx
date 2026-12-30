@@ -97,18 +97,26 @@ function DrawerContent({
   children,
   style,
   onOpenAutoFocus,
+  dismissible = true,
   ...props
-}: React.ComponentProps<typeof DrawerPrimitive.Content>) {
+}: React.ComponentProps<typeof DrawerPrimitive.Content> & {
+  /** Pass the same to the root: off, the mask and drag handle do nothing. */
+  dismissible?: boolean
+}) {
   const kb = useKeyboard()
   return (
     <DrawerPortal data-slot="drawer-portal">
       {/* A close control, not just a backdrop: on touch, Radix waits for the
           click after a tap, and iOS Safari sends none from an element with
-          no click handler, so tapping the mask did nothing. It closes even
-          a dismissible={false} drawer; guard it here before adding one. */}
-      <DrawerPrimitive.Close asChild>
+          no click handler, so tapping the mask did nothing. It would close
+          even a dismissible={false} drawer, so there it is left out. */}
+      {dismissible ? (
+        <DrawerPrimitive.Close asChild>
+          <DrawerOverlay />
+        </DrawerPrimitive.Close>
+      ) : (
         <DrawerOverlay />
-      </DrawerPrimitive.Close>
+      )}
       <DrawerPrimitive.Content
         data-slot="drawer-content"
         className={cn(
@@ -141,7 +149,12 @@ function DrawerContent({
             panel.focus({ preventScroll: true })
         }}
         {...props}>
-        <div className="bg-muted mx-auto mt-4 mb-4 hidden h-2 w-[100px] shrink-0 rounded-full group-data-[vaul-drawer-direction=bottom]/drawer-content:block" />
+        <div
+          className={cn(
+            "bg-muted mx-auto mt-4 mb-4 hidden h-2 w-[100px] shrink-0 rounded-full group-data-[vaul-drawer-direction=bottom]/drawer-content:block",
+            !dismissible && "invisible"
+          )}
+        />
         {children}
       </DrawerPrimitive.Content>
     </DrawerPortal>

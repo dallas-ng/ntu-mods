@@ -9,7 +9,6 @@ interface Props {
 }
 
 const { closesAt } = Astro.props
-const here = Astro.url.pathname.startsWith(SWAP_PATH)
 ---
 
 {/* Cannot be dismissed: it goes once swaps close. */}
@@ -31,15 +30,11 @@ const here = Astro.url.pathname.startsWith(SWAP_PATH)
         till {sgtDay(closesAt - 1)}.
       </span>
     </span>
-    {
-      /* It leads to the page they are on. No taller than the text, so the banner keeps its height without it. */
-      !here && (
-        <span class="inline-flex shrink-0 items-center gap-1 rounded-md bg-black px-2.5 py-1 text-sm font-medium text-white sm:py-0.5">
-          Try it out
-          <LinkArrow />
-        </span>
-      )
-    }
+    <span
+      class="inline-flex shrink-0 items-center gap-1 rounded-md bg-black px-2.5 py-1 text-sm font-medium text-white sm:py-0.5">
+      Try it out
+      <LinkArrow />
+    </span>
   </a>
 </div>
 <script is:inline define:vars={{ closesAt }}>

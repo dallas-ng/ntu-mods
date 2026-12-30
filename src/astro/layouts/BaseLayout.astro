@@ -8,7 +8,7 @@ import { siteConfig } from "@/config/site"
 import { CHANGELOG_IDS_ELEMENT_ID } from "@/lib/changelog-unseen"
 import { BUILD_ENV, IS_PROD } from "@/lib/constants"
 import { markdownPath } from "@/lib/markdown/metadata"
-import { INDEX_SWAP_LIVE, SWAP_DATES } from "@/lib/swap/config"
+import { INDEX_SWAP_LIVE, SWAP_DATES, SWAP_PATH } from "@/lib/swap/config"
 import { swapWindow } from "@/lib/swap/phase"
 import { cn } from "@/lib/utils"
 import FeedbackSection from "@/components/feedback-section"
@@ -120,6 +120,8 @@ const swapSemester = Object.keys(SWAP_DATES).sort().at(-1)!
 const swapClosesAt = swapWindow(swapSemester)!.closesAt
 const showSwapBanner =
   (INDEX_SWAP_LIVE || import.meta.env.DEV) && Date.now() < swapClosesAt
+// Its own pages need no banner.
+const onSwapPage = Astro.url.pathname.startsWith(SWAP_PATH)
 ---
 
 <html lang="en" data-scroll-behavior="smooth">
@@ -253,7 +255,7 @@ const showSwapBanner =
     {/* Tints the iOS status bar; see .toolbar-edge in globals.css. */}
     <div aria-hidden="true" class="toolbar-edge"></div>
     {
-      showSwapBanner ? (
+      onSwapPage ? null : showSwapBanner ? (
         <SwapBanner closesAt={swapClosesAt} />
       ) : (
         <AnnouncementBanner />

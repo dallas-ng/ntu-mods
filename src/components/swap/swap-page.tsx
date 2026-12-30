@@ -83,22 +83,24 @@ const SwapPage = () => {
   const returnToHelp = useRef(false)
   const openGuide = (fromHelp = false) => {
     returnToHelp.current = fromHelp
-    try {
-      localStorage.setItem(GUIDE_KEY, "1")
-    } catch {
-      // Still opens; only a reload would show it again.
-    }
     setGuideMounted(true)
     setGuideOpen(true)
   }
-  // Once for someone new on Browse, unless they came from a swap link.
+  const closeGuide = () => {
+    setGuideOpen(false)
+    try {
+      localStorage.setItem(GUIDE_KEY, "1")
+    } catch {
+      // Only a reload would show it again.
+    }
+  }
+  // On Browse until they press Got it once, unless they came from a swap link.
   useEffect(() => {
     try {
       if (localStorage.getItem(GUIDE_KEY) !== null) return
     } catch {
       return
     }
-    if (hasSignedInBefore()) return
     if (tabOf(params) !== "browse") return
     if (params.get("have") || params.get("want")) return
     openGuide()
@@ -226,11 +228,7 @@ const SwapPage = () => {
       </TabsContent>
       {guideMounted && (
         <Suspense fallback={null}>
-          <SwapGuide
-            board={board}
-            open={guideOpen}
-            onClose={() => setGuideOpen(false)}
-          />
+          <SwapGuide board={board} open={guideOpen} onClose={closeGuide} />
         </Suspense>
       )}
       {form && (
