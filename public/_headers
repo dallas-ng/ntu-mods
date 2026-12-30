@@ -2,7 +2,7 @@
   X-Content-Type-Options: nosniff
   Content-Signal: search=yes, ai-input=yes, ai-train=no
   Link: </.well-known/ard.json>; rel="ard", </.well-known/ai-catalog.json>; rel="ai-catalog"
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, max-age=0, must-revalidate
   Cloudflare-CDN-Cache-Control: public, max-age=86400, stale-while-revalidate=604800
   Cache-Tag: static-site
 

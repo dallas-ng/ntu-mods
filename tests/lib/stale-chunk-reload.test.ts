@@ -13,22 +13,32 @@ const STALE = new TypeError(
   "Failed to fetch dynamically imported module: https://ntumods.com/_astro/old.js"
 )
 
-function open(liveHtml: string) {
+function open(
+  liveHtml: string | ((url: string) => string),
+  href = "https://ntumods.com/"
+) {
   const target = new EventTarget()
   const stored = new Map<string, string>()
   const reload = vi.fn()
-  const fetchPage = vi.fn(async () => new Response(liveHtml))
+  const replace = vi.fn()
+  const replaceState = vi.fn()
+  const fetchPage = vi.fn(
+    async (url: string) =>
+      new Response(typeof liveHtml === "function" ? liveHtml(url) : liveHtml)
+  )
   new Function(
     "window",
     "document",
     "location",
+    "history",
     "sessionStorage",
     "fetch",
     script
   )(
     target,
     { documentElement: { outerHTML: '<script src="/_astro/old.js">' } },
-    { href: "https://ntumods.com/", reload },
+    { href, reload, replace },
+    { state: null, replaceState },
     {
       getItem: (key: string) => stored.get(key) ?? null,
       setItem: (key: string, value: string) => stored.set(key, value)
@@ -39,7 +49,19 @@ function open(liveHtml: string) {
     target.dispatchEvent(
       new CustomEvent("astro:hydration-error", { detail: { error } })
     )
-  return { fetchPage, hydrationError, reload }
+  const resourceError = (element: { src?: string; href?: string }) => {
+    const event = new Event("error")
+    Object.defineProperty(event, "target", { value: element })
+    target.dispatchEvent(event)
+  }
+  return {
+    fetchPage,
+    hydrationError,
+    reload,
+    replace,
+    replaceState,
+    resourceError
+  }
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -50,7 +72,54 @@ describe("StaleChunkReload", () => {
     tab.hydrationError(STALE)
     await settle()
     expect(tab.reload).toHaveBeenCalledOnce()
+    expect(tab.replace).not.toHaveBeenCalled()
     tab.hydrationError(STALE)
+    await settle()
+    expect(tab.reload).toHaveBeenCalledOnce()
+  })
+
+  it("bypasses stale edge HTML with a cache-busting probe and replace", async () => {
+    const tab = open(
+      (url) =>
+        url.includes("_cb=")
+          ? '<script src="/_astro/new.js">'
+          : '<script src="/_astro/old.js">',
+      "https://ntumods.com/index-marketplace?tab=mine#top"
+    )
+    tab.hydrationError(STALE)
+    await settle()
+    expect(tab.fetchPage).toHaveBeenCalledTimes(2)
+    expect(tab.reload).not.toHaveBeenCalled()
+    expect(tab.replace).toHaveBeenCalledOnce()
+    const nextUrl = new URL(tab.replace.mock.calls[0][0])
+    expect(nextUrl.pathname).toBe("/index-marketplace")
+    expect(nextUrl.searchParams.get("tab")).toBe("mine")
+    expect(nextUrl.searchParams.get("_cb")).toMatch(/^\d+$/)
+    expect(nextUrl.hash).toBe("#top")
+  })
+
+  it("strips the _cb param from the address bar on load", () => {
+    const tab = open(
+      '<script src="/_astro/new.js">',
+      "https://ntumods.com/index-marketplace?tab=mine&_cb=123#top"
+    )
+    expect(tab.replaceState).toHaveBeenCalledWith(
+      null,
+      "",
+      "https://ntumods.com/index-marketplace?tab=mine#top"
+    )
+  })
+
+  it("catches missing /_astro/ script and stylesheet resource errors", async () => {
+    const tab = open('<script src="/_astro/new.js">')
+    tab.resourceError({ src: "https://ntumods.com/_astro/old.js" })
+    await settle()
+    expect(tab.reload).toHaveBeenCalledOnce()
+  })
+
+  it("reloads on WebKit Load failed hydration errors", async () => {
+    const tab = open('<script src="/_astro/new.js">')
+    tab.hydrationError(new TypeError("Load failed"))
     await settle()
     expect(tab.reload).toHaveBeenCalledOnce()
   })
@@ -59,8 +128,9 @@ describe("StaleChunkReload", () => {
     const tab = open('<script src="/_astro/old.js">')
     tab.hydrationError(STALE)
     await settle()
-    expect(tab.fetchPage).toHaveBeenCalledOnce()
+    expect(tab.fetchPage).toHaveBeenCalledTimes(2)
     expect(tab.reload).not.toHaveBeenCalled()
+    expect(tab.replace).not.toHaveBeenCalled()
   })
 
   it("ignores hydration errors that are not a missing file", async () => {

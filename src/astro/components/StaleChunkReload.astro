@@ -1,59 +1,100 @@
 ---
-// After a deploy, a tab opened before it still references the old build's
-// chunk names. Those files are gone, so the next dynamic import (an island
-// hydrating, the AI or generator panel loading) fails with "Failed to fetch
-// dynamically imported module". Reloading picks up the new build.
+// After a deploy, a tab opened before it (or served stale HTML from edge cache
+// during the post-deploy purge window) still references the old build's chunk
+// names. Those files are gone, so the next module/stylesheet load or dynamic
+// import fails. Reloading picks up the new build.
 //
 // A failed import isn't always a stale build: an ad blocker blocking the
 // PostHog chunk, or a flaky connection, fail the same way. So on a failure
 // this re-fetches the current page and reloads only if it references
-// /_astro/ files this page doesn't, i.e. a newer build is live. It reloads
-// at most once per new build, so a chunk that is really broken can't loop.
+// /_astro/ files this page doesn't, i.e. a newer build is live. If the normal
+// URL still serves the old HTML from Cloudflare's edge cache (cross-version
+// cache before purge finishes), it probes once with a `_cb` query param and
+// navigates there so the reload itself bypasses the stale edge entry, then
+// strips `_cb` from the address bar on load. It reloads at most once per new
+// build, so a chunk that is really broken can't loop.
 //
 // Astro catches a failed island import itself and fires
 // astro:hydration-error on the island. Imports that go through Vite's preload
 // helper fire vite:preloadError; other import() calls (React.lazy) surface as
-// an unhandled rejection or an error event. All four are watched. The error
-// is never swallowed: callers see it as usual, and the reload follows if
-// needed.
+// an unhandled rejection or an error event; missing <script>/<link> tags fire
+// non-bubbling resource error events caught in the capture phase. The error is
+// never swallowed: callers see it as usual, and the reload follows if needed.
 ---
 
 <script is:inline>
   ;(function () {
     var KEY = "ntumods-stale-chunk-reload"
+    var BUST = "_cb"
     var STALE =
-      /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i
+      /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Load failed/i
     var ASSET = /\/_astro\/[^"'\s)]+\.(?:js|css)/g
+    var ASSET_URL = /\/_astro\/[^"'\s)]+\.(?:js|css)/
     var checking = false
+
+    try {
+      var clean = new URL(location.href)
+      if (clean.searchParams.has(BUST)) {
+        clean.searchParams.delete(BUST)
+        if (typeof history !== "undefined" && history.replaceState) {
+          history.replaceState(history.state, "", clean.href)
+        }
+      }
+    } catch (e) {}
 
     function assetsIn(text) {
       return text.match(ASSET) || []
+    }
+
+    function bustUrl(href) {
+      var u = new URL(href)
+      u.searchParams.set(BUST, String(Date.now()))
+      return u.href
+    }
+
+    function fetchAssets(url) {
+      return fetch(url, { cache: "no-store" })
+        .then(function (res) {
+          return res.ok ? res.text() : ""
+        })
+        .then(assetsIn)
+    }
+
+    function reloadFor(fresh, edgeFresh) {
+      // Identify the new build by its asset list, so a later deploy in
+      // the same session can still trigger one reload of its own.
+      var build = fresh.slice().sort().join(",")
+      try {
+        if (sessionStorage.getItem(KEY) === build) return
+        sessionStorage.setItem(KEY, build)
+      } catch (e) {
+        return
+      }
+      if (edgeFresh) {
+        location.reload()
+      } else {
+        location.replace(bustUrl(location.href))
+      }
     }
 
     function checkForNewBuild() {
       if (checking) return
       checking = true
       var current = new Set(assetsIn(document.documentElement.outerHTML))
-      fetch(location.href, { cache: "no-store" })
-        .then(function (res) {
-          return res.ok ? res.text() : ""
+      var hasNew = function (list) {
+        return list.some(function (a) {
+          return !current.has(a)
         })
-        .then(function (html) {
-          var fresh = assetsIn(html)
-          var changed = fresh.some(function (a) {
-            return !current.has(a)
-          })
-          if (!changed) return
-          // Identify the new build by its asset list, so a later deploy in
-          // the same session can still trigger one reload of its own.
-          var build = fresh.sort().join(",")
-          try {
-            if (sessionStorage.getItem(KEY) === build) return
-            sessionStorage.setItem(KEY, build)
-          } catch (e) {
+      }
+      fetchAssets(location.href)
+        .then(function (fresh) {
+          if (hasNew(fresh)) {
+            reloadFor(fresh, true)
             return
           }
-          location.reload()
+          return fetchAssets(bustUrl(location.href)).then(function (live) {
+            if (hasNew(live)) reloadFor(live, false)
+          })
         })
         .catch(function () {})
         .finally(function () {
@@ -74,8 +115,20 @@
     window.addEventListener("unhandledrejection", function (e) {
       onError(e.reason)
     })
-    window.addEventListener("error", function (e) {
-      onError(e.error || e.message)
-    })
+    window.addEventListener(
+      "error",
+      function (e) {
+        var t = e.target
+        if (t && t !== window) {
+          var url = t.src || t.href || ""
+          if (ASSET_URL.test(url)) {
+            checkForNewBuild()
+            return
+          }
+        }
+        onError(e.error || e.message)
+      },
+      true
+    )
   })()
 </script>
