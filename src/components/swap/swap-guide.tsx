@@ -3,7 +3,6 @@
 import { useRef } from "react"
 
 import { sgtDay } from "@/lib/singapore-time"
-import { MAX_WANTS } from "@/lib/swap/config"
 import type { SwapBoard } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
 import { ModalFooter } from "@/components/ui/modal-parts"
@@ -15,7 +14,7 @@ import { ToolSteps } from "@/components/tools/tool-steps"
 const steps = (board: SwapBoard | null) => [
   {
     title: "Post your index",
-    body: `Pick yours and up to ${MAX_WANTS} you want.`
+    body: "Pick yours, then the times or indexes you want."
   },
   {
     title: "Get matched",

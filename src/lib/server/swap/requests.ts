@@ -1,17 +1,19 @@
 import { MODULE_CODE_INPUT } from "@/lib/module-code"
 import { INDEX_INPUT } from "@/lib/swap/share"
+import { choiceNumber } from "@/lib/swap/choices"
 import {
   DAY_MS,
+  MAX_CHOICES,
   MAX_LIVE_REQUESTS,
   MAX_WANTS,
   SWAP_LIMITS
 } from "@/lib/swap/config"
-import type { IndexRef } from "@/lib/swap/types"
+import type { IndexRef, WantRef } from "@/lib/swap/types"
 
 import { readOffered } from "./course"
 import { orConflict, SwapHttpError } from "./errors"
 import { touchStats } from "./outbox"
-import { LIVE_REQUEST, MY_ACCEPT, SIDES } from "./sql"
+import { CHOICE, LIVE_REQUEST, MY_ACCEPT, SIDES } from "./sql"
 
 /** A student's requests. */
 
@@ -25,6 +27,34 @@ export function parseRef(value: unknown): IndexRef {
   )
     throw new SwapHttpError(400, "Choose a module and an index.")
   return { code, index }
+}
+
+/**
+ * What someone asks for, favourite first. Choices are numbered from 1 with no
+ * gaps, whatever was sent.
+ */
+export function parseWants(value: unknown): Required<WantRef>[] {
+  if (!Array.isArray(value) || !value.length || value.length > MAX_WANTS)
+    throw new SwapHttpError(400, `Choose 1 to ${MAX_WANTS} indexes you want.`)
+  const wants = value.map((item, i) => ({
+    ...parseRef(item),
+    sent: choiceNumber(item as WantRef, i),
+    any: (item as WantRef).any === true
+  }))
+  const order = [...new Set(wants.map(({ sent }) => sent))]
+  if (order.length > MAX_CHOICES)
+    throw new SwapHttpError(
+      400,
+      `Pick at most ${MAX_CHOICES} times or indexes.`
+    )
+  return wants
+    .map(({ code, index, sent, any }) => ({
+      code,
+      index,
+      choice: order.indexOf(sent) + 1,
+      any
+    }))
+    .sort((a, b) => a.choice - b.choice)
 }
 
 /** All of them must be this module's indexes this semester. */
@@ -90,30 +120,38 @@ const entry = (index: string, held: boolean) => ({
 
 /**
  * Adds wants (?2) to a live request (?1) after the ones it has, all or none.
- * The cap is part of the insert, so it holds under concurrency.
+ * The caps are part of the insert, so they hold under concurrency.
  */
 async function insertWants(
   db: D1Database,
   data: D1Database,
   { id, sem, code }: { id: string; sem: string; code: string },
-  wants: IndexRef[]
+  wants: Required<WantRef>[]
 ) {
+  const added = Math.max(...wants.map(({ choice }) => choice))
   const counts = await readCounts(data, sem, code)
   return db
     .prepare(
-      `INSERT INTO request_wants (request_id, rank, code, index_key, last_vacancies)
+      `INSERT INTO request_wants (request_id, rank, code, index_key, last_vacancies, choice, any_time)
        SELECT r.id, j.key + 1 +
            (SELECT coalesce(MAX(rank), 0) FROM request_wants WHERE request_id = r.id),
-         r.have_code, json_extract(j.value, '$.index'), json_extract(j.value, '$.vacancies')
+         r.have_code, json_extract(j.value, '$.index'), json_extract(j.value, '$.vacancies'),
+         json_extract(j.value, '$.choice') +
+           (SELECT coalesce(MAX(${CHOICE}), 0) FROM request_wants w WHERE w.request_id = r.id),
+         json_extract(j.value, '$.any')
        FROM requests r, json_each(?2) j
        WHERE r.id = ?1 AND r.${LIVE_REQUEST}
-         AND (SELECT COUNT(*) FROM request_wants WHERE request_id = r.id) <= ${MAX_WANTS - wants.length}`
+         AND (SELECT COUNT(*) FROM request_wants WHERE request_id = r.id) <= ${MAX_WANTS - wants.length}
+         AND (SELECT coalesce(MAX(${CHOICE}), 0) FROM request_wants w WHERE w.request_id = r.id)
+           <= ${MAX_CHOICES - added}`
     )
     .bind(
       id,
       JSON.stringify(
-        wants.map(({ index }) => ({
+        wants.map(({ index, choice, any }) => ({
           index,
+          choice,
+          any: any ? 1 : 0,
           vacancies: counts[index]?.[0] ?? null
         }))
       )
@@ -148,13 +186,7 @@ export async function postRequest(
   now: number
 ) {
   const have = parseRef(body.have)
-  if (
-    !Array.isArray(body.wants) ||
-    !body.wants.length ||
-    body.wants.length > MAX_WANTS
-  )
-    throw new SwapHttpError(400, `Choose 1 to ${MAX_WANTS} indexes you want.`)
-  const wants = body.wants.map(parseRef)
+  const wants = parseWants(body.wants)
   // STARS only swaps two indexes of one module.
   if (wants.some((want) => want.code !== have.code))
     throw new SwapHttpError(
@@ -290,9 +322,7 @@ export async function addWants(
   value: unknown,
   now: number
 ) {
-  if (!Array.isArray(value) || !value.length || value.length > MAX_WANTS)
-    throw new SwapHttpError(400, "Choose at least one index you want.")
-  const wants = value.map(parseRef)
+  const wants = parseWants(value)
   await assertAnswered(db, studentId, now)
   const request = await db
     .prepare(
@@ -332,6 +362,6 @@ export async function addWants(
   if (!results[0].meta?.changes)
     throw new SwapHttpError(
       409,
-      `A request can want at most ${MAX_WANTS} indexes.`
+      `A request can want at most ${MAX_WANTS} indexes, in ${MAX_CHOICES} choices.`
     )
 }

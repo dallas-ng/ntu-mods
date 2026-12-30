@@ -27,7 +27,10 @@ export const SWAP_CRON = "* 0,14-23 * * *"
 /** Bump when the consent wording changes: everyone is asked again. */
 export const CONSENT_VERSION = "2026-12-22"
 
-export const MAX_WANTS = 5
+/** Entries in a request's ranked list: a time, or an index. */
+export const MAX_CHOICES = 10
+/** Indexes across all of them. One time can have ten or more. */
+export const MAX_WANTS = 50
 export const MAX_LIVE_REQUESTS = 8
 export const NAME_MAX = 40
 

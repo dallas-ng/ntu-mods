@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro"
 
 import { studentMutation } from "@/lib/server/swap/http"
-import { addWants, changeRequest, parseRef } from "@/lib/server/swap/requests"
+import { addWants, changeRequest, parseWants } from "@/lib/server/swap/requests"
 
 export const prerender = false
 
@@ -15,7 +15,7 @@ export const POST: APIRoute = ({ request, params }) =>
         {
           request: params.id,
           action,
-          ...(action === "add" && { wants: (wants as unknown[]).map(parseRef) })
+          ...(action === "add" && { wants: parseWants(wants) })
         }
       ]
     },

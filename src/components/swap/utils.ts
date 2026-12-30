@@ -23,7 +23,19 @@ function parseIndexRef(value: string | null): IndexRef | null {
 export const sameIndex = (a: IndexRef, b: IndexRef) =>
   a.code === b.code && a.index === b.index
 
-export const ORDINALS = ["1st", "2nd", "3rd", "4th", "5th"]
+/** One for each of `MAX_CHOICES`. */
+export const ORDINALS = [
+  "1st",
+  "2nd",
+  "3rd",
+  "4th",
+  "5th",
+  "6th",
+  "7th",
+  "8th",
+  "9th",
+  "10th"
+]
 
 export interface Prefill {
   /** The module, when neither index is known yet. */
@@ -74,12 +86,6 @@ export const owesAnswer = (match: MyMatch, now: number) =>
 /** Still going: a module can have one of these at a time. */
 export const isLive = ({ status }: MyRequest) =>
   status !== "done" && status !== "cancelled"
-
-/** "10061", "10061 or 10062", "10061, 10062 or 10063". */
-export const orList = (items: string[]) =>
-  items.length < 2
-    ? items.join("")
-    : `${items.slice(0, -1).join(", ")} or ${items.at(-1)}`
 
 /**
  * What to offer after a swap: the choices ranked above the index they got. None

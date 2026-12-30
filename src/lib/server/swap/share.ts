@@ -1,4 +1,5 @@
 import { readOffered } from "@/lib/server/swap/course"
+import { wantedIndexes } from "@/lib/swap/choices"
 import { parseSharePath } from "@/lib/swap/share"
 
 /**
@@ -10,6 +11,9 @@ export async function readShared(params: Record<string, string | undefined>) {
   const shared = parseSharePath(params)
   if (!shared) return null
   const { have, wants } = shared
-  const offering = await readOffered(have.code, [have.index, ...wants])
+  const offering = await readOffered(have.code, [
+    have.index,
+    ...wantedIndexes(wants)
+  ])
   return offering && { ...shared, offering }
 }

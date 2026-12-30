@@ -2,9 +2,9 @@
 import { siteConfig } from "@/config/site"
 import { ON_DEMAND_CACHE_CONTROL } from "@/lib/edge-cache"
 import { readShared } from "@/lib/server/swap/share"
+import { choiceLabels, indexTimes, orList } from "@/lib/swap/choices"
 import { SWAP_PATH } from "@/lib/swap/config"
 import { sharedHref, shareImage, sharePath } from "@/lib/swap/share"
-import { orList } from "@/components/swap/utils"
 import Header from "@/components/header"
 import { buttonVariants } from "@/components/ui/button"
 import BaseLayout from "@/astro/layouts/BaseLayout.astro"
@@ -22,8 +22,14 @@ const { have, wants } = shared
 const moduleTitle = shared.offering.moduleData.title
 const path = sharePath(shared)
 const href = sharedHref(shared)
-const title = `Swap ${have.code} ${have.index} for ${orList(wants)}`
-const description = `${moduleTitle}. Have ${orList(wants)}? Swap indexes with another NTU student on NTUMods.`
+const labels = choiceLabels(
+  wants,
+  indexTimes(shared.offering.indexes),
+  have.index
+)
+const wanted = orList(labels)
+const title = `Swap ${have.code} ${have.index} for ${wanted}`
+const description = `${moduleTitle}. Have ${wanted}? Swap indexes with another NTU student on NTUMods.`
 ---
 
 <BaseLayout

@@ -12,7 +12,10 @@ import {
 
 const shared = {
   have: { code: "SC2002", index: "10234" },
-  wants: ["10235", "10236"]
+  wants: [
+    { any: false, indexes: ["10235"] },
+    { any: true, indexes: ["10236", "10238"] }
+  ]
 }
 
 describe("a shared swap", () => {
