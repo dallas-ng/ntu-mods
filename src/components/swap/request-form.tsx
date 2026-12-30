@@ -148,6 +148,12 @@ const RequestForm = ({
     </Button>
   )
   const picker = { code, semester, seasonIndexes }
+  // Before a module is picked, the disabled picker shows what comes next.
+  const canAdd =
+    !code ||
+    Object.keys(seasonIndexes[code] ?? {}).some(
+      (index) => index !== held && !wants.includes(index)
+    )
 
   return (
     <form
@@ -270,7 +276,7 @@ const RequestForm = ({
                 ))}
               </ol>
             )}
-            {wants.length < MAX_WANTS && (
+            {canAdd && wants.length < MAX_WANTS && (
               <IndexPicker
                 {...picker}
                 label={wants.length ? "Add another index" : "Index you want"}
@@ -281,6 +287,11 @@ const RequestForm = ({
                 exclude={[held, ...wants]}
                 onChange={(index) => editWants((all) => [...all, index])}
               />
+            )}
+            {!canAdd && !wants.length && (
+              <p className="text-muted-foreground text-sm">
+                {code} has no other index to swap for.
+              </p>
             )}
           </Field>
           <FieldError error={error} />

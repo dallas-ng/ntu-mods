@@ -294,6 +294,8 @@ describe("My swaps", () => {
     const wants = [{ code: "SC2002", index: "10235" }]
     const { click } = await newRequest({ have, wants })
 
+    // Both of its indexes are used, so there is nothing left to add.
+    expect(text()).not.toContain("Add another index")
     await click("Post request")
     expect(sent("POST /api/swaps/requests")[0].body).toEqual({ have, wants })
     expect(text()).toContain("Request posted")
