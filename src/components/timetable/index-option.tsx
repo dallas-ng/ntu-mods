@@ -47,7 +47,8 @@ export const IndexOption = ({
   active,
   counts,
   reserveVacancy,
-  hasCommonLecture
+  hasCommonLecture,
+  note
 }: {
   indexKey: string
   slots: Index[]
@@ -57,6 +58,8 @@ export const IndexOption = ({
   reserveVacancy: boolean
   /** Lectures are listed once above the list instead. */
   hasCommonLecture?: boolean
+  /** Extra line under the classes, for swap hints. */
+  note?: React.ReactNode
 }) => (
   <div className="flex w-full justify-between gap-2 text-sm">
     <span className="flex items-start gap-1">
@@ -97,6 +100,7 @@ export const IndexOption = ({
 
         return <IndexCommandItem key={i} index={index} />
       })}
+      {note && <div className="text-xs">{note}</div>}
     </div>
   </div>
 )

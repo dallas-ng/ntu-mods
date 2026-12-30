@@ -49,6 +49,13 @@ const RequestDialog = ({
 
   const close = () => onClose(posted !== null)
   const ready = me?.signedIn && me.onboarded ? me : null
+  const editRequest =
+    ready && prefill.edit
+      ? ready.requests.find(
+          (r) => r.id === prefill.edit && isLive(r) && r.status !== "matched"
+        )
+      : undefined
+  const editing = !!editRequest && editRequest.have.code === draft.code
   const [want] = prefill.wants
   const picked = want && `${want.code} ${want.index}`
 
@@ -108,6 +115,7 @@ const RequestDialog = ({
         draft={draft}
         onDraft={setDraft}
         live={ready.requests.filter(isLive)}
+        edit={prefill.edit}
         onPosted={setPosted}
         onCancel={close}
       />
@@ -121,11 +129,13 @@ const RequestDialog = ({
       nested={false}
       focusPanel
       title={
-        closed || !me || (!me.signedIn && !me.signInReady) || ready
-          ? "New swap request"
-          : me.signedIn
-            ? SET_UP_TITLE
-            : SIGN_IN_TITLE
+        editing && !closed
+          ? "Edit request"
+          : closed || !me || (!me.signedIn && !me.signInReady) || ready
+            ? "New swap request"
+            : me.signedIn
+              ? SET_UP_TITLE
+              : SIGN_IN_TITLE
       }
       description="We email you when you have a match, or when an index you want gets a vacancy."
       showDescription={!!ready && !closed}

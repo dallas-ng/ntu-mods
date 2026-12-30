@@ -4,9 +4,13 @@ import { useState } from "react"
 import { ArrowUp, X } from "lucide-react"
 
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
+import { useSwapBoard } from "@/hooks/use-swap-board"
 import { addWants, postRequest } from "@/hooks/use-swap-me"
+import { clashesWith } from "@/lib/swap/clashes"
 import { MAX_LIVE_REQUESTS, MAX_WANTS } from "@/lib/swap/config"
 import type { MyRequest } from "@/lib/swap/types"
+import { useBoundState } from "@/state/bound.state"
+import { CURRENT_SEMESTER_CODE } from "@/state/timetable.state"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
@@ -14,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 import { FieldError, useAction } from "./form-parts"
 import IndexPicker from "./index-picker"
-import { FreeNow, IndexClasses } from "./index-row"
+import { FreeNow, IndexClasses, ModuleTitle } from "./index-row"
 import { IndexVacancy } from "./index-vacancy"
 import ModulePicker from "./module-picker"
 import type { Posted } from "./request-posted"
@@ -59,6 +63,7 @@ const RequestForm = ({
   draft: { code, held, wants },
   onDraft,
   live,
+  edit,
   onPosted,
   onCancel
 }: {
@@ -67,11 +72,20 @@ const RequestForm = ({
   onDraft: (change: (draft: Draft) => Draft) => void
   /** Their requests that are not finished or cancelled. */
   live: MyRequest[]
+  /** The waiting request this one replaces. */
+  edit?: string
   onPosted: (posted: Posted) => void
   onCancel: () => void
 }) => {
   const [year, term] = semester.split("_")
   const { indexes: seasonIndexes, isLoading } = useSeasonIndexes(year, term)
+  const { board } = useSwapBoard()
+  const timetable = useBoundState((s) => s.timetables[s.timetableIndex])
+  const planSemester = useBoundState((s) => s.planSemesters?.[s.timetableIndex])
+  const plan =
+    !planSemester || planSemester === CURRENT_SEMESTER_CODE
+      ? (timetable ?? {})
+      : {}
   const { busy, error, setError, run } = useAction()
 
   const pickHeld = (index: string) => {
@@ -98,7 +112,14 @@ const RequestForm = ({
 
   // A module has one request at a time. More choices for the same index join
   // it while they fit; anything else takes its place.
-  const existing = live.find(({ have }) => have.code === code)
+  const editTarget = edit
+    ? live.find((r) => r.id === edit && r.status !== "matched")
+    : undefined
+  const editing =
+    editTarget && editTarget.have.code === code ? editTarget : undefined
+  const existing = editing
+    ? undefined
+    : live.find(({ have }) => have.code === code)
   const theirs = existing?.wants.map((want) => want.index) ?? []
   const extra = wants.filter((index) => !theirs.includes(index))
   const joins =
@@ -109,6 +130,15 @@ const RequestForm = ({
     if (!code) return setError("Choose a module.")
     if (!held) return setError("Choose the index you have.")
     if (!wants.length) return setError("Choose at least one index you want.")
+    if (editing) {
+      const same =
+        held === editing.have.index &&
+        wants.length === editing.wants.length &&
+        wants.every((index, i) => index === editing.wants[i].index)
+      if (same) return setError("Nothing has changed yet.")
+      await post()
+      return
+    }
     if (existing?.status === "matched" && !joins)
       return setError(
         `Your ${code} request already has a match, so you can only add indexes to it. Finish the match under My matches to change the rest.`
@@ -121,24 +151,31 @@ const RequestForm = ({
 
   const post = async () => {
     const ok = await run(() =>
-      existing && joins
-        ? addWants(
-            existing.id,
-            extra.map((index) => ({ code, index }))
-          )
-        : postRequest(
+      editing
+        ? postRequest(
             { code, index: held },
             wants.map((index) => ({ code, index })),
-            existing?.id
+            editing.id
           )
+        : existing && joins
+          ? addWants(
+              existing.id,
+              extra.map((index) => ({ code, index }))
+            )
+          : postRequest(
+              { code, index: held },
+              wants.map((index) => ({ code, index })),
+              existing?.id
+            )
     )
     if (ok)
       onPosted({
         code,
         have: held,
-        wants: existing && joins ? extra : wants,
+        wants: editing ? wants : existing && joins ? extra : wants,
         added: !!existing && joins,
-        matched: existing?.status === "matched"
+        matched: existing?.status === "matched",
+        edited: !!editing
       })
   }
 
@@ -163,7 +200,7 @@ const RequestForm = ({
         event.preventDefault()
         void submit()
       }}>
-      {live.length >= MAX_LIVE_REQUESTS ? (
+      {!editing && live.length >= MAX_LIVE_REQUESTS ? (
         <div className="space-y-4">
           <p className="text-sm">
             You already have {MAX_LIVE_REQUESTS} requests, the most allowed.
@@ -185,12 +222,20 @@ const RequestForm = ({
           <div className="space-y-2.5">
             <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
               <Field label="Module">
-                <ModulePicker
-                  value={code}
-                  seasonIndexes={seasonIndexes}
-                  onChange={(next) => pickModule(next)}
-                  onPickIndex={(ref) => pickModule(ref.code, ref.index)}
-                />
+                {editing ? (
+                  <div className="flex min-h-9 min-w-0 items-center text-sm">
+                    <span className="truncate">
+                      {code} <ModuleTitle code={code} />
+                    </span>
+                  </div>
+                ) : (
+                  <ModulePicker
+                    value={code}
+                    seasonIndexes={seasonIndexes}
+                    onChange={(next) => pickModule(next)}
+                    onPickIndex={(ref) => pickModule(ref.code, ref.index)}
+                  />
+                )}
               </Field>
               <Field label="Index you have">
                 <IndexPicker
@@ -238,6 +283,39 @@ const RequestForm = ({
                         semester={semester}
                         unlike={held}
                       />
+                      {(() => {
+                        const clashes = clashesWith(
+                          seasonIndexes[code]?.[index] ?? [],
+                          plan,
+                          seasonIndexes,
+                          code
+                        )
+                        const likely =
+                          !!held &&
+                          !!board?.offers?.some(
+                            (offer) =>
+                              offer.code === code &&
+                              offer.index === index &&
+                              offer.wants.some(
+                                ([wantCode, wantIndex]) =>
+                                  wantCode === code && wantIndex === held
+                              )
+                          )
+                        return (
+                          <>
+                            {clashes.length > 0 && (
+                              <p className="text-destructive text-xs">
+                                Clashes with {clashes.join(", ")}
+                              </p>
+                            )}
+                            {likely && (
+                              <p className="text-success text-xs">
+                                Someone has this and wants yours.
+                              </p>
+                            )}
+                          </>
+                        )
+                      })()}
                       <FreeNow code={code} index={index} semester={semester} />
                     </div>
                     <div className="flex justify-end sm:w-16">
@@ -279,6 +357,7 @@ const RequestForm = ({
             {canAdd && wants.length < MAX_WANTS && (
               <IndexPicker
                 {...picker}
+                showNotes
                 label={wants.length ? "Add another index" : "Index you want"}
                 placeholder={
                   wants.length ? "Add another index" : "Choose index"
@@ -298,7 +377,7 @@ const RequestForm = ({
           <ModalFooter>
             {cancel}
             <Button type="submit" disabled={busy}>
-              Post request
+              {editing ? "Save changes" : "Post request"}
             </Button>
           </ModalFooter>
         </>

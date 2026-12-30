@@ -178,7 +178,8 @@ export function postRequest(
   return change("requests", "POST", { have, wants, replace }, () =>
     track("index_swap_request_posted", {
       have_code: have.code,
-      want_count: wants.length
+      want_count: wants.length,
+      replaced: !!replace
     })
   )
 }

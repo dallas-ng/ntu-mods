@@ -490,6 +490,145 @@ describe("My swaps", () => {
     expect(text()).not.toContain("0830-0930")
   })
 
+  it("leaves out modules with only one index", async () => {
+    routes["GET /api/swaps/me"] = () => reply(signedIn())
+    routes["GET /data/api/modules.json"] = () =>
+      reply({
+        modules: [
+          { code: "SC2002", title: "Programming", isCurrentSemester: true },
+          { code: "SC1001", title: "Single", isCurrentSemester: true }
+        ]
+      })
+    routes["GET /data/api/indexes/2026_2.json"] = () =>
+      reply({
+        SC2002: { "10234": [], "10235": [] },
+        SC1001: { "1": [] }
+      })
+    const { click, type, settle } = await newRequest()
+    await click('button[aria-label="Module"]')
+    const popover = () => document.querySelector("[data-slot=popover-content]")
+    await type("[data-slot=command-input]", "SC")
+    await vi.waitFor(async () => {
+      await settle()
+      expect(popover()?.textContent).toContain("SC2002")
+    })
+    expect(popover()?.textContent).not.toContain("SC1001")
+
+    await type("[data-slot=command-input]", "SC1001")
+    await vi.waitFor(async () => {
+      await settle()
+      expect(popover()?.textContent).toContain(
+        "No modules found. Modules with only one index can't be swapped."
+      )
+    })
+  })
+
+  it("edits a waiting request with replace and no confirm", async () => {
+    const mine = requestFor("10234", ["10235", "10236"])
+    routes["GET /api/swaps/me"] = () => reply(signedIn({ requests: [mine] }))
+    routes["GET /data/api/indexes/2026_2.json"] = () =>
+      reply({
+        SC2002: { "10234": [], "10235": [], "10236": [] }
+      })
+    routes["POST /api/swaps/requests"] = () =>
+      reply(signedIn({ requests: [mine] }))
+    const have = { code: "SC2002", index: "10234" }
+    const wants = [
+      { code: "SC2002", index: "10235" },
+      { code: "SC2002", index: "10236" }
+    ]
+    const { click } = await newRequest({ have, wants, edit: "r1" })
+    expect(text()).toContain("Edit request")
+    expect(document.querySelector('button[aria-label="Module"]')).toBeNull()
+
+    await click('[aria-label="Move 10236 up"]')
+    await click("Save changes")
+    expect(sent("POST /api/swaps/requests")[0].body).toEqual({
+      have,
+      wants: [wants[1], wants[0]],
+      replace: "r1"
+    })
+    expect(text()).toContain("Request updated")
+    expect(track).toHaveBeenCalledWith("index_swap_request_posted", {
+      have_code: "SC2002",
+      want_count: 2,
+      replaced: true
+    })
+  })
+
+  it("asks for a change before saving an edit", async () => {
+    const mine = requestFor("10234", ["10235"])
+    routes["GET /api/swaps/me"] = () => reply(signedIn({ requests: [mine] }))
+    routes["GET /data/api/indexes/2026_2.json"] = () =>
+      reply({ SC2002: { "10234": [], "10235": [] } })
+    const have = { code: "SC2002", index: "10234" }
+    const wants = [{ code: "SC2002", index: "10235" }]
+    const { click } = await newRequest({ have, wants, edit: "r1" })
+
+    await click("Save changes")
+    expect(sent("POST /api/swaps/requests")).toHaveLength(0)
+    expect(text()).toContain("Nothing has changed yet.")
+  })
+
+  it("warns when a wanted index clashes with the plan", async () => {
+    routes["GET /api/swaps/me"] = () => reply(signedIn())
+    routes["GET /data/api/indexes/2026_2.json"] = () =>
+      reply({
+        SC2002: {
+          "10234": [],
+          "10235": [
+            {
+              key: "10235",
+              type: "LAB",
+              group: "A1",
+              day: 1,
+              time: "0830-0930",
+              venue: "LAB1",
+              remarks: "",
+              duration: 2
+            }
+          ]
+        },
+        MH1810: {
+          "1": [
+            {
+              key: "1",
+              type: "LEC",
+              group: "L1",
+              day: 1,
+              time: "0900-1000",
+              venue: "LT1",
+              remarks: "",
+              duration: 2
+            }
+          ]
+        }
+      })
+    const tools = await load()
+    const { useBoundState } = await import("@/state/bound.state")
+    useBoundState.setState({
+      timetables: [{ MH1810: "1" }],
+      timetableIndex: 0,
+      planSemesters: []
+    })
+    const { default: RequestDialog } =
+      await import("@/components/swap/request-dialog")
+    await tools.render(
+      <RequestDialog
+        open
+        prefill={{
+          have: { code: "SC2002", index: "10234" },
+          wants: [{ code: "SC2002", index: "10235" }]
+        }}
+        board={BOARD}
+        boardFailed={false}
+        onMine={() => {}}
+        onClose={onClose}
+      />
+    )
+    expect(text()).toContain("Clashes with MH1810")
+  })
+
   it("shows no contact before both accept", async () => {
     routes["GET /api/swaps/me"] = () =>
       reply(signedIn({ matches: [match(null)] }))

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useBoundState } from "@/state/bound.state"
 
 import { useAllModules } from "@/hooks/use-all-modules"
@@ -17,6 +17,9 @@ import {
 } from "@/components/ui/command"
 import { Picker } from "./form-parts"
 import { ModuleTitle } from "./index-row"
+
+const hasChoices = (seasonIndexes: SeasonIndexes, code: string) =>
+  Object.keys(seasonIndexes[code] ?? {}).length >= 2
 
 const ModuleItem = ({
   code,
@@ -50,17 +53,31 @@ const Results = ({
   onPickIndex: (ref: IndexRef) => void
 }) => {
   const [query, setQuery] = useState("")
-  const { results, isLoading } = useModuleSearchApi(query, 150)
-  const modules = results.filter((module) => seasonIndexes[module.code])
+  const listRef = useRef<HTMLDivElement>(null)
+  const keep = useCallback(
+    (code: string) => hasChoices(seasonIndexes, code),
+    [seasonIndexes]
+  )
+  const { results, isLoading } = useModuleSearchApi(query, 150, keep)
+  const modules = results.filter((module) =>
+    hasChoices(seasonIndexes, module.code)
+  )
   const timetable = useBoundState((s) => s.timetables[s.timetableIndex])
   const planned = Object.entries(timetable ?? {}).filter(
-    ([code, index]) => seasonIndexes[code]?.[index]
+    ([code, index]) =>
+      seasonIndexes[code]?.[index] && hasChoices(seasonIndexes, code)
   )
+
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0
+  }, [query])
 
   // The rest of what Browse lists under "Swaps for you".
   const watched = useBoundState((s) => s.watchedModules)
   const saved = watched.filter(
-    (code) => seasonIndexes[code] && !planned.some(([other]) => other === code)
+    (code) =>
+      hasChoices(seasonIndexes, code) &&
+      !planned.some(([other]) => other === code)
   )
 
   const { modules: all } = useAllModules()
@@ -73,12 +90,12 @@ const Results = ({
         onValueChange={setQuery}
         placeholder="Search code or title"
       />
-      <CommandList>
+      <CommandList ref={listRef}>
         <CommandEmpty>
           {isLoading
             ? "Loading modules"
             : query
-              ? "No modules found"
+              ? "No modules found. Modules with only one index can't be swapped."
               : "Type a module code or title"}
         </CommandEmpty>
         {!query && planned.length > 0 && (

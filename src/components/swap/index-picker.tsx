@@ -3,9 +3,13 @@
 import { useState } from "react"
 
 import type { SeasonIndexes } from "@/hooks/use-season-indexes"
+import { useSwapBoard } from "@/hooks/use-swap-board"
 import { useCourseVacancies } from "@/hooks/use-vacancies"
 import { commonLectures, mergeVenues } from "@/lib/common-lecture"
 import { DAY_MAP } from "@/lib/module-constants"
+import { clashesWith } from "@/lib/swap/clashes"
+import { useBoundState } from "@/state/bound.state"
+import { CURRENT_SEMESTER_CODE } from "@/state/timetable.state"
 import {
   Command,
   CommandEmpty,
@@ -35,6 +39,7 @@ const Results = ({
   semester,
   seasonIndexes,
   exclude,
+  showNotes,
   onPick
 }: {
   code: string
@@ -42,10 +47,18 @@ const Results = ({
   semester: string
   seasonIndexes: SeasonIndexes
   exclude: string[]
+  showNotes?: boolean
   onPick: (index: string) => void
 }) => {
   const [query, setQuery] = useState("")
   const vacancies = useCourseVacancies(code, semester)
+  const { board } = useSwapBoard()
+  const timetable = useBoundState((s) => s.timetables[s.timetableIndex])
+  const planSemester = useBoundState((s) => s.planSemesters?.[s.timetableIndex])
+  const plan =
+    !planSemester || planSemester === CURRENT_SEMESTER_CODE
+      ? (timetable ?? {})
+      : {}
   const hasCommonLecture = commonLectures(seasonIndexes[code] ?? {}).length > 0
   const q = query.trim().toLowerCase()
   const indexes = Object.entries(seasonIndexes[code] ?? {})
@@ -69,22 +82,47 @@ const Results = ({
       )}
       <CommandList>
         <CommandEmpty>No indexes found</CommandEmpty>
-        {indexes.map(([index, classes]) => (
-          <CommandItem
-            key={index}
-            value={index}
-            onSelect={() => onPick(index)}
-            className="hover:bg-accent transition-colors">
-            <IndexOption
-              indexKey={index}
-              slots={mergeVenues(classes)}
-              hasCommonLecture={hasCommonLecture}
-              active={index === value}
-              counts={vacancies?.indexes[index]}
-              reserveVacancy={!!vacancies}
-            />
-          </CommandItem>
-        ))}
+        {indexes.map(([index, classes]) => {
+          const clashes = showNotes
+            ? clashesWith(classes, plan, seasonIndexes, code)
+            : []
+          const have =
+            (showNotes &&
+              board?.offers?.find(
+                (offer) => offer.code === code && offer.index === index
+              )?.count) ||
+            0
+          const note =
+            clashes.length || have > 0 ? (
+              <>
+                {clashes.length > 0 && (
+                  <p className="text-destructive">
+                    Clashes with {clashes.join(", ")}
+                  </p>
+                )}
+                {have > 0 && (
+                  <p className="text-muted-foreground">{have} have this</p>
+                )}
+              </>
+            ) : undefined
+          return (
+            <CommandItem
+              key={index}
+              value={index}
+              onSelect={() => onPick(index)}
+              className="hover:bg-accent transition-colors">
+              <IndexOption
+                indexKey={index}
+                slots={mergeVenues(classes)}
+                hasCommonLecture={hasCommonLecture}
+                active={index === value}
+                counts={vacancies?.indexes[index]}
+                reserveVacancy={!!vacancies}
+                note={note}
+              />
+            </CommandItem>
+          )
+        })}
       </CommandList>
     </Command>
   )
@@ -99,6 +137,7 @@ const IndexPicker = ({
   label,
   placeholder = "Choose index",
   exclude = [],
+  showNotes = false,
   onChange
 }: {
   code: string
@@ -109,6 +148,8 @@ const IndexPicker = ({
   placeholder?: string
   /** Indexes already used elsewhere in the form. */
   exclude?: string[]
+  /** Clashes and how many offer each index, for the wanted picker. */
+  showNotes?: boolean
   onChange: (index: string) => void
 }) => {
   return (
@@ -126,7 +167,7 @@ const IndexPicker = ({
       }>
       {(close) => (
         <Results
-          {...{ code, value, semester, seasonIndexes, exclude }}
+          {...{ code, value, semester, seasonIndexes, exclude, showNotes }}
           onPick={(index) => {
             onChange(index)
             close()

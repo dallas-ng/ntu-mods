@@ -16,11 +16,13 @@ export interface Posted {
   added: boolean
   /** That request has a match, which comes first. */
   matched: boolean
+  /** Replaced an earlier request with the same id. */
+  edited?: boolean
 }
 
 /** Says a request is in and what happens next. */
 const RequestPosted = ({
-  posted: { code, have, wants, added, matched },
+  posted: { code, have, wants, added, matched, edited },
   board,
   me,
   onMine,
@@ -39,7 +41,13 @@ const RequestPosted = ({
       open
       onOpenChange={(open) => !open && onClose()}
       nested={false}
-      title={added ? "Added to your request" : "Request posted"}
+      title={
+        edited
+          ? "Request updated"
+          : added
+            ? "Added to your request"
+            : "Request posted"
+      }
       description={`${code} ${have} for ${orList(wants)}. ${matched ? "We try this next." : "Nothing more to do for now."}`}
       showDescription
       className="sm:max-w-md">

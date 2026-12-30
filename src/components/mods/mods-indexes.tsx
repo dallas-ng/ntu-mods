@@ -132,7 +132,7 @@ const ModsIndexes = ({
             showVacancies={showVacancies}
             vacanciesLoading={vacanciesLoading}
             swaps={
-              SWAPS_ENABLED && showVacancies
+              SWAPS_ENABLED && showVacancies && Object.keys(indexes).length >= 2
                 ? { code: moduleKey, semester }
                 : undefined
             }
