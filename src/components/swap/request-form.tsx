@@ -15,13 +15,14 @@ import {
 } from "@/lib/swap/choices"
 import { MAX_CHOICES, MAX_LIVE_REQUESTS, MAX_WANTS } from "@/lib/swap/config"
 import type { MyRequest } from "@/lib/swap/types"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ModalFooter } from "@/components/ui/modal-parts"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import { useIndexTimes } from "./choice-chips"
-import { Field, FieldError, useAction } from "./form-parts"
+import { Field, FieldError, PICKER_COLUMNS, useAction } from "./form-parts"
 import IndexPicker from "./index-picker"
 import { IndexClasses, ModuleTitle } from "./index-row"
 import ModulePicker from "./module-picker"
@@ -200,7 +201,11 @@ const RequestForm = ({
       ) : (
         <>
           <div className="space-y-2.5">
-            <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+            <div
+              className={cn(
+                "grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2",
+                PICKER_COLUMNS
+              )}>
               <Field label="Module">
                 {editing ? (
                   <div className="flex min-h-9 min-w-0 items-center text-sm">

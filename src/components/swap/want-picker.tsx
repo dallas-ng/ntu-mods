@@ -34,7 +34,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import InfoTip from "@/components/timetable/info-tip"
 
-import { Field } from "./form-parts"
+import { Field, PICKER_COLUMNS } from "./form-parts"
 import { clashText, IndexClasses } from "./index-row"
 
 const READY_NOTE = "Someone has this and wants yours."
@@ -57,7 +57,7 @@ const ChoiceRow = ({
   onUp?: () => void
   onRemove: () => void
 }) => (
-  <li className="flex items-start gap-1">
+  <li className="flex items-start gap-1 py-1.75 pr-1 pl-3">
     <span className="text-muted-foreground w-5 shrink-0 py-1.5 tabular-nums">
       {place}
     </span>
@@ -290,16 +290,30 @@ const WantPicker = ({
       return next
     })
 
+  // The two lists look like one: same box, same height.
+  const box = "divide-border divide-y overflow-y-auto rounded-lg border text-sm"
   const short = indexes.length < FILTER_FROM
 
   return (
-    <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_17rem]">
+    <div className={cn("grid gap-x-4 gap-y-5", PICKER_COLUMNS)}>
       <Field
         label="What would you take instead?"
-        hint="Tick all that work for you. You end up with one.">
-        <div className={cn("flex flex-col gap-2.5", short ? "h-56" : "h-80")}>
+        hint={
+          room > 0 ? (
+            "Tick all that work for you. You end up with one."
+          ) : (
+            <>
+              That is the most one request can hold. Untick one to add another.
+              <InfoTip tap title="Why is there a limit?">
+                It stops spammers and bad actors from asking for every index, so
+                the requests you see are real.
+              </InfoTip>
+            </>
+          )
+        }>
+        <div className="space-y-2.5">
           {(both || search) && (
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {both && (
                 <Tabs value={mode} onValueChange={setMode}>
                   <TabsList aria-label="Pick by">
@@ -344,7 +358,7 @@ const WantPicker = ({
             // Each way starts at its top. `relative` keeps the hidden checkbox
             // inputs in the list, or they make the dialog scroll.
             key={mode}
-            className="divide-border relative min-h-0 flex-1 divide-y overflow-y-auto rounded-lg border text-sm">
+            className={cn("relative", box, short ? "h-44" : "h-68")}>
             {rows.map(row)}
             {!rows.length && (
               <li className="text-muted-foreground px-3 py-2.5">
@@ -352,26 +366,18 @@ const WantPicker = ({
               </li>
             )}
           </ul>
-          {room === 0 && (
-            <div className="text-muted-foreground flex shrink-0 items-center gap-1 text-xs">
-              <p>
-                That is the most one request can hold. Untick one to add
-                another.
-              </p>
-              <InfoTip tap title="Why is there a limit?">
-                It stops spammers and bad actors from asking for every index, so
-                the requests you see are real.
-              </InfoTip>
-            </div>
-          )}
         </div>
       </Field>
-      <Field label="Your order" hint="We try the first one first.">
+      <Field
+        label="Your order"
+        hint="We try the first one first."
+        // Its list lines up with the one beside it, under the filters.
+        className="md:self-end">
         <ol
           className={cn(
-            "space-y-1 overflow-y-auto text-sm",
+            box,
             // Under the list on phones, where the drawer scrolls instead.
-            short ? "md:h-56" : "md:h-80"
+            short ? "md:h-44" : "md:h-68"
           )}>
           {wants.map((choice, i) => (
             <ChoiceRow
@@ -386,7 +392,7 @@ const WantPicker = ({
             />
           ))}
           {!wants.length && (
-            <li className="text-muted-foreground">
+            <li className="text-muted-foreground px-3 py-2.5">
               What you tick shows here, best first.
             </li>
           )}

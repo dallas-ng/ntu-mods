@@ -56,18 +56,23 @@ export const FieldError = ({
 export const Field = ({
   label,
   hint,
+  className,
   children
 }: {
   label: string
-  hint?: string
+  hint?: React.ReactNode
+  className?: string
   children: React.ReactNode
 }) => (
-  <div role="group" aria-label={label}>
+  <div role="group" aria-label={label} className={className}>
     <ModalSection title={label} hint={hint}>
       {children}
     </ModalSection>
   </div>
 )
+
+/** The request form's two columns, so its fields and lists share edges. */
+export const PICKER_COLUMNS = "md:grid-cols-[minmax(0,1fr)_19rem]"
 
 /** A `ModalOption` without a box of its own, for a list of settings. */
 export const SETTING_ROW = "gap-6 rounded-none bg-transparent p-0"
