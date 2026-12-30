@@ -69,7 +69,7 @@ export interface PublicSurface {
   readonly llmsSummary: string | null
 }
 
-const ON_DEMAND_CACHING = `Browsers keep it for ${ON_DEMAND_CACHE_COPY.browser}, and the edge for ${ON_DEMAND_CACHE_COPY.edge}. A stale copy can be served for ${ON_DEMAND_CACHE_COPY.stale} while a fresh one loads. Every deploy starts the edge cache fresh.`
+const ON_DEMAND_CACHING = `Browsers keep it for ${ON_DEMAND_CACHE_COPY.browser}, and the edge for ${ON_DEMAND_CACHE_COPY.edge}. A stale copy can be served for ${ON_DEMAND_CACHE_COPY.stale} while a fresh one loads. A deploy that changes a module or route clears only its edge copy.`
 
 export const PUBLIC_SURFACES = [
   {
@@ -395,6 +395,8 @@ export const OPEN_DATA_FILES = [
 export const INTERNAL_API_ROUTES: Readonly<Record<string, string>> = {
   "archive-health.ts": "Internal health probe for the archive worker.",
   "article-views.ts": "First-party article view counter.",
+  "cache-purge.ts":
+    "Authenticated deploy hook calling ctx.cache.purge() for changed Cache-Tag entries.",
   "consent-region.ts": "Per-visitor consent region check.",
   "feedback.ts": "First-party feedback form submission.",
   "pipelines.ts":

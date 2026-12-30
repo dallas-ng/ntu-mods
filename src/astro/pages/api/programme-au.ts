@@ -1,6 +1,10 @@
 import type { APIRoute } from "astro"
 
-import { ON_DEMAND_CACHE_HEADERS } from "@/lib/edge-cache"
+import {
+  CACHE_TAGS,
+  ON_DEMAND_CACHE_HEADERS,
+  withCacheTags
+} from "@/lib/edge-cache"
 import {
   PROGRAMME_AU_API_DEFAULT_LIMIT,
   PROGRAMME_AU_API_MAX_LIMIT
@@ -28,10 +32,16 @@ export const prerender = false
 // makes no upstream request. Public and read-only, with CORS open like the
 // module API. Parameters, checks and results are those of get_programme_au.
 
-const OK_HEADERS = {
-  ...PUBLIC_API_HEADERS,
-  ...ON_DEMAND_CACHE_HEADERS
-} as const
+const OK_HEADERS = withCacheTags(
+  { ...PUBLIC_API_HEADERS, ...ON_DEMAND_CACHE_HEADERS },
+  CACHE_TAGS.programmeAu,
+  CACHE_TAGS.routeProgrammeAu
+)
+const MISS_HEADERS = withCacheTags(
+  PUBLIC_MISS_HEADERS,
+  CACHE_TAGS.programmeAu,
+  CACHE_TAGS.routeProgrammeAu
+)
 const LIMITS = {
   default: PROGRAMME_AU_API_DEFAULT_LIMIT,
   max: PROGRAMME_AU_API_MAX_LIMIT
@@ -89,12 +99,12 @@ async function serve(url: URL, request: Request) {
     // An unknown id is a 404 here, so `found` and `note` are only for the tools.
     const { found, note, ...body } = queryProgrammeAu(args)
     if (found === false) {
-      return jsonError(note ?? "Not found", 404, PUBLIC_MISS_HEADERS)
+      return jsonError(note ?? "Not found", 404, MISS_HEADERS)
     }
     return json(body, 200, OK_HEADERS)
   } catch (error) {
     if (!isToolError(error)) throw error
     const status = error instanceof UnknownCohortError ? 404 : 400
-    return jsonError(error.message, status, PUBLIC_MISS_HEADERS)
+    return jsonError(error.message, status, MISS_HEADERS)
   }
 }

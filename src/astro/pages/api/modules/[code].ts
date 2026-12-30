@@ -1,6 +1,11 @@
 import type { APIRoute } from "astro"
 
-import { ON_DEMAND_CACHE_HEADERS } from "@/lib/edge-cache"
+import {
+  CACHE_TAGS,
+  moduleCacheTag,
+  ON_DEMAND_CACHE_HEADERS,
+  withCacheTags
+} from "@/lib/edge-cache"
 import { latestOffering } from "@/lib/course-file"
 import { toModuleJson } from "@/lib/module-json"
 import { readCourse } from "@/lib/server/edge/built-file"
@@ -72,11 +77,26 @@ async function serve(raw: string, url: URL, request: Request) {
   }
 
   if (!course) {
-    return jsonError(`No module ${code}`, 404, PUBLIC_MISS_HEADERS)
+    return jsonError(
+      `No module ${code}`,
+      404,
+      withCacheTags(
+        PUBLIC_MISS_HEADERS,
+        CACHE_TAGS.courseData,
+        moduleCacheTag(code),
+        CACHE_TAGS.routeModuleApi
+      )
+    )
   }
 
-  return json(toModuleJson(latestOffering(course)), 200, {
-    ...PUBLIC_API_HEADERS,
-    ...ON_DEMAND_CACHE_HEADERS
-  })
+  return json(
+    toModuleJson(latestOffering(course)),
+    200,
+    withCacheTags(
+      { ...PUBLIC_API_HEADERS, ...ON_DEMAND_CACHE_HEADERS },
+      CACHE_TAGS.courseData,
+      moduleCacheTag(code),
+      CACHE_TAGS.routeModuleApi
+    )
+  )
 }

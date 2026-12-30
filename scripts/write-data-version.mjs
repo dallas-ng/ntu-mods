@@ -2,6 +2,10 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import {
+  buildCacheManifest,
+  CACHE_MANIFEST_FILE
+} from "./cache-manifest.mjs"
 import { hashDir } from "./hash-dir.mjs"
 import { semesterVersions } from "./semester-versions.mjs"
 
@@ -40,4 +44,15 @@ await fs.writeFile(
   path.join(OUT, "semester-versions.json"),
   JSON.stringify(semesters) + "\n"
 )
-console.log(`[data-version] ${version}`)
+const coursesDir = await fs
+  .stat(path.join(OUT, "data/api/courses"))
+  .then(() => path.join(OUT, "data/api/courses"))
+  .catch(() => path.join(ROOT, "public/data/api/courses"))
+const cacheManifest = await buildCacheManifest({ root: ROOT, coursesDir })
+await fs.writeFile(
+  path.join(OUT, CACHE_MANIFEST_FILE),
+  JSON.stringify(cacheManifest) + "\n"
+)
+console.log(
+  `[data-version] ${version} (${Object.keys(cacheManifest.courses).length} courses tracked for cache purge)`
+)

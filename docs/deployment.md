@@ -7,6 +7,7 @@ Only the settings that live outside this repository. Everything else is in `pack
 - Production: build `node --run build:production` (`pnpm` would install dev dependencies first), deploy `pnpm run deploy`.
 - Previews: build `pnpm build`, preview `pnpm deploy:preview`.
 - Variables: listed in, and checked by, `scripts/deploy-checks.mjs`. Previews need only the required ones.
+- Surgical cache purging (`cross_version_cache: true` in `wrangler.jsonc`): set the same random >=16-char `CACHE_PURGE_TOKEN` as both a Worker secret (`npx wrangler secret put CACHE_PURGE_TOKEN`) and a Workers Builds production variable so `scripts/deploy.mjs` can purge only changed `Cache-Tag` entries via `POST /api/cache-purge`.
 - Previews do not inherit production secrets. Add them with `npx wrangler preview base-config secret put <NAME>`.
 - Keep Cloudflare Access on for Preview URLs; it is what keeps them private.
 - Workers Paid is required: the build emits about 69k files.

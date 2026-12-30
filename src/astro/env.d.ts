@@ -43,6 +43,24 @@ interface AnalyticsEngineDataset {
   }): void
 }
 
+interface WorkersCachePurgeOptions {
+  tags?: string[]
+  pathPrefixes?: string[]
+  purgeEverything?: boolean
+}
+
+interface WorkersCachePurgeResult {
+  success: boolean
+  errors?: { code: number; message: string }[]
+}
+
+interface WorkersCache {
+  purge(options: WorkersCachePurgeOptions): Promise<WorkersCachePurgeResult>
+  invalidate(
+    options: WorkersCachePurgeOptions
+  ): Promise<WorkersCachePurgeResult>
+}
+
 interface WorkerEnv {
   ASSETS: {
     fetch(input: string | URL | Request): Promise<Response>
@@ -66,6 +84,8 @@ interface WorkerEnv {
   // is unset, or in production when the password is under 16 characters.
   ADMIN_PASSWORD?: string
   ADMIN_SESSION_SECRET?: string
+  // Shared secret authenticating POST /api/cache-purge from scripts/deploy.mjs.
+  CACHE_PURGE_TOKEN?: string
   // Fine-grained read-only GitHub token (PAT) for /cmd's workflow and pull
   // request reads; without it requests are anonymous (60 an hour).
   GITHUB_READ_TOKEN?: string
@@ -95,6 +115,7 @@ interface CacheStorage {
 
 declare module "cloudflare:workers" {
   export const env: WorkerEnv
+  export const cache: WorkersCache | undefined
   export function waitUntil(promise: Promise<unknown>): void
 }
 

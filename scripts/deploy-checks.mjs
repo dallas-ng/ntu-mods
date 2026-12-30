@@ -8,7 +8,8 @@ const REQUIRED = ["CLOUDFLARE_ACCOUNT_ID", "PUBLIC_POSTHOG_TOKEN"]
 const OPTIONAL = {
   SKIP_DEPENDENCY_INSTALL: "dependencies are installed twice",
   POSTHOG_CLI_API_KEY: "source maps are not uploaded",
-  POSTHOG_CLI_PROJECT_ID: "source maps are not uploaded"
+  POSTHOG_CLI_PROJECT_ID: "source maps are not uploaded",
+  CACHE_PURGE_TOKEN: "changed Workers Cache entries are not purged after deploy"
 }
 
 export function missingVariables(env) {

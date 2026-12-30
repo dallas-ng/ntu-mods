@@ -1,6 +1,12 @@
 ---
 import { latestOffering, moduleOffering } from "@/lib/course-file"
-import { MISS_CACHE_HEADERS, ON_DEMAND_CACHE_HEADERS } from "@/lib/edge-cache"
+import {
+  CACHE_TAGS,
+  MISS_CACHE_HEADERS,
+  moduleCacheTag,
+  ON_DEMAND_CACHE_HEADERS,
+  withCacheTags
+} from "@/lib/edge-cache"
 import { MODULE_PAGE_PATH } from "@/lib/module-url"
 import { readCourse } from "@/lib/server/edge/built-file"
 import { TextLink } from "@/components/ui/text-link"
@@ -34,13 +40,28 @@ const offering =
 // a header and src/astro/middleware.ts rewrites the status to 200.
 if (latest || offering) {
   Astro.response.headers.set(SNAPSHOT_HEADER, "1")
-  for (const [name, value] of Object.entries(ON_DEMAND_CACHE_HEADERS)) {
+  const headers = withCacheTags(
+    ON_DEMAND_CACHE_HEADERS,
+    CACHE_TAGS.courseData,
+    moduleCacheTag(code),
+    CACHE_TAGS.routeModuleHtml
+  )
+  for (const [name, value] of Object.entries(headers)) {
     Astro.response.headers.set(name, value)
   }
 } else {
   // Scanner and typo URLs repeat; a short edge copy stops each one re-running
-  // a full render.
-  for (const [name, value] of Object.entries(MISS_CACHE_HEADERS)) {
+  // a full render. Tag valid module codes so adding that module later purges
+  // the cached 404.
+  const headers = code
+    ? withCacheTags(
+        MISS_CACHE_HEADERS,
+        CACHE_TAGS.courseData,
+        moduleCacheTag(code),
+        CACHE_TAGS.routeModuleHtml
+      )
+    : MISS_CACHE_HEADERS
+  for (const [name, value] of Object.entries(headers)) {
     Astro.response.headers.set(name, value)
   }
 }

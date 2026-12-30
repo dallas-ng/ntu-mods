@@ -131,6 +131,12 @@
   Cache-Control: no-cache
   X-Robots-Tag: noindex
 
+/cache-manifest.json
+  ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex
+
 # The academic calendar feed. Apps poll it, and it changes about once a year.
 /calendar.ics
   ! Cache-Control

@@ -1,7 +1,13 @@
 import type { APIRoute } from "astro"
 
 import { latestOffering, moduleOffering } from "@/lib/course-file"
-import { MISS_CACHE_HEADERS, ON_DEMAND_CACHE_HEADERS } from "@/lib/edge-cache"
+import {
+  CACHE_TAGS,
+  MISS_CACHE_HEADERS,
+  moduleCacheTag,
+  ON_DEMAND_CACHE_HEADERS,
+  withCacheTags
+} from "@/lib/edge-cache"
 import { MARKDOWN_FOOTER } from "@/lib/markdown-footer"
 import {
   markdownFrontmatter,
@@ -15,15 +21,27 @@ import { readCourse } from "@/lib/server/edge/built-file"
 function markdownResponse(
   metadata: MarkdownMetadata,
   markdown: string,
-  status = 200
+  status = 200,
+  code?: string
 ) {
+  const baseCache =
+    status === 200 ? ON_DEMAND_CACHE_HEADERS : MISS_CACHE_HEADERS
+  const cacheHeaders =
+    code && MODULE_CODE_INPUT.test(code)
+      ? withCacheTags(
+          baseCache,
+          CACHE_TAGS.courseData,
+          moduleCacheTag(code),
+          CACHE_TAGS.routeModuleMd
+        )
+      : baseCache
   return new Response(
     `${markdownFrontmatter(metadata)}\n\n${markdown.trimEnd()}\n\n---\n\n${MARKDOWN_FOOTER}\n`,
     {
       status,
       headers: {
         "Content-Type": "text/markdown; charset=utf-8",
-        ...(status === 200 ? ON_DEMAND_CACHE_HEADERS : MISS_CACHE_HEADERS),
+        ...cacheHeaders,
         "X-Content-Type-Options": "nosniff",
         "Content-Signal": "search=yes, ai-input=yes, ai-train=no",
         "X-Robots-Tag": "noindex"
@@ -66,7 +84,8 @@ export const getModuleMarkdown: APIRoute = async ({ params, url, site }) => {
         url: new URL(url.pathname.slice(0, -3), origin).href
       },
       "# Module not found",
-      404
+      404,
+      code
     )
 
   const { moduleData } = offering
@@ -83,6 +102,8 @@ export const getModuleMarkdown: APIRoute = async ({ params, url, site }) => {
         `Module details and class indexes for ${code}.`,
       url: new URL(canonicalPath, origin).href
     },
-    renderModuleMarkdown({ ...offering, origin })
+    renderModuleMarkdown({ ...offering, origin }),
+    200,
+    code
   )
 }

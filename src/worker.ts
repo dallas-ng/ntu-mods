@@ -1,4 +1,10 @@
-import { ARCHIVE_CACHE_HEADERS, MISS_CACHE_HEADERS } from "@/lib/edge-cache"
+import {
+  ARCHIVE_CACHE_HEADERS,
+  CACHE_TAGS,
+  MISS_CACHE_HEADERS,
+  moduleCacheTag,
+  withCacheTags
+} from "@/lib/edge-cache"
 import { MODULE_PAGE_PATH } from "@/lib/module-url"
 import { DAILY } from "@/lib/pipelines"
 import { CURRENT_SEM, TERM_PATTERN } from "@/lib/semester-terms"
@@ -104,7 +110,8 @@ function isDynamicAstroPath(pathname: string): boolean {
 
 async function staticNotFoundResponse(
   method: string,
-  assets: WorkerEnv["ASSETS"]
+  assets: WorkerEnv["ASSETS"],
+  modCode?: string
 ): Promise<Response | null> {
   if (!assets) return null
   try {
@@ -117,13 +124,21 @@ async function staticNotFoundResponse(
       void res.body?.cancel?.()
       return null
     }
+    const cacheHeaders = modCode
+      ? withCacheTags(
+          MISS_CACHE_HEADERS,
+          CACHE_TAGS.courseData,
+          moduleCacheTag(modCode),
+          CACHE_TAGS.routeModuleHtml
+        )
+      : MISS_CACHE_HEADERS
     return new Response(method === "HEAD" ? null : res.body, {
       status: 404,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "X-Content-Type-Options": "nosniff",
         "X-Robots-Tag": "noindex",
-        ...MISS_CACHE_HEADERS
+        ...cacheHeaders
       }
     })
   } catch {
@@ -293,6 +308,7 @@ interface ScheduledController {
 
 interface ExecutionContext {
   waitUntil(promise: Promise<unknown>): void
+  cache?: WorkersCache
 }
 
 async function runDirect(
@@ -324,6 +340,13 @@ export default {
     if (pathname === "/mcp") {
       const { handleMcpRequest } = await import("@/lib/server/mcp/runtime")
       return handleMcpRequest(request, url.origin)
+    }
+    if (pathname === "/api/cache-purge" && request.method === "POST") {
+      return runDirect(async () => {
+        const { handleCachePurge } =
+          await import("@/astro/pages/api/cache-purge")
+        return handleCachePurge(request, ctx.cache)
+      })
     }
     if (
       (request.method === "GET" || request.method === "HEAD") &&
@@ -520,7 +543,11 @@ export default {
         ? await hasCourseAsset(modPage[1], env.ASSETS)
         : false
       if (!needsAstro) {
-        const html404 = await staticNotFoundResponse(request.method, env.ASSETS)
+        const html404 = await staticNotFoundResponse(
+          request.method,
+          env.ASSETS,
+          modPage?.[1]
+        )
         if (html404) return html404
       }
     }
