@@ -1,7 +1,8 @@
 /**
  * Draws the social cards that come from data: /mods, /exams, /timetable,
- * /index-marketplace, /links, /tools, /developers, /share, /faq, /ai-instructions, one per BDE and
- * topic page, /articles, one per article, /calendar, and one per module.
+ * /index-marketplace, /links, /tools, /developers, /share, /faq,
+ * /ai-instructions, one per BDE and topic page, /articles, one per article,
+ * /calendar, and one per module.
  *
  * - `pnpm og` draws all of them into out/og
  * - `--only SC1005,mods` draws just these
@@ -266,7 +267,6 @@ const swapMarketCard: Card = {
       title: "NTU Index Marketplace",
       facts: isSwapOpen(swapPhase(dates, Date.now()))
         ? [
-            "Swap class indexes",
             // It closes at the midnight after its last day.
             `Active now till ${sgtDay(dates!.closesAt - 1)}`
           ]
