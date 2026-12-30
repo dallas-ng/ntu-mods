@@ -248,6 +248,34 @@ describe("StaleChunkReload", () => {
     expect(tab.replace).not.toHaveBeenCalled()
   })
 
+  it("recovers across rapid back-to-back deploys in the same session", async () => {
+    const stored = new Map<string, string>()
+
+    // Deploy A: edge still stale -> recovers via _cb replace for Build A.
+    const deployA = open(
+      (url) =>
+        url.includes("_cb=")
+          ? '<script src="/_astro/build-a.js">'
+          : '<script src="/_astro/build-0.js">',
+      { initialHtml: '<script src="/_astro/build-0.js">', stored }
+    )
+    deployA.hydrationError(STALE)
+    await settle()
+    expect(deployA.replace).toHaveBeenCalledOnce()
+
+    // Deploy B lands 2 minutes later -> different build key, recovers again.
+    const deployB = open(
+      (url) =>
+        url.includes("_cb=")
+          ? '<script src="/_astro/build-b.js">'
+          : '<script src="/_astro/build-a.js">',
+      { initialHtml: '<script src="/_astro/build-a.js">', stored }
+    )
+    deployB.hydrationError(STALE)
+    await settle()
+    expect(deployB.replace).toHaveBeenCalledOnce()
+  })
+
   it("ignores hydration errors that are not a missing file", async () => {
     const tab = open('<script src="/_astro/new.js">')
     tab.hydrationError(new Error("render failed"))

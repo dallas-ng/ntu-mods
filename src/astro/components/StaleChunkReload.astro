@@ -41,7 +41,7 @@
     var ASSET = /\/_astro\/[^"'\s)]+\.(?:js|css)/g
     var ASSET_URL = /\/_astro\/[^"'\s)]+\.(?:js|css)/
     var checking = false
-    var retried = false
+    var retryTimer = 0
     var pendingCritical = false
     var waitingDom = false
     var hadBust = false
@@ -133,9 +133,9 @@
           })
         })
         .then(function (found) {
-          if (!found && critical && !retried) {
-            retried = true
-            setTimeout(function () {
+          if (!found && critical && !retryTimer) {
+            retryTimer = setTimeout(function () {
+              retryTimer = 0
               runCheck(false)
             }, RETRY_DELAY_MS)
           }

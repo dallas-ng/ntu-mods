@@ -117,18 +117,28 @@ async function purgeChangedWorkerCache(previousCache, currentCache, localCacheRa
     )
   }
 
+  const batches = batchPurgeOps(diff.tags, diff.pathPrefixes)
+  const purgeAll = async () => {
+    for (const batch of batches) {
+      await sendPurgeBatch(token, batch)
+    }
+  }
+
   const liveReady = await waitForLiveFile(CACHE_MANIFEST_FILE, localCacheRaw)
-  if (!liveReady) {
+  if (liveReady) {
+    // Purge immediately once the new manifest is live to minimise the window
+    // where cross_version_cache serves old HTML pointing to deleted /_astro/*
+    // chunks, then re-purge after the global settle delay to clear any
+    // straggler PoP that re-cached the previous version during rollout.
+    await purgeAll()
+  } else {
     console.warn(
       "[Cache] New cache manifest not observed yet; waiting settle period before purging."
     )
   }
   await sleep(GLOBAL_PROPAGATION_SETTLE_MS)
+  await purgeAll()
 
-  const batches = batchPurgeOps(diff.tags, diff.pathPrefixes)
-  for (const batch of batches) {
-    await sendPurgeBatch(token, batch)
-  }
   const sample = [...diff.tags, ...diff.pathPrefixes].slice(0, 8).join(", ")
   const suffix = totalOps > 8 ? ", ..." : ""
   console.log(
