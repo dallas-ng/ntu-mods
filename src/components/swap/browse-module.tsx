@@ -2,13 +2,15 @@
 
 import { lazy, Suspense, useState } from "react"
 
-import { heldWant, holds, type Group } from "@/lib/swap/board-view"
+import { heldWant, type Group } from "@/lib/swap/board-view"
+import { choiceLabel, wantedTimes } from "@/lib/swap/choices"
 import type { BoardOffer, IndexRef } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { textLinkVariants } from "@/components/ui/text-link"
 import ShowMore from "@/components/mods/show-more"
 
+import { useIndexTimes } from "./choice-chips"
 import IndexPeek from "./index-peek"
 import { BUTTON_WIDTH, IndexChips, ON_CARD } from "./index-row"
 import { YoursChip } from "./yours-chip"
@@ -57,26 +59,39 @@ const Wants = ({
   label: string
 } & Pick<ModuleContext, "plan" | "semester">) => {
   const [all, setAll] = useState(false)
+  const times = useIndexTimes(offer.code, semester)
   // Held first, so the one that matters is never behind "more".
-  const held = ([code, index]: BoardOffer["wants"][number]) =>
-    holds(plan, { code, index })
-  const wants = [...offer.wants].sort(
-    (a, b) => Number(held(b)) - Number(held(a))
+  const held = heldWant(offer, plan)?.index
+  const choices = wantedTimes(
+    offer.wants.map(([, index]) => index).filter((index) => index !== held),
+    times,
+    [offer.index, ...(held ? [held] : [])]
   )
-  const hidden = all ? 0 : Math.max(0, wants.length - WANTS_SHOWN)
+  const hidden = all
+    ? 0
+    : Math.max(0, choices.length + (held ? 1 : 0) - WANTS_SHOWN)
 
   return (
     // Its label stands in for the column heading on phones.
     <IndexChips label={label} labelClassName="md:hidden">
-      {wants.slice(0, wants.length - hidden).map((want) => (
+      {held && (
         <IndexPeek
-          key={want[1]}
-          code={want[0]}
-          index={want[1]}
+          code={offer.code}
+          index={held}
           semester={semester}
-          mine={plan[offer.code]}
-          className={held(want) ? "text-primary font-medium" : undefined}>
-          {held(want) ? `Your ${want[1]}` : want[1]}
+          className="text-primary font-medium">
+          {`Your ${held}`}
+        </IndexPeek>
+      )}
+      {choices.slice(0, choices.length - hidden).map((choice) => (
+        <IndexPeek
+          key={choice.indexes[0]}
+          code={offer.code}
+          index={choice.indexes[0]}
+          indexes={choice.indexes}
+          semester={semester}
+          mine={plan[offer.code]}>
+          {choiceLabel(choice, times, [offer.index, held ?? ""])}
         </IndexPeek>
       ))}
       {hidden > 0 && (

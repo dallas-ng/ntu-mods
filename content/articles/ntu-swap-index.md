@@ -61,7 +61,7 @@ Students usually ask in Telegram groups and class chats, and hope the right pers
 
 ### 1. Post the index you have and the ones you want
 
-Open [Index Marketplace](/index-marketplace) and select **New swap request**. Sign in with your NTU email, pick your module and your index, then choose up to five indexes you would take, best first. More choices give you more chances of a match.
+Open [Index Marketplace](/index-marketplace) and select **New swap request**. Sign in with your NTU email, pick your module and your index, then choose what you would take, best first. Pick a time, such as any index on Thursday 1230, or pick one index. More choices give you more chances of a match.
 
 Before you add an index, try it in the [timetable planner](/timetable) to make sure it does not clash with your other classes.
 
@@ -127,7 +127,7 @@ No. A swap is between two indexes of the same module. To move to another module,
 
 ### What if nobody wants my index?
 
-Add more indexes to your request, up to five, and keep it open. Meanwhile, keep checking [vacancies](/articles/ntu-index-vacancies) yourself, because places often open up in the first few days of add/drop.
+Add more times or indexes to your request and keep it open. Meanwhile, keep checking [vacancies](/articles/ntu-index-vacancies) yourself, because places often open up in the first few days of add/drop.
 
 ### Can I look for swaps in more than one module?
 

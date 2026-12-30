@@ -15,7 +15,7 @@ import type {
 import { swapSecret, type Student } from "./auth"
 import { canUndo } from "./matches"
 import { idleCutoff, type CurrentSwap } from "./semester"
-import { MY_ACCEPT, rowsOf, SIDES, THEIR_ACCEPT } from "./sql"
+import { CHOICE, MY_ACCEPT, rowsOf, SIDES, THEIR_ACCEPT } from "./sql"
 import { contactOf, telegramReady } from "./telegram"
 
 type ContactLimit = SignedIn["contactLimit"]
@@ -96,7 +96,8 @@ export async function readMe(
       .bind(student.id),
     db
       .prepare(
-        `SELECT w.request_id, w.code, w.index_key, w.notified_at FROM request_wants w
+        `SELECT w.request_id, w.code, w.index_key, w.notified_at,
+           ${CHOICE} AS choice, w.any_time FROM request_wants w
          JOIN requests r ON r.id = w.request_id
          WHERE r.student_id = ?1 ORDER BY w.request_id, w.rank`
       )
@@ -131,11 +132,15 @@ export async function readMe(
     code: string
     index_key: string
     notified_at: number | null
+    choice: number
+    any_time: number
   }>(1)) {
     const list = wants.get(want.request_id) ?? []
     list.push({
       code: want.code,
       index: want.index_key,
+      choice: want.choice,
+      any: !!want.any_time,
       vacancyEmailedAt: want.notified_at
     })
     wants.set(want.request_id, list)

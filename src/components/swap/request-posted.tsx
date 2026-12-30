@@ -3,20 +3,21 @@
 import { CURRENT_SEM } from "@/lib/semester-terms"
 import { sgtDay } from "@/lib/singapore-time"
 import { SWAP_TIMING } from "@/lib/swap/config"
+import { choiceLabels, orList, type Choice } from "@/lib/swap/choices"
 import type { SignedIn, SwapBoard } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
 import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 
+import { ChoiceChips, useIndexTimes } from "./choice-chips"
 import IndexPeek from "./index-peek"
 import { IndexChips, ModuleTitle } from "./index-row"
 import { ShareButton } from "./share-swap"
-import { orList } from "./utils"
 
 export interface Posted {
   code: string
   have: string
-  wants: string[]
+  wants: Choice[]
   /** Joined the request they already had for the module. */
   added: boolean
   /** That request has a match, which comes first. */
@@ -45,6 +46,7 @@ const RequestPosted = ({
     (r) => r.have.code === code && r.status === "open"
   )
   const semester = board?.semester ?? CURRENT_SEM
+  const labels = choiceLabels(wants, useIndexTimes(code, semester), have)
   const early = board?.phase === "early" ? board : null
   return (
     <ResponsiveModal
@@ -73,13 +75,7 @@ const RequestPosted = ({
             <IndexPeek {...{ code, semester }} index={have} />
           </IndexChips>
           <IndexChips label="You want">
-            {wants.map((index) => (
-              <IndexPeek
-                key={index}
-                {...{ code, index, semester }}
-                mine={have}
-              />
-            ))}
+            <ChoiceChips {...{ code, have, semester }} choices={wants} />
           </IndexChips>
         </div>
         <ModalSection title="What happens next">
@@ -87,7 +83,7 @@ const RequestPosted = ({
             {matched ? (
               <li>
                 Finish your current match first. If that swap does not happen,
-                we look for {orList(wants)} too.
+                we look for {orList(labels)} too.
               </li>
             ) : (
               <li className="break-words">

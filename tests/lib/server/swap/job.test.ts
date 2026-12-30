@@ -74,12 +74,18 @@ describe("pickMatches", () => {
   const request = (
     id: string,
     have: string,
-    wants: string[],
+    wants: (string | string[])[],
     createdAt = 0,
     student = id
-  ) => ({ id, student, have, wants, createdAt })
+  ) => ({
+    id,
+    student,
+    have,
+    wants: wants.map((want) => (typeof want === "string" ? [want] : want)),
+    createdAt
+  })
 
-  it("takes the best ranks first, using each request once", () => {
+  it("takes the best choices first, using each request once", () => {
     expect(
       pickMatches([
         request("1", "A", ["C", "B"]),
@@ -89,7 +95,7 @@ describe("pickMatches", () => {
     ).toEqual([["1", "3"]])
   })
 
-  it("prefers the older request between equal ranks", () => {
+  it("prefers the older request between equal choices", () => {
     expect(
       pickMatches([
         request("new", "A", ["B"], 9),
@@ -97,6 +103,23 @@ describe("pickMatches", () => {
         request("x", "B", ["A"], 5)
       ])
     ).toEqual([["old", "x"]])
+  })
+
+  it("ranks the indexes in one choice equally", () => {
+    expect(
+      pickMatches([
+        request("r", "A", [["X1", "X2", "X3", "X4", "X5"], ["B"]], 0),
+        request("old", "B", ["A"], 1),
+        request("fifth", "X5", ["A"], 2)
+      ])
+    ).toEqual([["fifth", "r"]])
+    expect(
+      pickMatches([
+        request("r", "A", [["X1", "X5"]], 0),
+        request("new", "X5", ["A"], 2),
+        request("old", "X1", ["A"], 1)
+      ])
+    ).toEqual([["old", "r"]])
   })
 
   it("skips a pair seen before and a student's own requests", () => {
@@ -147,6 +170,34 @@ describe("matching", () => {
     addPair(dbs.swaps)
     dbs.swaps.exec("UPDATE students SET consent_version = NULL WHERE id = 'a'")
     expect((await run()).matched).toBe(0)
+  })
+
+  it("matches by choice read from the database", async () => {
+    for (const id of ["a", "b", "c"]) addStudent(dbs.swaps, id)
+    addRequest(
+      dbs.swaps,
+      "ra",
+      "a",
+      "10001",
+      ["10002", "10003", "10004", "10005"],
+      EARLY
+    )
+    addRequest(dbs.swaps, "rb", "b", "10004", ["10002", "10001"], EARLY + 1)
+    addRequest(dbs.swaps, "rc", "c", "10005", ["10001"], EARLY - 1)
+    dbs.swaps.exec(`
+      UPDATE request_wants SET choice = 1
+        WHERE request_id = 'ra' AND index_key IN ('10002','10003','10004');
+      UPDATE request_wants SET choice = 2
+        WHERE request_id = 'ra' AND index_key = '10005';
+      UPDATE request_wants SET choice = 1 WHERE request_id IN ('rb','rc');
+    `)
+    expect((await run()).matched).toBe(1)
+    expect(
+      one<{ a_request: string; b_request: string }>(
+        dbs.swaps,
+        "SELECT a_request, b_request FROM matches"
+      )
+    ).toEqual({ a_request: "ra", b_request: "rb" })
   })
 
   it("never proposes the same pair again", async () => {
@@ -601,6 +652,29 @@ describe("vacancy emails", () => {
     )
     return run(at, deps)
   }
+  const readIndexes = async (
+    indexes: Record<string, number>,
+    at: number,
+    deps = {}
+  ) => {
+    const data = Object.fromEntries(
+      Object.entries(indexes).map(([index, vacancies]) => [
+        index,
+        [vacancies, 0]
+      ])
+    )
+    dbs.course.exec(
+      `INSERT OR REPLACE INTO vacancy_latest VALUES ('${SEM}', 'SC2001', ${at}, '${JSON.stringify(data)}')`
+    )
+    return run(at, deps)
+  }
+  /** One request wanting 10002 and 10003, with the choices given. */
+  const addTwo = (choices: [number, number]) =>
+    dbs.swaps.exec(`
+      UPDATE request_wants SET choice = ${choices[0]};
+      INSERT INTO request_wants (request_id, rank, code, index_key, choice)
+        VALUES ('ra', 2, 'SC2001', '10003', ${choices[1]});
+    `)
   beforeEach(() => {
     addStudent(dbs.swaps, "a")
     addRequest(dbs.swaps, "ra", "a", "10001", ["10002"])
@@ -659,6 +733,113 @@ describe("vacancy emails", () => {
       `UPDATE swap_state SET value = '599' WHERE key = '${emailCountKey(EARLY)}'`
     )
     expect((await run(EARLY + 21 * MIN)).emails_sent).toBe(1)
+  })
+
+  it("puts every vacancy opening in one email", async () => {
+    addTwo([1, 1])
+    await readIndexes({ "10002": 0, "10003": 0 }, EARLY)
+    expect(
+      await readIndexes({ "10002": 2, "10003": 1 }, EARLY + HOUR)
+    ).toMatchObject({ vacancy_alerts: 2, emails_sent: 1 })
+    expect(sent).toHaveLength(1)
+    expect(sent[0].subject).toBe("2 SC2001 indexes you want have vacancies")
+    expect(sent[0].text).toContain(
+      "These indexes you want have vacancies, so you can take one when the add/drop period starts on 11 Jan, no swap needed."
+    )
+    expect(sent[0].text).toContain(
+      "SC2001: 10002 (2 vacancies), 10003 (1 vacancy)"
+    )
+    expect(sent[0].text.match(/at most once a day/g)).toHaveLength(1)
+  })
+
+  it("sends at most one email an hour for a choice of indexes", async () => {
+    addTwo([1, 1])
+    await readIndexes({ "10002": 0, "10003": 0 }, EARLY)
+    const t1 = EARLY + HOUR
+    expect(await readIndexes({ "10002": 2, "10003": 0 }, t1)).toMatchObject({
+      vacancy_alerts: 1,
+      emails_sent: 1
+    })
+    const t2 = t1 + 10 * MIN
+    expect(await readIndexes({ "10002": 2, "10003": 1 }, t2)).toMatchObject({
+      vacancy_alerts: 1,
+      emails_sent: 0
+    })
+    expect(
+      one<{ send_after: number }>(
+        dbs.swaps,
+        "SELECT send_after FROM outbox WHERE sent_at IS NULL"
+      )
+    ).toEqual({ send_after: t1 + HOUR })
+    expect((await run(t1 + HOUR - MIN)).emails_sent).toBe(0)
+    expect((await run(t1 + HOUR)).emails_sent).toBe(1)
+    expect(sent.at(-1)!.text).toContain("SC2001 index 10003 has 1 vacancy")
+  })
+
+  it("sends what opens within the hour together", async () => {
+    addTwo([1, 1])
+    dbs.swaps.exec(`
+      INSERT INTO request_wants (request_id, rank, code, index_key, choice)
+        VALUES ('ra', 3, 'SC2001', '10004', 1)`)
+    await readIndexes({ "10002": 0, "10003": 0, "10004": 0 }, EARLY)
+    const t1 = EARLY + HOUR
+    await readIndexes({ "10002": 2, "10003": 0, "10004": 0 }, t1)
+    await readIndexes({ "10002": 2, "10003": 1, "10004": 0 }, t1 + 10 * MIN)
+    await readIndexes({ "10002": 2, "10003": 1, "10004": 3 }, t1 + 20 * MIN)
+    expect((await run(t1 + HOUR)).emails_sent).toBe(1)
+    expect(sent.at(-1)!.text).toContain(
+      "SC2001: 10003 (1 vacancy), 10004 (3 vacancies)"
+    )
+    expect(count("outbox")).toBe(3)
+    expect((await run(t1 + 3 * HOUR)).emails_sent).toBe(0)
+  })
+
+  it("does not hold a single-index choice for an hour", async () => {
+    addTwo([1, 2])
+    await readIndexes({ "10002": 0, "10003": 0 }, EARLY)
+    const t1 = EARLY + HOUR
+    expect(await readIndexes({ "10002": 2, "10003": 0 }, t1)).toMatchObject({
+      vacancy_alerts: 1,
+      emails_sent: 1
+    })
+    const t2 = t1 + 16 * MIN
+    expect(await readIndexes({ "10002": 2, "10003": 1 }, t2)).toMatchObject({
+      vacancy_alerts: 1,
+      emails_sent: 1
+    })
+    expect(sent.at(-1)!.text).toContain("SC2001 index 10003 has 1 vacancy")
+  })
+
+  it("drops a delayed vacancy email if the index fills again", async () => {
+    addTwo([1, 1])
+    await readIndexes({ "10002": 0, "10003": 0 }, EARLY)
+    const t1 = EARLY + HOUR
+    await readIndexes({ "10002": 2, "10003": 0 }, t1)
+    const t2 = t1 + 10 * MIN
+    expect(await readIndexes({ "10002": 2, "10003": 1 }, t2)).toMatchObject({
+      vacancy_alerts: 1,
+      emails_sent: 0
+    })
+    await readIndexes({ "10002": 2, "10003": 0 }, t2 + 10 * MIN)
+    expect(
+      one(
+        dbs.swaps,
+        "SELECT last_vacancies FROM request_wants WHERE index_key = '10003'"
+      )
+    ).toEqual({ last_vacancies: 0 })
+    expect((await run(t1 + HOUR)).emails_sent).toBe(0)
+    expect(
+      one<{ n: number }>(
+        dbs.swaps,
+        "SELECT COUNT(*) AS n FROM outbox WHERE sent_at IS NULL"
+      ).n
+    ).toBe(0)
+    // Nothing was sent for it, so it is told of the next opening.
+    const t3 = t1 + 2 * HOUR
+    expect(await readIndexes({ "10002": 2, "10003": 1 }, t3)).toMatchObject({
+      vacancy_alerts: 1,
+      emails_sent: 1
+    })
   })
 })
 

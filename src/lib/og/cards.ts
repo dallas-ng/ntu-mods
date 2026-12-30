@@ -14,6 +14,7 @@ import { getIndexType } from "@/lib/get-index-type"
 import { ownSessions } from "@/lib/own-sessions"
 import { OFFERING_LABEL } from "@/lib/semesters"
 import { MODULE_CODE_PATTERN } from "@/lib/module-code"
+import type { Choice } from "@/lib/swap/choices"
 
 export const CARD_WIDTH = 1200
 export const CARD_HEIGHT = 630
@@ -473,6 +474,8 @@ export function moduleCard(input: ModuleCardInput) {
   })
 }
 
+const MAX_SWAP_ROWS = 5
+
 /** A shared index swap: the index someone has above the ones they want. */
 export function swapCard(input: {
   code: string
@@ -480,7 +483,7 @@ export function swapCard(input: {
   semester: string
   have: string
   /** Favourite first. */
-  wants: string[]
+  wants: Choice[]
   /** Every index of the module, to tell its own classes from shared ones. */
   indexes: Record<string, Index[]>
   logo: string
@@ -488,7 +491,13 @@ export function swapCard(input: {
   const { have, wants, logo } = input
   const title = moduleTitle(input.code, input.title)
   const own = cardSessions(input.indexes)
-  const rows = 1 + wants.length
+  // More would be too small to read in a preview.
+  const shown = wants.slice(
+    0,
+    wants.length > MAX_SWAP_ROWS ? MAX_SWAP_ROWS - 1 : undefined
+  )
+  const more = wants.length - shown.length
+  const rows = 1 + shown.length + (more ? 1 : 0)
   const height = Math.min(
     84,
     Math.floor((bodySpace(title) - 2 * HEAD_ROW - 4) / rows)
@@ -504,7 +513,26 @@ export function swapCard(input: {
         headRow("I have"),
         indexRow(have, own[have], height),
         headRow("I want", { borderTop: `2px solid ${LINE}` }),
-        ...wants.map((want) => indexRow(want, own[want], height))
+        // Those in one choice have the same classes, unless named one by one.
+        ...shown.map(({ any, indexes: [first, ...others] }) =>
+          indexRow(
+            any
+              ? "Any"
+              : `${first}${others.length ? ` +${others.length}` : ""}`,
+            own[first],
+            height
+          )
+        ),
+        ...(more
+          ? [
+              tableRow(
+                el({ color: MUTED }, `+${more} more`),
+                el({}, ""),
+                height,
+                { borderTop: `2px solid ${LINE}` }
+              )
+            ]
+          : [])
       ])
     ]
   })

@@ -3,6 +3,7 @@
 import { useState } from "react"
 
 import { postRequest } from "@/hooks/use-swap-me"
+import { choiceLabels, orList, wantsOf, type Choice } from "@/lib/swap/choices"
 import type { MyMatch } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -11,7 +12,7 @@ import { cardVariants } from "@/components/ui/card"
 import { useAnswerFirst } from "./answer-first"
 import { FieldError, useAction } from "./form-parts"
 import { ON_CARD } from "./index-row"
-import { orList } from "./utils"
+import { useIndexTimes } from "./choice-chips"
 
 const KEY = "swap-next-dismissed"
 
@@ -31,8 +32,8 @@ const NextSwap = ({
   semester
 }: {
   match: MyMatch
-  /** The indexes ranked above the one they got, best first. */
-  better: string[]
+  /** The choices ranked above the one they got, best first. */
+  better: Choice[]
   /** The match to answer before anything new can be posted. */
   owed: MyMatch | undefined
   semester: string
@@ -40,19 +41,18 @@ const NextSwap = ({
   const { busy, error, run } = useAction()
   const [hidden, setHidden] = useState(() => dismissed().includes(match.id))
   const { code, index } = match.get
+  const wanted = orList(
+    choiceLabels(better, useIndexTimes(code, semester), index)
+  )
   const post = () =>
     void run(
-      () =>
-        postRequest(
-          match.get,
-          better.map((want) => ({ code, index: want }))
-        ),
+      () => postRequest(match.get, wantsOf(code, better)),
       "Request posted"
     )
   const { start, dialog } = useAnswerFirst(
     owed,
     post,
-    `we keep looking for ${orList(better)}`,
+    `we keep looking for ${wanted}`,
     semester
   )
   if (hidden) return null
@@ -78,7 +78,7 @@ const NextSwap = ({
       )}>
       <div className="space-y-0.5">
         <p className="font-medium">
-          You now have {code} {index}. Still want {orList(better)}?
+          You now have {code} {index}. Still want {wanted}?
         </p>
         <p className="text-muted-foreground">
           We can look for a swap from your new index.

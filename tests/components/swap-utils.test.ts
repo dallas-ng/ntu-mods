@@ -1,3 +1,4 @@
+import { one } from "@/lib/swap/choices"
 import { describe, expect, it } from "vitest"
 
 import { sgtDayTime } from "@/lib/singapore-time"
@@ -66,7 +67,7 @@ describe("betterChoices", () => {
     }) as MyRequest
 
   it("offers only what was ranked above the index they got", () => {
-    expect(betterChoices(swap, [request()])).toEqual(["1", "2"])
+    expect(betterChoices(swap, [request()])).toEqual([one("1"), one("2")])
     const first = { ...swap, get: { code, index: "1" } }
     expect(betterChoices(first, [request()])).toEqual([])
   })
@@ -79,7 +80,10 @@ describe("betterChoices", () => {
     ])
       expect(betterChoices(swap, [request(), request(patch)])).toEqual([])
     const earlier = request({ id: "r0", status: "cancelled", createdAt: 50 })
-    expect(betterChoices(swap, [request(), earlier])).toEqual(["1", "2"])
+    expect(betterChoices(swap, [request(), earlier])).toEqual([
+      one("1"),
+      one("2")
+    ])
   })
 })
 

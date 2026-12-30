@@ -2,14 +2,11 @@
 
 import { useState } from "react"
 
-import { useCurrentPlan } from "@/hooks/use-current-plan"
 import type { SeasonIndexes } from "@/types/data"
-import { useSwapBoard } from "@/hooks/use-swap-board"
 import { useCourseVacancies } from "@/hooks/use-vacancies"
 import { commonLectures, mergeVenues } from "@/lib/common-lectures"
-import { dayName } from "@/lib/format"
-import { heldWant } from "@/lib/swap/board-view"
-import { clashesWith } from "@/lib/clashes"
+import { ownSessions } from "@/lib/own-sessions"
+import { searchIndex } from "@/lib/swap/choices"
 import {
   Command,
   CommandEmpty,
@@ -25,22 +22,12 @@ import {
 import { Picker } from "./form-parts"
 import { IndexVacancy } from "./index-vacancy"
 
-export const READY_NOTE = "Someone has this and wants yours."
-
-const matches = (index: string, classes: Index[], query: string) =>
-  [
-    index,
-    ...classes.flatMap((c) => [dayName(c.day), c.time, c.group, c.venue])
-  ].some((text) => text?.toLowerCase().includes(query))
-
 const Results = ({
   code,
   value,
   semester,
   seasonIndexes,
   exclude,
-  held,
-  showNotes,
   onPick
 }: {
   code: string
@@ -48,37 +35,22 @@ const Results = ({
   semester: string
   seasonIndexes: SeasonIndexes
   exclude: string[]
-  held?: string
-  showNotes?: boolean
   onPick: (index: string) => void
 }) => {
   const [query, setQuery] = useState("")
   const vacancies = useCourseVacancies(code, semester)
-  const { board } = useSwapBoard()
-  const plan = useCurrentPlan()
   const lectures = commonLectures(seasonIndexes[code] ?? {})
   const hasCommonLecture = lectures.length > 0
-  const q = query.trim().toLowerCase()
-  const offers = new Map(
-    showNotes
-      ? board?.offers
-          ?.filter((offer) => offer.code === code)
-          .map((offer) => [offer.index, offer])
-      : []
-  )
-  const ready = (index: string) => {
-    const offer = offers.get(index)
-    return !!held && !!offer && !!heldWant(offer, { [code]: held })
-  }
-  const indexes = Object.entries(seasonIndexes[code] ?? {})
+  const all = seasonIndexes[code] ?? {}
+  const own = ownSessions(all)
+  const indexes = Object.keys(all)
+    // By the classes that differ, so a shared lecture does not match them all.
     .filter(
-      ([index, classes]) =>
-        !exclude.includes(index) && matches(index, classes, q)
+      (index) =>
+        !exclude.includes(index) &&
+        searchIndex(index, own[index].length ? own[index] : all[index], query)
     )
-    // A swap that is ready to match comes first.
-    .sort(
-      ([a], [b]) => Number(ready(b)) - Number(ready(a)) || a.localeCompare(b)
-    )
+    .sort()
 
   return (
     <Command
@@ -98,31 +70,7 @@ const Results = ({
       />
       <CommandList className="max-h-none min-h-0 flex-1">
         <CommandEmpty>No indexes found</CommandEmpty>
-        {indexes.map(([index, classes]) => {
-          const clashes = showNotes
-            ? clashesWith(classes, plan, seasonIndexes, code)
-            : []
-          const have = offers.get(index)?.count ?? 0
-          const note =
-            clashes.length || have > 0 ? (
-              <>
-                {clashes.length > 0 && (
-                  <p className="text-destructive">
-                    Clashes with {clashes.join(", ")}
-                  </p>
-                )}
-                {ready(index) ? (
-                  <p className="text-success">{READY_NOTE}</p>
-                ) : (
-                  have > 0 && (
-                    <p className="text-muted-foreground">
-                      {have === 1 ? "1 student has" : `${have} students have`}{" "}
-                      this
-                    </p>
-                  )
-                )}
-              </>
-            ) : undefined
+        {indexes.map((index) => {
           return (
             <CommandItem
               key={index}
@@ -131,12 +79,11 @@ const Results = ({
               className="hover:bg-accent rounded-none border-b transition-colors last:border-b-0">
               <IndexOption
                 indexKey={index}
-                slots={mergeVenues(classes)}
+                slots={mergeVenues(all[index])}
                 hasCommonLecture={hasCommonLecture}
                 active={index === value}
                 counts={vacancies?.indexes[index]}
                 reserveVacancy
-                note={note}
               />
             </CommandItem>
           )
@@ -155,8 +102,6 @@ const IndexPicker = ({
   label,
   placeholder = "Choose index",
   exclude = [],
-  held,
-  showNotes = false,
   onChange
 }: {
   code: string
@@ -167,10 +112,6 @@ const IndexPicker = ({
   placeholder?: string
   /** Indexes already used elsewhere in the form. */
   exclude?: string[]
-  /** The index they give, so those who want it come first. */
-  held?: string
-  /** Clashes and how many offer each index, for the wanted picker. */
-  showNotes?: boolean
   onChange: (index: string) => void
 }) => {
   return (
@@ -193,9 +134,7 @@ const IndexPicker = ({
             value,
             semester,
             seasonIndexes,
-            exclude,
-            held,
-            showNotes
+            exclude
           }}
           onPick={(index) => {
             onChange(index)

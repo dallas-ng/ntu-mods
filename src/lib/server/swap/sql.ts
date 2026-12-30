@@ -3,6 +3,9 @@
 export const LIVE_REQUEST = "status IN ('open','matched','stale')"
 export const LIVE_MATCH = "status IN ('proposed','accepted')"
 
+/** A want `w`'s place in the ranked list, shared by those in one choice. */
+export const CHOICE = "coalesce(w.choice, w.rank)"
+
 /**
  * Both sides of a match `m`, one row each: `mine` is that side's request and
  * `theirs` the other one. An OR, not an IN, so that it can also be searched

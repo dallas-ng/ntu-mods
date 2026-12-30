@@ -438,7 +438,157 @@ describe("requests", () => {
     ])
   })
 
-  it("adds a last choice to a request, up to five, and reopens it", async () => {
+  it("posts choices with gaps, stores them and returns them", async () => {
+    const cookie = await signUp("abc")
+    const posted = await call(
+      post,
+      {
+        have: ref("10001"),
+        wants: [
+          { ...ref("10002"), choice: 2 },
+          { ...ref("10003"), choice: 2, any: true },
+          { ...ref("10004"), choice: 7 }
+        ]
+      },
+      { cookie }
+    )
+    expect(posted.status).toBe(200)
+    expect(
+      all(
+        dbs.swaps,
+        "SELECT rank, index_key, choice, any_time FROM request_wants ORDER BY rank"
+      )
+    ).toEqual([
+      { rank: 1, index_key: "10002", choice: 1, any_time: 0 },
+      { rank: 2, index_key: "10003", choice: 1, any_time: 1 },
+      { rank: 3, index_key: "10004", choice: 2, any_time: 0 }
+    ])
+    const me = await call(GET, undefined, { cookie, method: "GET" })
+    expect(me.body.requests[0].wants).toEqual([
+      {
+        code: "SC2001",
+        index: "10002",
+        choice: 1,
+        any: false,
+        vacancyEmailedAt: null
+      },
+      {
+        code: "SC2001",
+        index: "10003",
+        choice: 1,
+        any: true,
+        vacancyEmailedAt: null
+      },
+      {
+        code: "SC2001",
+        index: "10004",
+        choice: 2,
+        any: false,
+        vacancyEmailedAt: null
+      }
+    ])
+  })
+
+  it("refuses more than ten choices in one post", async () => {
+    const cookie = await signUp("abc")
+    const wants = Array.from({ length: 11 }, (_, i) => ({
+      ...ref(String(10002 + i)),
+      choice: i + 1
+    }))
+    const posted = await call(post, { have: ref("10001"), wants }, { cookie })
+    expect(posted.status).toBe(400)
+    expect(posted.body.error).toBe("Pick at most 10 times or indexes.")
+  })
+
+  it("refuses the same index twice, in a post or added", async () => {
+    const cookie = await signUp("abc")
+    const twice = [ref("10003"), ref("10003")]
+    const posted = await call(
+      post,
+      { have: ref("10001"), wants: twice },
+      { cookie }
+    )
+    await call(post, { have: ref("10001"), wants: [ref("10002")] }, { cookie })
+    const { id } = one<{ id: string }>(dbs.swaps, "SELECT id FROM requests")
+    const added = await call(
+      change,
+      { action: "add", wants: twice },
+      { cookie, id }
+    )
+    for (const { status, body } of [posted, added])
+      expect([status, body.error]).toEqual([
+        400,
+        "Each index you want must be different."
+      ])
+  })
+
+  it("adds a time after old rows, and refuses an eleventh choice", async () => {
+    const cookie = await signUp("abc")
+    await call(post, { have: ref("10001"), wants: [ref("10002")] }, { cookie })
+    const { id } = one<{ id: string }>(dbs.swaps, "SELECT id FROM requests")
+    dbs.swaps.exec(
+      `INSERT INTO request_wants (request_id, rank, code, index_key)
+       VALUES ('${id}', 2, 'SC2001', '10003')`
+    )
+    const added = await call(
+      change,
+      { action: "add", wants: [{ ...ref("10004"), any: true }] },
+      { cookie, id }
+    )
+    expect(added.status).toBe(200)
+    expect(
+      all(
+        dbs.swaps,
+        "SELECT index_key, choice, any_time FROM request_wants ORDER BY rank"
+      )
+    ).toEqual([
+      { index_key: "10002", choice: 1, any_time: 0 },
+      { index_key: "10003", choice: null, any_time: 0 },
+      { index_key: "10004", choice: 3, any_time: 1 }
+    ])
+    expect(added.body.requests[0].wants).toEqual([
+      {
+        code: "SC2001",
+        index: "10002",
+        choice: 1,
+        any: false,
+        vacancyEmailedAt: null
+      },
+      {
+        code: "SC2001",
+        index: "10003",
+        choice: 2,
+        any: false,
+        vacancyEmailedAt: null
+      },
+      {
+        code: "SC2001",
+        index: "10004",
+        choice: 3,
+        any: true,
+        vacancyEmailedAt: null
+      }
+    ])
+
+    const full = await signUp("def")
+    const ten = Array.from({ length: 10 }, (_, i) => ref(String(10002 + i)))
+    await call(post, { have: ref("10001"), wants: ten }, { cookie: full })
+    const { id: fullId } = one<{ id: string }>(
+      dbs.swaps,
+      "SELECT r.id FROM requests r JOIN students s ON s.id = r.student_id WHERE s.email LIKE 'def@%'"
+    )
+    const eleventh = await call(
+      change,
+      { action: "add", wants: [ref("10012")] },
+      { cookie: full, id: fullId }
+    )
+    expect(eleventh.status).toBe(409)
+    expect(eleventh.body.error).toBe(
+      "A request can want at most 50 indexes, in 10 choices."
+    )
+  })
+
+  it("adds a last want to a request, up to fifty indexes, and reopens it", async () => {
     const cookie = await signUp("abc")
     const other = await signUp("def")
     await call(post, { have: ref("10001"), wants: [ref("10002")] }, { cookie })
@@ -460,9 +610,12 @@ describe("requests", () => {
     expect((await add(ref("99999"))).status).toBe(400)
     expect((await add(ref("10004"), other)).status).toBe(404)
 
+    const old = Array.from(
+      { length: 47 },
+      (_, i) => `('${id}', ${i + 3}, 'SC2001', 'x${i}', 2)`
+    ).join(", ")
     dbs.swaps.exec(
-      `INSERT INTO request_wants (request_id, rank, code, index_key)
-       VALUES ('${id}', 3, 'SC2001', 'x'), ('${id}', 4, 'SC2001', 'y')`
+      `INSERT INTO request_wants (request_id, rank, code, index_key, choice) VALUES ${old}`
     )
     const two = [ref("10004"), ref("10005")]
     expect(

@@ -1,59 +1,50 @@
 "use client"
 
 import { useState } from "react"
-import { ArrowUp, X } from "lucide-react"
 
 import { useSemIndexes } from "@/hooks/use-season-indexes"
-import { useSwapBoard } from "@/hooks/use-swap-board"
+import { useSettings } from "@/hooks/use-settings"
 import { addWants, postRequest } from "@/hooks/use-swap-me"
-import { heldWant } from "@/lib/swap/board-view"
-import { MAX_LIVE_REQUESTS, MAX_WANTS } from "@/lib/swap/config"
+import {
+  choiceLabels,
+  choicesOf,
+  sameChoices,
+  wantedIndexes,
+  wantsOf,
+  withoutIndexes,
+  type Choice
+} from "@/lib/swap/choices"
+import { MAX_CHOICES, MAX_LIVE_REQUESTS, MAX_WANTS } from "@/lib/swap/config"
 import type { MyRequest } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
+import { ModalFooter } from "@/components/ui/modal-parts"
 import { Skeleton } from "@/components/ui/skeleton"
 
-import { FieldError, useAction } from "./form-parts"
-import IndexPicker, { READY_NOTE } from "./index-picker"
-import { ClashNote, FreeNow, IndexClasses, ModuleTitle } from "./index-row"
-import { IndexVacancy } from "./index-vacancy"
+import { useIndexTimes } from "./choice-chips"
+import { Field, FieldError, useAction } from "./form-parts"
+import IndexPicker from "./index-picker"
+import { IndexClasses, ModuleTitle } from "./index-row"
 import ModulePicker from "./module-picker"
+import WantPicker from "./want-picker"
 import type { Posted } from "./request-posted"
-import { ORDINALS, type Prefill } from "./utils"
-
-/** One question and its answer. */
-const Field = ({
-  label,
-  hint,
-  children
-}: {
-  label: string
-  hint?: string
-  children: React.ReactNode
-}) => (
-  <div role="group" aria-label={label}>
-    <ModalSection title={label} hint={hint}>
-      {children}
-    </ModalSection>
-  </div>
-)
+import type { Prefill } from "./utils"
 
 /** What is filled in so far. The dialog keeps it, so closing loses nothing. */
 export interface Draft {
   code: string
   held: string
   /** Best first. The pickers leave out what is already used. */
-  wants: string[]
+  wants: Choice[]
 }
 
 export const draftOf = ({ code, have, wants }: Prefill): Draft => ({
   code: have?.code ?? wants[0]?.code ?? code ?? "",
   held: have?.index ?? "",
-  wants: wants
-    .map((want) => want.index)
-    .filter((index) => index !== have?.index)
-    .slice(0, MAX_WANTS)
+  wants: withoutIndexes(choicesOf(wants), [have?.index ?? ""]).slice(
+    0,
+    MAX_CHOICES
+  )
 })
 
 const RequestForm = ({
@@ -76,7 +67,7 @@ const RequestForm = ({
   onCancel: () => void
 }) => {
   const { indexes: seasonIndexes, isLoading } = useSemIndexes(semester)
-  const { board } = useSwapBoard()
+  const { isMobile } = useSettings()
   const { busy, error, setError, run } = useAction()
 
   const pickHeld = (index: string) => {
@@ -84,7 +75,7 @@ const RequestForm = ({
     onDraft((d) => ({
       ...d,
       held: index,
-      wants: d.wants.filter((want) => want !== index)
+      wants: withoutIndexes(d.wants, [index])
     }))
   }
   // One module for the whole request: STARS only swaps within a module.
@@ -93,10 +84,10 @@ const RequestForm = ({
     onDraft((d) => ({
       code: next,
       held: index,
-      wants: next === d.code ? d.wants.filter((want) => want !== index) : []
+      wants: next === d.code ? withoutIndexes(d.wants, [index]) : []
     }))
   }
-  const editWants = (change: (all: string[]) => string[]) => {
+  const editWants = (change: (all: Choice[]) => Choice[]) => {
     setError(null)
     onDraft((d) => ({ ...d, wants: change(d.wants) }))
   }
@@ -111,31 +102,42 @@ const RequestForm = ({
   const existing = editing
     ? undefined
     : live.find(({ have }) => have.code === code)
-  const theirs = existing?.wants.map((want) => want.index) ?? []
-  const extra = wants.filter((index) => !theirs.includes(index))
+  const theirs = choicesOf(existing?.wants ?? [])
+  const extra = withoutIndexes(wants, wantedIndexes(theirs))
   const joins =
-    existing?.have.index === held && theirs.length + extra.length <= MAX_WANTS
+    existing?.have.index === held &&
+    theirs.length + extra.length <= MAX_CHOICES &&
+    wantedIndexes([...theirs, ...extra]).length <= MAX_WANTS
+  const times = useIndexTimes(code, semester)
+  const labels = choiceLabels(wants, times, held)
+  const theirLabels = choiceLabels(theirs, times, existing?.have.index).join(
+    ", "
+  )
   const [asking, setAsking] = useState(false)
 
   const submit = async () => {
     if (!code) return setError("Choose a module.")
     if (!held) return setError("Choose the index you have.")
-    if (!wants.length) return setError("Choose at least one index you want.")
+    if (!wants.length)
+      return setError("Tick at least one time or index you would take.")
     if (editing) {
       const same =
         held === editing.have.index &&
-        wants.length === editing.wants.length &&
-        wants.every((index, i) => index === editing.wants[i].index)
+        sameChoices(wants, choicesOf(editing.wants))
       if (same) return setError("Nothing has changed yet.")
       await post()
       return
     }
     if (existing?.status === "matched" && !joins)
       return setError(
-        `Your ${code} request already has a match, so you can only add indexes to it. Finish the match under My matches to change the rest.`
+        existing.have.index === held
+          ? `Your ${code} request has a match, and no room for all of these. Pick fewer, or finish the match under My matches first.`
+          : `Your ${code} request already has a match, so you can only add indexes to it. Finish the match under My matches to change the rest.`
       )
     if (joins && !extra.length)
-      return setError(`Your ${code} request already wants ${wants.join(", ")}.`)
+      return setError(
+        `Your ${code} request already wants ${labels.join(", ")}.`
+      )
     if (existing) return setAsking(true)
     await post()
   }
@@ -143,19 +145,12 @@ const RequestForm = ({
   const post = async () => {
     const ok = await run(() =>
       editing
-        ? postRequest(
-            { code, index: held },
-            wants.map((index) => ({ code, index })),
-            editing.id
-          )
+        ? postRequest({ code, index: held }, wantsOf(code, wants), editing.id)
         : existing && joins
-          ? addWants(
-              existing.id,
-              extra.map((index) => ({ code, index }))
-            )
+          ? addWants(existing.id, wantsOf(code, extra))
           : postRequest(
               { code, index: held },
-              wants.map((index) => ({ code, index })),
+              wantsOf(code, wants),
               existing?.id
             )
     )
@@ -176,12 +171,9 @@ const RequestForm = ({
     </Button>
   )
   const picker = { code, semester, seasonIndexes }
-  // Before a module is picked, the disabled picker shows what comes next.
+  // Before a module is picked, there is nothing to say yet.
   const canAdd =
-    !code ||
-    Object.keys(seasonIndexes[code] ?? {}).some(
-      (index) => index !== held && !wants.includes(index)
-    )
+    !code || Object.keys(seasonIndexes[code] ?? {}).some((i) => i !== held)
 
   return (
     <form
@@ -200,18 +192,13 @@ const RequestForm = ({
           <ModalFooter>{cancel}</ModalFooter>
         </div>
       ) : isLoading ? (
-        <div className="space-y-5" aria-label="Loading indexes">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="space-y-2.5">
-              <Skeleton className="h-4 w-28" />
-              <Skeleton className="h-9 w-full" />
-            </div>
-          ))}
+        <div aria-label="Loading indexes">
+          <Skeleton className="h-60 w-full md:h-136" />
         </div>
       ) : (
         <>
           <div className="space-y-2.5">
-            <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-x-2 sm:gap-x-4">
               <Field label="Module">
                 {editing ? (
                   <div className="flex min-h-9 min-w-0 items-center text-sm">
@@ -237,116 +224,26 @@ const RequestForm = ({
                 />
               </Field>
             </div>
-            {held && (
-              <div className="text-sm">
+            {/* Its line is kept, so the dialog does not grow when they pick. */}
+            <div className="text-sm empty:hidden sm:min-h-6 sm:empty:block">
+              {held && (
                 <IndexClasses code={code} index={held} semester={semester} />
-              </div>
-            )}
+              )}
+            </div>
           </div>
-          <Field
-            label={code ? `${code} indexes you want` : "Indexes you want"}
-            hint={`Pick up to ${MAX_WANTS}, best first. You get one of them.${held && wants.length ? " Only classes that differ from yours are shown." : ""}`}>
-            {wants.length > 0 && (
-              <ol className="bg-muted divide-border divide-y rounded-lg text-sm">
-                {wants.map((index, i) => (
-                  <li
-                    key={index}
-                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 pr-1 pl-3 sm:grid-cols-[7.5rem_minmax(0,1fr)_auto]">
-                    <div>
-                      <p className="flex gap-2 tabular-nums">
-                        <span className="text-muted-foreground w-7">
-                          {ORDINALS[i]}
-                        </span>
-                        <span className="font-medium">{index}</span>
-                      </p>
-                      <p className="pl-9 text-xs empty:hidden">
-                        <IndexVacancy
-                          code={code}
-                          index={index}
-                          semester={semester}
-                        />
-                      </p>
-                    </div>
-                    <div className="min-w-0 max-sm:order-last max-sm:col-span-2">
-                      <IndexClasses
-                        code={code}
-                        index={index}
-                        semester={semester}
-                        unlike={held}
-                      />
-                      <ClashNote
-                        code={code}
-                        index={index}
-                        semester={semester}
-                      />
-                      {board?.offers?.some(
-                        (offer) =>
-                          offer.code === code &&
-                          offer.index === index &&
-                          heldWant(offer, { [code]: held })
-                      ) && <p className="text-success text-xs">{READY_NOTE}</p>}
-                      <FreeNow code={code} index={index} semester={semester} />
-                    </div>
-                    <div className="flex justify-end sm:w-16">
-                      {i > 0 && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          className="text-muted-foreground"
-                          aria-label={`Move ${index} up`}
-                          onClick={() =>
-                            editWants((all) => {
-                              const next = [...all]
-                              next.splice(i - 1, 0, ...next.splice(i, 1))
-                              return next
-                            })
-                          }>
-                          <ArrowUp />
-                        </Button>
-                      )}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="text-muted-foreground"
-                        aria-label={`Remove ${index}`}
-                        onClick={() =>
-                          editWants((all) =>
-                            all.filter((want) => want !== index)
-                          )
-                        }>
-                        <X />
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-            {canAdd && wants.length < MAX_WANTS && (
-              <IndexPicker
-                {...picker}
-                showNotes
-                held={held}
-                label={wants.length ? "Add another index" : "Index you want"}
-                placeholder={
-                  wants.length ? "Add another index" : "Choose index"
-                }
-                value=""
-                exclude={[held, ...wants]}
-                onChange={(index) => editWants((all) => [...all, index])}
-              />
-            )}
-            {!canAdd && !wants.length && (
-              <p className="text-muted-foreground text-sm">
-                {code} has no other index to swap for.
-              </p>
-            )}
-          </Field>
+          <WantPicker
+            key={code}
+            {...picker}
+            held={held}
+            wants={wants}
+            onChange={editWants}
+          />
           <FieldError error={error} />
           <ModalFooter>
             {cancel}
-            <Button type="submit" disabled={busy || (!canAdd && !wants.length)}>
+            <Button
+              type="submit"
+              disabled={busy || (!wants.length && (isMobile || !canAdd))}>
               {editing ? "Save changes" : "Post request"}
             </Button>
           </ModalFooter>
@@ -363,8 +260,8 @@ const RequestForm = ({
           }
           description={
             joins
-              ? `A module can have one request at a time. Yours wants ${theirs.join(", ")}. We add ${extra.join(", ")} after them${existing.status === "matched" ? ", and look for a swap if your match does not work out" : ""}.`
-              : `A module can have one request at a time. Yours says you have ${existing.have.index} and want ${theirs.join(", ")}. This one takes its place: you have ${held} and want ${wants.join(", ")}.`
+              ? `A module can have one request at a time. Yours wants ${theirLabels}. We add ${choiceLabels(extra, times, held).join(", ")} after them${existing.status === "matched" ? ", and look for a swap if your match does not work out" : ""}.`
+              : `A module can have one request at a time. Yours says you have ${existing.have.index} and want ${theirLabels}. This one takes its place: you have ${held} and want ${labels.join(", ")}.`
           }
           confirmLabel={joins ? "Add to it" : "Replace it"}
           onConfirm={() => void post()}

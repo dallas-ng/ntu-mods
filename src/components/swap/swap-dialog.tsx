@@ -9,7 +9,15 @@ import {
   postRequest,
   useSwapMe
 } from "@/hooks/use-swap-me"
-import { MAX_WANTS } from "@/lib/swap/config"
+import {
+  choiceLabels,
+  choicesOf,
+  one,
+  wantedIndexes,
+  wantsOf,
+  withoutIndexes
+} from "@/lib/swap/choices"
+import { MAX_CHOICES, MAX_WANTS } from "@/lib/swap/config"
 import type { IndexRef, SwapBoard } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
 import {
@@ -21,6 +29,7 @@ import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { textLinkVariants } from "@/components/ui/text-link"
 
 import AnswerFirst from "./answer-first"
+import { useIndexTimes } from "./choice-chips"
 import { FieldError, useAction } from "./form-parts"
 import GetStarted, { postPurpose, startTitle, useReady } from "./get-started"
 import IndexPicker from "./index-picker"
@@ -86,11 +95,13 @@ const SwapDialog = ({
   const [sure, setSure] = useState("")
   const differs = !!existing && !!index && index !== theirs
   const unsure = differs && sure !== index && !matched
-  const kept =
-    existing?.wants
-      .map((w) => w.index)
-      .filter((i) => i !== want.index && i !== index) ?? []
-  const full = !!existing && kept.length >= MAX_WANTS
+  const kept = withoutIndexes(choicesOf(existing?.wants ?? []), [
+    want.index,
+    index
+  ])
+  const labels = choiceLabels(kept, useIndexTimes(want.code, semester), index)
+  const full =
+    kept.length >= MAX_CHOICES || wantedIndexes(kept).length >= MAX_WANTS
   // Nothing to do here: their request has to change first.
   const stuck = !!existing && (full || (matched && theirs === want.index))
   // What the posted request was, as `existing` finds it once it is there.
@@ -106,7 +117,7 @@ const SwapDialog = ({
         ? addWants(existing.id, [want])
         : postRequest(
             give,
-            [...kept.map((i) => ({ code: want.code, index: i })), want],
+            wantsOf(want.code, [...kept, one(want.index)]),
             existing?.id
           )
     )
@@ -138,7 +149,7 @@ const SwapDialog = ({
         posted={{
           code: want.code,
           have: index,
-          wants: [want.index],
+          wants: [one(want.index)],
           added,
           matched
         }}
@@ -204,21 +215,25 @@ const SwapDialog = ({
         <ModalSection title={`You get ${want.index}`}>
           <IndexClasses {...want} semester={semester} />
           <GetNotes give={index} get={want} semester={semester} />
-          <FreeNow {...want} semester={semester} />
+          <FreeNow
+            code={want.code}
+            indexes={[want.index]}
+            semester={semester}
+          />
         </ModalSection>
         {existing ? (
           <ModalNote>
-            {matched && stuck && !full
-              ? `Your ${want.code} request already has a match, and a module can have one request at a time. See that match first.`
+            {matched && stuck
+              ? `Your ${want.code} request already has a match${full ? " and as many choices as it can" : ", and a module can have one request at a time"}. See that match first.`
               : unsure
                 ? `Your ${want.code} request says you have ${theirs}, and a module can have one request at a time. Which index do you have now?`
                 : full
-                  ? `Your ${want.code} request already wants ${MAX_WANTS} indexes, the most allowed. Cancel it in My swaps to start again.`
+                  ? `Your ${want.code} request already has as many choices as it can. Edit it in My swaps to make room.`
                   : differs
-                    ? `This replaces your request that says you have ${theirs}. The new one says you have ${index} and wants ${[...kept, want.index].join(", ")}.`
+                    ? `This replaces your request that says you have ${theirs}. The new one says you have ${index} and wants ${[...labels, want.index].join(", ")}.`
                     : matched
                       ? `You already have a match for ${want.code}. We add ${want.index} to your request as your next choice, and look for it if that swap does not happen.`
-                      : `You already have a request for ${want.code}, wanting ${kept.join(", ")}. We add ${want.index} to it as your last choice.`}
+                      : `You already have a request for ${want.code}, wanting ${labels.join(", ")}. We add ${want.index} to it as your last choice.`}
           </ModalNote>
         ) : (
           <button

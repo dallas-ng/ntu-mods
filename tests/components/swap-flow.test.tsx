@@ -7,6 +7,7 @@ import {
   describe,
   expect,
   it,
+  onTestFinished,
   vi
 } from "vitest"
 
@@ -356,8 +357,6 @@ describe("My swaps", () => {
     const wants = [{ code: "SC2002", index: "10235" }]
     const { click } = await newRequest({ have, wants })
 
-    // Both of its indexes are used, so there is nothing left to add.
-    expect(text()).not.toContain("Add another index")
     await click("Post request")
     expect(sent("POST /api/swaps/requests")[0].body).toEqual({ have, wants })
     expect(text()).toContain("Request posted")
@@ -441,6 +440,7 @@ describe("My swaps", () => {
     await click("[role=checkbox]")
     await click("Continue")
     await shows(settle, "Post request")
+    await click("Order (1)")
     expect(text()).toContain("10235")
   })
 
@@ -488,7 +488,7 @@ describe("My swaps", () => {
       )
     })
     expect(find("[role=dialog]").textContent).toContain(
-      "Pick yours and up to 5 you want."
+      "Pick yours, then the times or indexes you want."
     )
     // Only Got it closes it, and only that counts as having seen it.
     expect(document.querySelector("[data-slot=dialog-close]")).toBeNull()
@@ -553,7 +553,7 @@ describe("My swaps", () => {
     const { click, find, settle } = await swapPage("?want=SC2002:10235")
     await until(async () => {
       await settle()
-      expect(find("[role=dialog] form").textContent).toContain("10235")
+      expect(find("[role=dialog] form").textContent).toContain("Order (1)")
     })
     await click("Cancel")
     expect(window.location.search).toBe("")
@@ -562,7 +562,11 @@ describe("My swaps", () => {
     ])
     // What was filled in is still there.
     await click("New swap request")
+    await click("Order (1)")
     expect(find("[role=dialog] form").textContent).toContain("10235")
+    // And back to where more can be ticked.
+    await click("[aria-pressed=true]")
+    expect(text()).toContain("What would you take instead?")
   })
 
   it("copies the share link of a request, counted once", async () => {
@@ -627,6 +631,202 @@ describe("My swaps", () => {
     expect(text()).not.toContain("0830-0930")
   })
 
+  describe("picking times", () => {
+    const at = (day: number, time: string) => [
+      { type: "TUT", day, time, group: "", venue: "", remarks: "" }
+    ]
+    const have = { code: "SC2002", index: "10234" }
+    const any = (choice: number, ...indexes: string[]) =>
+      indexes.map((index) => ({ code: "SC2002", index, choice, any: true }))
+    const thursday = ["10235", "10236", "10237"]
+    const pickTimes = async (
+      wants: Prefill["wants"] = [],
+      held: Prefill["have"] = have,
+      labs: Record<string, ReturnType<typeof at>> = {}
+    ) => {
+      routes["GET /api/swaps/me"] = () => reply(signedIn())
+      routes["GET /data/api/indexes/2026_2.json"] = () =>
+        reply({
+          SC2002: {
+            "10234": at(2, "0830-0920"),
+            "10235": at(4, "1230-1420"),
+            "10236": at(4, "1230-1420"),
+            "10237": at(4, "1230-1420"),
+            "10238": at(5, "1030-1220"),
+            "10239": at(2, "0830-0920"),
+            "10240": at(2, "0830-0920"),
+            ...labs
+          }
+        })
+      routes["POST /api/swaps/requests"] = () => reply(signedIn())
+      const tools = await newRequest({ code: "SC2002", have: held, wants })
+      const boxes = () =>
+        [...document.querySelectorAll<HTMLElement>("li [role=checkbox]")].map(
+          (box) => box.getAttribute("aria-label")
+        )
+      const tick = (label: string) =>
+        tools.click(`[role=checkbox][aria-label="${label}"]`)
+      const show = async (tab: string) => {
+        const trigger = [...document.querySelectorAll("[role=tab]")].find(
+          (t) => t.textContent === tab
+        )!
+        await tools.React.act(async () => {
+          trigger.dispatchEvent(
+            new MouseEvent("mousedown", { bubbles: true, button: 0 })
+          )
+        })
+        await tools.settle()
+      }
+      const posts = async () => {
+        await tools.click("Post request")
+        return (sent("POST /api/swaps/requests")[0].body as { wants: unknown })
+          .wants
+      }
+      return { ...tools, boxes, tick, show, posts }
+    }
+
+    it("waits for the index they have, with its buttons in place", async () => {
+      const { boxes } = await pickTimes([], null)
+      const off = [
+        ...document.querySelectorAll<HTMLButtonElement>("form button:disabled")
+      ].map((b) => b.textContent)
+      expect(off).toEqual(
+        "By time,By index,Class,All,M,T,W,T,F,Order".split(",")
+      )
+      expect(boxes()).toEqual([])
+      expect(text()).toContain("Choose the index you have to see the others.")
+    })
+
+    it("turns off the days without a class", async () => {
+      await pickTimes()
+      const off = [
+        ...document.querySelectorAll<HTMLButtonElement>("form button:disabled")
+      ].map((b) => b.textContent)
+      // With tutorials only, there is no class to choose either.
+      expect(off).toEqual(["Class", "M", "W"])
+    })
+
+    it("picks in a drawer on phones, with the order in the form", async () => {
+      const phone = vi.spyOn(window, "matchMedia").mockImplementation(
+        (query) =>
+          Object.assign(new EventTarget(), {
+            matches: query.includes("max-width")
+          }) as MediaQueryList
+      )
+      onTestFinished(() => phone.mockRestore())
+      const { boxes, click, find, tick } = await pickTimes()
+      expect(boxes()).toEqual([])
+      const post = () => find<HTMLButtonElement>("form [type=submit]").disabled
+      expect(post()).toBe(true)
+      await click("Choose indexes")
+      await tick(boxes()[0]!)
+      await click("Done (1)")
+      expect(find("form ol").children).toHaveLength(1)
+      expect(find("form").textContent).toContain("Change indexes")
+      expect(post()).toBe(false)
+    })
+
+    it("tells a lab on a day from a tutorial on it", async () => {
+      const lab = (day: number) => ({ ...at(day, "1430-1620")[0], type: "LAB" })
+      const { boxes, click, React, settle } = await pickTimes([], have, {
+        "10241": [...at(4, "0930-1020"), lab(1)],
+        "10242": [...at(1, "0930-1020"), lab(4)]
+      })
+      Element.prototype.scrollIntoView ??= () => {}
+      const enter = async (selector: string, label = "") => {
+        const target = [
+          ...document.querySelectorAll<HTMLElement>(selector)
+        ].find((e) => e.textContent!.includes(label))!
+        await React.act(async () => {
+          target.focus()
+          target.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+          )
+        })
+        await settle()
+      }
+      await click("[aria-label=Thu]")
+      expect(boxes()).toHaveLength(3)
+      await enter("[aria-label=Class]")
+      await enter("[role=option]", "Lab")
+      expect(boxes()).toEqual([
+        expect.stringMatching(/Mon 0930-1020.*Thu 1430-1620/)
+      ])
+    })
+
+    it("says when a time needs more room than is left", async () => {
+      const many = (from: number, day: number) =>
+        Object.fromEntries(
+          Array.from({ length: 30 }, (_, i) => [
+            String(from + i),
+            at(day, "1630-1720")
+          ])
+        )
+      const { boxes, tick } = await pickTimes([], have, {
+        ...many(20100, 1),
+        ...many(20200, 3)
+      })
+      await tick(boxes().find((label) => label!.startsWith("Mon"))!)
+      expect(text()).toContain(
+        "This request has room for 20 more. For a bigger time, pick by index."
+      )
+    })
+
+    it("ticks a whole time, with the time they have last", async () => {
+      const { boxes, click, tick, posts } = await pickTimes()
+      expect(boxes()).toEqual([
+        "Thu 1230-1420, 3 indexes",
+        "Fri 1030-1220, 1 index",
+        "Tue 0830-0920, 2 indexes"
+      ])
+      expect(text()).toContain("Same time as yours")
+      await tick("Thu 1230-1420, 3 indexes")
+      await click("Order (1)")
+      expect(text()).toContain("3 indexes")
+      expect(
+        document.querySelector('[aria-label="Remove Any Thu 1230-1420"]')
+      ).not.toBeNull()
+      expect(await posts()).toEqual(any(1, ...thursday))
+    })
+
+    it("mixes times and single indexes in one order", async () => {
+      const { click, tick, show, posts } = await pickTimes()
+      await tick("Thu 1230-1420, 3 indexes")
+      await show("By index")
+      await tick("10238, Fri 1030-1220")
+      await click("Order (2)")
+      await click('[aria-label="Move 10238 up"]')
+      expect(await posts()).toEqual([
+        { code: "SC2002", index: "10238", choice: 1, any: false },
+        ...any(2, ...thursday)
+      ])
+    })
+
+    it("keeps the others when one index of a time is unticked", async () => {
+      const { click, tick, show, posts } = await pickTimes(any(1, ...thursday))
+      await show("By index")
+      await tick("10235, Thu 1230-1420")
+      await click("Order (1)")
+      expect(text()).toContain("10236 or 10237")
+      expect(await posts()).toEqual(
+        any(1, "10236", "10237").map((want) => ({ ...want, any: false }))
+      )
+    })
+
+    it("adds the rest of a time after one index of it", async () => {
+      const { tick, show, posts } = await pickTimes()
+      await show("By index")
+      await tick("10236, Thu 1230-1420")
+      await show("By time")
+      expect(text()).toContain("You picked 10236. Tick to add the rest.")
+      await tick("Thu 1230-1420, 3 indexes")
+      expect(await posts()).toEqual([
+        { code: "SC2002", index: "10236", choice: 1, any: false },
+        ...any(2, "10235", "10237")
+      ])
+    })
+  })
+
   it("leaves out modules with only one index", async () => {
     routes["GET /api/swaps/me"] = () => reply(signedIn())
     routes["GET /data/api/modules.json"] = () =>
@@ -678,6 +878,7 @@ describe("My swaps", () => {
     expect(text()).toContain("Edit request")
     expect(document.querySelector('button[aria-label="Module"]')).toBeNull()
 
+    await click("Order (2)")
     await click('[aria-label="Move 10236 up"]')
     await click("Save changes")
     expect(sent("POST /api/swaps/requests")[0].body).toEqual({
@@ -755,7 +956,11 @@ describe("My swaps", () => {
         open
         prefill={{
           have: { code: "SC2002", index: "10234" },
-          wants: [{ code: "SC2002", index: "10235" }]
+          wants: [
+            { code: "SC2002", index: "10235" },
+            // No longer offered.
+            { code: "SC2002", index: "99999" }
+          ]
         }}
         board={BOARD}
         boardFailed={false}
@@ -764,6 +969,8 @@ describe("My swaps", () => {
       />
     )
     expect(text()).toContain("Clashes with MH1810")
+    await tools.click("Order (2)")
+    expect(text()).toContain("99999")
   })
 
   it("shows no contact before both accept", async () => {

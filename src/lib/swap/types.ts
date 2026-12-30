@@ -7,6 +7,14 @@ export interface IndexRef {
   index: string
 }
 
+/** An index someone wants, and its place in their ranked list of choices. */
+export interface WantRef extends IndexRef {
+  /** 1 is the favourite. Those with the same number are wanted equally. */
+  choice?: number
+  /** The choice is "any index at this time". */
+  any?: boolean
+}
+
 /** `[code, index, how many people]` */
 type BoardWant = [code: string, index: string, count: number]
 
@@ -52,7 +60,7 @@ export type RequestStatus = "open" | "matched" | "stale" | "done" | "cancelled"
 export type MatchStatus =
   "proposed" | "accepted" | "completed" | "declined" | "expired" | "failed"
 
-export interface MyWant extends IndexRef {
+export interface MyWant extends WantRef {
   /** When we last emailed that it had a vacancy. */
   vacancyEmailedAt: number | null
 }

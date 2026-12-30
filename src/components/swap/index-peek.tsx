@@ -17,23 +17,29 @@ const OPEN_MS = 150
 const CLOSE_MS = 100
 
 /**
- * An index number that shows its classes, beside the student's own index when
- * we know it. Opens on hover, and by a tap or the keyboard.
+ * An index number, or indexes at one time, that shows its classes, beside the
+ * student's own index when we know it. Opens on hover, and by a tap or the
+ * keyboard.
  */
 const IndexPeek = ({
   code,
   index,
   semester,
+  indexes = [index],
   mine,
   className,
   children
 }: IndexRef & {
   semester: string
+  /** Every index it stands for, when more than one. */
+  indexes?: string[]
   /** The student's own index of this module. */
   mine?: string
   className?: string
-  children?: React.ReactNode
+  /** What it says, if not the index. */
+  children?: string
 }) => {
+  const name = `${code} ${indexes.length > 1 ? children : index}`
   const [open, setOpen] = useState(false)
   const hovered = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -66,7 +72,7 @@ const IndexPeek = ({
         setOpen(next)
       }}>
       <PopoverTrigger
-        aria-label={`Classes of ${code} ${index}`}
+        aria-label={`Classes of ${name}`}
         className={cn(
           "bg-background hover:bg-background dark:bg-accent dark:hover:bg-input data-[state=open]:ring-ring/50 focus-visible:ring-ring/50 rounded-md px-2 py-0.5 tabular-nums transition-[background-color,box-shadow] outline-none hover:shadow-sm focus-visible:ring-[3px] data-[state=open]:ring-2",
           className
@@ -85,7 +91,7 @@ const IndexPeek = ({
         ref={contentRef}
         align="start"
         collisionPadding={8}
-        aria-label={`Classes of ${code} ${index}`}
+        aria-label={`Classes of ${name}`}
         className="w-60 space-y-3 p-3 text-sm"
         onPointerEnter={() => clearTimeout(timer.current)}
         onPointerLeave={leave}
@@ -96,7 +102,18 @@ const IndexPeek = ({
           if (!hovered.current) contentRef.current?.focus()
         }}
         onCloseAutoFocus={(event) => hovered.current && event.preventDefault()}>
-        <Classes title={index} {...{ code, index, semester }} />
+        {indexes.length > 1 ? (
+          // Named one by one, they can be at different times.
+          <ul className="max-h-72 space-y-2 overflow-y-auto">
+            {indexes.map((each) => (
+              <li key={each}>
+                <Classes title={each} index={each} {...{ code, semester }} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Classes title={index} {...{ code, index, semester }} />
+        )}
         {mine && mine !== index && (
           <div className="border-t pt-3">
             <Classes
