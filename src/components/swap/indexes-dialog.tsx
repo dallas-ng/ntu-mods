@@ -2,9 +2,8 @@
 
 import { useId, useMemo, useState } from "react"
 
-import { useSeasonIndexes } from "@/hooks/use-season-indexes"
+import { useSemIndexes } from "@/hooks/use-season-indexes"
 import { useModulePageVacancies } from "@/hooks/use-vacancies"
-import { parseSem } from "@/lib/semester-terms"
 import { ownSessions } from "@/lib/own-sessions"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -37,8 +36,7 @@ const IndexesDialog = ({
   const [filters, setFilters] = useState<IndexFilters>(EMPTY_INDEX_FILTERS)
   const [view, setView] = useState(savedIndexView)
   const panelId = useId()
-  const { year, semester: term } = parseSem(semester)
-  const { indexes: all, isLoading } = useSeasonIndexes(year, term)
+  const { indexes: all, isLoading } = useSemIndexes(semester)
   const indexes = useMemo(() => all[code] ?? {}, [all, code])
   const own = useMemo(() => ownSessions(indexes), [indexes])
   // The column and its filter only show when NTU lists the module.

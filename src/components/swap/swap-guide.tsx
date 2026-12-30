@@ -1,13 +1,12 @@
 "use client"
 
+import { sgtDay } from "@/lib/singapore-time"
 import { MAX_WANTS } from "@/lib/swap/config"
 import type { SwapBoard } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
 import { ModalFooter, ModalNote } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { ToolSteps } from "@/components/tools/tool-steps"
-
-import { sgtDay } from "./utils"
 
 const steps = (board: SwapBoard | null) => [
   {

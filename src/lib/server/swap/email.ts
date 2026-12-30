@@ -1,7 +1,8 @@
+import { sgtDay, sgtDayTime } from "@/lib/singapore-time"
+import { swapLabel } from "@/lib/swap/share"
 import { SWAP_PATH, SWAP_TIMING } from "@/lib/swap/config"
 import type { IndexRef, MatchContact } from "@/lib/swap/types"
 import { renderEmail, type EmailLine } from "@/lib/server/email/layout"
-import { sgtDay, sgtDayTime, swapLabel } from "@/components/swap/utils"
 
 /** What index swap emails say. Sending is lib/server/email, queueing outbox.ts. */
 

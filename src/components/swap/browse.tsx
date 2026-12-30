@@ -169,8 +169,12 @@ const Browse = ({
     [board, context]
   )
   const groups = useMemo(
-    () => (board ? groupBoard(board, filters, context) : []),
-    [board, filters, context]
+    () =>
+      board &&
+      (filters.query || filters.levels.length || filters.schools.length)
+        ? groupBoard(board, filters, context)
+        : everything,
+    [board, filters, context, everything]
   )
   const suggestions = useMemo(() => {
     const q = query.trim()

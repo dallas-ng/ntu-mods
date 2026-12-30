@@ -1,4 +1,4 @@
-import { SINGAPORE_TIME_ZONE } from "@/lib/singapore-time"
+import { sgtDay } from "@/lib/singapore-time"
 import { track } from "@/lib/analytics"
 import { MODULE_CODE_INPUT } from "@/lib/module-code"
 import { SWAP_PATH } from "@/lib/swap/config"
@@ -24,10 +24,6 @@ export const sameIndex = (a: IndexRef, b: IndexRef) =>
   a.code === b.code && a.index === b.index
 
 export const ORDINALS = ["1st", "2nd", "3rd", "4th", "5th"]
-
-/** "SC2002 10234 for 10235": a swap stays in one module, so it is named once. */
-export const swapLabel = (give: IndexRef, get: IndexRef) =>
-  `${give.code} ${give.index} for ${get.index}`
 
 export interface Prefill {
   /** The module, when neither index is known yet. */
@@ -60,24 +56,6 @@ export function swapHref({ have, want }: { have?: IndexRef; want?: IndexRef }) {
   if (want) query.push(`want=${want.code}:${want.index}`)
   return `${SWAP_PATH}?${query.join("&")}`
 }
-
-const DAY = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  timeZone: SINGAPORE_TIME_ZONE
-})
-
-const TIME = new Intl.DateTimeFormat("en-GB", {
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-  timeZone: SINGAPORE_TIME_ZONE
-})
-
-export const sgtDay = (at: number) => DAY.format(at)
-/** Joined here: browsers differ on what goes between a day and a time. */
-export const sgtDayTime = (at: number) =>
-  `${DAY.format(at)}, ${TIME.format(at)}`
 
 /** "19 hr left": days from two on, minutes in the last hour. Rounds down. */
 export function timeLeft(at: number, now: number) {

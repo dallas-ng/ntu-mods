@@ -11,20 +11,19 @@ export interface FavouritesSlice {
   setSwapsFromTimetable: (on: boolean) => void
 }
 
+const toggled = (keys: string[], key: string) =>
+  keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]
+
 export const createFavouritesSlice: StateCreator<FavouritesSlice> = (set) => ({
   favouriteModules: [],
   toggleFavourite: (moduleKey) =>
     set((state) => ({
-      favouriteModules: state.favouriteModules.includes(moduleKey)
-        ? state.favouriteModules.filter((k) => k !== moduleKey)
-        : [...state.favouriteModules, moduleKey]
+      favouriteModules: toggled(state.favouriteModules, moduleKey)
     })),
   watchedModules: [],
   toggleWatch: (moduleKey) =>
     set((state) => ({
-      watchedModules: state.watchedModules.includes(moduleKey)
-        ? state.watchedModules.filter((k) => k !== moduleKey)
-        : [...state.watchedModules, moduleKey]
+      watchedModules: toggled(state.watchedModules, moduleKey)
     })),
   swapsFromTimetable: true,
   setSwapsFromTimetable: (on) => set({ swapsFromTimetable: on })

@@ -5,6 +5,8 @@ import { useState } from "react"
 import { useCurrentPlan } from "@/hooks/use-current-plan"
 import { answerMatch, reportMatch } from "@/hooks/use-swap-me"
 import { useStarsOpensAt } from "@/hooks/use-swap-board"
+import { sgtDay, sgtDayTime } from "@/lib/singapore-time"
+import { swapLabel } from "@/lib/swap/share"
 import { toast } from "@/lib/toast"
 import { HOUR_MS, SWAP_TIMING } from "@/lib/swap/config"
 import type { MyMatch, ReportReason } from "@/lib/swap/types"
@@ -29,7 +31,6 @@ import {
   ON_CARD
 } from "./index-row"
 import { MatchContact } from "./match-contact"
-import { sgtDay, sgtDayTime, swapLabel } from "./utils"
 
 const REASONS: [ReportReason, string][] = [
   ["not_holding", "They do not hold that index"],
@@ -76,12 +77,14 @@ const CONFIRMS = {
 
 /** What went wrong with a match, or just what to report once it has closed. */
 const ProblemModal = ({
+  matchId,
+  run,
   onClose,
-  onReport,
   onOutcome
 }: {
+  matchId: string
+  run: ReturnType<typeof useAction>["run"]
   onClose: () => void
-  onReport: (reason: ReportReason) => void
   /** Offers the ways a match can fail too, while it is still on. */
   onOutcome?: (outcome: "no_reply" | "failed") => void
 }) => {
@@ -98,7 +101,10 @@ const ProblemModal = ({
     </Button>
   )
   const reports = REASONS.map(([reason, label]) =>
-    option(label, () => onReport(reason))
+    option(
+      label,
+      () => void run(() => reportMatch(matchId, reason), "Report sent")
+    )
   )
   return (
     <ResponsiveModal
@@ -218,10 +224,9 @@ export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
       )}
       {reporting && (
         <ProblemModal
+          matchId={match.id}
+          run={run}
           onClose={() => setReporting(false)}
-          onReport={(reason) =>
-            void run(() => reportMatch(match.id, reason), "Report sent")
-          }
         />
       )}
     </li>
@@ -371,10 +376,9 @@ const MatchCard = ({
       {reporting && (
         <ProblemModal
           onOutcome={setConfirm}
+          matchId={match.id}
+          run={run}
           onClose={() => setReporting(false)}
-          onReport={(reason) =>
-            void run(() => reportMatch(match.id, reason), "Report sent")
-          }
         />
       )}
     </li>

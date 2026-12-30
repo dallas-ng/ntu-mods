@@ -2,7 +2,7 @@ import { emailCountKey } from "./cap"
 import { LIVE_REQUEST, rowsOf } from "./sql"
 
 /** The counts /cmd shows. No addresses or names. */
-export interface SwapStats {
+interface SwapStats {
   requests: { status: string; n: number }[]
   matches: { status: string; n: number }[]
   completed: number

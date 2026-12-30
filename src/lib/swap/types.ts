@@ -8,7 +8,7 @@ export interface IndexRef {
 }
 
 /** `[code, index, how many people]` */
-export type BoardWant = [code: string, index: string, count: number]
+type BoardWant = [code: string, index: string, count: number]
 
 /** Everyone offering one index, grouped, so no row points at one person's list. */
 export interface BoardOffer extends IndexRef {

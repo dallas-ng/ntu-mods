@@ -1,5 +1,6 @@
 "use client"
 
+import { sgtDay } from "@/lib/singapore-time"
 import { SWAP_TIMING } from "@/lib/swap/config"
 import type { SignedIn, SwapBoard } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
@@ -7,7 +8,7 @@ import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 
 import { ShareButton } from "./share-swap"
-import { orList, sgtDay } from "./utils"
+import { orList } from "./utils"
 
 export interface Posted {
   code: string

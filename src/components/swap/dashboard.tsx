@@ -8,6 +8,7 @@ import {
   saveProfile,
   signOut
 } from "@/hooks/use-swap-me"
+import { sgtDay, sgtDayTime } from "@/lib/singapore-time"
 import { parseName } from "@/lib/swap/config"
 import type { SwapPhase } from "@/lib/swap/phase"
 import type { MyMatch, MyRequest, SignedIn } from "@/lib/swap/types"
@@ -37,7 +38,7 @@ import OutcomeQuestion from "./outcome-question"
 import { AutoAcceptField, NameField } from "./onboarding"
 import { ShareButton } from "./share-swap"
 import TelegramField from "./telegram-field"
-import { betterChoices, owesAnswer, sgtDay, sgtDayTime } from "./utils"
+import { betterChoices, owesAnswer } from "./utils"
 
 const statusText = (status: MyRequest["status"], phase: SwapPhase | null) => {
   if (phase === "ended") return "Not matched. The add/drop period is over."

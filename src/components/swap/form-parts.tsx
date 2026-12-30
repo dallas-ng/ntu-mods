@@ -1,21 +1,15 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useState } from "react"
 import { ChevronDown } from "lucide-react"
 
 import { toast } from "@/lib/toast"
 import { SWAP_PATH } from "@/lib/swap/config"
 import { cn } from "@/lib/utils"
-import { useSettings } from "@/hooks/use-settings"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { cardVariants } from "@/components/ui/card"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger
-} from "@/components/ui/popover"
-import { ResponsiveModal } from "@/components/ui/responsive-modal"
+import { ResponsivePopover } from "@/components/ui/responsive-popover"
 import { TextLink } from "@/components/ui/text-link"
 
 import { SWAP_TOAST } from "./utils"
@@ -118,57 +112,33 @@ export const Picker = ({
   shown: React.ReactNode
   disabled?: boolean
   children: (close: () => void) => React.ReactNode
-}) => {
-  const [open, setOpen] = useState(false)
-  const { isMobile } = useSettings()
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const list = children(() => setOpen(false))
-  const trigger = (
-    <Button
-      ref={triggerRef}
-      {...(isMobile && {
-        "aria-haspopup": "dialog",
-        "aria-expanded": open,
-        onClick: () => setOpen(true)
-      })}
-      type="button"
-      variant="outline"
-      className="w-full min-w-0 justify-between"
-      disabled={disabled}
-      aria-label={value ? `${label}: ${value}` : label}>
-      <span className="flex min-w-0 items-center gap-2">{shown}</span>
-      <ChevronDown className="text-muted-foreground" />
-    </Button>
-  )
-
-  if (isMobile)
-    return (
-      <>
-        {trigger}
-        <ResponsiveModal
-          fill
-          open={open}
-          onOpenChange={setOpen}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault()
-            triggerRef.current?.focus()
-          }}
-          title={label}>
-          <div className={cn("size-full", DRAWER_LIST)}>{list}</div>
-        </ResponsiveModal>
-      </>
-    )
-
-  return (
-    // Modal, so its list scrolls inside the dialog.
-    <Popover modal open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent
-        align="start"
-        collisionPadding={8}
-        className="w-[var(--radix-popover-trigger-width)] min-w-72 p-0 sm:min-w-96">
-        {list}
-      </PopoverContent>
-    </Popover>
-  )
-}
+}) => (
+  <ResponsivePopover
+    title={label}
+    modal
+    drawer={{ fill: true }}
+    popover={{
+      collisionPadding: 8,
+      className:
+        "w-[var(--radix-popover-trigger-width)] min-w-72 p-0 sm:min-w-96"
+    }}
+    trigger={
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full min-w-0 justify-between"
+        disabled={disabled}
+        aria-label={value ? `${label}: ${value}` : label}>
+        <span className="flex min-w-0 items-center gap-2">{shown}</span>
+        <ChevronDown className="text-muted-foreground" />
+      </Button>
+    }>
+    {(close, isMobile) =>
+      isMobile ? (
+        <div className={cn("size-full", DRAWER_LIST)}>{children(close)}</div>
+      ) : (
+        children(close)
+      )
+    }
+  </ResponsivePopover>
+)

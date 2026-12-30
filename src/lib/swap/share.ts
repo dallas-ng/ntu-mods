@@ -3,10 +3,14 @@ import { MAX_WANTS, SWAP_PATH } from "@/lib/swap/config"
 import type { IndexRef } from "@/lib/swap/types"
 
 /** What a shared link says: the index someone has and the ones they want. */
-export interface SharedSwap {
+interface SharedSwap {
   have: IndexRef
   wants: string[]
 }
+
+/** "SC2002 10234 for 10235": a swap stays in one module, so it is named once. */
+export const swapLabel = (give: IndexRef, get: IndexRef) =>
+  `${give.code} ${give.index} for ${get.index}`
 
 export const INDEX_INPUT = /^[A-Z0-9]{1,10}$/
 

@@ -30,6 +30,7 @@ const NEW_FEATURE_STARTERS = [
  */
 const FeedbackSection = ({ newFeature }: { newFeature?: string }) => {
   const [starter, setStarter] = useState<{ text: string; id: number }>()
+  const starters = newFeature ? NEW_FEATURE_STARTERS : STARTERS
 
   return (
     <section
@@ -56,28 +57,26 @@ const FeedbackSection = ({ newFeature }: { newFeature?: string }) => {
           </div>
 
           <ul className="space-y-2.5">
-            {(newFeature ? NEW_FEATURE_STARTERS : STARTERS).map(
-              ({ label, lead }) => (
-                <li key={lead}>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setStarter({
-                        text: `${lead} on ${window.location.pathname}: `,
-                        id: Date.now()
-                      })
-                    }
-                    className={cn(
-                      controlOnCard,
-                      "flex w-full items-center justify-between gap-4 rounded-2xl px-4 py-3 text-left text-sm font-medium transition-[color,box-shadow,transform] duration-150 active:scale-[0.99]"
-                    )}>
-                    {label}
-                    <ArrowDown className="text-muted-foreground size-4 shrink-0 lg:hidden" />
-                    <ArrowRight className="text-muted-foreground hidden size-4 shrink-0 lg:block" />
-                  </button>
-                </li>
-              )
-            )}
+            {starters.map(({ label, lead }) => (
+              <li key={lead}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStarter({
+                      text: `${lead} on ${window.location.pathname}: `,
+                      id: Date.now()
+                    })
+                  }
+                  className={cn(
+                    controlOnCard,
+                    "flex w-full items-center justify-between gap-4 rounded-2xl px-4 py-3 text-left text-sm font-medium transition-[color,box-shadow,transform] duration-150 active:scale-[0.99]"
+                  )}>
+                  {label}
+                  <ArrowDown className="text-muted-foreground size-4 shrink-0 lg:hidden" />
+                  <ArrowRight className="text-muted-foreground hidden size-4 shrink-0 lg:block" />
+                </button>
+              </li>
+            ))}
           </ul>
         </div>
 

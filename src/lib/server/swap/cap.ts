@@ -1,10 +1,12 @@
+import { singaporeToday } from "@/lib/singapore-time"
+
 /** How many emails a Singapore day may use, sign-in codes included. */
 export const SWAP_EMAIL_DAILY_CAP = 1000
 /** Codes stop here, so match emails still go out if someone floods sign-in. */
 export const SWAP_CODE_DAILY_CAP = 800
 
 export const emailCountKey = (now: number) =>
-  `emails:${new Date(now + 8 * 3_600_000).toISOString().slice(0, 10)}`
+  `emails:${singaporeToday(new Date(now))}`
 
 export async function emailsToday(db: D1Database, now: number) {
   const row = await db

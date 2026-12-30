@@ -1,19 +1,12 @@
 "use client"
 
-import { useRef, useState } from "react"
 import { ChevronDown } from "lucide-react"
 
 import { parseFilterList } from "@/lib/filter-modules"
 import { CURRENT_SEMESTER_LABEL_COMPACT } from "@/lib/semesters"
 import { cn } from "@/lib/utils"
-import { useSettings } from "@/hooks/use-settings"
 import { Button } from "@/components/ui/button"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger
-} from "@/components/ui/popover"
-import { ResponsiveModal } from "@/components/ui/responsive-modal"
+import { ResponsivePopover } from "@/components/ui/responsive-popover"
 
 import {
   ACTIVE,
@@ -115,60 +108,32 @@ export function FilterChip({
   wide?: boolean
   children: React.ReactNode
 }) {
-  const { isMobile } = useSettings()
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const trigger = (
-    <Button
-      ref={triggerRef}
-      {...(isMobile && {
-        "aria-haspopup": "dialog",
-        "aria-expanded": open,
-        onClick: () => setOpen(true)
-      })}
-      variant="outline"
-      size="sm"
-      className={cn(
-        "h-8 max-w-full shrink-0 gap-1.5 rounded-full px-3",
-        active && ACTIVE
-      )}>
-      <span className="truncate">{label}</span>
-      <ChevronDown className="size-4 opacity-60" />
-    </Button>
-  )
-
-  if (isMobile)
-    return (
-      <>
-        {trigger}
-        <ResponsiveModal
-          open={open}
-          onOpenChange={setOpen}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault()
-            triggerRef.current?.focus()
-          }}
-          nested={false}
-          title={label}>
-          {children}
-        </ResponsiveModal>
-      </>
-    )
-
   return (
-    <Popover>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      {/* Focus the popover itself rather than its first control, which would
-          show a focus ring as soon as it opens. Tab still moves inside. */}
-      <PopoverContent
-        align="start"
-        onOpenAutoFocus={(e) => {
+    <ResponsivePopover
+      title={label}
+      drawer={{ nested: false }}
+      popover={{
+        // Focus the popover itself rather than its first control, which would
+        // show a focus ring as soon as it opens. Tab still moves inside.
+        onOpenAutoFocus: (e) => {
           e.preventDefault()
           if (e.target instanceof HTMLElement) e.target.focus()
-        }}
-        className={cn("max-w-[90vw] p-2", wide ? "w-80" : "w-72")}>
-        {children}
-      </PopoverContent>
-    </Popover>
+        },
+        className: cn("max-w-[90vw] p-2", wide ? "w-80" : "w-72")
+      }}
+      trigger={
+        <Button
+          variant="outline"
+          size="sm"
+          className={cn(
+            "h-8 max-w-full shrink-0 gap-1.5 rounded-full px-3",
+            active && ACTIVE
+          )}>
+          <span className="truncate">{label}</span>
+          <ChevronDown className="size-4 opacity-60" />
+        </Button>
+      }>
+      {() => children}
+    </ResponsivePopover>
   )
 }

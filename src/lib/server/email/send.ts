@@ -73,7 +73,7 @@ const SENDERS = {
   }
 } satisfies Record<string, { from: Address; via: keyof typeof TRANSPORTS }>
 
-export type EmailSender = keyof typeof SENDERS
+type EmailSender = keyof typeof SENDERS
 
 /** Null when not set up. In dev, email is then printed in the server log. */
 export function getSender(

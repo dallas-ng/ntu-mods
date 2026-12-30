@@ -4,6 +4,7 @@ import { useState } from "react"
 
 import { useStarsOpensAt } from "@/hooks/use-swap-board"
 import { answerMatch } from "@/hooks/use-swap-me"
+import { sgtDay } from "@/lib/singapore-time"
 import type { MatchAction, MyMatch } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
 import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
@@ -13,7 +14,6 @@ import { Deadline } from "./deadline"
 import { FieldError, useAction } from "./form-parts"
 import { GetNotes, IndexClasses } from "./index-row"
 import OutcomeQuestion from "./outcome-question"
-import { sgtDay } from "./utils"
 
 /**
  * The match that holds back what the student asked for, answered on the spot.

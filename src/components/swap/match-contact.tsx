@@ -2,14 +2,13 @@
 
 import { useRef } from "react"
 
+import { swapLabel } from "@/lib/swap/share"
 import { track } from "@/lib/analytics"
 import { useSwapMe } from "@/hooks/use-swap-me"
 import type { IndexRef, MatchContact as Contact } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
-
-import { swapLabel } from "./utils"
 
 /** The other student's details, while both have accepted. */
 export const MatchContact = ({

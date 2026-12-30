@@ -4,10 +4,10 @@ import { useMemo } from "react"
 
 import { useAllModules } from "@/hooks/use-all-modules"
 import { useCurrentPlan } from "@/hooks/use-current-plan"
-import { useSeasonIndexes } from "@/hooks/use-season-indexes"
+import { useSemIndexes } from "@/hooks/use-season-indexes"
 import { useStarsOpensAt } from "@/hooks/use-swap-board"
 import { useCourseVacancies } from "@/hooks/use-vacancies"
-import { parseSem } from "@/lib/semester-terms"
+import { sgtDay, sgtDayTime } from "@/lib/singapore-time"
 import { ownSessions } from "@/lib/own-sessions"
 import { clashesWith } from "@/lib/swap/clashes"
 import type { IndexRef } from "@/lib/swap/types"
@@ -18,7 +18,6 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { ClassSlots } from "@/components/mods/class-slots"
 
 import { IndexVacancy } from "./index-vacancy"
-import { sgtDay, sgtDayTime } from "./utils"
 
 /** Rows in a card, split by thin lines that stop short of its edges. */
 export const CARD_ROWS = "divide-border divide-y *:mx-5"
@@ -87,8 +86,7 @@ export const IndexClasses = ({
   /** Leaves out the classes this index has too, so only changes show. */
   unlike?: string
 }) => {
-  const { year, semester: term } = parseSem(semester)
-  const { indexes, isLoading } = useSeasonIndexes(year, term)
+  const { indexes, isLoading } = useSemIndexes(semester)
   const all = indexes[code]
   const own = useMemo(() => {
     const same = (all && unlike && all[unlike]) || []
@@ -128,8 +126,7 @@ export const ClashNote = ({
   index,
   semester
 }: IndexRef & { semester: string }) => {
-  const { year, semester: term } = parseSem(semester)
-  const { indexes } = useSeasonIndexes(year, term)
+  const { indexes } = useSemIndexes(semester)
   const plan = useCurrentPlan()
   const clashes = clashesWith(indexes[code]?.[index] ?? [], plan, indexes, code)
   return clashes.length ? (
@@ -155,8 +152,7 @@ export const GetNotes = ({
   get: IndexRef
   semester: string
 }) => {
-  const { year, semester: term } = parseSem(semester)
-  const { indexes } = useSeasonIndexes(year, term)
+  const { indexes } = useSemIndexes(semester)
   const ours = indexes[code]?.[give]
   const same = !!ours && slotsOf(ours) === slotsOf(indexes[code][index])
   return (

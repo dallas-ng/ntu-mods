@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest"
 
+import { sgtDayTime } from "@/lib/singapore-time"
 import type { MyMatch, MyRequest } from "@/lib/swap/types"
 import {
   betterChoices,
   parsePrefill,
   phaseText,
-  sgtDayTime,
   timeLeft,
   swapHref
 } from "@/components/swap/utils"

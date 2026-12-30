@@ -148,14 +148,6 @@ function campusMap(context) {
 }
 
 function indexSwap(context) {
-  // The steps are inside the island, and are the one part that is plain text.
-  const swap = island(context.content, "swap-page")
-  const steps = swap?.querySelector("ol")
-  if (steps) {
-    // The list numbers itself.
-    remove(steps, "li > span")
-    swap.before(steps)
-  }
   discardIslands(context, ["swap-page"])
   context.append.push(
     `## Browse and post swaps\n\n[Open Index Marketplace](${context.url.href}) in your browser.`

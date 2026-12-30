@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react"
 
 import { saveProfile, signOut } from "@/hooks/use-swap-me"
+import { sgtDay } from "@/lib/singapore-time"
 import { NAME_MAX } from "@/lib/swap/config"
 import type { SignedIn } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
@@ -21,7 +22,6 @@ import { SectionHeading } from "@/components/header"
 
 import { FieldError, SETTING_ROW, useAction } from "./form-parts"
 import TelegramField from "./telegram-field"
-import { sgtDay } from "./utils"
 
 export const SET_UP_TITLE = "Set up Index Marketplace"
 export const CHECK_TITLE = "Check your settings"

@@ -3,11 +3,12 @@
 import { useState } from "react"
 import { Clock } from "lucide-react"
 
+import { sgtDayTime } from "@/lib/singapore-time"
 import { cn } from "@/lib/utils"
 import { chipBase } from "@/components/ui/card"
 
 import { useNow } from "./use-now"
-import { sgtDayTime, timeLeft } from "./utils"
+import { timeLeft } from "./utils"
 
 const LAST_HOURS_MS = 3 * 3_600_000
 

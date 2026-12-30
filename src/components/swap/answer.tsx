@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 
 import { answerByLink } from "@/hooks/use-swap-me"
+import { swapLabel } from "@/lib/swap/share"
 import { SWAP_TIMING } from "@/lib/swap/config"
 import type { OutcomeAction, SwapAnswer } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
@@ -10,7 +11,6 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 import { LinkResult } from "./form-parts"
 import OutcomeQuestion from "./outcome-question"
-import { swapLabel } from "./utils"
 
 /** Where the page's head script puts the fragment; see answer.astro. */
 const STORE = "swap-answer"

@@ -3,10 +3,9 @@
 import { useState } from "react"
 import { ArrowUp, X } from "lucide-react"
 
-import { useSeasonIndexes } from "@/hooks/use-season-indexes"
+import { useSemIndexes } from "@/hooks/use-season-indexes"
 import { useSwapBoard } from "@/hooks/use-swap-board"
 import { addWants, postRequest } from "@/hooks/use-swap-me"
-import { parseSem } from "@/lib/semester-terms"
 import { heldWant } from "@/lib/swap/board-view"
 import { MAX_LIVE_REQUESTS, MAX_WANTS } from "@/lib/swap/config"
 import type { MyRequest } from "@/lib/swap/types"
@@ -76,8 +75,7 @@ const RequestForm = ({
   onPosted: (posted: Posted) => void
   onCancel: () => void
 }) => {
-  const { year, semester: term } = parseSem(semester)
-  const { indexes: seasonIndexes, isLoading } = useSeasonIndexes(year, term)
+  const { indexes: seasonIndexes, isLoading } = useSemIndexes(semester)
   const { board } = useSwapBoard()
   const { busy, error, setError, run } = useAction()
 

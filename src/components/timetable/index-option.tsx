@@ -18,7 +18,7 @@ import VacancyUpdated from "../vacancy-updated"
 import InfoTip from "./info-tip"
 
 /** One class of an index. */
-export const IndexCommandItem = ({ index }: { index: Index }) => {
+const IndexCommandItem = ({ index }: { index: Index }) => {
   const indexStyle = getIndexTypeStyle(index.type)
   const isOnline = !index.day || index.day === 0
 

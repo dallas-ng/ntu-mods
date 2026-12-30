@@ -1,5 +1,6 @@
 "use client"
 
+import { swapLabel } from "@/lib/swap/share"
 import type { IndexRef, MyMatch, OutcomeAction } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -8,7 +9,6 @@ import { SectionHeading } from "@/components/header"
 import { Deadline } from "./deadline"
 import { ON_CARD } from "./index-row"
 import { MatchContact } from "./match-contact"
-import { swapLabel } from "./utils"
 
 const OUTCOMES: [OutcomeAction, string][] = [
   ["no_reply", "They never replied"],

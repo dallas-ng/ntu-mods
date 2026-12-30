@@ -2,14 +2,13 @@
 
 import { useState } from "react"
 
-import { useSeasonIndexes } from "@/hooks/use-season-indexes"
+import { useSemIndexes } from "@/hooks/use-season-indexes"
 import {
   addWants,
   hasSignedInBefore,
   postRequest,
   useSwapMe
 } from "@/hooks/use-swap-me"
-import { parseSem } from "@/lib/semester-terms"
 import { MAX_WANTS } from "@/lib/swap/config"
 import type { IndexRef, SwapBoard } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
@@ -65,8 +64,7 @@ const SwapDialog = ({
   const [posted, setPosted] = useState(false)
   const { busy, error, setError, run } = useAction()
 
-  const { year, semester: term } = parseSem(semester)
-  const { indexes: seasonIndexes } = useSeasonIndexes(year, term)
+  const { indexes: seasonIndexes } = useSemIndexes(semester)
 
   const { ready, onChecked } = useReady(me)
   const checking = !me && !failed

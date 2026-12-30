@@ -3,10 +3,10 @@
 import { useEffect, useRef } from "react"
 
 import { useAllModules } from "@/hooks/use-all-modules"
-import { useSeasonIndexes } from "@/hooks/use-season-indexes"
+import { useSemIndexes } from "@/hooks/use-season-indexes"
 import { hasSignedInBefore, useSwapMe } from "@/hooks/use-swap-me"
 import { useVacanciesSettled } from "@/hooks/use-vacancies"
-import { CURRENT_SEM, parseSem } from "@/lib/semester-terms"
+import { CURRENT_SEM } from "@/lib/semester-terms"
 import { isSwapOpen } from "@/lib/swap/phase"
 import type { MyRequest, SwapBoard } from "@/lib/swap/types"
 
@@ -37,10 +37,8 @@ const MySwaps = ({
   const { me, failed, refresh } = useSwapMe()
   const { isLoading: modulesLoading } = useAllModules()
   const vacanciesSettled = useVacanciesSettled(hasSignedInBefore())
-  const { year, semester: term } = parseSem(board?.semester ?? CURRENT_SEM)
-  const { isLoading: classesLoading } = useSeasonIndexes(
-    year,
-    term,
+  const { isLoading: classesLoading } = useSemIndexes(
+    board?.semester ?? CURRENT_SEM,
     !!board && !!me?.signedIn && me.matches.length > 0
   )
   const step = !me

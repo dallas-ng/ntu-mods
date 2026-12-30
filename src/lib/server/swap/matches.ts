@@ -1,8 +1,7 @@
+import { sgtDay } from "@/lib/singapore-time"
 import { DAY_MS, SWAP_TIMING } from "@/lib/swap/config"
 import { askAt, type SwapWindow } from "@/lib/swap/phase"
 import type { MatchStatus, RequestStatus } from "@/lib/swap/types"
-
-import { sgtDay } from "@/components/swap/utils"
 
 import { logStudents } from "./activity"
 import { orConflict, SwapHttpError } from "./errors"
