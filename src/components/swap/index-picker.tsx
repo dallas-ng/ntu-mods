@@ -2,14 +2,13 @@
 
 import { useState } from "react"
 
+import { useCurrentPlan } from "@/hooks/use-current-plan"
 import type { SeasonIndexes } from "@/hooks/use-season-indexes"
 import { useSwapBoard } from "@/hooks/use-swap-board"
 import { useCourseVacancies } from "@/hooks/use-vacancies"
 import { commonLectures, mergeVenues } from "@/lib/common-lecture"
 import { DAY_MAP } from "@/lib/module-constants"
 import { clashesWith } from "@/lib/swap/clashes"
-import { useBoundState } from "@/state/bound.state"
-import { CURRENT_SEMESTER_CODE } from "@/state/timetable.state"
 import {
   Command,
   CommandEmpty,
@@ -53,12 +52,7 @@ const Results = ({
   const [query, setQuery] = useState("")
   const vacancies = useCourseVacancies(code, semester)
   const { board } = useSwapBoard()
-  const timetable = useBoundState((s) => s.timetables[s.timetableIndex])
-  const planSemester = useBoundState((s) => s.planSemesters?.[s.timetableIndex])
-  const plan =
-    !planSemester || planSemester === CURRENT_SEMESTER_CODE
-      ? (timetable ?? {})
-      : {}
+  const plan = useCurrentPlan()
   const hasCommonLecture = commonLectures(seasonIndexes[code] ?? {}).length > 0
   const q = query.trim().toLowerCase()
   const indexes = Object.entries(seasonIndexes[code] ?? {})
@@ -101,7 +95,10 @@ const Results = ({
                   </p>
                 )}
                 {have > 0 && (
-                  <p className="text-muted-foreground">{have} have this</p>
+                  <p className="text-muted-foreground">
+                    {have === 1 ? "1 student has" : `${have} students have`}{" "}
+                    this
+                  </p>
                 )}
               </>
             ) : undefined

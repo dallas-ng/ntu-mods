@@ -3,14 +3,14 @@
 import { useState } from "react"
 import { ArrowUp, X } from "lucide-react"
 
+import { useCurrentPlan } from "@/hooks/use-current-plan"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import { useSwapBoard } from "@/hooks/use-swap-board"
 import { addWants, postRequest } from "@/hooks/use-swap-me"
+import { heldWant } from "@/lib/swap/board-view"
 import { clashesWith } from "@/lib/swap/clashes"
 import { MAX_LIVE_REQUESTS, MAX_WANTS } from "@/lib/swap/config"
 import type { MyRequest } from "@/lib/swap/types"
-import { useBoundState } from "@/state/bound.state"
-import { CURRENT_SEMESTER_CODE } from "@/state/timetable.state"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
@@ -58,6 +58,26 @@ export const draftOf = ({ code, have, wants }: Prefill): Draft => ({
     .slice(0, MAX_WANTS)
 })
 
+/** Warns of a clash with their timetable, and says when a swap is likely. */
+const WantNotes = ({
+  clashes,
+  likely
+}: {
+  clashes: string[]
+  likely: boolean
+}) => (
+  <>
+    {clashes.length > 0 && (
+      <p className="text-destructive text-xs">
+        Clashes with {clashes.join(", ")}
+      </p>
+    )}
+    {likely && (
+      <p className="text-success text-xs">Someone has this and wants yours.</p>
+    )}
+  </>
+)
+
 const RequestForm = ({
   semester,
   draft: { code, held, wants },
@@ -80,12 +100,7 @@ const RequestForm = ({
   const [year, term] = semester.split("_")
   const { indexes: seasonIndexes, isLoading } = useSeasonIndexes(year, term)
   const { board } = useSwapBoard()
-  const timetable = useBoundState((s) => s.timetables[s.timetableIndex])
-  const planSemester = useBoundState((s) => s.planSemesters?.[s.timetableIndex])
-  const plan =
-    !planSemester || planSemester === CURRENT_SEMESTER_CODE
-      ? (timetable ?? {})
-      : {}
+  const plan = useCurrentPlan()
   const { busy, error, setError, run } = useAction()
 
   const pickHeld = (index: string) => {
@@ -172,7 +187,7 @@ const RequestForm = ({
       onPosted({
         code,
         have: held,
-        wants: editing ? wants : existing && joins ? extra : wants,
+        wants: existing && joins ? extra : wants,
         added: !!existing && joins,
         matched: existing?.status === "matched",
         edited: !!editing
@@ -283,39 +298,22 @@ const RequestForm = ({
                         semester={semester}
                         unlike={held}
                       />
-                      {(() => {
-                        const clashes = clashesWith(
+                      <WantNotes
+                        clashes={clashesWith(
                           seasonIndexes[code]?.[index] ?? [],
                           plan,
                           seasonIndexes,
                           code
-                        )
-                        const likely =
-                          !!held &&
+                        )}
+                        likely={
                           !!board?.offers?.some(
                             (offer) =>
                               offer.code === code &&
                               offer.index === index &&
-                              offer.wants.some(
-                                ([wantCode, wantIndex]) =>
-                                  wantCode === code && wantIndex === held
-                              )
+                              heldWant(offer, { [code]: held })
                           )
-                        return (
-                          <>
-                            {clashes.length > 0 && (
-                              <p className="text-destructive text-xs">
-                                Clashes with {clashes.join(", ")}
-                              </p>
-                            )}
-                            {likely && (
-                              <p className="text-success text-xs">
-                                Someone has this and wants yours.
-                              </p>
-                            )}
-                          </>
-                        )
-                      })()}
+                        }
+                      />
                       <FreeNow code={code} index={index} semester={semester} />
                     </div>
                     <div className="flex justify-end sm:w-16">
@@ -376,7 +374,7 @@ const RequestForm = ({
           <FieldError error={error} />
           <ModalFooter>
             {cancel}
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy || (!canAdd && !wants.length)}>
               {editing ? "Save changes" : "Post request"}
             </Button>
           </ModalFooter>

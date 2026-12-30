@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { Calendar, CalendarOff } from "lucide-react"
 
 import { useAllModules } from "@/hooks/use-all-modules"
+import { useCurrentPlan } from "@/hooks/use-current-plan"
 import { updateSearchParams, useSearchParams } from "@/hooks/use-search-params"
 import { hasSignedInBefore, useSwapMe } from "@/hooks/use-swap-me"
 import { track } from "@/lib/analytics"
@@ -22,7 +23,6 @@ import { isSwapOpen } from "@/lib/swap/phase"
 import type { IndexRef, SwapBoard } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { useBoundState } from "@/state/bound.state"
-import { CURRENT_SEMESTER_CODE } from "@/state/timetable.state"
 import {
   Accordion,
   AccordionContent,
@@ -64,7 +64,6 @@ const TOOLBAR = "flex flex-wrap items-center gap-2"
 
 type Filter = "level" | "school" | "timetable"
 
-const NO_PLAN: BoardContext["plan"] = {}
 const NO_FILTERS: BoardFilters = { query: "", levels: [], schools: [] }
 
 const BrowseSkeleton = () => (
@@ -141,15 +140,9 @@ const Browse = ({
   const watched = useBoundState((s) => s.watchedModules)
   const fromTimetable = useBoundState((s) => s.swapsFromTimetable)
   const setFromTimetable = useBoundState((s) => s.setSwapsFromTimetable)
-  const timetable = useBoundState((s) => s.timetables[s.timetableIndex])
-  const planSemester = useBoundState((s) => s.planSemesters[s.timetableIndex])
   const now = useNow()
 
-  // A plan built for another semester holds none of this board's indexes.
-  const plan =
-    !planSemester || planSemester === CURRENT_SEMESTER_CODE
-      ? (timetable ?? NO_PLAN)
-      : NO_PLAN
+  const plan = useCurrentPlan()
   const context = useMemo(
     (): BoardContext => ({
       titles: new Map(modules.map((m) => [m.code, m.title])),

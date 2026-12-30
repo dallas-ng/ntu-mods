@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useBoundState } from "@/state/bound.state"
 
 import { useAllModules } from "@/hooks/use-all-modules"
+import { useCurrentPlan } from "@/hooks/use-current-plan"
 import { useModuleSearchApi } from "@/hooks/use-module-search-api"
 import type { SeasonIndexes } from "@/hooks/use-season-indexes"
 import type { IndexRef } from "@/lib/swap/types"
@@ -58,12 +59,9 @@ const Results = ({
     (code: string) => hasChoices(seasonIndexes, code),
     [seasonIndexes]
   )
-  const { results, isLoading } = useModuleSearchApi(query, 150, keep)
-  const modules = results.filter((module) =>
-    hasChoices(seasonIndexes, module.code)
-  )
-  const timetable = useBoundState((s) => s.timetables[s.timetableIndex])
-  const planned = Object.entries(timetable ?? {}).filter(
+  const { results: modules, isLoading } = useModuleSearchApi(query, 150, keep)
+  const plan = useCurrentPlan()
+  const planned = Object.entries(plan).filter(
     ([code, index]) =>
       seasonIndexes[code]?.[index] && hasChoices(seasonIndexes, code)
   )

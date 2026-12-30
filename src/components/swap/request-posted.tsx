@@ -16,7 +16,7 @@ export interface Posted {
   added: boolean
   /** That request has a match, which comes first. */
   matched: boolean
-  /** Replaced an earlier request with the same id. */
+  /** Took the place of the request they edited. */
   edited?: boolean
 }
 
