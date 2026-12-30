@@ -9,8 +9,8 @@ describe("swap phases", () => {
   const window = swapWindow("2026_2")!
 
   it.each([
-    ["2027-01-03T23:59:59", "closed"],
-    ["2027-01-04T00:00:00", "early"],
+    ["2026-12-29T23:59:59", "closed"],
+    ["2026-12-30T00:00:00", "early"],
     ["2027-01-10T23:59:59", "early"],
     ["2027-01-11T00:00:00", "add_drop"],
     ["2027-01-24T23:59:59", "add_drop"],
@@ -23,7 +23,11 @@ describe("swap phases", () => {
     const listed = SWAP_DATES["2026_2"]
     delete SWAP_DATES["2026_2"]
     try {
-      expect(swapWindow("2026_2")).toEqual(window)
+      expect(swapWindow("2026_2")).toEqual({
+        ...window,
+        // This semester opens early.
+        opensAt: at("2027-01-04T00:00:00")
+      })
     } finally {
       SWAP_DATES["2026_2"] = listed
     }

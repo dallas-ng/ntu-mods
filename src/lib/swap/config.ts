@@ -53,7 +53,7 @@ export interface SwapDates {
  */
 export const SWAP_DATES: Record<string, SwapDates> = {
   "2026_2": {
-    opens: "2027-01-04",
+    opens: "2026-12-30",
     addDropStarts: "2027-01-11",
     earlySwapsUntil: "2027-01-13",
     closes: "2027-01-24"

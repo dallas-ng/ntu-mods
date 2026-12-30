@@ -8,12 +8,12 @@ The page is `/index-swap`, hidden until `INDEX_SWAP_LIVE` in [config.ts](../src/
 
 Dates are per semester in `SWAP_DATES`, durations in `SWAP_TIMING` ([config.ts](../src/lib/swap/config.ts)). For a new semester, add its entry there: nothing else changes. One without an entry takes its dates from the academic calendar (`SWAP_DEFAULT_DAYS` around teaching week 1).
 
-| Phase      | 2026_2       | What works                                                  |
-| ---------- | ------------ | ----------------------------------------------------------- |
-| `closed`   | before 4 Jan | browsing                                                    |
-| `early`    | 4 to 10 Jan  | sign-in, requests, matching, accepting, vacancy emails      |
-| `add_drop` | 11 to 24 Jan | the same, and swapping in STARS, so `completed` is accepted |
-| `ended`    | after 24 Jan | sign-in, cancel, answer or report a match                   |
+| Phase      | 2026_2           | What works                                                  |
+| ---------- | ---------------- | ----------------------------------------------------------- |
+| `closed`   | before 30 Dec    | browsing                                                    |
+| `early`    | 30 Dec to 10 Jan | sign-in, requests, matching, accepting, vacancy emails      |
+| `add_drop` | 11 to 24 Jan     | the same, and swapping in STARS, so `completed` is accepted |
+| `ended`    | after 24 Jan     | sign-in, cancel, answer or report a match                   |
 
 A match made in `early` has 48 hours to be accepted instead of 24, as fewer students check their email before term; the posted dialog says so, and the match card shows the time left. Once both accept, we ask whether they swapped at the end of 12 Jan rather than a day later, since nobody can swap before add/drop, and silence counts as a yes at the end of 13 Jan (`earlySwapsUntil`). Until add/drop the accepted card shows "Swap from 11 Jan" instead of a countdown, with Swap done disabled. From the first day of add/drop the times below apply ([phase.ts](../src/lib/swap/phase.ts), `acceptBy` and `askAt`).
 

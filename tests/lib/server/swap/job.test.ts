@@ -448,7 +448,7 @@ describe("matches made before add/drop", () => {
 
   it("does not match before the marketplace opens", async () => {
     addPair(dbs.swaps)
-    expect((await run(EARLY - 2 * DAY_MS)).matched).toBe(0)
+    expect((await run(swapWindow(SEM)!.opensAt - 1)).matched).toBe(0)
   })
 
   it("gives two days to accept", async () => {
