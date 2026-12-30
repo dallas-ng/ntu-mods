@@ -1,17 +1,21 @@
+import { SINGAPORE_TIME_ZONE } from "@/lib/singapore-time"
 import { track } from "@/lib/analytics"
+import { MODULE_CODE_INPUT } from "@/lib/module-code"
 import { SWAP_PATH } from "@/lib/swap/config"
+import { INDEX_INPUT } from "@/lib/swap/share"
 import type { IndexRef, MyMatch, MyRequest, SwapBoard } from "@/lib/swap/types"
 import { updatedLabel } from "@/lib/vacancy/format"
-
-const CODE = /^[A-Z0-9]{2,10}$/
-const INDEX = /^[A-Z0-9]{1,10}$/i
 
 /** "SC2002:10234" -> its parts, or null. */
 function parseIndexRef(value: string | null): IndexRef | null {
   if (!value) return null
   const [code, index, extra] = value.trim().split(":")
   const upper = code?.toUpperCase() ?? ""
-  if (extra !== undefined || !CODE.test(upper) || !INDEX.test(index ?? ""))
+  if (
+    extra !== undefined ||
+    !MODULE_CODE_INPUT.test(upper) ||
+    !INDEX_INPUT.test(index ?? "")
+  )
     return null
   return { code: upper, index }
 }
@@ -60,14 +64,14 @@ export function swapHref({ have, want }: { have?: IndexRef; want?: IndexRef }) {
 const DAY = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
-  timeZone: "Asia/Singapore"
+  timeZone: SINGAPORE_TIME_ZONE
 })
 
 const TIME = new Intl.DateTimeFormat("en-GB", {
   hour: "numeric",
   minute: "2-digit",
   hour12: true,
-  timeZone: "Asia/Singapore"
+  timeZone: SINGAPORE_TIME_ZONE
 })
 
 export const sgtDay = (at: number) => DAY.format(at)

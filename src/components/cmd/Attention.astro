@@ -1,0 +1,72 @@
+---
+import { dateTime, relativeTime, type Tone } from "@/components/cmd/format"
+import StatusIcon from "@/components/cmd/StatusIcon.astro"
+import { buttonVariants } from "@/components/ui/button"
+import type { Attention } from "@/lib/server/admin/attention"
+
+interface Props {
+  items: Attention[]
+  /** When the pipelines were last checked; null before the first check. */
+  checkedAt: number | null
+}
+
+const { items, checkedAt } = Astro.props
+const tone: Tone = items.some((item) => item.broken)
+  ? "bad"
+  : items.length
+    ? "warn"
+    : checkedAt
+      ? "good"
+      : "idle"
+const title = items.length
+  ? `${items.length} ${items.length === 1 ? "thing needs" : "things need"} you`
+  : checkedAt
+    ? "Everything is working"
+    : "Nothing has been checked yet"
+---
+
+<section class="cmd-status" data-tone={tone}>
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+    {items.length === 0 && <StatusIcon tone={tone} />}
+    <h2 class="text-base font-semibold">{title}</h2>
+    <p class="text-muted-foreground text-sm">
+      {
+        checkedAt
+          ? `Checked ${relativeTime(checkedAt).toLowerCase()}`
+          : "The first check runs at 8:30 am, or at 5 or 35 minutes past the hour from 9am to 10pm."
+      }
+    </p>
+  </div>
+  {
+    items.length > 0 && (
+      <ul class="cmd-items text-sm">
+        {items.map((item) => (
+          <li>
+            <StatusIcon tone={item.broken ? "bad" : "warn"} />
+            <div class="min-w-0">
+              <p class="flex flex-wrap items-baseline gap-x-2 font-medium">
+                {item.name}
+                {item.since && (
+                  <span class="text-muted-foreground text-xs font-normal">
+                    since {dateTime(item.since)}
+                  </span>
+                )}
+              </p>
+              <p class="break-words">{item.text}</p>
+            </div>
+            {item.url && (
+              <a
+                class={buttonVariants({ variant: "outline", size: "sm" })}
+                href={item.url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`${item.action}: ${item.name}`}>
+                {item.action}
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</section>

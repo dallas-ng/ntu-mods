@@ -1,8 +1,9 @@
 // Types and helpers for the campus map (data from scraper/venues.py).
-import { formatRemarks } from "./format"
+import { parseTimeRange } from "./parse-time"
 import {
   ALL_TEACHING_WEEKS,
   parseTeachingWeeks,
+  formatRemarks,
   weeksOverlap
 } from "./teaching-weeks"
 
@@ -86,26 +87,14 @@ export interface BuildingChunk {
   floors: Record<string, BuildingFloor>
 }
 
-export interface WalkResult {
-  metres: number
-  seconds: number
-  /** One piece of the path per level; `pts` is flat [lon,lat,lon,lat,...]. */
-  segments: { z: number; pts: number[] }[]
-  /** Stairs/lift hops between consecutive segments. */
-  changes: {
-    lon: number
-    lat: number
-    from: number
-    to: number
-    stairs: boolean
-  }[]
-}
+import {
+  pointWalk,
+  reverseWalk,
+  type Place,
+  type WalkResult
+} from "./walk-route"
 
-export interface Place {
-  lon: number
-  lat: number
-  z: number
-}
+export { pointWalk, reverseWalk, type Place, type WalkResult }
 
 export const CATEGORIES: Record<
   LandmarkCat,
@@ -215,24 +204,11 @@ export const loadChunk = (id: number) => {
 
 // --- walking ------------------------------------------------------------
 
-/** The same walk the other way round: same time and distance, path reversed. */
-export const reverseWalk = (w: WalkResult): WalkResult => ({
-  ...w,
-  segments: w.segments
-    .map((s) => {
-      const pts: number[] = []
-      for (let i = s.pts.length - 2; i >= 0; i -= 2)
-        pts.push(s.pts[i], s.pts[i + 1])
-      return { z: s.z, pts }
-    })
-    .reverse(),
-  changes: w.changes.map((c) => ({ ...c, from: c.to, to: c.from })).reverse()
-})
-
 const walkCache = new Map<string, Promise<WalkResult | null>>()
 const walkKey = (p: Place) => `${p.lon},${p.lat},${p.z}`
 
 export const fetchWalk = (a: Place, b: Place) => {
+  if (walkKey(a) === walkKey(b)) return Promise.resolve(pointWalk(a))
   const key = `${walkKey(a)}>${walkKey(b)}`
   const back = walkCache.get(`${walkKey(b)}>${walkKey(a)}`)
   let p = walkCache.get(key)
@@ -298,9 +274,6 @@ export interface Stop {
   otherVenues: StopVenueNote[]
 }
 
-const toMin = (hhmm: string) =>
-  Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(2, 4))
-
 export const fmtMin = (m: number) =>
   `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
 
@@ -335,12 +308,12 @@ export const formatOtherVenues = (
 
   const parts: string[] = []
   for (const [remarks, keys] of physicalByRemarks) {
-    const wk = remarks === primaryRemarks ? "" : formatRemarks(remarks).trim()
+    const wk = remarks === primaryRemarks ? "" : formatRemarks(remarks)
     const rooms = keys.length > 2 ? `+${keys.length} rooms` : keys.join(", ")
     parts.push(wk ? `${rooms} ${wk}` : rooms)
   }
   for (const remarks of onlineRemarks) {
-    const wk = formatRemarks(remarks).trim()
+    const wk = formatRemarks(remarks)
     parts.push(wk ? `online ${wk}` : "online")
   }
   return parts
@@ -422,7 +395,7 @@ export const dayStops = (
     }
 
     const s = primary.slot
-    const [a, b] = s.time.split("-")
+    const { start, end } = parseTimeRange(s)
     stops.push({
       id: `${code}:${s.key}:${s.type}:${s.day}:${s.time}:${stops.length}`,
       code: s.isCustom ? s.group : code,
@@ -431,8 +404,8 @@ export const dayStops = (
       custom: Boolean(s.isCustom),
       group: s.group,
       day,
-      start: toMin(a),
-      end: toMin(b),
+      start,
+      end,
       venueKey: primary.venueKey,
       venue: primary.venue,
       remarks: s.isCustom ? "" : s.remarks,

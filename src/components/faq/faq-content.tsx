@@ -1,6 +1,6 @@
 import { siteConfig } from "@/config/site"
 import { INDEX_SWAP_LIVE } from "@/lib/swap/config"
-import { LATEST_SEMESTER_LABEL } from "@/lib/semesters"
+import { CURRENT_SEMESTER_LABEL } from "@/lib/semesters"
 import { VACANCY_CADENCE_SHORT } from "@/lib/vacancy/format"
 import type { ArticleHeading } from "@/lib/server/articles"
 import { cn } from "@/lib/utils"
@@ -12,8 +12,8 @@ import Header, { SectionHeading } from "@/components/header"
 import HeadingAnchor from "@/components/heading-anchor"
 
 /**
- * One dataset and the newest semester(s) it covers, shown in the "current
- * semester" answer.
+ * One dataset and the semester(s) it covers, shown in the "current semester"
+ * answer.
  */
 export interface DataStatusItem {
   label: string
@@ -60,13 +60,13 @@ const FAQ_CONFIG: FaqConfig[] = [
     question: "What semester is currently available?",
     answer: (
       <>
-        The latest semester available is{" "}
-        <strong>{LATEST_SEMESTER_LABEL}</strong>. If this is outdated and you
+        The current semester on NTUMods is{" "}
+        <strong>{CURRENT_SEMESTER_LABEL}</strong>. If this is outdated and you
         need data for a newer semester, feel free to request it via the{" "}
         <TextLink href="#feedback">feedback form below</TextLink>.
       </>
     ),
-    answerText: `The latest semester available is ${LATEST_SEMESTER_LABEL}. If this is outdated and you need data for a newer semester, feel free to request it via the feedback form.`
+    answerText: `The current semester on NTUMods is ${CURRENT_SEMESTER_LABEL}. If this is outdated and you need data for a newer semester, feel free to request it via the feedback form.`
   },
   {
     id: "live-vacancies",
@@ -123,7 +123,7 @@ const FAQ_CONFIG: FaqConfig[] = [
     group: "planning",
     question: "How do I export my timetable?",
     answer:
-      "There are two export options on the timetable page. You can download an .ics calendar file to import directly into Google Calendar, Apple Calendar, or Outlook. You can also save your timetable as an image, which is useful for sharing or setting as a wallpaper."
+      "There are two options on the timetable page. You can download an .ics calendar file to import directly into Google Calendar, Apple Calendar, or Outlook. You can also open Wallpaper, fit your timetable to your phone screen, then take a screenshot to share or set as your wallpaper."
   },
   {
     id: "share-timetable",
@@ -167,16 +167,18 @@ const FAQ_CONFIG: FaqConfig[] = [
     question: "Is NTUMods open source?",
     answer: (
       <>
-        Yes. The code is released under the MIT licence and lives on{" "}
+        Yes. The source code is released under the MIT licence and lives on{" "}
         <TextLink href={REPO_URL} target="_blank" rel="noopener noreferrer">
           GitHub
         </TextLink>
-        . Module and exam data belongs to NTU and is presented here for
-        convenience.
+        . That licence covers the source code only. Underlying module, class
+        index, vacancy, exam, academic calendar and programme AU data originates
+        from public NTU sources and is presented here for convenience; see the{" "}
+        <TextLink href="/terms#open-source-and-content">Terms of Use</TextLink>.
       </>
     ),
     answerText:
-      "Yes. The code is released under the MIT licence and lives on GitHub at github.com/Dallas-Ng/ntu-mods. Module and exam data belongs to NTU and is presented here for convenience."
+      "Yes. The source code is released under the MIT licence and lives on GitHub at github.com/Dallas-Ng/ntu-mods. That licence covers the source code only. Underlying module, class index, vacancy, exam, academic calendar and programme AU data originates from public NTU sources and is presented here for convenience."
   },
   {
     id: "contribute",
@@ -267,6 +269,16 @@ export const faqItemsFor = (status: DataStatusItem[]) =>
           : text
     }
   })
+
+/** One question and its answer as text, for the page's social card. */
+export const faqItem = (id: string) => {
+  const item = FAQ_CONFIG.find((entry) => entry.id === id)
+  if (!item) throw new Error(`No FAQ question "${id}"`)
+  return {
+    question: item.question,
+    answer: item.answerText ?? (item.answer as string)
+  }
+}
 
 interface Props {
   /**

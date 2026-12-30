@@ -69,21 +69,24 @@ export function makeDbs() {
     swaps.exec(migration(`swaps-migrations/${file}`))
 
   const course = new DatabaseSync(":memory:")
-  course.exec(`
-    CREATE TABLE semesters (sem TEXT PRIMARY KEY, sort_key INTEGER);
-    CREATE TABLE offerings (code TEXT, sem TEXT);
-    CREATE TABLE class_indexes (code TEXT, sem TEXT, index_key TEXT);
-    INSERT INTO semesters VALUES ('${SEM}', 20262);
-    INSERT INTO offerings VALUES ('SC2001', '${SEM}');
-  `)
-  for (const code of Array.from({ length: 9 }, (_, i) => `SC200${i + 1}`))
-    for (let i = 1; i <= 12; i++)
-      course.exec(
-        `INSERT INTO class_indexes VALUES ('${code}', '${SEM}', '${10000 + i}')`
-      )
   course.exec(migration("migrations/0005_vacancies.sql"))
 
   return { swaps, course, db: d1(swaps), data: d1(course) }
+}
+
+/** The built course files: SC2001 to SC2009, with indexes 10001 to 10012. */
+export const ASSETS = {
+  fetch: async (url: string) => {
+    if (!/\/courses\/SC200[1-9]\.json$/.test(url))
+      return new Response(null, { status: 404 })
+    const [year, semester] = SEM.split("_")
+    const indexes = Object.fromEntries(
+      Array.from({ length: 12 }, (_, i) => [String(10001 + i), []])
+    )
+    return Response.json({
+      offerings: [{ year, semester, course: { title: "Algorithms" }, indexes }]
+    })
+  }
 }
 
 export type Dbs = ReturnType<typeof makeDbs>

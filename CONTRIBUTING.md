@@ -5,7 +5,7 @@ Thank you for helping. Contributions of every size are welcome, and you do not n
 ## Before you start
 
 - For anything beyond a small fix, open an [issue](https://github.com/Dallas-Ng/ntu-mods/issues/new/choose) first so we can agree on the approach.
-- Orientation: [README.md](README.md), [docs/architecture.md](docs/architecture.md) and [src/README.md](src/README.md).
+- Orientation: [README.md](README.md) and [AGENTS.md](AGENTS.md).
 
 ## Set up
 
@@ -13,11 +13,10 @@ The package manager is **pnpm**. Use the Node version in [.node-version](.node-v
 
 ```bash
 pnpm install
-pnpm db:seed-local
 pnpm dev
 ```
 
-`pnpm db:seed-local` builds a local D1 database under `.wrangler/state`. Run it before `pnpm dev`, and again whenever `src/data/api` changes. You do not need a Cloudflare account or any secrets to run the site.
+`pnpm dev` builds the data files and creates a local D1 database under `.wrangler/state`, then keeps both up to date each time it starts. You do not need a Cloudflare account or any secrets to run the site.
 
 In VS Code, install the Prettier and [Oxc](https://marketplace.visualstudio.com/items?itemName=oxc.oxc-vscode) extensions. The workspace settings already format on save with Prettier and lint with oxlint, using the copies in `node_modules`.
 
@@ -44,7 +43,7 @@ Pull requests are squash-merged. The `E2E SEO tests (Playwright)` check must pas
 
 ## Course data
 
-Do not edit files under `src/data/api/` or `scraper/` by hand. Course data is refreshed by the maintainer, see [AGENTS.md](AGENTS.md). If you spot wrong data, open an issue with the course code and semester.
+Do not edit files under `src/data/api/` or `scraper/` by hand. Course data is refreshed by the maintainer with `scraper/courses.py` (`python3 scraper/courses.py --help` explains how). If you spot wrong data, open an issue with the course code and semester.
 
 ## Previews
 

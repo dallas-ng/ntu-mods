@@ -20,12 +20,9 @@ import { Worker } from "node:worker_threads"
 import { prerenderSample } from "../src/astro/lib/prerender-sample.ts"
 import { siteConfig } from "../src/config/site.ts"
 import { markdownPath } from "../src/lib/markdown/metadata.ts"
-import {
-  allOfferings,
-  latestOfferings,
-  semestersWithOfferings
-} from "../src/lib/server/db/json-source.ts"
-import { snapshotFingerprint } from "../src/lib/sitemap-policy.ts"
+import { allOfferings } from "../src/lib/server/db/json-source.ts"
+import { semesterVersions } from "./semester-versions.mjs"
+import { CURRENT_SEM, isCurrentSemester } from "../src/lib/semester-terms.ts"
 
 const assets = "dist/client"
 const site = new URL(process.env.SITE_URL || siteConfig.url)
@@ -103,6 +100,8 @@ const DESCRIPTION = 2
 const CANONICAL = 3
 const MARKDOWN = 4
 const BODY = 5
+const IMAGE = 6
+const IMAGE_ALT = 7
 
 const SHELL_TOKENS = [
   {
@@ -116,7 +115,9 @@ const SHELL_TOKENS = [
     slot: () => CANONICAL
   },
   { text: markdownPath("/__OFFERING_MARKDOWN__"), slot: () => MARKDOWN },
-  { text: "__OFFERING_BODY__", slot: () => BODY }
+  { text: "__OFFERING_BODY__", slot: () => BODY },
+  { text: "__OFFERING_IMAGE__", slot: () => IMAGE },
+  { text: "__OFFERING_IMAGE_ALT__", slot: () => IMAGE_ALT }
 ]
 
 function tokenizeShell(template) {
@@ -142,7 +143,9 @@ function tokenizeShell(template) {
     DESCRIPTION,
     CANONICAL,
     MARKDOWN,
-    BODY
+    BODY,
+    IMAGE,
+    IMAGE_ALT
   ]) {
     if (!slots.includes(slot))
       throw new Error(`Offering shell is missing sentinel slot ${slot}`)
@@ -168,32 +171,12 @@ for (const name of readdirSync(assets).filter((file) =>
 const shell = readShell()
 const { literals, slots } = tokenizeShell(shellTemplate(shell))
 
-const [newestSemester] = semestersWithOfferings()
-if (!newestSemester)
-  throw new Error("No semester in src/data/api has any offerings")
-const latestSemester = {
-  year: newestSemester.year,
-  semester: newestSemester.semester
-}
-const moduleLatest = new Map(
-  latestOfferings().map((entry) => [
-    entry.code,
-    {
-      year: entry.year,
-      semester: entry.semester,
-      fingerprint: snapshotFingerprint(entry.raw)
-    }
-  ])
-)
-
 const offerings =
   process.env.PRERENDER_MODULE_LIMIT !== undefined
     ? prerenderSample(allOfferings())
     : scope === "current"
-      ? allOfferings().filter(
-          (offering) =>
-            offering.year === latestSemester.year &&
-            offering.semester === latestSemester.semester
+      ? allOfferings().filter(({ year, semester }) =>
+          isCurrentSemester(year, semester)
         )
       : allOfferings()
 
@@ -204,52 +187,38 @@ if (customOutDir) {
   cpSync("public/_headers", join(outDir, "_headers"))
 }
 
-const semesterShards = new Map()
-for (const offering of offerings) {
-  const key = `${offering.year}_${offering.semester}`
-  let shard = semesterShards.get(key)
-  if (!shard) {
-    shard = {
-      year: offering.year,
-      semester: offering.semester,
-      offerings: []
-    }
-    semesterShards.set(key, shard)
-  }
-  shard.offerings.push(offering)
+const offeringsByCode = new Map()
+for (const { code, year, semester } of offerings) {
+  const list = offeringsByCode.get(code)
+  if (list) list.push({ year, semester })
+  else offeringsByCode.set(code, [{ year, semester }])
 }
 
 const requestedWorkers =
   parsePositiveInt(process.env.ASTRO_PRERENDER_WORKERS) ??
   availableParallelism()
-const shardList = [...semesterShards.values()]
-const workerCount = Math.max(1, Math.min(requestedWorkers, shardList.length))
-const workerShards = Array.from({ length: workerCount }, () => [])
-const workerLoads = Array.from({ length: workerCount }, () => 0)
-for (const shard of [...shardList].sort(
-  (a, b) => b.offerings.length - a.offerings.length
-)) {
-  let target = 0
-  for (let i = 1; i < workerCount; i++)
-    if (workerLoads[i] < workerLoads[target]) target = i
-  workerShards[target].push(shard)
-  workerLoads[target] += shard.offerings.length
-}
+const workerCount = Math.max(
+  1,
+  Math.min(requestedWorkers, offeringsByCode.size)
+)
+// Dealt out in turn: courses with many semesters come up all through the list.
+const workerCourses = Array.from({ length: workerCount }, () => [])
+for (const [i, course] of [...offeringsByCode].entries())
+  workerCourses[i % workerCount].push(course)
 
-function runOfferingWorker(shards) {
-  if (shards.length === 0) return Promise.resolve(0)
+function runOfferingWorker(courses) {
+  if (courses.length === 0) return Promise.resolve(0)
   return new Promise((resolve, reject) => {
     const worker = new Worker(
       new URL("./offering-worker.mjs", import.meta.url),
       {
         workerData: {
-          shards,
+          courses,
+          coursesDir: join(assets, "data", "api", "courses"),
           outDir,
           site: site.href,
           htmlOrigin: siteConfig.url,
           lastUpdated,
-          latestSemester,
-          moduleLatest,
           literals,
           slots
         }
@@ -264,7 +233,7 @@ function runOfferingWorker(shards) {
   })
 }
 
-const counts = await Promise.all(workerShards.map(runOfferingWorker))
+const counts = await Promise.all(workerCourses.map(runOfferingWorker))
 const written = counts.reduce((total, count) => total + count, 0)
 console.log(
   `[Offering pages] Generated ${written} offering pages (HTML + Markdown) on ${workerCount} threads`
@@ -286,18 +255,17 @@ if (customOutDir) {
     `/mods/${offering.code}/${offering.year}/${offering.semester}`
   const sampleOffering =
     offerings.find(
-      (offering) =>
-        offering.year !== latestSemester.year ||
-        offering.semester !== latestSemester.semester
+      ({ year, semester }) => !isCurrentSemester(year, semester)
     ) ?? offerings[0]
   const cssHref = shell.match(/\/_astro\/app\.[0-9a-f]+\.css/)?.[0] ?? null
   const manifest = {
     commit: commit || null,
     builtAt: new Date().toISOString(),
-    latestSemester: `${latestSemester.year}_${latestSemester.semester}`,
+    latestSemester: CURRENT_SEM,
     offeringCount: offerings.length,
     samplePath: sampleOffering ? offeringPath(sampleOffering) : null,
-    cssHref
+    cssHref,
+    semesters: semesterVersions()
   }
   writeFileSync(
     join(outDir, "_archive-manifest.json"),

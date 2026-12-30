@@ -8,9 +8,11 @@ import type { AllModule } from "@/types/mods"
 const mod = (overrides: Partial<AllModule> = {}): AllModule => ({
   code: "CE2001",
   title: "Civil Engineering",
-  au: "3",
+  au: 3,
   faculty: "CEE",
   categories: ["CORE"],
+  latestYear: "2026",
+  latestSemester: "2",
   isCurrentSemester: true,
   ...overrides
 })

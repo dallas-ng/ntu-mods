@@ -1,5 +1,5 @@
 import { TABLE_SETTINGS } from "@/config/table-settings"
-import { TRUN_DAY_MAP } from "@/lib/module-constants"
+import { shortDayName } from "@/lib/format"
 
 interface Props {
   days: number
@@ -13,7 +13,7 @@ export const TimetableTableThead = ({ days, maxDayColumns }: Props) => (
 
       {Array.from({ length: days }, (_, i) => (
         <th key={i} colSpan={maxDayColumns[i + 1]}>
-          {(TRUN_DAY_MAP as Record<number, string>)[i + 1]}
+          {shortDayName(i + 1)}
         </th>
       ))}
     </tr>

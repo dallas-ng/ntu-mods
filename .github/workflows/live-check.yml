@@ -1,0 +1,55 @@
+name: "Check: Live site"
+
+on:
+  # Workers Builds reports each deploy as a check run. Verify as soon as the
+  # archive worker finishes deploying from main, which every data merge triggers.
+  check_run:
+    types: [completed]
+  # Daily backstop for code-only deploys. GitHub can start schedules hours late.
+  schedule:
+    - cron: "30 0 * * *" # 08:30 SGT
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Origin to verify
+        required: false
+        default: https://ntumods.com
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: >-
+      github.event_name != 'check_run' || (
+        github.event.check_run.name == 'Workers Builds: ntu-mods-archive' &&
+        github.event.check_run.conclusion == 'success' &&
+        github.event.check_run.check_suite.head_branch == 'main'
+      )
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Verify archive proxy
+        id: verify
+        env:
+          URL: ${{ inputs.url || 'https://ntumods.com' }}
+        run: node scripts/pipeline.mjs run live-check --url "$URL"
+
+      - name: "Nothing ran: off, or already done"
+        if: steps.verify.outputs.status == 'nothing'
+        run: exit 0
+
+      # The site's own watchdog sends the alert emails. If it stops, this fails
+      # and GitHub sends the email instead.
+      - name: Watchdog is alive
+        if: always() && github.event_name != 'check_run'
+        run: node scripts/pipeline.mjs status

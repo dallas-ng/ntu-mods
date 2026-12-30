@@ -7,7 +7,7 @@
  * static checks still pass. How: opens pages in concurrent tab batches inside a
  * single worker browser context (avoiding multiple Chrome cold boots), waits
  * for load plus two frames, and collects events. Third party hosts are stubbed
- * in fixtures.ts. Needs: `pnpm build`, a running server and a seeded local D1.
+ * in fixtures.ts. Needs: `pnpm build`, a running server and a local D1.
  */
 
 import type { BrowserContext } from "@playwright/test"

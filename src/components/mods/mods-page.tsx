@@ -17,7 +17,12 @@ import type { SearchMatch } from "@/lib/module-search"
 import { getTopic, matchesTopic } from "@/lib/module-topics"
 import { parseSearchIntent } from "@/lib/search-intent"
 import { matchLandingPage } from "@/lib/landing-match"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import {
+  formatAcademicYear,
+  currentSemester,
+  currentYear,
+  termNameLong
+} from "@/lib/semesters"
 import { cn } from "@/lib/utils"
 import { useAllModules } from "@/hooks/use-all-modules"
 import { useFavourites } from "@/hooks/use-favourites"
@@ -30,6 +35,12 @@ import { useSettings } from "@/hooks/use-settings"
 import { Button } from "@/components/ui/button"
 import { cardVariants } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import {
+  CLAUDE_COLOUR,
+  ClaudeIcon,
+  OPENAI_COLOUR,
+  OpenAIIcon
+} from "@/components/brand-icons"
 import Header, { SectionHeading } from "@/components/header"
 import ModsEmptyCard from "@/components/mods/mods-empty-card"
 import { ModsFilterChips } from "@/components/mods/mods-filter-chips"
@@ -56,6 +67,7 @@ import {
   ModuleCardDetailLoading,
   ModuleListRowLoading
 } from "@/components/module-card"
+import { semesterSortKey } from "@/lib/semester-terms"
 
 const PAGE_SIZE = 100
 const GROUP_DEFAULT_VISIBLE = 10
@@ -63,6 +75,11 @@ const GROUP_DEFAULT_VISIBLE = 10
 const LOADING_CARD_COUNT = 12
 const LOADING_LIST_COUNT = 12
 const CARD_GRID = "grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3"
+
+/** Sorts by the semester a module last ran in, newest first. */
+const byLastOffered = (a: AllModule, b: AllModule) =>
+  semesterSortKey(b.latestYear, b.latestSemester) -
+  semesterSortKey(a.latestYear, a.latestSemester)
 
 const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
   const searchParams = useSearchParams()
@@ -78,9 +95,8 @@ const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
   const moduleTimeStart = searchParams.get("moduleTimeStart") ?? "all"
   const moduleTimeEnd = searchParams.get("moduleTimeEnd") ?? "all"
 
-  const year = latestYear
-  const semester = latestSemester
-  const nextYear = parseInt(year) + 1
+  const year = currentYear
+  const semester = currentSemester
   const { modules: allModules, isLoading } = useAllModules()
   const { modsViewMode, modsGroupBy, updateSettings } = useSettings()
   const { favouriteModules } = useFavourites()
@@ -186,7 +202,7 @@ const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
     }
 
     if (intent.au !== undefined) {
-      list = list.filter((m) => parseFloat(m.au) === intent.au)
+      list = list.filter((m) => m.au === intent.au)
     }
 
     const topic = intent.topic ? getTopic(intent.topic) : undefined
@@ -334,7 +350,7 @@ const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
     needsSearchIndex(intent.text) && descriptions === undefined
   const resultsReady = !isLoading && !searchIndexPending
 
-  const lastOfferedMatch = useMemo(() => {
+  const notRunningMatch = useMemo(() => {
     if (
       currentOnly !== "true" ||
       searchTerm.trim() === "" ||
@@ -344,16 +360,12 @@ const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
     ) {
       return undefined
     }
+    // The most recent offering is the useful one to name ("was last offered
+    // in ..."), not the first code in the list.
     return filterModulesWithMatches(intentModules, {
       ...filterOpts,
       currentOnly: false
-    }).modules.sort((a, b) =>
-      // The most recent offering is the useful one to name ("was last offered
-      // in ..."), not the first code in the list.
-      `${b.latestYear ?? ""};${b.latestSemester ?? ""}`.localeCompare(
-        `${a.latestYear ?? ""};${a.latestSemester ?? ""}`
-      )
-    )[0]
+    }).modules.sort(byLastOffered)[0]
   }, [
     currentOnly,
     searchTerm,
@@ -412,10 +424,32 @@ const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
 
   return (
     <div className="relative space-y-3">
-      <Header
-        title="NTU modules"
-        subtitle={`AY${year}/${nextYear} Semester ${semester}`}
-      />
+      <div className="flex items-center justify-between gap-3">
+        <Header
+          title="NTU modules"
+          subtitle={`${formatAcademicYear(year, "full")} ${termNameLong(semester)}`}
+        />
+        {/* The card sits under a long list, so few would scroll to it. */}
+        <a
+          href="#assistant-cta"
+          className="group bg-muted hover:bg-accent focus-visible:ring-ring/50 flex h-10 shrink-0 items-center gap-2 rounded-full pr-4 pl-1.5 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px]">
+          <span className="flex -space-x-1" aria-hidden>
+            {[
+              { Icon: ClaudeIcon, colour: CLAUDE_COLOUR },
+              { Icon: OpenAIIcon, colour: OPENAI_COLOUR }
+            ].map(({ Icon, colour }) => (
+              <span
+                key={colour}
+                className="ring-muted group-hover:ring-accent grid size-7 place-items-center rounded-full text-white ring-2 transition-shadow"
+                style={{ background: colour }}>
+                <Icon className="size-4" />
+              </span>
+            ))}
+          </span>
+          <span className="sm:hidden">Ask AI</span>
+          <span className="max-sm:hidden">Ask Claude or ChatGPT</span>
+        </a>
+      </div>
 
       <div className="flex w-full flex-col gap-2">
         <div className="flex gap-2">
@@ -462,8 +496,8 @@ const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
       {!isLoading && filteredModules.length === 0 && (
         <ModsEmptyCard
           searchTerm={searchTerm}
-          currentSemesterLabel={`Semester ${semester}`}
-          lastOffered={lastOfferedMatch}
+          currentSemesterLabel={termNameLong(semester)}
+          notRunning={notRunningMatch}
           onShowAllSemesters={showAllSemesters}
           onReset={clearAllFilters}
         />

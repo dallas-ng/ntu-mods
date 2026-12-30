@@ -1,5 +1,7 @@
 import { env } from "cloudflare:workers"
 
+import { runAdminAction } from "@/lib/server/admin/actions"
+import { viewFrom, viewUrl } from "@/lib/server/admin/views"
 import {
   fromBase64Url,
   hmacKey,
@@ -7,7 +9,7 @@ import {
   toBase64Url,
   utf8
 } from "@/lib/server/crypto"
-import { bodyTooLarge, isCrossSite, rateLimit } from "@/lib/server/guard"
+import { isCrossSite, rateLimit, readTextLimited } from "@/lib/server/guard"
 
 export const ADMIN_HEADERS = {
   "Cache-Control": "private, no-store",
@@ -72,19 +74,28 @@ export async function handleAdminPost(request: Request): Promise<Response> {
     new Response(null, { status, headers: { ...ADMIN_HEADERS, ...extra } })
   if (!adminEnabled()) return send(404)
   if (isCrossSite(request)) return send(403)
-  if (bodyTooLarge(request, 4096)) return send(413)
-  const form = await request.formData().catch(() => null)
+  const body = await readTextLimited(request, 4096)
+  if (body === null) return send(413)
+  const form = new URLSearchParams(body)
   const url = new URL(request.url)
-  if (form?.get("intent") === "logout")
+  const intent = form.get("intent")
+  if (intent === "logout")
     return send(303, { Location: "/cmd", "Set-Cookie": clearCookie(url) })
+  if (intent !== null) {
+    if (!(await isSignedIn(request))) return send(403)
+    const notice = await runAdminAction(intent, form)
+    return send(303, {
+      Location: viewUrl(viewFrom(form.get("view")), { notice })
+    })
+  }
   const limited = await rateLimit("ADMIN_LOGIN_LIMITER", request)
   if (limited) {
     for (const [name, value] of Object.entries(ADMIN_HEADERS))
       limited.headers.set(name, value)
     return limited
   }
-  const password = form?.get("password")
-  if (typeof password === "string" && (await passwordMatches(password))) {
+  const password = form.get("password")
+  if (password !== null && (await passwordMatches(password))) {
     return send(303, {
       Location: "/cmd",
       "Set-Cookie": await sessionCookie(url)

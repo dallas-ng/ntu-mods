@@ -7,16 +7,15 @@ import {
 } from "zustand/middleware"
 
 import { withAppearanceDefaults } from "@/config/appearance-settings"
+import { reportError } from "@/lib/analytics"
 import { applyAppearance } from "@/lib/apply-appearance"
 import { normalizeCustomCourses } from "@/lib/custom-course-migrate"
+import { THEME_CHANGE_EVENT } from "@/lib/theme"
 
 import { createFavouritesSlice, FavouritesSlice } from "./favourites.state"
 import { createSettingsSlice, SettingsSlice } from "./settings.state"
-import {
-  createTimetableSlice,
-  CURRENT_SEMESTER_CODE,
-  TimetableSlice
-} from "./timetable.state"
+import { createTimetableSlice, TimetableSlice } from "./timetable.state"
+import { CURRENT_SEMESTER_CODE } from "@/lib/semester-terms"
 
 interface StoreState extends TimetableSlice, SettingsSlice, FavouritesSlice {}
 
@@ -128,9 +127,11 @@ export const createCoalescingStorage = (): CoalescingStorage => {
         pendingStorage?.setItem(name, value)
         known.set(name, value)
       }
-    } catch {
+    } catch (error) {
       // Quota exceeded or storage disabled mid-session: the default storage
-      // threw here too. Drop the write rather than break the state update.
+      // threw here too. Drop the write rather than break the state update, but
+      // say so: what the visitor just saved is gone on their next visit.
+      reportError("storage_write", error)
     } finally {
       pendingName = null
       pendingValue = null
@@ -292,9 +293,6 @@ const trackMobileViewport = () => {
   media.addEventListener("change", sync)
 }
 
-// Must match THEME_CHANGE_EVENT in @/hooks/use-theme.
-const THEME_CHANGE_EVENT = "ntumods:theme-change"
-
 const trackAppearance = () => {
   // The store has already rehydrated here, and the page script applied the
   // same saved settings, so only a later change needs writing.
@@ -312,9 +310,6 @@ const trackAppearance = () => {
   if (typeof window.addEventListener === "function") {
     document.documentElement.dataset.appearanceOwner = "store"
     window.addEventListener(THEME_CHANGE_EVENT, apply)
-    window.addEventListener("storage", (event) => {
-      if (event.key === null || event.key === "theme") apply()
-    })
   }
 
   useBoundStore.subscribe((state) => {

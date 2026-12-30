@@ -234,6 +234,32 @@ describe("analytics", () => {
     expect(capture).toHaveBeenCalledWith("timetable_imported", undefined)
   })
 
+  it("forwards only the agreed conversion events to GA4", async () => {
+    const { GA4_FORWARDED_EVENTS } = await load()
+    expect(
+      [...GA4_FORWARDED_EVENTS].sort(),
+      "GA4 takes key conversions only. Update this list if the new event is one."
+    ).toEqual([
+      "academic_calendar_downloaded",
+      "academic_calendar_feed_copied",
+      "academic_calendar_link_clicked",
+      "academic_calendar_subscribed",
+      "calendar_downloaded",
+      "feedback_submitted",
+      "index_swap_request_posted",
+      "landing_link_clicked",
+      "landing_page_module_clicked",
+      "make_my_timetable_clicked",
+      "mod_searched",
+      "module_added",
+      "timetable_copied",
+      "timetable_generation_completed",
+      "timetable_screenshot_clicked",
+      "timetable_shared",
+      "tool_opened"
+    ])
+  })
+
   it("does not send events to GA4 when consent is denied", async () => {
     const gtag = vi.fn()
     vi.stubGlobal("window", { gtag })

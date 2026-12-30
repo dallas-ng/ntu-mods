@@ -1,8 +1,9 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { reportError, track as trackEvent } from "@/lib/analytics"
+import { resolveAuTargets, type AuTargets } from "@/lib/au-targets"
 import type { EventSuffix } from "@/lib/analytics-events"
 import {
   classFor,
@@ -10,17 +11,48 @@ import {
   gradeFor,
   planBands,
   projectedCgpa,
-  type BandResult
+  type BandResult,
+  SAMPLE_GRADES,
+  STATUS_TEXT
 } from "@/lib/cgpa"
 import {
+  EMPTY_DROP_MESSAGE,
+  emptyDropProps,
   isExpectedTranscriptError,
   readTranscriptPdf,
-  transcriptErrorProps
+  summariseModBuckets,
+  transcriptErrorProps,
+  type ParsedTranscript,
+  type TranscriptDrop
 } from "@/lib/fgo"
+import {
+  computeBucketTargets,
+  formatProgrammeDisplayName,
+  getLatestProgrammeAuCohort,
+  getProgrammeAuCohort,
+  getProgrammeById,
+  matchProgrammeFromDegreeAudit,
+  readSavedProgrammeSelection,
+  saveProgrammeSelection,
+  type ProgrammeAuEntry
+} from "@/lib/programme-au"
 import { shareTranscript } from "@/lib/transcript-share"
+import {
+  clearSessionTranscript,
+  readSessionTranscript,
+  saveSessionTranscript
+} from "@/lib/transcript-session"
 import { cn } from "@/lib/utils"
 import { cardVariants } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
+import {
+  DetectedProgrammeNote,
+  OlderIntakeNotice
+} from "@/components/programme-au/au-shared"
+import { formatAu } from "@/lib/format"
+import { ProgrammePicker } from "@/components/programme-au/programme-picker"
+import { RelatedTools } from "@/components/tools/related-tools"
 import { ToolSteps } from "@/components/tools/tool-steps"
 import { TranscriptDropzone } from "@/components/tools/transcript-dropzone"
 import { TranscriptSource } from "@/components/tools/transcript-source"
@@ -47,12 +79,6 @@ const STATUS_DOT = {
   secured: "bg-success",
   possible: "bg-primary",
   "out of reach": "bg-muted-foreground"
-} as const
-
-const STATUS_TEXT = {
-  secured: "Secured",
-  possible: "Within reach",
-  "out of reach": "Out of reach"
 } as const
 
 // Concave corners that blend the sliding tab "head" into the panel below.
@@ -108,36 +134,322 @@ function Field({
   )
 }
 
+interface PlannerSource {
+  sample: boolean
+  name: string
+  format?: ParsedTranscript["format"]
+  programme?: string
+  admissionYear?: number
+  /** The uploaded PDF, kept so a programme change can update the session. */
+  parsed?: ParsedTranscript
+  /** Programme matched from the PDF. */
+  programmeId?: string
+  /** AUs the student typed in on the Degree Audit Checker. */
+  editedAu?: AuTargets
+}
+
+/** Required AUs: typed in, then stated in the PDF, then the programme's own. */
+const requiredAu = (
+  source: PlannerSource | undefined,
+  programme: ProgrammeAuEntry | null,
+  noPhysics: boolean
+) =>
+  resolveAuTargets({
+    edited: source?.editedAu,
+    stated: source?.parsed?.requiredAu,
+    programme: programme
+      ? computeBucketTargets(programme, { noPhysics })
+      : undefined,
+    statedProgrammeId: source?.programmeId,
+    selectedProgrammeId: programme?.id
+  })
+
+const leftAuForProgramme = (totalAu: number, doneAu: string) => {
+  const done = doneAu.trim()
+  if (!done) return String(Math.max(0, totalAu))
+  const doneValue = Number(done)
+  if (!Number.isFinite(doneValue)) return String(Math.max(0, totalAu))
+  return String(Math.max(0, totalAu - doneValue))
+}
+
 const CgpaPlanner = () => {
   const input = useRef<HTMLInputElement>(null)
+  // Uploads tried since the page opened, to see whether students retry.
+  const attempts = useRef(0)
   const [cgpa, setCgpa] = useState("")
   const [doneAu, setDoneAu] = useState("")
+  const [earnedAu, setEarnedAu] = useState<number | null>(null)
   const [leftAu, setLeftAu] = useState("")
+  const leftAuAutoFilled = useRef(true)
   const [goal, setGoal] = useState("")
   const [whatIf, setWhatIf] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [share, setShare] = useState(false)
-  const [source, setSource] = useState<{ sample: boolean; name: string }>()
+  const [source, setSource] = useState<PlannerSource>()
+  const [programme, setProgramme] = useState<ProgrammeAuEntry | null>(null)
+  const [programmeCohort, setProgrammeCohort] = useState(
+    getLatestProgrammeAuCohort().cohort
+  )
+  const [noPhysics, setNoPhysics] = useState(false)
 
-  async function load(file: File | undefined) {
-    if (!file) return
+  const cohortFile = getProgrammeAuCohort(programmeCohort)
+  const programmeTotalAu = programme
+    ? computeBucketTargets(programme, { noPhysics }).total
+    : 0
+  const required = requiredAu(source, programme, noPhysics)
+
+  /** Typed-in AUs belong to one programme, so a new choice drops them. */
+  function dropEditedAu() {
+    if (!source?.editedAu) return source
+    const next = { ...source, editedAu: undefined }
+    setSource(next)
+    if (next.parsed) saveSessionTranscript(next.name, next.parsed)
+    return next
+  }
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const queryProgramme = params.get("programme")
+    const queryCohort = params.get("cohort") ?? undefined
+    const queryNoPhysics = params.get("noPhysics") === "1"
+
+    let entry: ProgrammeAuEntry | undefined
+    let cohort = getLatestProgrammeAuCohort().cohort
+    let savedNoPhysics = false
+
+    if (queryProgramme) {
+      cohort = getProgrammeAuCohort(queryCohort).cohort
+      entry = getProgrammeById(queryProgramme, cohort)
+      if (entry) {
+        savedNoPhysics = Boolean(
+          queryNoPhysics && entry.flags?.hasPhysicsOption
+        )
+      }
+    }
+
+    if (!entry) {
+      const saved = readSavedProgrammeSelection()
+      if (saved) {
+        cohort = getProgrammeAuCohort(saved.cohort).cohort
+        entry = getProgrammeById(saved.id, cohort)
+        if (entry) {
+          savedNoPhysics = Boolean(
+            saved.noPhysics && entry.flags?.hasPhysicsOption
+          )
+        }
+      }
+    }
+
+    if (entry) {
+      setProgramme(entry)
+      setProgrammeCohort(cohort)
+      setNoPhysics(savedNoPhysics)
+      leftAuAutoFilled.current = true
+      setLeftAu(
+        leftAuForProgramme(
+          computeBucketTargets(entry, { noPhysics: savedNoPhysics }).total,
+          ""
+        )
+      )
+    }
+
+    const cached = readSessionTranscript()
+    if (!cached) return
+    try {
+      applyParsed(cached.parsed, cached.fileName, {
+        programme: entry ?? null,
+        cohort,
+        noPhysics: savedNoPhysics,
+        preserveProgramme: Boolean(entry),
+        editedAu: cached.editedAu,
+        focusLeft: false
+      })
+    } catch {
+      // Ignore a cached PDF with no usable modules.
+    }
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [])
+
+  function selectProgramme(
+    entry: ProgrammeAuEntry,
+    options?: {
+      cohort?: string
+      noPhysics?: boolean
+      doneAu?: string
+      persist?: boolean
+      source?: PlannerSource
+    }
+  ) {
+    const nextCohort = options?.cohort ?? programmeCohort
+    const nextNoPhysics = Boolean(
+      options?.noPhysics && entry.flags?.hasPhysicsOption
+    )
+    const totalAu = computeBucketTargets(entry, {
+      noPhysics: nextNoPhysics
+    }).total
+    const baseDone =
+      options?.doneAu ?? (earnedAu !== null ? String(earnedAu) : doneAu)
+    setProgramme(entry)
+    setProgrammeCohort(nextCohort)
+    setNoPhysics(nextNoPhysics)
+    leftAuAutoFilled.current = true
+    const total =
+      requiredAu(options?.source ?? dropEditedAu(), entry, nextNoPhysics)
+        ?.targets.total ?? totalAu
+    setLeftAu(leftAuForProgramme(total, baseDone))
+    if (options?.persist !== false) {
+      saveProgrammeSelection({
+        cohort: nextCohort,
+        id: entry.id,
+        ...(nextNoPhysics ? { noPhysics: true } : {}),
+        name: formatProgrammeDisplayName(entry),
+        totalAu,
+        durationYears: entry.durationYears
+      })
+    }
+  }
+
+  function clearProgramme() {
+    const nextSource = dropEditedAu()
+    if (programme && required) {
+      const baseDone = earnedAu !== null ? String(earnedAu) : doneAu
+      const derived = leftAuForProgramme(required.targets.total, baseDone)
+      if (leftAu === derived) {
+        const stated = requiredAu(nextSource, null, false)
+        leftAuAutoFilled.current = true
+        setLeftAu(
+          stated ? leftAuForProgramme(stated.targets.total, baseDone) : ""
+        )
+      }
+    }
+    setProgramme(null)
+    setNoPhysics(false)
+    saveProgrammeSelection(null)
+  }
+
+  function handleDoneAuChange(value: string) {
+    setDoneAu(value)
+    setEarnedAu(null)
+    if (required && leftAuAutoFilled.current) {
+      setLeftAu(leftAuForProgramme(required.targets.total, value))
+    }
+  }
+
+  function handleLeftAuChange(value: string) {
+    leftAuAutoFilled.current = false
+    setLeftAu(value)
+  }
+
+  function handleNoPhysicsChange(checked: boolean) {
+    if (!programme?.flags?.hasPhysicsOption) return
+    const nextNoPhysics = checked && programme.flags.hasPhysicsOption
+    const totalAu = computeBucketTargets(programme, {
+      noPhysics: nextNoPhysics
+    }).total
+    const baseDone = earnedAu !== null ? String(earnedAu) : doneAu
+    setNoPhysics(nextNoPhysics)
+    leftAuAutoFilled.current = true
+    const total =
+      requiredAu(dropEditedAu(), programme, nextNoPhysics)?.targets.total ??
+      totalAu
+    setLeftAu(leftAuForProgramme(total, baseDone))
+    saveProgrammeSelection({
+      cohort: programmeCohort,
+      id: programme.id,
+      ...(nextNoPhysics ? { noPhysics: true } : {}),
+      name: formatProgrammeDisplayName(programme),
+      totalAu,
+      durationYears: programme.durationYears
+    })
+  }
+
+  function applyParsed(
+    parsed: ParsedTranscript,
+    fileName: string,
+    context?: {
+      programme: ProgrammeAuEntry | null
+      cohort: string
+      noPhysics: boolean
+      preserveProgramme?: boolean
+      focusLeft?: boolean
+      editedAu?: AuTargets
+    }
+  ) {
+    const { mods } = parsed
+    const { points, au } = gradedTotals(mods)
+    if (au === 0) throw new Error("no modules found")
+    const done = formatAu(au)
+    const earned = summariseModBuckets(mods).total
+    const earnedStr = String(earned)
+    const activeCohort = context?.cohort ?? programmeCohort
+    const fallbackProgramme =
+      context !== undefined ? context.programme : programme
+    const fallbackNoPhysics = context?.noPhysics ?? noPhysics
+    const preserveProgramme =
+      context?.preserveProgramme ?? Boolean(fallbackProgramme)
+    setCgpa(fmt(points / au))
+    setDoneAu(done)
+    setEarnedAu(earned)
+    const detected = parsed.programme
+      ? matchProgrammeFromDegreeAudit(
+          getProgrammeAuCohort(activeCohort).programmes,
+          parsed.programme
+        )
+      : undefined
+    const nextSource: PlannerSource = {
+      sample: false,
+      name: fileName,
+      format: parsed.format,
+      programme: parsed.programme,
+      admissionYear: parsed.admissionYear,
+      parsed,
+      programmeId: detected?.id,
+      editedAu: context?.editedAu
+    }
+    setSource(nextSource)
+    const matched = preserveProgramme ? undefined : detected
+    const total = requiredAu(nextSource, fallbackProgramme, fallbackNoPhysics)
+      ?.targets.total
+    if (matched) {
+      selectProgramme(matched, {
+        cohort: activeCohort,
+        noPhysics: false,
+        doneAu: earnedStr,
+        source: nextSource
+      })
+    } else if (total !== undefined) {
+      if (leftAuAutoFilled.current) {
+        setLeftAu(leftAuForProgramme(total, earnedStr))
+      }
+    } else if (context?.focusLeft !== false) {
+      // No programme match, so the transcript cannot say how many AU are left.
+      setTimeout(() => document.getElementById("left")?.focus(), 0)
+    }
+    return { mods }
+  }
+
+  async function load(file: File | undefined, drop?: TranscriptDrop) {
+    if (!file && !drop) return
+    const attempt = ++attempts.current
+    if (!file) {
+      if (drop) track("upload_failed", { ...emptyDropProps(drop), attempt })
+      setError(EMPTY_DROP_MESSAGE)
+      return
+    }
     setBusy(true)
     setError("")
     try {
       const parsed = await readTranscriptPdf(file)
-      const { mods } = parsed
-      const { points, au } = gradedTotals(mods)
-      if (au === 0) throw new Error("no modules found")
-      setCgpa(fmt(points / au))
-      setDoneAu(String(au))
-      setSource({ sample: false, name: file.name })
-      // A transcript cannot say how many AU are left, so send them there.
-      setTimeout(() => document.getElementById("left")?.focus(), 0)
-      track("transcript_loaded", { format: parsed.format ?? "transcript" })
+      const { mods } = applyParsed(parsed, file.name)
+      saveSessionTranscript(file.name, parsed)
+      track("transcript_loaded", {
+        attempt,
+        format: parsed.format ?? "transcript"
+      })
       if (share) shareTranscript("cgpa", mods)
     } catch (e) {
-      const props = transcriptErrorProps(e, file)
+      const props = { ...transcriptErrorProps(e, file, drop), attempt }
       if (!isExpectedTranscriptError(e)) {
         reportError("transcript_upload", e, {
           tool: "cgpa",
@@ -193,8 +505,19 @@ const CgpaPlanner = () => {
           <TranscriptSource
             sample={source.sample}
             fileName={source.name}
+            format={source.sample ? undefined : source.format}
             summary="CGPA and AU filled in below"
             onUpload={() => input.current?.click()}
+            onClear={() => {
+              clearSessionTranscript()
+              setSource(undefined)
+              setCgpa("")
+              setDoneAu("")
+              setEarnedAu(null)
+              leftAuAutoFilled.current = true
+              setLeftAu(programme ? String(programmeTotalAu) : "")
+              setError("")
+            }}
           />
           {error && <p className="text-destructive text-sm">{error}</p>}
         </>
@@ -204,23 +527,86 @@ const CgpaPlanner = () => {
           error={error}
           share={share}
           onShareChange={setShare}
-          onFile={(f) => void load(f)}
+          onFile={(f, drop) => void load(f, drop)}
           onChoose={() => input.current?.click()}
           onSample={() => {
             setSource({ sample: true, name: "Sample data" })
-            setCgpa("3.72")
-            setDoneAu("78")
-            setLeftAu("54")
+            setCgpa(String(SAMPLE_GRADES.cgpa))
+            setDoneAu(String(SAMPLE_GRADES.doneAu))
+            setEarnedAu(null)
+            leftAuAutoFilled.current = true
+            setLeftAu(
+              programme
+                ? leftAuForProgramme(
+                    computeBucketTargets(programme, { noPhysics }).total,
+                    String(SAMPLE_GRADES.doneAu)
+                  )
+                : String(SAMPLE_GRADES.leftAu)
+            )
             setError("")
             track("sample_loaded")
           }}
           onLinkClick={() => track("transcript_link_clicked")}
-          description="Drop your official transcript or Degree Audit PDF here to fill the fields below, or enter them yourself."
+          description="Drop a Degree Audit or transcript PDF to pre-fill below, or type it yourself."
         />
       )}
 
       <section className={cn(cardVariants(), "space-y-5 p-5")}>
         <h2 className="text-sm font-medium">Your grades so far</h2>
+        <div className="space-y-2">
+          <ProgrammePicker
+            cohort={programmeCohort}
+            value={programme?.id ?? ""}
+            onChange={(id) => {
+              const entry = getProgrammeById(id, programmeCohort)
+              if (entry) selectProgramme(entry)
+            }}
+            onClear={clearProgramme}
+            label="Programme (optional)"
+            placeholder="Select your programme to estimate AU left"
+          />
+          {!programme && (
+            <DetectedProgrammeNote
+              programme={source?.programme}
+              format={source?.format}
+            />
+          )}
+          {required && (
+            <div className="space-y-2">
+              <p className="text-muted-foreground text-xs">
+                {programme
+                  ? formatProgrammeDisplayName(programme)
+                  : "Your degree"}
+                : {required.targets.total} AU total (
+                {required.source === "edited"
+                  ? "edited by you"
+                  : required.source === "degree_audit"
+                    ? "from your Degree Audit"
+                    : `${cohortFile.label} intake`}
+                ). AU left is estimated from AU done. Adjust it if pass/fail AUs
+                such as internship or ICC reduce your remaining graded AUs.
+              </p>
+              {required.source === "programme" && (
+                <OlderIntakeNotice
+                  cohort={programmeCohort}
+                  cohortLabel={cohortFile.label}
+                  admissionYear={source?.admissionYear}
+                  context="leftAu"
+                />
+              )}
+              {programme?.flags?.hasPhysicsOption &&
+                required.source === "programme" && (
+                  <label className="flex cursor-pointer items-center gap-2 text-xs">
+                    <Checkbox
+                      checked={noPhysics}
+                      onCheckedChange={(v) => handleNoPhysicsChange(v === true)}
+                    />
+                    No A-Level Physics
+                  </label>
+                )}
+            </div>
+          )}
+        </div>
         <div className="grid grid-cols-3 gap-3 sm:gap-4">
           <Field
             id="cgpa"
@@ -236,7 +622,7 @@ const CgpaPlanner = () => {
             hint="Letter-graded"
             value={doneAu}
             step="0.5"
-            onChange={setDoneAu}
+            onChange={handleDoneAuChange}
           />
           <Field
             id="left"
@@ -247,7 +633,7 @@ const CgpaPlanner = () => {
             }
             value={leftAu}
             step="0.5"
-            onChange={setLeftAu}
+            onChange={handleLeftAuChange}
           />
         </div>
       </section>
@@ -280,7 +666,7 @@ const CgpaPlanner = () => {
             <h2 className="text-sm font-medium">Pick a goal</h2>
             <div>
               {/* Tabs: one sliding "head" joins the picked goal to the panel */}
-              <div className="bg-muted relative grid grid-cols-4 rounded-t-2xl">
+              <div className="relative grid grid-cols-4">
                 <span
                   aria-hidden
                   className="absolute inset-y-0 left-0 w-1/4 transition-transform duration-300 ease-out motion-reduce:transition-none"
@@ -509,6 +895,14 @@ const CgpaPlanner = () => {
           </p>
         </>
       )}
+
+      <RelatedTools
+        tools={[
+          "/tools/fgo-optimiser",
+          "/tools/degree-audit",
+          "/tools/au-requirements"
+        ]}
+      />
     </div>
   )
 }

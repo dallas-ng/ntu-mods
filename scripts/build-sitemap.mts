@@ -3,13 +3,15 @@
 // logic (year cutoff, current-semester skip) is ported from the old
 // next-sitemap.config.js to keep the same SEO signal — thin/old versioned
 // module pages stay out of the sitemap even though the routes still resolve (a
-// crawl-budget decision, not a routing one).
+// crawl-budget decision, not a routing one). Every module's own /mods/CODE page
+// is listed, however old: left out, Google does not come back to them.
 import { execFileSync } from "child_process"
 import { createHash } from "node:crypto"
 import fs from "fs/promises"
 import path from "path"
 import { fileURLToPath } from "url"
 
+import { fillArticle } from "../src/lib/server/article-data.ts"
 import * as json from "../src/lib/server/db/json-source.ts"
 import { LANDING_PAGES } from "../src/config/landing-pages.ts"
 import {
@@ -17,11 +19,12 @@ import {
   slugifyCategory
 } from "../src/lib/server/articles.ts"
 import {
-  moduleYearCutoff,
+  moduleLastmod,
   snapshotFingerprint,
   versionedYearCutoff
 } from "../src/lib/sitemap-policy.ts"
 import { INDEX_SWAP_LIVE, SWAP_PATH } from "../src/lib/swap/config.ts"
+import { CURRENT_SEM, semKey } from "../src/lib/semester-terms.ts"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(__dirname, "..")
@@ -33,8 +36,8 @@ type SitemapRoute = { loc: string; lastmod?: string; fingerprint?: string }
 
 // changefreq and priority are ignored by Google, and a lastmod that is always
 // "now" teaches it to ignore lastmod too. So lastmod is only written when a
-// real date is known: an article's frontmatter, or the git history of the
-// module data file. Everything else omits it.
+// real date is known: an article's frontmatter, the git history of the module
+// data file, or moduleLastmod's fix date. Everything else omits it.
 // A shallow clone (CI default) stamps every file with the checkout commit, so
 // git dates are skipped there rather than reported as fake.
 const IS_SHALLOW =
@@ -63,14 +66,12 @@ const semDate = (sem) => gitDate(`src/data/api/metadata/${sem}.json`)
 // A landing page lists the current semester's modules, so it changes when that
 // semester's module data does. It therefore carries the same date as the module
 // pages built from the same file, and none when git history is unavailable.
-const LATEST_SEM = json.semestersWithOfferings()[0]?.sem
 const LANDING_ROUTES: SitemapRoute[] = LANDING_PAGES.map(({ path }) => ({
   loc: path,
-  lastmod: LATEST_SEM ? semDate(LATEST_SEM) : undefined
+  lastmod: semDate(CURRENT_SEM)
 }))
 
 const SITEMAP_YEAR_CUTOFF = versionedYearCutoff()
-const MODULE_YEAR_CUTOFF = moduleYearCutoff()
 
 async function getArticleRoutes(): Promise<SitemapRoute[]> {
   const articlesDir = path.join(ROOT, "content/articles")
@@ -86,7 +87,10 @@ async function getArticleRoutes(): Promise<SitemapRoute[]> {
   for (const file of files) {
     const slug = file.replace(/\.md$/, "")
     slugs.push(slug)
-    const raw = await fs.readFile(path.join(articlesDir, file), "utf-8")
+    const raw = fillArticle(
+      await fs.readFile(path.join(articlesDir, file), "utf-8"),
+      file
+    )
     fingerprints.set(slug, fingerprint(raw))
     const field = (name) =>
       new RegExp(`^${name}:\\s*["']?([^"'\\n]+)`, "m").exec(raw)?.[1].trim()
@@ -127,17 +131,14 @@ function moduleFingerprint(code: string, year: string, semester: string) {
 }
 
 function getModuleRoutes() {
-  const modulePaths = json
-    .latestOfferings()
-    .filter((o) => Number(o.year) >= MODULE_YEAR_CUTOFF)
-    .map((o) => ({
-      loc: `/mods/${o.code}`,
-      lastmod: semDate(o.sem),
-      fingerprint: moduleFingerprint(o.code, o.year, o.semester)
-    }))
+  const modulePaths = json.latestOfferings().map((o) => ({
+    loc: `/mods/${o.code}`,
+    lastmod: moduleLastmod(o.year, semDate(o.sem)),
+    fingerprint: moduleFingerprint(o.code, o.year, o.semester)
+  }))
 
   // An older snapshot matching the module's latest offering canonicalises to
-  // /mods/CODE (see isSameAsLatest in get-module-snapshot.ts), so listing it
+  // /mods/CODE (see canonicalToLatest in course-file.ts), so listing it
   // only produces GSC "Alternate page with proper canonical tag".
   const snapshotKey = (code, year, semester) =>
     snapshotFingerprint(json.getModuleMetadata(code, year, semester))
@@ -154,20 +155,21 @@ function getModuleRoutes() {
     )
     .map((o) => ({
       loc: `/mods/${o.code}/${o.year}/${o.semester}`,
-      lastmod: semDate(`${o.year}_${o.semester}`),
+      lastmod: semDate(semKey(o.year, o.semester)),
       fingerprint: moduleFingerprint(o.code, o.year, o.semester)
     }))
 
   return [...modulePaths, ...versionedPaths]
 }
 
+// HTML pages only. Google does not index llms.txt or llms.md, so listing them
+// reported them as "Crawled - currently not indexed".
 const CORE_ROUTES = [
   "/",
   "/ai-instructions",
   "/articles",
   "/calendar",
   "/changelog",
-  "/changelog/data",
   "/developers",
   "/developers/api",
   "/developers/mcp",
@@ -177,14 +179,15 @@ const CORE_ROUTES = [
   "/feedback",
   ...(INDEX_SWAP_LIVE ? [SWAP_PATH] : []),
   "/links",
-  "/llms.txt",
-  "/llms.md",
   "/maps",
   "/mods",
   "/privacy",
   "/timetable",
   "/tools",
+  "/tools/au-requirements",
   "/tools/cgpa-planner",
+  "/tools/compare-programmes",
+  "/tools/degree-audit",
   "/tools/fgo-optimiser"
 ]
 

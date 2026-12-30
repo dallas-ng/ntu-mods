@@ -1,53 +1,62 @@
+import SEMESTERS from "@/data/api/semesters.json"
+
+import type { SearchDescriptions } from "@/types/data"
 import type { AllModule } from "@/types/mods"
 import { filterModules } from "@/lib/filter-modules"
 import { VACANCY_INFO } from "@/lib/vacancy/format"
 import type { VacancyFeed } from "@/lib/vacancy/feed"
 import { getModuleLabels, isBde } from "@/lib/module-labels"
 import { getTopic, matchesTopic } from "@/lib/module-topics"
+import { parseClock } from "@/lib/parse-time"
+import { ToolError } from "@/lib/webmcp/core"
+import { CURRENT_SEMESTER_CODE, semCode, semToCode } from "@/lib/semester-terms"
+import { MONTHS, shortDayName } from "@/lib/format"
 
 // Pure helpers shared by the browser WebMCP handlers and the worker's /mcp
 // handlers, so both search, filter and describe data the same way.
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/ // e.g. "2026-11-03"
-
-export const DAYS = [
-  "Online/TBA",
-  "Mon",
-  "Tue",
-  "Wed",
-  "Thu",
-  "Fri",
-  "Sat",
-  "Sun"
-]
+const WRITTEN_DATE = /^(\d{1,2}) +([a-z]{3,9}) +(\d{4})$/ // e.g. "3 nov 2026"
 
 export const describeSlot = (slot: Index) => ({
   type: slot.isCustom ? slot.remarks : slot.type,
   group: slot.group,
-  day: DAYS[slot.day] ?? "Online/TBA",
+  day: shortDayName(slot.day) || "Online/TBA",
   time: slot.day ? slot.time : "no fixed time",
   venue: slot.venue,
   remarks: slot.isCustom ? "" : slot.remarks
 })
 
+const MONTH_NAMES = MONTHS.map((month) => month.toLowerCase())
+
 /**
- * "2026-11-23" or "23 Nov 2026" -> "23 november 2026", the casing list_exams
- * compares in.
+ * "2026-11-23", "23 Nov 2026" or "23 November 2026" -> "23 november 2026", the
+ * casing list_exams compares in. Blank means no date filter. Anything else is
+ * an error, because it would match no exam and read as "no exams that day".
  */
 export function normaliseDate(value: string): string {
-  const v = value.trim()
+  const v = value.trim().toLowerCase()
   if (!v) return ""
   const iso = ISO_DATE.exec(v)
-  if (iso) {
-    const month = new Date(
-      Date.UTC(2000, Number(iso[2]) - 1, 1)
-    ).toLocaleString("en-GB", {
-      month: "long",
-      timeZone: "UTC"
-    })
-    return `${Number(iso[3])} ${month} ${iso[1]}`.toLowerCase()
+  const written = WRITTEN_DATE.exec(v)
+  const year = Number(iso?.[1] ?? written?.[3])
+  const day = Number(iso?.[3] ?? written?.[1])
+  const month = iso
+    ? Number(iso[2]) - 1
+    : MONTH_NAMES.findIndex((name) => written && name.startsWith(written[2]))
+  const date = new Date(Date.UTC(year, month, day))
+  // Rejects dates that do not exist, such as 31 February.
+  if (
+    month < 0 ||
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month ||
+    date.getUTCDate() !== day
+  ) {
+    throw new ToolError(
+      `"${value.trim().slice(0, 40)}" is not a date. Use YYYY-MM-DD or a written date with the year, such as 23 November 2026.`
+    )
   }
-  return v.toLowerCase()
+  return `${day} ${MONTH_NAMES[month]} ${year}`
 }
 
 export interface SearchArgs {
@@ -85,7 +94,7 @@ export function searchModuleList(
   modules: AllModule[],
   args: SearchArgs,
   base = "",
-  descriptions?: Record<string, [string, string]>
+  descriptions?: SearchDescriptions
 ) {
   let results = filterModules(modules, {
     searchTerm: args.query.trim(),
@@ -97,7 +106,7 @@ export function searchModuleList(
     descriptions
   })
   if (args.au !== undefined) {
-    results = results.filter((m) => parseFloat(m.au) === args.au)
+    results = results.filter((m) => m.au === args.au)
   }
   if (args.topic) {
     const topic = getTopic(args.topic)
@@ -122,33 +131,86 @@ export function searchModuleList(
     modules: results.slice(0, args.limit).map((m) => ({
       code: m.code,
       title: m.title,
-      au: parseFloat(m.au),
+      au: m.au,
       school: m.faculty || null,
-      categories: m.categories ?? [],
+      categories: m.categories,
       isBde: isBde(m),
       labels: getModuleLabels(m).map((l) => l.id),
-      offeredThisSemester: Boolean(m.isCurrentSemester),
-      lastOffered:
-        m.latestYear && m.latestSemester
-          ? `${m.latestYear};${m.latestSemester}`
-          : null,
+      offeredThisSemester: m.isCurrentSemester,
+      lastOffered: semCode(m.latestYear, m.latestSemester),
       url: `${base}/mods/${m.code}`
     }))
   }
 }
 
-/**
- * Get_vacancies: one module's index vacancies and waitlist lengths from the
- * feed /api/vacancies serves. Null when the feed has no data for the code, or
- * for no semester yet.
- */
-export function vacancyResult(feed: VacancyFeed, code: string) {
-  if (!feed.semester) return null
-  const course = feed.courses[code]
-  if (!course) return null
+/** List_semesters result shared by /mcp and WebMCP. */
+export const listSemestersResult = () => ({
+  current: CURRENT_SEMESTER_CODE,
+  semesters: SEMESTERS.map((s) => ({ code: s.code, name: s.name }))
+})
+
+/** Structured not-found result for get_module. */
+export const moduleNotFound = (code: string) => ({
+  code,
+  found: false as const,
+  note: `No module ${code} exists in the NTU data. Use search_modules to find related codes.`
+})
+
+/** Get_module_indexes result shared by /mcp and WebMCP. */
+export function moduleIndexesResult(
+  code: string,
+  semester: string,
+  moduleIndexes: Record<string, Index[]> | null | undefined,
+  note?: string
+) {
+  const entries = moduleIndexes ? Object.entries(moduleIndexes) : []
+  if (entries.length === 0) {
+    return {
+      code,
+      semester,
+      offered: false,
+      indexCount: 0,
+      indexes: [],
+      note: note ?? `${code} has no indexes in ${semester}.`
+    }
+  }
   return {
     code,
-    semester: feed.semester,
+    semester,
+    offered: true,
+    indexCount: entries.length,
+    indexes: entries.map(([index, slots]) => ({
+      index,
+      slots: slots.map(describeSlot)
+    }))
+  }
+}
+
+/**
+ * Get_vacancies result shared by /mcp and WebMCP, covering both found and
+ * unavailable readings. The feed writes the semester as "2026_2"; the tools all
+ * use "2026;2".
+ */
+export function vacancyToolResult(feed: VacancyFeed, code: string) {
+  const semester = feed.semester ? semToCode(feed.semester) : null
+  const course = feed.semester ? feed.courses[code] : undefined
+  if (!feed.semester || !course) {
+    return {
+      code,
+      semester,
+      available: false,
+      updatedAt: null,
+      refresh: VACANCY_INFO,
+      indexes: [],
+      note: semester
+        ? `${code} has no vacancy data for ${semester}.`
+        : "No vacancy data is currently available."
+    }
+  }
+  return {
+    code,
+    semester,
+    available: true,
     updatedAt: new Date(course.at).toISOString(),
     refresh: VACANCY_INFO,
     indexes: Object.entries(course.indexes)
@@ -158,6 +220,30 @@ export function vacancyResult(feed: VacancyFeed, code: string) {
         vacancies,
         waitlist
       }))
+  }
+}
+
+/** Get_exam result shared by /mcp and WebMCP. */
+export function examResult(
+  code: string,
+  semester: string,
+  exam: Exam | undefined
+) {
+  if (!exam) {
+    return {
+      code,
+      semester,
+      hasExam: false,
+      venue: "not published in this data",
+      note: `${code} has no exam listed for ${semester}.`
+    }
+  }
+  return {
+    code,
+    semester,
+    hasExam: true,
+    ...exam,
+    venue: "not published in this data"
   }
 }
 
@@ -178,5 +264,28 @@ export function filterExams(
         e.name.toLowerCase().includes(query)) &&
       (!date || e.date.toLowerCase() === date)
   )
-  return { total: matches.length, exams: matches.slice(0, args.limit) }
+  const shown = matches.slice(0, args.limit)
+  return { total: matches.length, shown: shown.length, exams: shown }
+}
+
+/** Pairs of modules whose exams overlap. */
+export function findExamClashes(exams: Record<string, Exam>, codes: string[]) {
+  const mine = codes.flatMap((code) => (exams[code] ? [exams[code]] : []))
+  const clashes: { between: [string, string]; date: string }[] = []
+  for (let i = 0; i < mine.length; i++) {
+    for (let j = i + 1; j < mine.length; j++) {
+      const a = mine[i]
+      const b = mine[j]
+      if (a.date !== b.date) continue
+      const [aS, aE, bS, bE] = [
+        a.start_time,
+        a.end_time,
+        b.start_time,
+        b.end_time
+      ].map(parseClock)
+      if (aS < bE && bS < aE)
+        clashes.push({ between: [a.key, b.key], date: a.date })
+    }
+  }
+  return { exams: mine, clashes }
 }

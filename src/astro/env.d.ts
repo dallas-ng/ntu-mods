@@ -1,10 +1,11 @@
 /// <reference types="astro/client" />
 
 // Added by the inline integration in astro.config.mjs; see
-// src/astro/lib/interaction-directive.ts.
+// src/astro/lib/interaction-directive.ts and scroll-directive.ts.
 declare namespace Astro {
   interface ClientDirectives {
-    "client:interaction": boolean
+    "client:interaction"?: boolean
+    "client:scroll"?: boolean | string
   }
 }
 
@@ -54,6 +55,24 @@ interface AnalyticsEngineDataset {
   }): void
 }
 
+interface WorkersCachePurgeOptions {
+  tags?: string[]
+  pathPrefixes?: string[]
+  purgeEverything?: boolean
+}
+
+interface WorkersCachePurgeResult {
+  success: boolean
+  errors?: { code: number; message: string }[]
+}
+
+interface WorkersCache {
+  purge(options: WorkersCachePurgeOptions): Promise<WorkersCachePurgeResult>
+  invalidate(
+    options: WorkersCachePurgeOptions
+  ): Promise<WorkersCachePurgeResult>
+}
+
 interface WorkerEnv {
   ASSETS: {
     fetch(input: string | URL | Request): Promise<Response>
@@ -62,13 +81,15 @@ interface WorkerEnv {
   // dev runs that have no remote binding configured.
   DB?: D1Database
   RESEND_KEY?: string
+  // Where pipeline alerts are sent. A secret: the repository is public.
+  ALERT_EMAIL?: string
   // Workers Rate Limiting bindings; absent in local dev.
   MODULE_API_LIMITER?: RateLimiter
   FEEDBACK_LIMITER?: RateLimiter
   VIEWS_LIMITER?: RateLimiter
   WALK_LIMITER?: RateLimiter
   MCP_LIMITER?: RateLimiter
-  VACANCY_HISTORY_LIMITER?: RateLimiter
+  COURSE_VACANCIES_LIMITER?: RateLimiter
   ADMIN_LOGIN_LIMITER?: RateLimiter
   SWAP_AUTH_LIMITER?: RateLimiter
   SWAP_LIMITER?: RateLimiter
@@ -87,24 +108,30 @@ interface WorkerEnv {
   TELEGRAM_CLIENT_SECRET?: string
   // Any value stops the swap job and every swap change. A secret.
   INDEX_SWAP_DISABLED?: string
+  CARD_LIMITER?: RateLimiter
   // Password and session HMAC secret for /cmd. Admin is disabled when either
   // is unset, or in production when the password is under 16 characters.
   ADMIN_PASSWORD?: string
   ADMIN_SESSION_SECRET?: string
+  // Shared secret authenticating POST /api/cache-purge from scripts/deploy.mjs.
+  CACHE_PURGE_TOKEN?: string
   // Fine-grained read-only GitHub token (PAT) for /cmd's workflow and pull
   // request reads; without it requests are anonymous (60 an hour).
   GITHUB_READ_TOKEN?: string
+  // Fine-grained token with write access to Actions only, to start pipelines on
+  // time and for "Run now" on /cmd. Without it GitHub starts them, hours late.
+  GITHUB_RUN_TOKEN?: string
   // Any value turns /mcp off (503). A secret, so deploys keep it.
   MCP_DISABLED?: string
-  // Any value stops the vacancy sweep (docs/vacancies.md). A secret, like
+  // Any value stops the vacancy sweep. A secret, like
   // MCP_DISABLED, so deploys keep it.
   VACANCY_SWEEP_DISABLED?: string
   PUBLIC_POSTHOG_TOKEN?: string
-  // docs/metrics.md. Absent in local dev and previews.
+  // Usage counts (src/lib/server/metrics.ts). Absent in local dev and previews.
   API_METRICS?: AnalyticsEngineDataset
   API_METRICS_DISABLED?: string
   // Service binding to the ntu-mods-archive worker. Absent in previews and
-  // local dev, in which case requests fall through to Astro/D1.
+  // local dev, in which case requests fall through to Astro.
   ARCHIVE?: {
     fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
   }
@@ -117,6 +144,7 @@ interface CacheStorage {
 
 declare module "cloudflare:workers" {
   export const env: WorkerEnv
+  export const cache: WorkersCache | undefined
   export function waitUntil(promise: Promise<unknown>): void
 }
 
@@ -124,6 +152,8 @@ interface ImportMetaEnv {
   readonly PUBLIC_POSTHOG_TOKEN: string
   /** Hash of public/data/api at build time; see astro.config.mjs. */
   readonly PUBLIC_DATA_VERSION?: string
+  /** Hash of course vacancy response code for caches.default versioning. */
+  readonly VACANCY_CACHE_VERSION?: string
   /** True only while `astro build` prerenders pages; see astro.config.mjs. */
   readonly PRERENDERING: boolean
 }

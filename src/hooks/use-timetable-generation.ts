@@ -15,7 +15,7 @@ import {
   generateCombinations,
   type ConstraintSuggestion
 } from "@/lib/generate-timetable-combinations"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import type {
   GenerateWorkerRequest,
   GenerateWorkerResponse
@@ -24,6 +24,7 @@ import { withoutFullIndexes } from "@/lib/vacancy/filter"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import { useTimetable } from "@/hooks/use-timetable"
 import { fetchVacancies } from "@/hooks/use-vacancies"
+import { CURRENT_SEM } from "@/lib/semester-terms"
 
 const RESULT_LIMIT = 60
 const TIME_BUDGET_MS = 300
@@ -38,8 +39,8 @@ type GenerationResult = ReturnType<typeof generateCombinations>
 export function useTimetableGeneration() {
   const { timetable, timetableIndex, updateTimetable } = useTimetable()
   const { indexes: seasonIndexes } = useSeasonIndexes(
-    latestYear,
-    latestSemester
+    currentYear,
+    currentSemester
   )
   const generationConfig = useBoundState((s) => s.generationConfig)
   const uniqueTimeslotsOnly = useBoundState((s) => s.uniqueTimeslotsOnly)
@@ -240,7 +241,7 @@ export function useTimetableGeneration() {
           ? withoutFullIndexes(
               allIndexes,
               await fetchVacancies(),
-              `${latestYear}_${latestSemester}`,
+              CURRENT_SEM,
               lockedModules
             )
           : allIndexes

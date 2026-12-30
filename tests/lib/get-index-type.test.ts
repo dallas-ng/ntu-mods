@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { getIndexType } from "@/lib/get-index-type"
+import { getIndexType, indexTypeName } from "@/lib/get-index-type"
 
 describe("getIndexType", () => {
   it.each([
@@ -14,7 +14,22 @@ describe("getIndexType", () => {
     expect(getIndexType(input)).toBe(expected)
   })
 
+  it("reads the lectures of older semesters", () => {
+    expect(getIndexType("LEC/STUDIO")).toBe("LEC")
+  })
+
   it("defaults to LEC for an unrecognized type", () => {
     expect(getIndexType("GYM")).toBe("LEC")
+  })
+})
+
+describe("indexTypeName", () => {
+  it.each([
+    ["LEC/STUDIO", "Lecture"],
+    ["LAB", "Lab"],
+    ["GYM", "GYM"],
+    ["", ""]
+  ])("names %j %j", (input, expected) => {
+    expect(indexTypeName(input)).toBe(expected)
   })
 })

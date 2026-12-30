@@ -1,6 +1,6 @@
 ---
 import { siteConfig } from "@/config/site"
-import { LATEST_SEMESTER_LABEL } from "@/lib/semesters"
+import { CURRENT_SEMESTER_LABEL } from "@/lib/semesters"
 import { singaporeYear } from "@/lib/singapore-time"
 
 // Static twin of src/components/footer.tsx, rendered as plain Astro HTML so
@@ -78,7 +78,7 @@ const LEGAL_LINKS = [
         href="/faq#current-semester"
         class="bg-primary-subtle ring-primary/20 text-primary hover:bg-accent inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium ring-1 transition-colors"
         ><span class="bg-primary size-1.5 rounded-full"></span>{
-          LATEST_SEMESTER_LABEL
+          CURRENT_SEMESTER_LABEL
         }</a
       >
     </div>

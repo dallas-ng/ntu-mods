@@ -16,12 +16,11 @@ import { formatHhmm } from "@/lib/format"
 import {
   CONSECUTIVE_OPTIONS,
   GAP_OPTIONS,
-  GENERATION_INDEX_TYPES,
   isDefaultGenerationConfig,
   TIME_OPTIONS
 } from "@/lib/generation-config"
-import { COURSE_TYPE } from "@/lib/module-constants"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { COURSE_TYPE, INDEX_TYPES } from "@/lib/module-constants"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { useCustomCourses } from "@/hooks/use-custom-courses"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import { useTimetable } from "@/hooks/use-timetable"
@@ -57,8 +56,8 @@ const SectionLabel = ({
 const CollisionIgnoreSection = () => {
   const { timetable } = useTimetable()
   const { indexes: seasonIndexes } = useSeasonIndexes(
-    latestYear,
-    latestSemester
+    currentYear,
+    currentSemester
   )
   const config = useBoundState((s) => s.generationConfig)
   const updateConfig = useBoundState((s) => s.updateGenerationConfig)
@@ -136,7 +135,7 @@ const CollisionIgnoreSection = () => {
                             ? "bg-foreground text-background border-transparent"
                             : "text-muted-foreground hover:bg-accent hover:text-foreground"
                       }`}>
-                      {COURSE_TYPE[type as keyof typeof COURSE_TYPE]}
+                      {COURSE_TYPE[type]}
                     </button>
                   )
                 })}
@@ -386,7 +385,7 @@ const SettingsForm = ({
           Relax constraints for
         </SectionLabel>
         <div className="flex flex-wrap gap-1.5">
-          {GENERATION_INDEX_TYPES.map((type) => {
+          {INDEX_TYPES.map((type) => {
             const active = config.skippableTypes.includes(type)
             return (
               <button
@@ -397,7 +396,7 @@ const SettingsForm = ({
                     ? "bg-foreground text-background border-transparent"
                     : "text-muted-foreground hover:bg-accent hover:text-foreground"
                 }`}>
-                {COURSE_TYPE[type as keyof typeof COURSE_TYPE]}
+                {COURSE_TYPE[type]}
               </button>
             )
           })}

@@ -1,0 +1,22 @@
+---
+import { viewFrom } from "@/lib/server/admin/views"
+
+interface Props {
+  /** What to do, and the pipeline or semester to do it to. */
+  fields: Record<string, string>
+  class?: string
+}
+
+const { fields, class: className } = Astro.props
+// Sends the browser back to the view the button was on.
+const view = viewFrom(Astro.url.searchParams.get("view"))
+---
+
+<form method="post" action="/cmd" class={className}>
+  {
+    Object.entries({ ...fields, view }).map(([name, value]) => (
+      <input type="hidden" name={name} value={value} />
+    ))
+  }
+  <slot />
+</form>

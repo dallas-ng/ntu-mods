@@ -1,74 +1,16 @@
 ---
-import { buildModuleMeta, buildRelatedArticles } from "@/lib/module-meta"
-import { getModuleUrl } from "@/lib/module-url"
-import {
-  getAllModuleCodes,
-  getAllModuleMetadata,
-  getLatestSemester,
-  getModuleCurrentSemester,
-  getModuleExamData,
-  getModuleIndexesData,
-  getModulePrerequisites,
-  getModuleSemesters,
-  getPrerequisiteGraph
-} from "@/lib/server/db/repo"
-import type { DbModule } from "@/lib/server/db/types"
+import { latestOffering } from "@/lib/course-file"
+import { getAllModuleCodes, getCourse } from "@/lib/server/db/repo"
 import ModsModulePage from "@/astro/components/ModsModulePage.astro"
-import BaseLayout from "@/astro/layouts/BaseLayout.astro"
 import { prerenderSample } from "@/astro/lib/prerender-sample"
 
-// Fully static — Cloudflare Workers have no runtime filesystem, so this can't
-// read module data per-request like it used to. Case-sensitive as a result:
-// only the canonical uppercase path is generated, lowercase URLs 404 instead
-// of redirecting (same trade-off already accepted for the versioned module
-// snapshot pages).
+// Case-sensitive: only the canonical uppercase path is generated, and
+// src/astro/middleware.ts redirects the rest.
 export const prerender = true
 
-// Module-scope (frontmatter runs per page render): related modules are derived
-// once per semester. Each prefix keeps the first 10 codes sorted by numeric
-// suffix — enough to drop `moduleKey` and still slice 9.
-type RelatedModule = { code: string; title: string }
-export const relatedPrefixIndexes = new Map<
-  string,
-  Map<string, RelatedModule[]>
->()
-
-function getRelatedModules(
-  allMeta: Record<string, DbModule>,
-  year: string,
-  semester: string,
-  moduleKey: string
-): RelatedModule[] {
-  const sem = `${year}_${semester}`
-  let prefixes = relatedPrefixIndexes.get(sem)
-  if (!prefixes) {
-    const byPrefix = new Map<string, DbModule[]>()
-    for (const module of Object.values(allMeta)) {
-      const prefix = module.code.slice(0, 2)
-      let list = byPrefix.get(prefix)
-      if (!list) byPrefix.set(prefix, (list = []))
-      list.push(module)
-    }
-    prefixes = new Map(
-      [...byPrefix].map(([prefix, list]) => [
-        prefix,
-        list
-          .sort((a, b) => parseInt(a.code.slice(2)) - parseInt(b.code.slice(2)))
-          .slice(0, 10)
-          .map(({ code, title }) => ({ code, title }))
-      ])
-    )
-    relatedPrefixIndexes.set(sem, prefixes)
-  }
-  return (prefixes.get(moduleKey.slice(0, 2)) ?? [])
-    .filter((m) => m.code !== moduleKey)
-    .slice(0, 9)
-}
-
 // Every code ever offered (~4,400) is built statically, each showing its own
-// newest offering. A code left out of the build (CI builds a sample) renders
-// on demand instead (404.astro + getLatestModuleSnapshot), and the e2e suite
-// exercises both paths.
+// latest offering. A code left out of the build (CI builds a sample) renders
+// on demand instead (404.astro), and the e2e suite exercises both paths.
 export async function getStaticPaths() {
   if (process.env.PRERENDER_ARCHIVE_SHELL_ONLY === "1") return []
   return prerenderSample(await getAllModuleCodes()).map((code) => ({
@@ -76,67 +18,8 @@ export async function getStaticPaths() {
   }))
 }
 
-const moduleKey = Astro.params.module ?? ""
-
-const current = await getModuleCurrentSemester(moduleKey)
-if (!current) return new Response(null, { status: 404 })
-
-const { year, semester } = current
-
-const [
-  allMeta,
-  indexes,
-  exam,
-  prereqGraph,
-  prereqNode,
-  allSemesters,
-  knownCodes,
-  latestSemester
-] = await Promise.all([
-  getAllModuleMetadata(year, semester),
-  getModuleIndexesData(moduleKey, year, semester),
-  getModuleExamData(moduleKey, year, semester),
-  getPrerequisiteGraph(),
-  getModulePrerequisites(moduleKey),
-  getModuleSemesters(moduleKey),
-  getAllModuleCodes(),
-  getLatestSemester()
-])
-
-const moduleData = allMeta[moduleKey]
-if (!moduleData) return new Response(null, { status: 404 })
-
-const isCurrentOffering =
-  year === latestSemester.year && semester === latestSemester.semester
-
-const otherSemesters = allSemesters.filter(
-  (s) => !(s.year === year && s.semester === semester)
-)
-
-const related = getRelatedModules(allMeta, year, semester, moduleKey)
-
-const { title, description } = buildModuleMeta(moduleKey, moduleData)
-const relatedArticles = buildRelatedArticles(moduleData)
+const course = await getCourse(Astro.params.module ?? "")
+if (!course) return new Response(null, { status: 404 })
 ---
 
-<BaseLayout
-  title={title}
-  description={description}
-  canonical={getModuleUrl(moduleKey)}
-  noTitleSuffix>
-  <ModsModulePage
-    moduleKey={moduleKey}
-    moduleData={moduleData}
-    year={year}
-    semester={semester}
-    indexes={indexes}
-    exam={exam}
-    isCurrentOffering={isCurrentOffering}
-    otherSemesters={otherSemesters}
-    prereqGraph={prereqGraph}
-    prereqNode={prereqNode}
-    related={related}
-    relatedArticles={relatedArticles}
-    knownCodes={knownCodes}
-  />
-</BaseLayout>
+<ModsModulePage {...latestOffering(course)} />

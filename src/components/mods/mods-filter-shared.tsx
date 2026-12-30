@@ -3,11 +3,8 @@
 import { track } from "@/lib/analytics"
 import { parseFilterList } from "@/lib/filter-modules"
 import { TIME_OPTIONS } from "@/lib/generation-config"
-import {
-  MODULE_CATEGORY,
-  MODULE_FACULTY,
-  TRUN_DAY_MAP
-} from "@/lib/module-constants"
+import { MODULE_LEVELS } from "@/lib/module-code"
+import { MODULE_CATEGORY, MODULE_FACULTY } from "@/lib/module-constants"
 import { MODULE_LABELS } from "@/lib/module-labels"
 import { cn } from "@/lib/utils"
 import { usePathname } from "@/hooks/use-pathname"
@@ -22,6 +19,7 @@ import {
   SelectValue
 } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { shortDayName } from "@/lib/format"
 
 export type FacetKey =
   "moduleLevel" | "moduleType" | "moduleFaculty" | "moduleLabels"
@@ -44,9 +42,10 @@ export interface Option {
   label: string
 }
 
-export const LEVEL_OPTIONS: Option[] = ["1", "2", "3", "4", "5", "6", "7"].map(
-  (l) => ({ value: l, label: `${l}000 level` })
-)
+export const LEVEL_OPTIONS: Option[] = MODULE_LEVELS.map((l) => ({
+  value: l,
+  label: `${l}000 level`
+}))
 
 export const TYPE_OPTIONS: Option[] = Object.entries(MODULE_CATEGORY)
   .filter(([k]) => k !== "USP")
@@ -220,9 +219,7 @@ export function summarise(
 
 /** "Mon, Wed", or "" when no days are chosen. */
 export function summariseDays(days: number[]) {
-  return days
-    .map((d) => TRUN_DAY_MAP[d as keyof typeof TRUN_DAY_MAP])
-    .join(", ")
+  return days.map((d) => shortDayName(d)).join(", ")
 }
 
 /** "10:00–14:00", "after 10:00", "before 14:00", or "" with neither bound. */
@@ -411,7 +408,7 @@ export function DaysPicker({
         onValueChange={(next) => onChange(next.map(Number).sort())}
         options={DAYS.map((d) => ({
           value: String(d),
-          label: TRUN_DAY_MAP[d as keyof typeof TRUN_DAY_MAP]
+          label: shortDayName(d)
         }))}
       />
     </div>

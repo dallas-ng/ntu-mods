@@ -6,14 +6,19 @@
  * timetable generator genuinely needs a whole semester's index set in the
  * browser at once — so these stay bulk static artifacts.
  *
- * Emitted (all consumed by client code — see the fetch call sites named below):
- *   public/data/api/indexes/{sem}.json   use-season-indexes.ts
- *   public/data/api/exams/{sem}.json     use-season-exams.ts, timetable-overview.tsx
- *   public/data/api/modules.json         use-all-modules.ts
+ * Emitted. The browser reads its files through src/lib/data-files.ts, and
+ * src/types/data.ts has their types:
+ *   public/data/api/indexes/{sem}.json
+ *   public/data/api/exams/{sem}.json
+ *   public/data/api/modules.json
  *   public/data/api/search/{sem}.json    lazy non-code module search
- *   public/data/api/random-samples.json  settings/table-settings.tsx
+ *   public/data/api/random-samples.json  the settings preview
+ *   public/data/api/status.json          the menus
+ *   public/data/api/courses/{code}.json  everything on one course, for the Worker (edge/built-file.ts)
+ *   public/data/api/vacancy-codes.json   the vacancy sweep only
  *   public/data/api/calendar.json        open data only (/developers/api/files)
- *   public/data/api/status.json          nav/semester-status.tsx, nav/mega-menu.tsx
+ *   public/data/api/programme-au/*.json  open data only (/developers/api/files)
+ *   src/data/site-changes.json           the changelog and the change counts (build-changes.mts)
  *   src/data/api/semesters.json          bundled by src/lib/semesters.ts and exams/index.astro
  *
  * indexes/{sem}.json and exams/{sem}.json aren't reshaped, only
@@ -30,9 +35,26 @@ import fs from "fs/promises"
 import fsSync from "fs"
 import path from "path"
 
+import { writeSiteChanges } from "./build-changes.mts"
 import { getLastDataUpdate } from "../src/lib/server/data-updates.ts"
+import { deriveCategories, deriveFaculty } from "../src/lib/course-rules.ts"
 import * as json from "../src/lib/server/db/json-source.ts"
-import { isBde } from "../src/lib/module-labels.ts"
+import { shownCategories } from "../src/lib/module-labels.ts"
+import {
+  codeToSem,
+  CURRENT_SEMESTER,
+  isCurrentSemester,
+  portalSemesterName,
+  CURRENT_SEM,
+  type SemesterKey
+} from "../src/lib/semester-terms.ts"
+import type {
+  DataStatus,
+  ModulesFile,
+  RandomSample,
+  SearchDescriptions,
+  SearchFile
+} from "../src/types/data.ts"
 import type { AllModule } from "../src/types/mods.ts"
 
 const ROOT = path.join(import.meta.dirname, "..")
@@ -42,8 +64,8 @@ const PUBLIC_DATA = path.join(ROOT, "public/data/api")
 const write = (p: string, value: unknown) => fs.writeFile(p, JSON.stringify(value))
 
 /**
- * One entry per module code, taken from its most recent offering — the
- * payload behind /mods and the module search.
+ * One entry per module code, taken from its latest offering (the current one
+ * when it runs now, else its newest) — the payload behind /mods and the module search.
  *
  * Exactly the AllModule shape in src/types/mods.ts and nothing more. It used
  * to carry the whole metadata record: every restriction field, the
@@ -53,29 +75,27 @@ const write = (p: string, value: unknown) => fs.writeFile(p, JSON.stringify(valu
  * filter pass to work out faculty and category — both are computed once here
  * instead.
  *
- * The full record is still available per module: prerendered into the page
- * by getModuleMetadata, or queried from D1 by the snapshot route.
+ * The full record is still available per module, in courses/{code}.json.
  *
  * The objective flags below are present only when true or set, so a missing
  * field means "not known to be true". They are worked out here so the client
  * never has to load the exam timetable just to know whether a module has an
- * exam. `categories` stays exactly deriveCategories(searchKeys): BDE-ness is
- * `categories.includes("GLOAD") && !notOfferedAsBde`, defined once in
- * src/lib/module-labels.ts.
+ * exam. `categories` is NTU's own list: whether a module is a BDE is for isBde
+ * in src/lib/module-labels.ts to say.
  */
-function buildModules(latestSem: string) {
-  const indexes = json.readIndexes(latestSem)
+function buildModules(): ModulesFile {
+  const indexes = json.readIndexes(CURRENT_SEM)
   const modules = json.latestOfferings().map((o) => {
     const searchKeys = o.raw.searchKeys ?? []
-    const module: Record<string, unknown> = {
+    const module: AllModule = {
       code: o.code,
       title: o.raw.title,
       au: o.raw.au,
-      faculty: json.deriveFaculty(searchKeys) || "",
-      categories: json.deriveCategories(searchKeys),
+      faculty: deriveFaculty(searchKeys),
+      categories: deriveCategories(searchKeys),
       latestYear: o.year,
       latestSemester: o.semester,
-      isCurrentSemester: o.sem === latestSem
+      isCurrentSemester: isCurrentSemester(o.year, o.semester)
     }
     if (o.raw.notAvailableToProgramme !== undefined) {
       module.notAvailableToProgramme = o.raw.notAvailableToProgramme
@@ -84,23 +104,17 @@ function buildModules(latestSem: string) {
     if (o.raw.prerequisite === undefined) module.noPrerequisites = true
     if (o.raw.gradeType !== undefined) module.gradeType = o.raw.gradeType
     if (
-      o.sem === latestSem &&
+      module.isCurrentSemester &&
       Object.keys(indexes[o.code] ?? {}).length < 2
     ) {
       module.oneIndex = true
     }
 
-    // readExams is memoised per semester in json-source, so the whole latest
-    // semester is one read, plus one for each older semester that a module has
-    // not been offered since.
-    const exams = json.readExams(o.sem)
-    if (Object.keys(exams).length > 0) {
-      // The exact complement: in the timetable means it has an exam, missing
-      // means it does not. An empty timetable tells us neither, so both stay
-      // unset.
-      if (exams[o.code] === undefined) module.noExam = true
-      else module.hasExam = true
-    }
+    // Memoised per semester in json-source, so the whole current semester is one
+    // read, plus one for each older semester that a module has not been offered
+    // since. With no timetable for the semester's courses both stay unset.
+    if (json.readExams(o.sem)[o.code]) module.hasExam = true
+    else if (json.examsCoverCourses(o.sem)) module.noExam = true
     return module
   })
 
@@ -116,8 +130,8 @@ function buildModules(latestSem: string) {
 function buildSearchIndex(
   sem: string,
   metadata: Record<string, { title: string; description?: string }>
-) {
-  const modules: Record<string, [title: string, description: string]> = {}
+): SearchFile {
+  const modules: SearchDescriptions = {}
   for (const code of Object.keys(metadata).sort()) {
     const entry = metadata[code]
     modules[code] = [entry.title, entry.description ?? ""]
@@ -127,10 +141,10 @@ function buildSearchIndex(
 
 /** 200 sampled modules with one real timetabled slot each, for the settings preview. */
 function buildRandomSamples(
-  latestSem: string,
-  metadata: Record<string, { title: string; au: string }>
+  sem: string,
+  metadata: Record<string, { title: string; au: number }>
 ) {
-  const indexes = json.readIndexes(latestSem)
+  const indexes = json.readIndexes(sem)
 
   // Group by module, then pick one module at a time so a module with many
   // slots is not over-represented — matching the previous one-sample-per-module
@@ -148,7 +162,7 @@ function buildRandomSamples(
   }
 
   const codes = [...byCode.keys()].sort(() => Math.random() - 0.5)
-  const samples = []
+  const samples: RandomSample[] = []
   for (const code of codes) {
     if (samples.length >= 200) break
     const list = byCode.get(code)!
@@ -168,28 +182,26 @@ function buildRandomSamples(
 /**
  * What the site currently covers, for the semester popover in the navbar
  * (semester-status.tsx). Same numbers as the FAQ's "What semester is currently
- * available?": modules and indexes for the newest semester with offerings,
+ * available?": modules and indexes for the current semester,
  * exams for every semester of the newest academic year that has any.
  * `categories` counts this semester's modules per type (BDE, core...) for the
  * navbar's Mods menu, matching what /mods shows for that filter.
  */
-function buildStatus(latest: json.SemesterEntry, modules: AllModule[]) {
+function buildStatus(
+  current: SemesterKey,
+  modules: AllModule[]
+): DataStatus {
   const categories: Record<string, number> = {}
   for (const m of modules) {
     if (!m.isCurrentSemester) continue
-    for (const c of m.categories ?? []) {
-      // GLOAD counts BDEs as isBde defines them, so this matches the /mods
-      // BDE filter.
-      if (c === "GLOAD" && !isBde(m)) continue
-      categories[c] = (categories[c] ?? 0) + 1
-    }
+    for (const c of shownCategories(m)) categories[c] = (categories[c] ?? 0) + 1
   }
-  const indexFile = json.readIndexes(latest.sem) as Record<
+  const indexFile = json.readIndexes(current.sem) as Record<
     string,
     Record<string, unknown>
   >
   const codes = Object.keys(
-    json.getAllModuleMetadata(latest.year, latest.semester)
+    json.getAllModuleMetadata(current.year, current.semester)
   )
   const indexes = codes.reduce(
     (sum, code) => sum + Object.keys(indexFile[code] ?? {}).length,
@@ -198,15 +210,15 @@ function buildStatus(latest: json.SemesterEntry, modules: AllModule[]) {
   const withExams = json.semestersWithExams()
   const exams = withExams
     .filter((s) => s.year === withExams[0]?.year)
-    .reverse()
+    .sort((a, b) => a.sortKey - b.sortKey)
     .map((s) => ({
       year: s.year,
       semester: s.semester,
       count: Object.keys(json.readExams(s.sem)).length
     }))
   return {
-    year: latest.year,
-    semester: latest.semester,
+    year: current.year,
+    semester: current.semester,
     modules: codes.length,
     indexes,
     exams,
@@ -216,35 +228,34 @@ function buildStatus(latest: json.SemesterEntry, modules: AllModule[]) {
 }
 
 /**
- * The semester catalogue, newest first, restricted to semesters that
- * actually have offerings.
+ * The semester catalogue, the current semester first and then newest first,
+ * restricted to semesters that actually have offerings.
  *
  * Names are carried forward from the currently committed semesters.json
  * (itself last written by this same function) rather than re-derived, so a
  * name never changes underneath a semester once set. Anything not already
  * named — a semester this file has never listed before — falls back to
- * json.semesterName().
+ * portalSemesterName().
  */
 function buildSemesters() {
   const existing = JSON.parse(
     fsSync.readFileSync(path.join(SRC_DATA, "semesters.json"), "utf-8")
   ) as Array<{ code: string; name: string }>
   const namesBySem = new Map(
-    existing.map((s) => [s.code.replace(";", "_"), s.name])
+    existing.map((s) => [codeToSem(s.code), s.name])
   )
 
   return json.semestersWithOfferings().map((s) => ({
-    code: s.year + ";" + s.semester,
-    name: namesBySem.get(s.sem) ?? json.semesterName(s.year, s.semester)
+    code: s.code,
+    name: namesBySem.get(s.sem) ?? portalSemesterName(s.year, s.semester)
   }))
 }
 
 async function main() {
   console.log("Building static data from src/data/api...")
 
-  const [latest] = json.semestersWithOfferings()
-  if (!latest) throw new Error("No semester in src/data/api has any offerings")
-  console.log(`  latest semester with data: ${latest.sem}`)
+  const current = CURRENT_SEMESTER
+  console.log(`  current semester: ${current.sem}`)
 
   const allSems = fsSync
     .readdirSync(path.join(SRC_DATA, "metadata"))
@@ -253,11 +264,12 @@ async function main() {
 
   // Loaded once through json-source's cache; reused for the search index and
   // random samples instead of reading and parsing the metadata file again.
-  const latestMetadata = json.getAllModuleMetadata(latest.year, latest.semester)
+  const currentMetadata = json.getAllModuleMetadata(current.year, current.semester)
 
-  await fs.mkdir(path.join(PUBLIC_DATA, "indexes"), { recursive: true })
-  await fs.mkdir(path.join(PUBLIC_DATA, "exams"), { recursive: true })
-  await fs.mkdir(path.join(PUBLIC_DATA, "search"), { recursive: true })
+  // From nothing, so a file for a course or semester that is gone cannot stay.
+  await fs.rm(PUBLIC_DATA, { recursive: true, force: true })
+  for (const folder of ["indexes", "exams", "search", "courses"])
+    await fs.mkdir(path.join(PUBLIC_DATA, folder), { recursive: true })
 
   for (const sem of allSems) {
     // Not a straight file copy: src/data/api is space-formatted (Python's
@@ -268,15 +280,20 @@ async function main() {
   }
   console.log(`  Wrote ${allSems.length} indexes/*.json and ${allSems.length} exams/*.json`)
 
-  const modules = buildModules(latest.sem)
+  const modules = buildModules()
   await write(path.join(PUBLIC_DATA, "modules.json"), modules)
   console.log(`  Built modules.json (${modules.modules.length} modules)`)
 
-  // Codes only, for the module API to reject made-up codes before querying D1.
-  await write(
-    path.join(PUBLIC_DATA, "module-codes.json"),
-    modules.modules.map((m) => m.code).sort()
-  )
+  for (const { code } of modules.modules)
+    await write(path.join(PUBLIC_DATA, "courses", `${code}.json`), json.getCourse(code))
+  console.log(`  Wrote ${modules.modules.length} courses/*.json`)
+
+  // Only courses with classes: NTU has no vacancies for the rest.
+  const vacancyCodes = Object.entries(json.readIndexes(current.sem))
+    .filter(([, indexes]) => Object.keys(indexes).length > 0)
+    .map(([code]) => code)
+    .sort()
+  await write(path.join(PUBLIC_DATA, "vacancy-codes.json"), vacancyCodes)
 
   // The academic calendar, as open data (the /calendar page reads it from src).
   await write(
@@ -285,21 +302,43 @@ async function main() {
   )
   console.log("  Wrote calendar.json")
 
-  const searchIndex = buildSearchIndex(latest.sem, latestMetadata)
+  // Programme AU requirements cohorts, as open data.
+  const programmeAuSrcDir = path.join(SRC_DATA, "programme-au")
+  if (fsSync.existsSync(programmeAuSrcDir)) {
+    const programmeAuFiles = fsSync
+      .readdirSync(programmeAuSrcDir)
+      .filter((f) => f.endsWith(".json"))
+      .sort()
+    const programmeAuOutDir = path.join(PUBLIC_DATA, "programme-au")
+    await fs.mkdir(programmeAuOutDir, { recursive: true })
+    await Promise.all(
+      programmeAuFiles.map((file) =>
+        write(
+          path.join(programmeAuOutDir, file),
+          JSON.parse(
+            fsSync.readFileSync(path.join(programmeAuSrcDir, file), "utf-8")
+          )
+        )
+      )
+    )
+    console.log(`  Wrote ${programmeAuFiles.length} programme-au/*.json`)
+  }
+
+  const searchIndex = buildSearchIndex(current.sem, currentMetadata)
   const searchBody = JSON.stringify(searchIndex)
   await fs.writeFile(
-    path.join(PUBLIC_DATA, "search", `${latest.sem}.json`),
+    path.join(PUBLIC_DATA, "search", `${current.sem}.json`),
     searchBody
   )
   console.log(
-    `  Built search/${latest.sem}.json (${Object.keys(searchIndex.modules).length} modules, ${(Buffer.byteLength(searchBody) / 1024).toFixed(0)} KB)`
+    `  Built search/${current.sem}.json (${Object.keys(searchIndex.modules).length} modules, ${(Buffer.byteLength(searchBody) / 1024).toFixed(0)} KB)`
   )
 
-  const samples = buildRandomSamples(latest.sem, latestMetadata)
+  const samples = buildRandomSamples(current.sem, currentMetadata)
   await write(path.join(PUBLIC_DATA, "random-samples.json"), samples)
   console.log(`  Built random-samples.json (${samples.length} samples)`)
 
-  const status = buildStatus(latest, modules.modules as unknown as AllModule[])
+  const status = buildStatus(current, modules.modules)
   await write(path.join(PUBLIC_DATA, "status.json"), status)
   console.log(
     `  Built status.json (${status.modules} modules, ${status.indexes} indexes, ${status.exams.length} exam semesters)`
@@ -310,6 +349,8 @@ async function main() {
   console.log(
     `  Built semesters.json (${semesterList.length} semesters, latest ${semesterList[0].code})`
   )
+
+  writeSiteChanges()
 
   console.log("Done.")
 }

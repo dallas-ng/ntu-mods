@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { ToolError } from "@/lib/webmcp/core"
 
-import { exam, LATEST, modules, setup, snapshot, vacancyFeed } from "./fixtures"
+import { course, exam, LATEST, modules, setup, vacancyFeed } from "./fixtures"
 
 describe("list_semesters", () => {
-  it("names the latest semester as current", () => {
+  it("lists the current semester first", () => {
     const { handlers } = setup()
     const result = handlers.list_semesters()
-    expect(result.current).toBe(`${latestYear};${latestSemester}`)
+    expect(result.current).toBe(`${currentYear};${currentSemester}`)
     expect(result.semesters[0].code).toBe(result.current)
   })
 })
@@ -45,7 +45,7 @@ describe("search_modules", () => {
       {
         code: "DP2001",
         title: "Digital Photography",
-        au: "3.0",
+        au: 3,
         faculty: "ADM",
         categories: ["GLOAD"],
         noExam: true,
@@ -55,7 +55,7 @@ describe("search_modules", () => {
       {
         code: "DP2002",
         title: "Film Production",
-        au: "3.0",
+        au: 3,
         faculty: "ADM",
         categories: ["GLOAD"],
         noExam: true,
@@ -65,7 +65,7 @@ describe("search_modules", () => {
       {
         code: "AB1000",
         title: "Algebra",
-        au: "3.0",
+        au: 3,
         faculty: "CSC",
         categories: ["CORE"],
         noExam: true,
@@ -160,7 +160,7 @@ describe("get_module", () => {
       code: "AB1000",
       title: "Algebra AB1000",
       au: 3,
-      latestOffering: { indexCount: 1 },
+      latestOffering: { indexCount: 2 },
       url: "https://ntumods.com/mods/AB1000"
     })
   })
@@ -174,23 +174,23 @@ describe("get_module", () => {
     })
   })
 
-  it("retries a transient database failure once and turns persistent failures into ToolError", async () => {
+  it("retries a failed read once and turns persistent failures into ToolError", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {})
     let calls = 0
     const flaky = vi.fn(async (code: string) => {
-      if (++calls === 1) throw new Error("transient D1")
-      return snapshot(code)
+      if (++calls === 1) throw new Error("transient")
+      return course(code)
     })
-    const { handlers: ok } = setup({ getLatestModuleSnapshot: flaky })
+    const { handlers: ok } = setup({ readCourse: flaky })
     expect(await ok.get_module({ code: "AB1000" })).toMatchObject({
       code: "AB1000"
     })
     expect(flaky).toHaveBeenCalledTimes(2)
 
     const down = vi.fn(async () => {
-      throw new Error("D1 down")
+      throw new Error("down")
     })
-    const { handlers: fail } = setup({ getLatestModuleSnapshot: down })
+    const { handlers: fail } = setup({ readCourse: down })
     await expect(fail.get_module({ code: "AB1000" })).rejects.toThrow(
       /unavailable/
     )
@@ -199,7 +199,7 @@ describe("get_module", () => {
 })
 
 describe("get_module_indexes", () => {
-  it("returns the latest offering via cached per-module D1 reads without loading static indexes", async () => {
+  it("returns the current semester from the course's own file and nothing else", async () => {
     const { deps, handlers } = setup()
     const first = await handlers.get_module_indexes({ code: "AB1000" })
     expect(first.indexCount).toBe(2)
@@ -207,14 +207,8 @@ describe("get_module_indexes", () => {
       day: "Tue",
       venue: "LT1"
     })
-    expect(deps.getModuleIndexes).toHaveBeenCalledWith(
-      "AB1000",
-      latestYear,
-      latestSemester
-    )
-    expect(deps.loadAsset).not.toHaveBeenCalledWith(
-      expect.stringContaining("/data/api/indexes/")
-    )
+    expect(deps.readCourse).toHaveBeenCalledTimes(1)
+    expect(deps.loadAsset).not.toHaveBeenCalled()
   })
 
   it("returns indexes for the requested historical offering", async () => {
@@ -268,7 +262,7 @@ describe("get_vacancies", () => {
     const { handlers } = setup()
     expect(await handlers.get_vacancies({ code: "ab1000" })).toEqual({
       code: "AB1000",
-      semester: LATEST,
+      semester: LATEST.replace("_", ";"),
       available: true,
       updatedAt: new Date(1_790_000_000_000).toISOString(),
       refresh: expect.stringContaining("STARS has the final say"),
@@ -280,18 +274,18 @@ describe("get_vacancies", () => {
     const { handlers } = setup()
     expect(await handlers.get_vacancies({ code: "AB1001" })).toEqual({
       code: "AB1001",
-      semester: LATEST,
+      semester: LATEST.replace("_", ";"),
       available: false,
       updatedAt: null,
       refresh: expect.stringContaining("STARS has the final say"),
       indexes: [],
-      note: `AB1001 has no vacancy data for ${LATEST}.`
+      note: `AB1001 has no vacancy data for ${LATEST.replace("_", ";")}.`
     })
   })
 
   it("returns a structured unavailable result before the first sweep", async () => {
     const { handlers } = setup({
-      getVacancyFeed: vi.fn(async () => ({
+      readVacancies: vi.fn(async () => ({
         ...vacancyFeed,
         semester: null,
         courses: {}
@@ -313,7 +307,7 @@ describe("get_vacancies", () => {
     const read = vi.fn(async (): Promise<typeof vacancyFeed> => {
       throw new Error("D1 down")
     })
-    const { handlers } = setup({ getVacancyFeed: read })
+    const { handlers } = setup({ readVacancies: read })
     await expect(handlers.get_vacancies({ code: "AB1000" })).rejects.toThrow(
       /unavailable/
     )
@@ -361,7 +355,7 @@ describe("get_exam and list_exams", () => {
       loadAsset: vi.fn(async () => big)
     })
     const result = await handlers.list_exams({ limit: 9999 })
-    expect(result.total).toBe(300)
+    expect(result).toMatchObject({ total: 300, shown: 200 })
     expect(result.exams).toHaveLength(200)
   })
 
@@ -399,109 +393,5 @@ describe("file memoisation", () => {
     await expect(handlers.search_modules({})).rejects.toThrow(ToolError)
     expect((await handlers.search_modules({})).total).toBe(150)
     expect(calls).toBe(2)
-  })
-})
-
-describe("D1 result caching", () => {
-  it("keys cache entries by the data version and falls back to dev", async () => {
-    const { deps, handlers } = setup({
-      loadAsset: vi.fn(async (path: string) =>
-        path === "/data-version.json" ? { version: "abc123" } : null
-      )
-    })
-    await handlers.get_module({ code: "AB1000" })
-    expect(deps.cache.get).toHaveBeenCalledWith(
-      "https://ntumods.com/mcp-cache/abc123/module/AB1000"
-    )
-
-    const fallback = setup()
-    await fallback.handlers.get_module({ code: "AB1000" })
-    expect(fallback.deps.cache.get).toHaveBeenCalledWith(
-      "https://ntumods.com/mcp-cache/dev/module/AB1000"
-    )
-  })
-
-  it("misses old entries when the data version changes", async () => {
-    const store = new Map<string, unknown>()
-    const cache = {
-      get: vi.fn(async (key: string) => store.get(key)),
-      put: vi.fn(async (key: string, value: unknown) => {
-        store.set(key, value)
-      })
-    }
-    const snapshotReads = vi.fn(async (code: string) => snapshot(code))
-    const setupAt = (version: string) =>
-      setup({
-        loadAsset: vi.fn(async (path: string) =>
-          path === "/data-version.json" ? { version } : null
-        ),
-        getLatestModuleSnapshot: snapshotReads,
-        cache
-      }).handlers
-
-    await setupAt("v1").get_module({ code: "AB1000" })
-    await setupAt("v1").get_module({ code: "AB1000" })
-    expect(snapshotReads).toHaveBeenCalledTimes(1)
-
-    await setupAt("v2").get_module({ code: "AB1000" })
-    expect(snapshotReads).toHaveBeenCalledTimes(2)
-  })
-
-  it("caches a missing offering for an hour", async () => {
-    const put = vi.fn(async () => {})
-    const { handlers } = setup({
-      getLatestModuleSnapshot: vi.fn(async () => null),
-      cache: { get: vi.fn(async () => undefined), put }
-    })
-    expect(await handlers.get_module({ code: "AB1000" })).toMatchObject({
-      code: "AB1000",
-      found: false
-    })
-    expect(put).toHaveBeenCalledWith(
-      "https://ntumods.com/mcp-cache/dev/module/AB1000",
-      expect.objectContaining({ value: null }),
-      "public, max-age=3600, s-maxage=3600"
-    )
-  })
-
-  it("keeps the on-demand policy for found offerings", async () => {
-    const put = vi.fn(async () => {})
-    const { handlers } = setup({
-      cache: { get: vi.fn(async () => undefined), put }
-    })
-    await handlers.get_module({ code: "AB1000" })
-    expect(put).toHaveBeenCalledWith(
-      "https://ntumods.com/mcp-cache/dev/module/AB1000",
-      { value: expect.objectContaining({ code: "AB1000" }) }
-    )
-  })
-
-  it("serves repeated reads from the L1 cache without touching the shared cache or D1", async () => {
-    const snapshotReads = vi.fn(async (code: string) => snapshot(code))
-    const { deps, handlers } = setup({
-      getLatestModuleSnapshot: snapshotReads
-    })
-    await handlers.get_module({ code: "AB1000" })
-    const second = await handlers.get_module({ code: "AB1000" })
-    expect(second).toMatchObject({ code: "AB1000" })
-    expect(snapshotReads).toHaveBeenCalledTimes(1)
-    expect(deps.cache.get).toHaveBeenCalledTimes(1)
-  })
-
-  it("ignores shared cache read and write failures", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {})
-    const { handlers } = setup({
-      cache: {
-        get: vi.fn(async () => {
-          throw new Error("cache down")
-        }),
-        put: vi.fn(async () => {
-          throw new Error("cache down")
-        })
-      }
-    })
-    expect(await handlers.get_module({ code: "AB1000" })).toMatchObject({
-      code: "AB1000"
-    })
   })
 })

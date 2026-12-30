@@ -1,10 +1,10 @@
 ---
 import { siteConfig } from "@/config/site"
 import { faqPageJsonLd } from "@/lib/json-ld"
-import { formatSemesterLong, termNameLong } from "@/lib/semesters"
+import { pageImageUrl } from "@/lib/og/image-url"
+import { formatSemesterList, CURRENT_SEMESTER_LABEL } from "@/lib/semesters"
 import {
   getCurrentYearExamSemesters,
-  getLatestSemester,
   getSemesterCounts,
   getSemesterExamsData
 } from "@/lib/server/db/repo"
@@ -18,20 +18,17 @@ import FaqContent, {
 } from "@/components/faq/faq-content"
 import JsonLd from "@/astro/components/JsonLd.astro"
 import BaseLayout from "@/astro/layouts/BaseLayout.astro"
+import { CURRENT_SEMESTER } from "@/lib/semester-terms"
+import { formatCount } from "@/lib/format"
 
 export const prerender = true
 
-const n = (value: number) => value.toLocaleString("en-US")
-
-// Modules and class indexes come from the newest semester with offerings;
-// exams can span two semesters while one is still being sat.
-const [latest, examSemesters] = await Promise.all([
-  getLatestSemester(),
-  getCurrentYearExamSemesters()
-])
+// Modules and class indexes come from the current semester; exams can span two
+// semesters while one is still being sat.
+const examSemesters = await getCurrentYearExamSemesters()
 const { modules, indexes } = await getSemesterCounts(
-  latest.year,
-  latest.semester
+  CURRENT_SEMESTER.year,
+  CURRENT_SEMESTER.semester
 )
 const examCounts = await Promise.all(
   examSemesters.map(
@@ -39,28 +36,26 @@ const examCounts = await Promise.all(
       Object.keys(await getSemesterExamsData(s.year, s.semester)).length
   )
 )
-const latestLabel = formatSemesterLong(latest.year, latest.semester)
-
 const dataStatus: DataStatusItem[] = [
   {
     label: "Modules",
-    coverage: latestLabel,
-    detail: `${n(modules)} modules`
+    coverage: CURRENT_SEMESTER_LABEL,
+    detail: `${formatCount(modules)} modules`
   },
   {
     label: "Class indexes",
-    coverage: latestLabel,
-    detail: `${n(indexes)} indexes`
+    coverage: CURRENT_SEMESTER_LABEL,
+    detail: `${formatCount(indexes)} indexes`
   },
   {
     label: "Exams",
     coverage:
       examSemesters.length > 0
-        ? `AY${examSemesters[0].year} ${examSemesters.map((s) => termNameLong(s.semester)).join(" and ")}`
+        ? formatSemesterList(examSemesters)
         : "Not released yet",
     detail:
       examSemesters.length > 0
-        ? `${n(examCounts.reduce((a, b) => a + b, 0))} exams`
+        ? `${formatCount(examCounts.reduce((a, b) => a + b, 0))} exams`
         : "Shown once NTU publishes the timetable"
   }
 ]
@@ -69,7 +64,9 @@ const dataStatus: DataStatusItem[] = [
 <BaseLayout
   title={siteConfig.metatags.faq.title}
   description={siteConfig.metatags.faq.desc}
-  canonical="/faq">
+  canonical="/faq"
+  ogImage={pageImageUrl("/faq")}
+  ogImageAlt="Common questions about NTUMods, with short answers">
   <FaqContent dataStatus={dataStatus}>
     <MobileSectionDropdown
       client:idle

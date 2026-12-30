@@ -1,4 +1,5 @@
 /** How the Browse tab groups, filters and sorts the public board. */
+import { getModuleLevel } from "@/lib/module-code"
 import { MODULE_FACULTY } from "@/lib/module-constants"
 import { searchModules } from "@/lib/module-search"
 
@@ -37,8 +38,6 @@ export interface Group {
   /** The index they hold, when someone here wants it. */
   wanted: string | null
 }
-
-export const levelOf = (code: string) => code.match(/\d/)?.[0] ?? ""
 
 export const holds = (plan: Record<string, string>, ref: IndexRef) =>
   plan[ref.code] === ref.index
@@ -81,7 +80,7 @@ export function groupBoard(
 ): Group[] {
   const q = query.trim().toUpperCase()
   const allowed = (code: string) =>
-    (levels.length === 0 || levels.includes(levelOf(code))) &&
+    (levels.length === 0 || levels.includes(getModuleLevel(code))) &&
     (schools.length === 0 || schools.includes(schoolOf.get(code) ?? ""))
   const mine = new Set([
     ...(fromTimetable ? Object.keys(plan) : []),

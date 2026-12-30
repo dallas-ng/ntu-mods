@@ -3,11 +3,11 @@
 import { useState } from "react"
 
 import { useCurrentPlan } from "@/hooks/use-current-plan"
-import type { SeasonIndexes } from "@/hooks/use-season-indexes"
+import type { SeasonIndexes } from "@/types/data"
 import { useSwapBoard } from "@/hooks/use-swap-board"
 import { useCourseVacancies } from "@/hooks/use-vacancies"
-import { commonLectures, mergeVenues } from "@/lib/common-lecture"
-import { DAY_MAP } from "@/lib/module-constants"
+import { commonLectures, mergeVenues } from "@/lib/common-lectures"
+import { dayName } from "@/lib/format"
 import { heldWant } from "@/lib/swap/board-view"
 import { clashesWith } from "@/lib/swap/clashes"
 import {
@@ -30,12 +30,7 @@ export const READY_NOTE = "Someone has this and wants yours."
 const matches = (index: string, classes: Index[], query: string) =>
   [
     index,
-    ...classes.flatMap((c) => [
-      (DAY_MAP as Record<number, string>)[c.day],
-      c.time,
-      c.group,
-      c.venue
-    ])
+    ...classes.flatMap((c) => [dayName(c.day), c.time, c.group, c.venue])
   ].some((text) => text?.toLowerCase().includes(query))
 
 const Results = ({

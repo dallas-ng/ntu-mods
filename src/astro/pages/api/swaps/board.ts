@@ -17,7 +17,7 @@ export const GET: APIRoute = async ({ url }) => {
 
   let board: SwapBoard
   try {
-    board = await readBoard({ db: env.SWAPS_DB, data: env.DB }, Date.now())
+    board = await readBoard(env.SWAPS_DB, Date.now())
   } catch (error) {
     console.error("[api/swaps/board] read failed", error)
     return json({ error: "Temporarily unavailable." }, 503, {

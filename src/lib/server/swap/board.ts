@@ -67,10 +67,10 @@ async function readSemester(db: D1Database, sem: string, now: number) {
 }
 
 export async function readBoard(
-  { db, data }: { db?: D1Database; data?: D1Database },
+  db: D1Database | undefined,
   now: number
 ): Promise<SwapBoard> {
-  const current = await currentSwap(data, now)
+  const current = currentSwap(now)
   const board = (sem: string | null): SwapBoard => {
     const window = sem ? swapWindow(sem) : null
     return {
@@ -85,7 +85,7 @@ export async function readBoard(
     }
   }
   const empty = { ...board(current.sem), semester: null }
-  if (!db || !current.sem) return empty
+  if (!db) return empty
 
   let sem = current.sem
   let read

@@ -1,19 +1,20 @@
 import { isBde } from "@/lib/module-labels"
 import type { DbModule } from "@/lib/server/db/types"
+import { formatAu } from "@/lib/format"
 
 /**
- * Head title/description for a module's "current offering" page — shared by the
- * static build and the on-demand fallback so they read identically.
+ * Head title/description for /mods/CODE, from its latest offering — shared by
+ * the static build and the on-demand fallback so they read identically.
  */
 export function buildModuleMeta(code: string, moduleData: DbModule) {
   // Descriptions are multi-line prose; a raw newline in a <meta> attribute is noise.
   const trimmed = moduleData.description?.replace(/\s+/g, " ").trim()
   const description = trimmed
     ? `${trimmed.slice(0, 100)}${trimmed.length > 100 ? "…" : ""}`
-    : `${code} ${moduleData.title} is a ${moduleData.au} AU NTU module. See index schedules, class times, exams, venues and prerequisites.`
+    : `${code} ${moduleData.title} is a ${formatAu(moduleData.au)} AU NTU module. See index schedules, class times, exams, venues and prerequisites.`
 
   return {
-    title: `${code} ${moduleData.title} (${moduleData.au} AU) | NTUMods`,
+    title: `${code} ${moduleData.title} (${formatAu(moduleData.au)} AU) | NTUMods`,
     description
   }
 }
@@ -37,16 +38,11 @@ const FACULTY_ARTICLE: Record<string, { href: string; label: string }> = {
  * static build and the on-demand fallback so they read identically.
  */
 export function buildRelatedArticles(moduleData: DbModule) {
-  // DbModule keeps NTU's raw string; isBde reads the derived true flag.
-  const bde = isBde({
-    categories: moduleData.categories,
-    notOfferedAsBde: moduleData.notOfferedAsBde === "true" ? true : undefined
-  })
   return [
     ...(moduleData.faculty && FACULTY_ARTICLE[moduleData.faculty]
       ? [FACULTY_ARTICLE[moduleData.faculty]]
       : []),
-    ...(bde
+    ...(isBde(moduleData)
       ? [
           {
             href: "/bde",

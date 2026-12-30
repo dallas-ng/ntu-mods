@@ -1,4 +1,4 @@
-import { LATEST_SEMESTER_SQL } from "@/lib/server/db/queries"
+import { CURRENT_SEM } from "@/lib/semester-terms"
 import { HOUR_MS, SWAP_TIMING } from "@/lib/swap/config"
 import { swapPhase, swapWindow, type SwapWindow } from "@/lib/swap/phase"
 
@@ -10,15 +10,13 @@ export function currentPhase(window: SwapWindow | null, now: number) {
     : phase
 }
 
-/** The semester swaps are for (the newest one published) and where it is. */
-export async function currentSwap(data: D1Database | undefined, now: number) {
-  const row = await data?.prepare(LATEST_SEMESTER_SQL).first<{ sem: string }>()
-  const sem = row?.sem ?? null
-  const window = sem ? swapWindow(sem) : null
-  return { sem, window, phase: currentPhase(window, now) }
+/** The semester swaps are for, which is the site's own, and where it is. */
+export function currentSwap(now: number) {
+  const window = swapWindow(CURRENT_SEM)
+  return { sem: CURRENT_SEM, window, phase: currentPhase(window, now) }
 }
 
-export type CurrentSwap = Awaited<ReturnType<typeof currentSwap>>
+export type CurrentSwap = ReturnType<typeof currentSwap>
 
 /**
  * Auto accept counts for a student whose `active_at` (0 when NULL) is after

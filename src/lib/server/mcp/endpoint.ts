@@ -1,6 +1,8 @@
 import {
   CLIENT_INFO_META_KEY,
-  createMcpHandler
+  createMcpHandler,
+  MissingRequiredClientCapabilityError,
+  UnsupportedProtocolVersionError
 } from "@modelcontextprotocol/server"
 import { env, waitUntil } from "cloudflare:workers"
 
@@ -13,6 +15,7 @@ import {
   rateLimit,
   readTextLimited
 } from "@/lib/server/guard"
+import { jsonError } from "@/lib/server/json"
 import {
   metricsSink,
   withApiMetric,
@@ -25,16 +28,8 @@ import { createMcpServer } from "./server"
 
 export { MAX_BODY_BYTES }
 
-const reply = (status: number, error: string, extra: HeadersInit = {}) =>
-  new Response(JSON.stringify({ error }), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-      ...extra
-    }
-  })
+const reply = (status: number, error: string, extra?: HeadersInit) =>
+  jsonError(error, status, extra)
 
 // The SDK warns on every createMcpHandler call with responseMode "json" that
 // mid-call notifications are dropped. No tool here sends any (each returns
@@ -56,6 +51,13 @@ function withoutJsonModeWarning<T>(build: () => T): T {
     console.warn = warn
   }
 }
+
+// The SDK reports rejected caller requests through onerror as well as our own
+// faults. Keep the rejections at warn so real faults remain errors.
+const isCallerRejection = (error: Error) =>
+  error instanceof UnsupportedProtocolVersionError ||
+  error instanceof MissingRequiredClientCapabilityError ||
+  error.message.startsWith("Rejected inbound request")
 
 // Anything else is "other", so callers cannot invent method labels.
 const KNOWN_METHODS = new Set([
@@ -86,7 +88,7 @@ function clientName(params: unknown): string | undefined {
  * POST /mcp. Checks run cheapest first and each rejects before any later work,
  * so a caller without a valid-looking request costs the worker almost nothing.
  * There is no sign-in: the only limiter is a high per-IP flood ceiling, and
- * every tool is cheap by construction (see docs/mcp.md).
+ * every tool is cheap by construction.
  */
 export function createMcpEndpoint(handlers: McpHandlers) {
   const capture = createMcpCapture(env.PUBLIC_POSTHOG_TOKEN, waitUntil)
@@ -104,7 +106,11 @@ export function createMcpEndpoint(handlers: McpHandlers) {
       {
         legacy: "stateless",
         responseMode: "json",
-        onerror: (error) => console.error("[mcp] protocol error", error.message)
+        onerror: (error) =>
+          (isCallerRejection(error) ? console.warn : console.error)(
+            "[mcp] protocol error",
+            error.message
+          )
       }
     )
   )
@@ -125,6 +131,22 @@ export function createMcpEndpoint(handlers: McpHandlers) {
     origin: string | undefined,
     metric: MetricContext
   ): Promise<Response> {
+    // Someone opened the address in a browser, or a search engine followed a
+    // link to it: send them to the docs instead of an error. MCP clients never
+    // ask for HTML.
+    if (
+      (request.method === "GET" || request.method === "HEAD") &&
+      request.headers.get("accept")?.includes("text/html")
+    ) {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: "/developers/mcp",
+          Vary: "Accept",
+          "Cache-Control": "no-store"
+        }
+      })
+    }
     // Kill switch: a Worker secret, so it survives deploys and flips in
     // seconds from the dashboard, with no build and no paid plan.
     if (env.MCP_DISABLED) {

@@ -12,15 +12,13 @@ import {
 } from "./academic-calendar-events"
 import { createIcs, type IcsEvent } from "./ics"
 import { parseTime } from "./parse-time"
-import { latestSemester, latestYear } from "./semesters"
 import { parseTeachingWeeks } from "./teaching-weeks"
-
-const SEMESTER_CODE = `${latestYear};${latestSemester}`
+import { CURRENT_SEMESTER_CODE } from "@/lib/semester-terms"
 
 // From the official NTU academic calendar PDF (scraper/academic_calendar.py).
 // Missing for a semester NTU has no calendar for, such as a special term.
-const SEMESTER_CALENDAR = getSemesterCalendar(SEMESTER_CODE)
-const YEAR_CALENDAR = getAcademicYearCalendar(SEMESTER_CODE)
+const SEMESTER_CALENDAR = getSemesterCalendar(CURRENT_SEMESTER_CODE)
+const YEAR_CALENDAR = getAcademicYearCalendar(CURRENT_SEMESTER_CODE)
 
 /** The Monday of the week containing `date`. */
 const startOfWeek = (date: Date) =>
@@ -96,7 +94,7 @@ const cancelledBecause = (start: Date, end: Date) => {
  */
 const calendarEvents = (): IcsEvent[] =>
   YEAR_CALENDAR
-    ? academicCalendarEvents(YEAR_CALENDAR, { semester: SEMESTER_CODE })
+    ? academicCalendarEvents(YEAR_CALENDAR, { semester: CURRENT_SEMESTER_CODE })
     : []
 
 /** Which block fields the user has chosen to show, mirrors Settings.tableCell. */

@@ -2,68 +2,15 @@
 
 Astro + Cloudflare Workers site for NTU course data. Package manager: **pnpm**.
 
-- **Running `pnpm dev` (including in a new worktree) → run `pnpm db:seed-local` first.** Dev reads a local D1 under `.wrangler/state`, one per worktree (`remoteBindings: false` in `astro.config.mjs`). Do not remove it: `wrangler.jsonc` marks `DB` as `remote: true`, and the remote dev proxy runs on the preview-URL hostname behind Cloudflare Access, so queries fail with "Too many redirects". Do not turn Access off. Without the seed, D1 routes fail with "no such table: offerings". Re-run it when `src/data/api` changes.
-- **Changing anything visible (components, styles, copy) → read [docs/design.md](docs/design.md) first** and update it in the same change if a rule changes. Use the shared pieces `Header`, `SectionHeading`, `TextLink`, `cardVariants`, `ResponsiveModal`, `ConfirmDialog`, `ExternalLinkIcon`, `LinkArrow`, `Skeleton` and `ModuleLabelChips`; mechanical rules live in [tests/policy/design-rules.test.ts](tests/policy/design-rules.test.ts) and [.oxlintrc.json](.oxlintrc.json).
-- **Refreshing course data (`scraper/`, `src/data/api/`, D1)** → follow [Refresh the latest course data](#refresh-the-latest-course-data) below. Scraper flags, invariants and publishing details → [scraper/README.md](scraper/README.md).
-- Changing pages, components, rendering/on-demand routes, analytics, or adding a tracked event → [src/README.md](src/README.md).
-- **Analytics event rule:** enrich `$pageview` (`setPageViewProperties`) or add a prop to an existing event instead of duplicating; add to `ANALYTICS_EVENTS` ([analytics-events.ts](src/lib/analytics-events.ts)) for PostHog-only product/UX events, and also `GA4_FORWARDED_EVENTS` ([analytics.ts](src/lib/analytics.ts)) only for macro conversion/SEO outcomes; debounce searches (≥800ms) and coalesce rapid clicks.
-- D1 schema, `db:*` scripts, local seeding, or how build-time and edge code consume data → [db/README.md](db/README.md).
-- How the static build, D1 routes, data flow and architectural decisions fit together → [docs/architecture.md](docs/architecture.md).
-- Workers Builds, preview deploys, secrets, archive worker, cache purge, MCP/vacancy kill switches, or crawler access → [docs/deployment.md](docs/deployment.md).
-- Changing a font, weight, OpenType feature, `src/assets/fonts/` or `scripts/fonts/subset-fonts.py` → [docs/fonts.md](docs/fonts.md).
-- Adding a Markdown renderer for a page layout, `/.well-known/search`, `Accept: text/markdown` rewrites or `scripts/markdown/` → [docs/markdown.md](docs/markdown.md).
-- API/MCP usage metrics (`API_METRICS`, Analytics Engine) → [docs/metrics.md](docs/metrics.md).
-- Adding or changing an MCP/WebMCP tool, input schema, rate limit, logging or `/mcp` behaviour → [docs/mcp.md](docs/mcp.md).
-- Index swap (`/index-swap`, `/api/swaps`, `SWAPS_DB`, matching, swap email, going live) → [docs/index-swap.md](docs/index-swap.md).
-- Vacancy sweep scheduling, NTU vacancy parsing, `VACANCY_SWEEP_DISABLED`, back-off, storage or `/api/vacancies` → [docs/vacancies.md](docs/vacancies.md).
-- Opening a pull request → fill in every section of [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md); human-facing orientation → [README.md](README.md).
-
-## Refresh the latest course data
-
-Scrape and check (local files only, safe any time), from `scraper/`:
-
-```bash
-cd scraper && python3 main.py --refetch
-```
-
-Read the `[Check]` report. `PROBLEM:` lines or exit 1 means do not publish. Notes
-(`+N -N ~N`, orphaned exams, `day=0` slots) are informational. Gate details:
-[scraper/README.md](scraper/README.md).
-
-Publish is two destinations, both needed. **Ask the user before this step:** `--load` writes
-to production D1 and the push below triggers a site rebuild. One approval covers one publish.
-If the check failed, report it and do not reach for `--force` unless the user says so.
-
-```bash
-pnpm -C .. db:pull                          # local sqlite must mirror the DB being loaded
-python3 main.py --load --upsync             # reuses the scrape; check runs again
-pnpm -C .. db:verify                        # D1 matches src/data/api exactly
-```
-
-`--load --upsync` writes D1 and `src/data/api`; stopping halfway leaves them disagreeing, so say
-so if it happens. Then commit and push `src/data/api` (plus `scraper/data/exams/*.csv` if it
-changed): the push is what makes the site show new data.
-
-### Automated daily PR
-
-`data-refresh.yml` (08:00 SGT) keeps one `data/auto-refresh` PR, rebuilt from `main` with the
-newest scrape and its changelog entry; hand commits on it are overwritten. Merging publishes:
-`data-publish.yml` loads D1, verifies and purges the cache, and catches up failed runs
-([deployment.md](docs/deployment.md#data-publish)).
-
-## Other datasets
-
-- **Venues and terrain:** `scraper/venues.py` rebuilds `src/data/venues/` and `scraper/terrain.py`
-  refreshes the OpenStreetMap terrain; see [scraper/README.md](scraper/README.md). After venue
-  changes, follow its walking-routes steps and rerun `pnpm db:seed-walks`.
-- **Academic calendar (once a year):** `cd scraper && python3 academic_calendar.py`, read the check,
-  then add `--upsync` and commit `src/data/api/calendar.json`. Details:
-  [scraper/README.md](scraper/README.md#academic-calendar).
-- **Changelog:** daily data refreshes write to `src/data/data-updates.json` via
-  `python3 scraper/changelog_entry.py --write && pnpm exec prettier --write src/data/data-updates.json` (the daily PR runs this
-  automatically). `/developers/freshness` and the navbar's "Updated" date read the newest entry
-  across `src/data/data-updates.json` and manual "Data" items in `CHANGELOG`
-  (`src/config/changelog-data.tsx`); CI clones are shallow, so only these entries move the date
-  there ([data-updates.ts](src/lib/server/data-updates.ts)).
-  Note: manual release IDs in `CHANGELOG` include `items.length`, so appending an item to an
-  existing release re-flags it as unseen for users who already saw that release.
+- `pnpm dev` builds the data files and creates or migrates the local D1. D1 holds only what the live site records (vacancies, walks, article views, pipeline switches); course data is read from the built files.
+- Every data source, schedule, data file and database write belongs to a pipeline in `pipelines/registry.json`, run with `pnpm pipelines run <id>`; `tests/policy/pipelines.test.ts` fails on anything else. Ask before adding a pipeline.
+- `pipelines/formats.json` is the one description of every data file. Change it together with the TypeScript type of the same name; every run and CI check both.
+- Before writing a function, search `src/lib` for one that does it, and extend that if it nearly fits. Before finishing, check your diff for copies.
+- Code is the source of truth. Add a `.md` file only if code or a comment cannot say it.
+- Each fact about the course data has one shared file. `tests/policy/shared-data-rules.test.ts` lists them and fails on a second copy.
+- `src/data/api` on `main` is the only copy of the course data, and a deploy is what publishes it. Never write to production D1, change Cloudflare settings or use the maintainer's Cloudflare login; ask before deploying or passing `--force`.
+- Verify changes with `pnpm lint`, `pnpm test`, and `pnpm format:check`; policy rules live in `tests/policy/` and `.oxlintrc.json`.
+- Current, past and upcoming semesters, and what each page does with them: [docs/semesters.md](docs/semesters.md).
+- Index Marketplace, its rules, job, email and launch steps: [docs/index-swap.md](docs/index-swap.md).
+- Never type a count, module list or exam date into an article: use the `{{ }}` placeholders in `src/lib/server/article-data.ts`. `tests/policy/articles.test.ts` checks it.
+- Cloudflare dashboard settings that are not in the repo: [docs/deployment.md](docs/deployment.md).

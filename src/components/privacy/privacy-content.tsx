@@ -10,7 +10,7 @@ const PrivacyContent = () => {
       <div>
         <Header
           title="Privacy Policy"
-          subtitle="Last updated: 22 December 2026"
+          subtitle="Last updated: 30 December 2026"
         />
       </div>
 
@@ -130,19 +130,36 @@ const PrivacyContent = () => {
         </p>
 
         <SectionHeading as="h3" className="mt-4">
-          Transcript Tools (CGPA Planner, FGO Optimiser)
+          Transcript Tools (CGPA Planner, FGO Optimiser, Degree Audit Checker)
         </SectionHeading>
 
         <p>
-          Transcript PDFs are read entirely in your browser, and the file itself
-          is never uploaded. If you accept analytics and tick the box to share
-          transcript details, PostHog receives the module code, term, academic
-          units and grade for each module on your transcript. The shared data
-          excludes your name, matriculation number, programme and PDF file name.
-          We do not link a list of modules and grades to your identity, but it
-          could in principle identify you to someone who already knows your
-          results. If you accept analytics and leave the box unticked, we only
-          record counts and flags, such as how many modules were found.
+          Transcript and Degree Audit PDFs are read entirely in your browser,
+          and the file itself is never uploaded. Parsed PDF data is kept in the
+          tab&apos;s <strong>sessionStorage</strong> until cleared or the tab is
+          closed. If you accept analytics and tick the box to share transcript
+          details, PostHog receives the module code, term, academic units and
+          grade for each module on your transcript. The shared data excludes
+          your name, matriculation number, programme and PDF file name. We do
+          not link a list of modules and grades to your identity, but it could
+          in principle identify you to someone who already knows your results.
+          If you accept analytics and leave the box unticked, we only record
+          counts and flags, such as how many modules were found.
+        </p>
+
+        <p>
+          If a PDF cannot be read and you accept analytics, we also record
+          technical details to help us find out why, whether or not the box is
+          ticked: the error, the step that failed, how many uploads you have
+          tried since opening the page, the file&apos;s size, type and rough
+          age, whether it was dropped or chosen (and, if dropped, how many files
+          there were and whether it came from a web page or was a folder,
+          including when a drop has no file in it), the kind of software that
+          made the PDF, and page and line counts. If we cannot recognise the
+          contents, this can include the pattern of a few lines with every
+          letter and digit masked (for example, &quot;SC1003&quot; becomes
+          &quot;A9&quot;). We never record the file&apos;s name or its readable
+          text.
         </p>
 
         <SectionHeading as="h3" className="mt-4">
@@ -315,13 +332,13 @@ const PrivacyContent = () => {
         </p>
 
         <SectionHeading as="h3" className="mt-4">
-          Public API and open data
+          Public API and public data
         </SectionHeading>
 
         <p>
           The <TextLink href="/developers">developers page</TextLink> documents
-          a free, read-only API and open data files with NTU module, class index
-          and exam data. They contain no personal data, and we do not ask
+          a free, read-only API and public data files with NTU module, class
+          index and exam data. They contain no personal data, and we do not ask
           callers for an account or an API key. To limit abuse, we count
           requests to the API per IP address using Cloudflare&apos;s rate
           limiting. We do not store those addresses or counts in our own
@@ -340,25 +357,34 @@ const PrivacyContent = () => {
 
         <p>
           Our public MCP server at ntumods.com/mcp gives AI assistants read-only
-          access to the same public module, class index and exam data. It needs
-          no account or key and does not read or change anything stored in your
-          browser. For each call we log the tool name, the result status, how
-          long it took, and the name of the client (the MCP client name, or the
-          start of its User-Agent). The same details, without an IP address, are
-          kept as anonymous usage counts in Cloudflare Workers Analytics Engine,
-          and sent to PostHog with what the client reports about itself (its
-          name, version and protocol details). We do not log what you or the
-          assistant searched for or asked about, and we do not store calls in
-          our own database. We do not share these logs beyond those providers,
-          and we do not use them for advertising. As with the API, we count
-          requests per IP address using Cloudflare&apos;s rate limiting, and
-          Cloudflare may keep standard server logs, including IP addresses. The
-          assistant you connect is a separate service, and what you tell it is
-          handled by its provider under that provider&apos;s own privacy policy.
-          We keep no account or profile for MCP users, so we have nothing of
-          ours to look up or delete. Server logs held by Cloudflare follow its
-          retention settings. For questions or requests, use our{" "}
-          <TextLink href="/feedback">feedback page</TextLink>.
+          access to the same public data, and to planning tools such as the
+          CGPA, FGO, degree progress and timetable tools. It needs no account or
+          key and does not read or change anything stored in your browser. When
+          you ask your assistant a planning question, it sends us the values
+          that tool needs, such as module codes for a timetable, or CGPA, AU and
+          grade points for a grade question. The grade tools do not accept
+          names, module codes or transcripts. We use these values only to work
+          out the answer, and we do not log or store them. For each call we log
+          the tool name, the result status, how long it took, and the name of
+          the client (the MCP client name, or the start of its User-Agent). The
+          same details, without an IP address, are kept as anonymous usage
+          counts in Cloudflare Workers Analytics Engine, and sent to PostHog
+          with what the client reports about itself (its name, version and
+          protocol details). We do not log what you or the assistant searched
+          for or asked about, and we do not store calls in our own database. We
+          do not share these logs beyond those providers, and we do not use them
+          for advertising. As with the API, we count requests per IP address
+          using Cloudflare&apos;s rate limiting, and Cloudflare may keep
+          standard server logs, including IP addresses. The assistant you
+          connect is a separate service, and what you tell it is handled by its
+          provider under that provider&apos;s own privacy policy. We keep no
+          account or profile for MCP users, so we have nothing of ours to look
+          up or delete. Server logs held by Cloudflare follow its retention
+          settings. For questions or requests, email{" "}
+          <TextLink href="mailto:feedback@ntumods.com">
+            feedback@ntumods.com
+          </TextLink>{" "}
+          or use our <TextLink href="/feedback">feedback page</TextLink>.
         </p>
 
         <SectionHeading as="h3" className="mt-4">
@@ -385,10 +411,10 @@ const PrivacyContent = () => {
           Like most web services, our hosting provider (Cloudflare) may
           automatically collect standard server logs, including IP addresses and
           request metadata, for operational and security purposes. This includes
-          requests to the public API and open data files. We also send technical
-          error reports from our servers to PostHog for troubleshooting. Server
-          logs and server error reports operate independently of your browser
-          analytics choice.
+          requests to the public API and public data files. We also send
+          technical error reports from our servers to PostHog for
+          troubleshooting. Server logs and server error reports operate
+          independently of your browser analytics choice.
         </p>
       </section>
 
@@ -554,8 +580,12 @@ const PrivacyContent = () => {
           you, to object to its processing, to withdraw consent, and to lodge a
           complaint with your data protection authority. Because analytics data
           is tied to a random identifier rather than an account, we may ask you
-          for that identifier to find it. To make a request, contact us through
-          the feedback page.
+          for that identifier to find it. To make a request, email{" "}
+          <TextLink href="mailto:feedback@ntumods.com">
+            feedback@ntumods.com
+          </TextLink>{" "}
+          or contact us through the{" "}
+          <TextLink href="/feedback">feedback page</TextLink>.
         </p>
       </section>
 

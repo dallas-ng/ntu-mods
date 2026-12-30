@@ -3,6 +3,7 @@ How to fill this in (people and agents alike). These comments do not render; lea
 
 - Title: Conventional Commits, imperative, user-facing: `fix(exams): open on the newest semester`.
   Types in use: feat, fix, perf, docs, chore (chore(data) for data refreshes). The title becomes the squash commit.
+  Students read it on /changelog, so say what changed for them in plain words: "Fix weekly hours counted twice".
 - Write for a reviewer who has not seen the conversation or the issue. Plain sentences, no marketing.
 - Say what you saw, not what you expect. Never tick a box for a check you did not run.
 - Delete a section only where it says so. Write "None." rather than leaving a heading empty.
@@ -49,20 +50,20 @@ anything to verify on the preview deploy. Stacked PRs: "Stacked on #N". Write "N
 - [ ] `pnpm test` passes
 - [ ] `pnpm build` passes
 - [ ] Tests added or updated for changed logic, or not needed (say why in Testing)
-- [ ] Docs updated where behaviour or rules changed (`README.md`, `docs/`, `src/README.md`, `AGENTS.md`), or none needed
+- [ ] Docs updated where behaviour or rules changed (`README.md`, `AGENTS.md`), or none needed
 
 <!-- Keep only the blocks that apply to this change; delete the others. -->
 
 **Visible change (components, styles, copy)**
 
-- [ ] Follows `docs/design.md`; the doc is updated if a rule changed
+- [ ] Follows the design rules in `src/styles/globals.css` and uses the shared pieces in `src/components/ui/`; a new checkable rule goes in `tests/policy/`
 - [ ] Checked in the browser in light and dark, at desktop and phone width
 
 **Course data (`src/data/api/`, `scraper/`)**
 
-- [ ] Followed `AGENTS.md`; the `[Check]` report said `OK — safe to publish`
-- [ ] `pnpm db:verify` passes after `--load`
+- [ ] The scraper's `[Check]` report said `OK — safe to publish`
+- [ ] A new source, schedule, data file or table is in `pipelines/registry.json`
 
 **API, MCP or D1 schema**
 
-- [ ] `src/lib/openapi.ts`, `docs/mcp.md` or `db/migrations` updated to match
+- [ ] `src/lib/openapi.ts` or `db/migrations` updated to match

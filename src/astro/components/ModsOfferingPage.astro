@@ -1,20 +1,19 @@
 ---
+import type { ModuleOffering } from "@/lib/course-file"
 import {
   getOfferingHeadMeta,
   renderOfferingBodyHtml
 } from "@/lib/render-offering-html"
-import type { ModuleOffering } from "@/lib/server/db/repo"
 import BaseLayout from "@/astro/layouts/BaseLayout.astro"
 
-// The whole /mods/CODE/YEAR/SEMESTER page. Every offering is prerendered from
-// build-time JSON ([semester].astro); one the build left out (CI builds a
-// sample) is rendered on demand from D1 by 404.astro. Pure presentation over
-// data the caller fetched, so both paths produce the same page. The static
-// build stamps the same renderer into the offering shell's HTML.
-type Props = ModuleOffering & { code: string; year: string; semester: string }
+// The whole /mods/CODE/YEAR/SEMESTER page, for an offering the build left out
+// (CI builds a sample): 404.astro renders it on demand. The build stamps the
+// same two functions' HTML into the offering shell instead
+// (scripts/build-offering-pages.mjs), so both produce the same page.
+type Props = ModuleOffering
 
-const props: Props = Astro.props
-const { title, description, canonical, markdownFor } =
+const props = Astro.props
+const { title, description, canonical, markdownFor, ogImage, ogImageAlt } =
   getOfferingHeadMeta(props)
 ---
 
@@ -23,6 +22,8 @@ const { title, description, canonical, markdownFor } =
   description={description}
   canonical={canonical}
   markdownFor={markdownFor}
+  ogImage={ogImage}
+  ogImageAlt={ogImageAlt}
   noTitleSuffix>
   <Fragment set:html={renderOfferingBodyHtml(props)} />
 </BaseLayout>

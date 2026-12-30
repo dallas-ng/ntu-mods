@@ -1,11 +1,14 @@
 "use client"
 
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Sparkles } from "lucide-react"
 
 import { reportError, track as trackEvent } from "@/lib/analytics"
 import type { EventSuffix } from "@/lib/analytics-events"
+import { resolveAuTargets, type AuTargets } from "@/lib/au-targets"
 import {
+  EMPTY_DROP_MESSAGE,
+  emptyDropProps,
   cgpa,
   FGO_CORE_SUBCAP,
   isExpectedTranscriptError,
@@ -13,12 +16,29 @@ import {
   parseTranscriptLines,
   quotaUsage,
   readTranscriptPdf,
+  summariseModBuckets,
   transcriptErrorProps,
   type ExtraUsage,
   type Mod,
-  type ParsedTranscript
+  type ParsedTranscript,
+  type TranscriptDrop
 } from "@/lib/fgo"
+import { SAMPLE_LINES } from "@/lib/fgo-sample"
+import {
+  computeBucketTargets,
+  formatProgrammeDisplayName,
+  getProgrammeAuCohort,
+  getProgrammeById,
+  matchProgrammeFromDegreeAudit,
+  readSavedProgrammeSelection,
+  type ProgrammeAuEntry
+} from "@/lib/programme-au"
 import { shareTranscript } from "@/lib/transcript-share"
+import {
+  clearSessionTranscript,
+  readSessionTranscript,
+  saveSessionTranscript
+} from "@/lib/transcript-session"
 import { cn } from "@/lib/utils"
 import {
   Accordion,
@@ -28,6 +48,16 @@ import {
 } from "@/components/ui/accordion"
 import { Button } from "@/components/ui/button"
 import { cardVariants } from "@/components/ui/card"
+import {
+  RelatedTools,
+  type RelatedToolHref
+} from "@/components/tools/related-tools"
+
+const FGO_RELATED_TOOLS: readonly RelatedToolHref[] = [
+  "/tools/cgpa-planner",
+  "/tools/degree-audit",
+  "/tools/au-requirements"
+]
 import { Checkbox } from "@/components/ui/checkbox"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Input } from "@/components/ui/input"
@@ -46,6 +76,7 @@ import {
   TranscriptDropzone
 } from "@/components/tools/transcript-dropzone"
 import { TranscriptSource } from "@/components/tools/transcript-source"
+import { formatAu } from "@/lib/format"
 
 // Events carry counts and flags only: never module codes, names or grades.
 const track = (event: EventSuffix<"fgo_">, props?: Record<string, unknown>) =>
@@ -54,39 +85,58 @@ const track = (event: EventSuffix<"fgo_">, props?: Record<string, unknown>) =>
 const fmt = (n: number) => n.toFixed(2)
 const toAu = (v: string) => Math.max(0, Math.round(Number(v) || 0))
 
-const SAMPLE_LINES = [
-  "2024-2025 SEMESTER 1",
-  "SC2000 PROBABILITY & STATISTICS FOR COMPUTING 3.0 B-",
-  "SC2001 ALGORITHM DESIGN & ANALYSIS 3.0 PASS",
-  "SC2002 OBJECT ORIENTED DESIGN & PROGRAMMING 3.0 B+",
-  "SC2005 OPERATING SYSTEMS 3.0 B-",
-  "SC2006 SOFTWARE ENGINEERING 3.0 A-",
-  "CC0007 SCIENCE & TECHNOLOGY FOR HUMANITY 3.0 B",
-  "2025-2026 SEMESTER 1",
-  "SC3010 COMPUTER SECURITY 3.0 D+",
-  "SC3040 ADVANCED SOFTWARE ENGINEERING 3.0 B",
-  "SC4053 BLOCKCHAIN TECHNOLOGY 3.0 C+",
-  "HW0288 ENGINEERING COMMUNICATION 2.0 A+",
-  "2025-2026 SEMESTER 2",
-  "SC3020 DATABASE SYSTEM PRINCIPLES 3.0 C",
-  "SC4003 INTELLIGENT AGENTS 3.0 F",
-  "SC4079 FINAL YEAR PROJECT 8.0 A-"
-]
-
 const SAMPLE_NAME = "Sample transcript"
 
 export default function FgoOptimiser() {
   const [data, setData] = useState<ParsedTranscript | null>(null)
   const [fileName, setFileName] = useState("")
+  /** AUs the student typed in on the Degree Audit Checker for this PDF. */
+  const [editedAu, setEditedAu] = useState<AuTargets>()
   const [share, setShare] = useState(false)
   const [quota, setQuota] = useState("24")
   const [bde, setBde] = useState<Set<string>>(new Set())
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [extraCore, setExtraCore] = useState("0")
   const [extraBde, setExtraBde] = useState("0")
+  const [programme, setProgramme] = useState<ProgrammeAuEntry | null>(null)
+  const [programmeCohort, setProgrammeCohort] = useState(
+    getProgrammeAuCohort().cohort
+  )
+  const [programmeNoPhysics, setProgrammeNoPhysics] = useState(false)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  // Uploads tried since the page opened, to see whether students retry.
+  const attempts = useRef(0)
+
+  useEffect(() => {
+    let hasSaved = false
+    let initialCohort = getProgrammeAuCohort().cohort
+    const saved = readSavedProgrammeSelection()
+    if (saved) {
+      const cohort = getProgrammeAuCohort(saved.cohort).cohort
+      const entry = getProgrammeById(saved.id, cohort)
+      if (entry) {
+        hasSaved = true
+        initialCohort = cohort
+        setProgramme(entry)
+        setProgrammeCohort(cohort)
+        setProgrammeNoPhysics(Boolean(saved.noPhysics))
+      }
+    }
+    try {
+      const cached = readSessionTranscript()
+      if (!cached) return
+      applyParsed(cached.parsed, cached.fileName, {
+        preserveProgramme: hasSaved,
+        cohort: initialCohort,
+        editedAu: cached.editedAu
+      })
+    } catch {
+      clearSessionTranscript()
+    }
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [])
 
   const quotaAu = Number(quota)
   const extra: ExtraUsage = { core: toAu(extraCore), bde: toAu(extraBde) }
@@ -120,6 +170,7 @@ export default function FgoOptimiser() {
   function loadSample() {
     setData(parseTranscriptLines(SAMPLE_LINES))
     setFileName(SAMPLE_NAME)
+    setEditedAu(undefined)
     setBde(new Set())
     setPicked(new Set())
     setExtraCore("0")
@@ -128,30 +179,77 @@ export default function FgoOptimiser() {
     track("sample_loaded")
   }
 
-  async function load(file: File | undefined) {
-    if (!file) return
+  function applyParsed(
+    parsed: ParsedTranscript,
+    fileName: string,
+    options?: {
+      preserveProgramme?: boolean
+      cohort?: string
+      editedAu?: AuTargets
+    }
+  ) {
+    setData(parsed)
+    setEditedAu(options?.editedAu)
+    setFileName(fileName)
+    setBde(new Set(parsed.mods.filter((m) => m.bde).map((m) => m.id)))
+    setPicked(new Set())
+    const preserveProgramme = options?.preserveProgramme ?? Boolean(programme)
+    if (!preserveProgramme) {
+      const activeCohort = options?.cohort ?? programmeCohort
+      const matched = parsed.programme
+        ? matchProgrammeFromDegreeAudit(
+            getProgrammeAuCohort(activeCohort).programmes,
+            parsed.programme
+          )
+        : undefined
+      if (matched) {
+        setProgramme(matched)
+        setProgrammeCohort(getProgrammeAuCohort(activeCohort).cohort)
+        setProgrammeNoPhysics(false)
+      } else {
+        const saved = readSavedProgrammeSelection()
+        if (saved) {
+          const cohort = getProgrammeAuCohort(saved.cohort).cohort
+          const entry = getProgrammeById(saved.id, cohort)
+          if (entry) {
+            setProgramme(entry)
+            setProgrammeCohort(cohort)
+            setProgrammeNoPhysics(Boolean(saved.noPhysics))
+          }
+        }
+      }
+    }
+    if (parsed.fgoQuota === 21 || parsed.fgoQuota === 24) {
+      setQuota(String(parsed.fgoQuota))
+    }
+    setExtraCore(String(parsed.extraFgoUsed?.core ?? 0))
+    setExtraBde(String(parsed.extraFgoUsed?.bde ?? 0))
+  }
+
+  async function load(file: File | undefined, drop?: TranscriptDrop) {
+    if (!file && !drop) return
+    const attempt = ++attempts.current
+    if (!file) {
+      if (drop) track("upload_failed", { ...emptyDropProps(drop), attempt })
+      setError(EMPTY_DROP_MESSAGE)
+      return
+    }
     setBusy(true)
     setError("")
     try {
       const parsed = await readTranscriptPdf(file)
-      setData(parsed)
-      setFileName(file.name)
-      setBde(new Set(parsed.mods.filter((m) => m.bde).map((m) => m.id)))
-      setPicked(new Set())
-      if (parsed.fgoQuota === 21 || parsed.fgoQuota === 24) {
-        setQuota(String(parsed.fgoQuota))
-      }
-      setExtraCore(String(parsed.extraFgoUsed?.core ?? 0))
-      setExtraBde(String(parsed.extraFgoUsed?.bde ?? 0))
+      applyParsed(parsed, file.name)
+      saveSessionTranscript(file.name, parsed)
       if (share) shareTranscript("fgo", parsed.mods)
       track("transcript_loaded", {
+        attempt,
         format: parsed.format ?? "transcript",
         modules: parsed.mods.length,
         graded: parsed.mods.filter((m) => m.status === "graded").length,
         previously_fgo: parsed.mods.filter((m) => m.status === "fgo").length
       })
     } catch (e) {
-      const props = transcriptErrorProps(e, file)
+      const props = { ...transcriptErrorProps(e, file, drop), attempt }
       if (!isExpectedTranscriptError(e)) {
         reportError("transcript_upload", e, {
           tool: "fgo",
@@ -205,7 +303,7 @@ export default function FgoOptimiser() {
 
   const copyText = () =>
     pickedMods
-      .map((m) => `${m.code} ${m.name} (${m.grade}, ${m.au} AU)`)
+      .map((m) => `${m.code} ${m.name} (${m.grade}, ${formatAu(m.au)} AU)`)
       .join("\n")
 
   const fileInput = (
@@ -230,11 +328,11 @@ export default function FgoOptimiser() {
           error={error}
           share={share}
           onShareChange={setShare}
-          onFile={(f) => void load(f)}
+          onFile={(f, drop) => void load(f, drop)}
           onChoose={() => input.current?.click()}
           onSample={loadSample}
           onLinkClick={() => track("transcript_link_clicked")}
-          description="Drop your official transcript or Degree Audit PDF here, or choose it from your device. NIE students can use the Academic Progress Report."
+          description="Drop a Degree Audit PDF (recommended) or official transcript."
         />
 
         <ToolSteps
@@ -265,6 +363,8 @@ export default function FgoOptimiser() {
             }
           ]}
         />
+
+        <RelatedTools tools={FGO_RELATED_TOOLS} />
       </div>
     )
   }
@@ -272,18 +372,57 @@ export default function FgoOptimiser() {
   const left = Math.max(0, quotaAu - baseUsage.total)
   const gained = picked.size > 0 ? projected - current : 0
   const terms = [...new Set(mods.map((m) => m.term))]
-
+  const programmeCohortFile = programme
+    ? getProgrammeAuCohort(programmeCohort)
+    : null
+  const programmeTarget = programme
+    ? computeBucketTargets(programme, { noPhysics: programmeNoPhysics })
+    : undefined
+  const required = resolveAuTargets({
+    edited: editedAu,
+    stated: data.requiredAu,
+    programme: programmeTarget,
+    statedProgrammeId: data.programme
+      ? matchProgrammeFromDegreeAudit(
+          getProgrammeAuCohort(programmeCohort).programmes,
+          data.programme
+        )?.id
+      : undefined,
+    selectedProgrammeId: programme?.id
+  })
+  const bdeUsed =
+    data.format === "degree_audit" ? summariseModBuckets(data.mods).bde : 0
+  const sample = fileName === SAMPLE_NAME
   return (
     <div className="space-y-6">
       {fileInput}
       <TranscriptSource
-        sample={fileName === SAMPLE_NAME}
+        sample={sample}
         fileName={fileName}
+        format={sample ? undefined : data.format}
         summary={`${letterGraded(mods)} graded modules`}
         onUpload={() => {
           track("transcript_changed")
           input.current?.click()
         }}
+        onClear={() => {
+          clearSessionTranscript()
+          setData(null)
+          setFileName("")
+          setBde(new Set())
+          setPicked(new Set())
+          setExtraCore("0")
+          setExtraBde("0")
+          setError("")
+        }}
+        notice={
+          !sample && data.format === "transcript"
+            ? {
+                title: "Upload a Degree Audit PDF to auto-fill BDEs and FGO",
+                body: "Otherwise, mark your BDE modules, confirm your 21 or 24 AU quota, and add any No Record FGO below."
+              }
+            : undefined
+        }
       />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
         {/* Result and quota: first on mobile, sticky on the right on desktop */}
@@ -323,6 +462,27 @@ export default function FgoOptimiser() {
                 over={usage.core > FGO_CORE_SUBCAP}
               />
             </div>
+
+            {required && (
+              <p className="text-muted-foreground text-xs">
+                {programme
+                  ? formatProgrammeDisplayName(programme)
+                  : "Your degree"}{" "}
+                (
+                {required.source === "edited"
+                  ? "edited by you"
+                  : required.source === "degree_audit"
+                    ? "from your Degree Audit"
+                    : programmeCohortFile?.label}
+                ):{" "}
+                {data.format === "degree_audit"
+                  ? `${bdeUsed} / ${required.targets.bde} BDE AU.`
+                  : `${required.targets.bde} BDE AU target.`}{" "}
+                <TextLink href="/tools/au-requirements" variant="muted">
+                  Programme AU requirements
+                </TextLink>
+              </p>
+            )}
 
             <div className="space-y-2">
               <Button className="w-full" size="sm" onClick={autoOptimise}>
@@ -550,7 +710,7 @@ export default function FgoOptimiser() {
                             {m.grade}
                           </span>
                           <span className="text-muted-foreground hidden w-8 shrink-0 text-center text-xs sm:block">
-                            {m.au}
+                            {formatAu(m.au)}
                           </span>
                           <span
                             className={cn(
@@ -597,6 +757,8 @@ export default function FgoOptimiser() {
           </p>
         </div>
       </div>
+
+      <RelatedTools tools={FGO_RELATED_TOOLS} />
     </div>
   )
 }

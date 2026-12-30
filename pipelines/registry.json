@@ -1,0 +1,172 @@
+{
+  "pipelines": [
+    {
+      "id": "courses",
+      "name": "Courses and exams",
+      "source": "NTU class schedule, course content and exam timetable",
+      "enabled": true,
+      "runsOn": "github",
+      "schedule": "30 0 * * *",
+      "maxAgeHours": 36,
+      "command": [
+        "python3",
+        "scraper/courses.py",
+        "--refetch",
+        "--upsync",
+        "--workers",
+        "2"
+      ],
+      "approval": "pull-request",
+      "hosts": ["wish.wis.ntu.edu.sg", "wis.ntu.edu.sg"],
+      "writes": [
+        "scraper/data/exams/",
+        "src/data/api/current-semester.json",
+        "src/data/api/exams/",
+        "src/data/api/indexes/",
+        "src/data/api/metadata/",
+        "src/data/data-updates.json"
+      ],
+      "tables": []
+    },
+    {
+      "id": "academic-calendar",
+      "name": "Academic calendar",
+      "source": "NTU academic calendar PDF",
+      "enabled": true,
+      "runsOn": "github",
+      "schedule": "30 0 * * 1",
+      "maxAgeHours": 192,
+      "command": ["python3", "scraper/academic_calendar.py", "--upsync"],
+      "approval": "pull-request",
+      "hosts": ["www.ntu.edu.sg"],
+      "writes": ["src/data/api/calendar.json"],
+      "tables": []
+    },
+    {
+      "id": "live-check",
+      "name": "Live site check",
+      "source": "ntumods.com",
+      "enabled": true,
+      "runsOn": "github",
+      "schedule": "30 0 * * *",
+      "maxAgeHours": 36,
+      "command": ["node", "scripts/live-check.mjs"],
+      "approval": "none",
+      "hosts": ["ntumods.com"],
+      "writes": [],
+      "tables": []
+    },
+    {
+      "id": "vacancies",
+      "name": "Vacancies",
+      "source": "NTU vacancy page",
+      "enabled": true,
+      "runsOn": "worker",
+      "schedule": "* 1-13 * * *",
+      "maxAgeHours": 2,
+      "command": null,
+      "approval": "none",
+      "hosts": ["wish.wis.ntu.edu.sg"],
+      "writes": [],
+      "tables": ["vacancy_history", "vacancy_latest", "vacancy_state"]
+    },
+    {
+      "id": "vacancy-backup",
+      "name": "Vacancy history backup",
+      "source": "ntumods.com",
+      "enabled": true,
+      "runsOn": "github",
+      "schedule": "30 0 * * 1",
+      "maxAgeHours": 192,
+      "command": ["node", "scripts/vacancy-backup.mjs"],
+      "approval": "none",
+      "hosts": ["ntumods.com"],
+      "writes": [],
+      "tables": []
+    },
+    {
+      "id": "walks",
+      "name": "Walking routes",
+      "source": "MazeMap routing, asked when a student first needs a route",
+      "enabled": true,
+      "runsOn": "worker",
+      "schedule": null,
+      "maxAgeHours": null,
+      "command": null,
+      "approval": "none",
+      "hosts": ["routing.mazemap.com"],
+      "writes": [],
+      "tables": ["walks"]
+    },
+    {
+      "id": "programme-au",
+      "name": "Degree requirements",
+      "source": "NTU academic unit requirements PDF",
+      "enabled": true,
+      "runsOn": "github",
+      "schedule": "30 0 * * 1",
+      "maxAgeHours": 192,
+      "command": ["python3", "scraper/programme_au.py", "--upsync"],
+      "approval": "pull-request",
+      "hosts": ["www.ntu.edu.sg"],
+      "writes": ["src/data/api/programme-au/"],
+      "tables": []
+    },
+    {
+      "id": "venues",
+      "name": "Campus maps",
+      "source": "MazeMap and NTU's location list",
+      "enabled": true,
+      "runsOn": "github",
+      "schedule": "30 0 * * 1",
+      "maxAgeHours": 192,
+      "command": ["python3", "scraper/venues.py", "--refresh"],
+      "approval": "pull-request",
+      "hosts": ["api.mazemap.com", "wis.ntu.edu.sg"],
+      "writes": [
+        "src/data/venues/buildings/",
+        "src/data/venues/routes.json",
+        "src/data/venues/venues.json"
+      ],
+      "tables": []
+    },
+    {
+      "id": "terrain",
+      "name": "Map terrain",
+      "source": "OpenStreetMap",
+      "enabled": true,
+      "runsOn": "manual",
+      "schedule": null,
+      "maxAgeHours": null,
+      "command": ["python3", "scraper/terrain.py"],
+      "approval": "pull-request",
+      "hosts": [
+        "overpass-api.de",
+        "overpass.kumi.systems",
+        "overpass.private.coffee"
+      ],
+      "writes": ["src/data/venues/terrain.json"],
+      "tables": []
+    },
+    {
+      "id": "blood-parity",
+      "name": "Blood parser comparison",
+      "source": "The same NTU pages as courses, read by a second parser",
+      "enabled": false,
+      "runsOn": "github",
+      "schedule": null,
+      "maxAgeHours": null,
+      "command": [
+        "python3",
+        "scraper/courses.py",
+        "--refetch",
+        "--workers",
+        "2"
+      ],
+      "approval": "none",
+      "hosts": ["wish.wis.ntu.edu.sg", "wis.ntu.edu.sg"],
+      "writes": [],
+      "tables": []
+    }
+  ]
+}

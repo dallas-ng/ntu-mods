@@ -7,8 +7,8 @@
  * redirects, and 404s. Why: these are the files and status codes crawlers and
  * agents depend on, and they do not belong to any single page. How: plain HTTP
  * requests without following redirects, so a chain or a wrong status shows up.
- * No browser is used. Needs: `pnpm build`, a running server and a seeded local
- * D1. Sample: 60 random sitemap URLs for the status check, everything else in
+ * No browser is used. Needs: `pnpm build`, a running server and a local D1.
+ * Sample: 60 random sitemap URLs for the status check, everything else in
  * full.
  */
 
@@ -253,6 +253,7 @@ const REDIRECTS: [string, string][] = [
   ["/mod", "/mods"],
   ["/help", "/faq"],
   ["/fgo", "/tools/fgo-optimiser"],
+  ["/developers/webmcp/examples", "/developers/webmcp"],
   ["/mods/ee3011", "/mods/EE3011"],
   [`/mods/ee3011/${ee3011.year}/${ee3011.semester}`, EE3011_LATEST]
 ]

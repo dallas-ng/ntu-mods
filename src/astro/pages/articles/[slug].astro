@@ -1,10 +1,12 @@
 ---
 import "@/styles/prose.css"
 
+import type { MarkdownHeading } from "astro"
 import { render } from "astro:content"
 
 import { siteConfig } from "@/config/site"
 import { formatLongDate } from "@/lib/format"
+import { articlesImageUrl, ARTICLES_IMAGE_ALT } from "@/lib/og/article-image"
 import { NOINDEX_CATEGORY_SLUGS } from "@/lib/server/articles"
 import {
   articleJsonLd,
@@ -12,6 +14,7 @@ import {
   collectionPageJsonLd,
   type JsonLd as JsonLdData
 } from "@/lib/json-ld"
+import { cardVariants } from "@/components/ui/card"
 import { TextLink } from "@/components/ui/text-link"
 import { ArticleThumb } from "@/components/articles/article-thumb"
 import ArticleToc, {
@@ -101,7 +104,7 @@ const { kind, slug } = Astro.props
 let categoryHeading = ""
 let categorySubheading = ""
 let categoryArticleList: Awaited<ReturnType<typeof getArticlesByCategory>> = []
-let categoryLd: JsonLdData | null = null
+let categoryLd: JsonLdData[] = []
 
 // Article branch
 let article: Awaited<ReturnType<typeof getAllArticles>>[number] | undefined
@@ -174,7 +177,7 @@ if (kind === "category") {
     const rendered = await render(article.entry)
     ArticleContent = rendered.Content
     articleHeadings = rendered.headings.map(
-      ({ slug: headingSlug, depth, text }) => ({
+      ({ slug: headingSlug, depth, text }: MarkdownHeading) => ({
         id: headingSlug,
         depth,
         text
@@ -184,7 +187,7 @@ if (kind === "category") {
     articleLd = articleJsonLd({
       headline: article.title,
       description: article.description,
-      image: getArticleImageUrl(article.thumbnail),
+      image: getArticleImageUrl(article),
       datePublished: article.date,
       dateModified: article.updated || article.date,
       author: article.author,
@@ -217,14 +220,18 @@ const pageDescription =
     ? (CATEGORY_META[slug]?.desc ??
       `${categorySubheading} Practical NTU guides, tips and how-tos from NTUMods.`)
     : article?.description
+const ogImage = article
+  ? getArticleImageUrl(article)
+  : articlesImageUrl(await getAllArticles())
 ---
 
 <BaseLayout
-  handFont
   title={pageTitle}
   description={pageDescription}
   canonical={`/articles/${slug}`}
   size={kind === "category" ? "sm" : "md"}
+  ogImage={ogImage}
+  ogImageAlt={article?.thumbnailAlt ?? ARTICLES_IMAGE_ALT}
   noindex={kind === "category" && NOINDEX_CATEGORY_SLUGS.has(slug)}
   article={article && {
     publishedTime: article.date,
@@ -247,23 +254,23 @@ const pageDescription =
               slug: articleSlug,
               title,
               description,
+              summary,
               date,
               category,
               tags,
               thumbnail,
               thumbnailAlt,
-              thumbnailText,
               readingTime
             }) => ({
               slug: articleSlug,
               title,
               description,
+              summary,
               date,
               category,
               tags,
               thumbnail,
               thumbnailAlt,
-              thumbnailText,
               readingTime
             })
           )}
@@ -285,8 +292,12 @@ const pageDescription =
             <article class="prose dark:prose-invert max-w-full min-w-0">
               <MobileSectionDropdown client:idle headings={articleHeadings} />
 
-              <div class="not-prose mb-5 overflow-hidden rounded-2xl sm:mb-6">
-                <ArticleThumb text={article.thumbnailText || article.title} />
+              <div class:list={[cardVariants(), "not-prose mb-5 p-4 sm:mb-6"]}>
+                <div class="bg-background overflow-hidden rounded-xl">
+                  <div class="mx-auto max-w-sm [&_svg]:overflow-visible">
+                    <ArticleThumb article={article} />
+                  </div>
+                </div>
               </div>
 
               <div class="text-muted-foreground not-prose mb-6 border-b pb-4 text-sm sm:mb-8 sm:pb-5">

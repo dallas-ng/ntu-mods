@@ -7,15 +7,7 @@ import { MODULE_LABELS } from "@/lib/module-labels"
 import { ModuleCardDetail } from "@/components/module-card"
 import { ModuleLabelChips } from "@/components/mods/module-label-chips"
 
-const mod = (overrides: Partial<AllModule> = {}): AllModule => ({
-  code: "CZ2001",
-  title: "Algorithms",
-  au: "3",
-  faculty: "CSC",
-  categories: ["CORE"],
-  isCurrentSemester: true,
-  ...overrides
-})
+import { testModule as mod } from "../fixtures/module"
 
 const html = (moduleData: AllModule) =>
   renderToString(

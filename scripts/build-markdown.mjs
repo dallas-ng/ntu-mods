@@ -16,14 +16,13 @@ import {
 } from "../src/lib/agent-search.ts"
 import {
   getModuleMetadata,
-  getModuleSemesters,
-  latestOfferings,
-  semestersWithOfferings
+  latestOfferings
 } from "../src/lib/server/db/json-source.ts"
-import { snapshotFingerprint } from "../src/lib/sitemap-policy.ts"
 
 import { prepareDocument, renderDocument } from "./markdown/document.mjs"
 import { MODULE_PAGE_PATH } from "../src/lib/module-url.ts"
+import { termNameLong } from "../src/lib/semester-terms.ts"
+import { formatAcademicYear } from "../src/lib/semesters.ts"
 import { renderPage } from "./markdown/pages.mjs"
 import { normaliseMarkdown } from "./markdown/normalise.mjs"
 import { markdownDocument, markdownFile, readHead } from "./markdown/output.mjs"
@@ -110,23 +109,6 @@ function indexPage({ url, title, description, text }) {
 const latestModules = new Map(
   latestOfferings().map((entry) => [entry.code, entry])
 )
-const [newestSemester] = semestersWithOfferings()
-const latestSemester = {
-  year: newestSemester.year,
-  semester: newestSemester.semester
-}
-// Each code's newest offering, with the fingerprint repo.getModuleOffering
-// compares, computed here so workers never have to load every semester.
-const moduleLatest = new Map(
-  [...latestModules].map(([code, entry]) => [
-    code,
-    {
-      year: entry.year,
-      semester: entry.semester,
-      fingerprint: snapshotFingerprint(entry.raw)
-    }
-  ])
-)
 const modulePages = []
 const otherPages = []
 for (const [page, source] of pageSources) {
@@ -148,37 +130,6 @@ for (const [page, source] of pageSources) {
   }
 }
 
-// Group module pages by the semester whose JSON they read (/mods/CODE uses
-// the module's newest offering), then give whole semesters to workers,
-// balancing total pages per worker. Each semester's files are parsed by one
-// worker instead of every worker.
-const semesterShards = new Map()
-const moduleOtherSemesters = new Map()
-for (const entry of modulePages) {
-  const [page] = entry
-  const [, code, year, semester] = MODULE_PAGE_PATH.exec(page)
-  const latest = moduleLatest.get(code)
-  const key = year
-    ? `${year}_${semester}`
-    : latest
-      ? `${latest.year}_${latest.semester}`
-      : ""
-  let shard = semesterShards.get(key)
-  if (!shard) semesterShards.set(key, (shard = []))
-  shard.push(entry)
-  if (year || moduleOtherSemesters.has(code)) continue
-  moduleOtherSemesters.set(
-    code,
-    latest
-      ? getModuleSemesters(code)
-          .map(({ year: y, semester: s }) => ({ year: y, semester: s }))
-          .filter(
-            (s) => s.year !== latest.year || s.semester !== latest.semester
-          )
-      : []
-  )
-}
-
 const requestedWorkers = (() => {
   const raw = process.env.ASTRO_PRERENDER_WORKERS?.trim()
   if (raw && /^\d+$/.test(raw)) {
@@ -193,41 +144,16 @@ const workerCount =
     availableParallelism(),
     Math.max(1, Math.ceil(modulePages.length / 250))
   )
-const workerPages = Array.from({ length: workerCount }, () => [])
-const workerLoads = Array.from({ length: workerCount }, () => 0)
-for (const pages of [...semesterShards.values()].sort(
-  (a, b) => b.length - a.length
-)) {
-  let target = 0
-  for (let i = 1; i < workerCount; i++)
-    if (workerLoads[i] < workerLoads[target]) target = i
-  for (const page of pages) workerPages[target].push(page)
-  workerLoads[target] += pages.length
-}
+const workerPages = Array.from({ length: workerCount }, (_, worker) =>
+  modulePages.filter((_, i) => i % workerCount === worker)
+)
 
 /** Writes `pages`' Markdown on a worker thread; resolves to how many. */
 function runModuleWorker(pages) {
-  const latestByCode = new Map()
-  const otherSemestersByCode = new Map()
-  for (const [page] of pages) {
-    const [, code, year] = MODULE_PAGE_PATH.exec(page)
-    if (!latestByCode.has(code))
-      latestByCode.set(code, moduleLatest.get(code) ?? null)
-    if (!year && moduleOtherSemesters.has(code))
-      otherSemestersByCode.set(code, moduleOtherSemesters.get(code))
-  }
   return new Promise((resolve, reject) => {
     const worker = new Worker(
       new URL("./markdown/module-worker.mjs", import.meta.url),
-      {
-        workerData: {
-          pages,
-          site: site.href,
-          latestSemester,
-          latestByCode,
-          otherSemestersByCode
-        }
-      }
+      { workerData: { pages, site: site.href } }
     )
     worker.once("message", resolve)
     worker.once("error", reject)
@@ -241,6 +167,8 @@ function runModuleWorker(pages) {
 const moduleWorkers = Promise.all(workerPages.map(runModuleWorker))
 
 for (const [page, source] of otherPages) {
+  // Internal 404 shell served by src/worker.ts with status 404; no Markdown.
+  if (page === "/not-found") continue
   const url = new URL(page, site)
   const document = createDocument(await readFile(source, "utf8"))
   // Astro emits HTML stubs for redirects. Preserve the ordinary redirect path.
@@ -297,14 +225,14 @@ if (!pages)
 // Module pages, which the loop above skips, are indexed here from data.
 for (const url of sitemapUrls) {
   const { pathname } = new URL(url)
-  const module = /^\/mods\/([A-Z0-9]+)(?:\/(\d{4})\/(\d+))?$/.exec(pathname)
+  const module = MODULE_PAGE_PATH.exec(pathname)
   if (!module) continue
   const [, code, year, semester] = module
   const offering = year ? { year, semester } : latestModules.get(code)
   if (!offering) continue
   const metadata = getModuleMetadata(code, offering.year, offering.semester)
   if (!metadata?.title) continue
-  const term = year ? ` (AY${year}, Semester ${semester})` : ""
+  const term = year ? ` (${formatAcademicYear(year)}, ${termNameLong(semester)})` : ""
   indexPage({
     url,
     title: `${code} ${metadata.title}${term}`,

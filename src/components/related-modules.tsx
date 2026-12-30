@@ -10,9 +10,8 @@ interface Props {
 
 // Presentational only — the two callers (the prerendered /mods/[module] page
 // and the on-demand fallback in 404.astro) source `related` differently
-// (build-time JSON vs a D1 query), since the JSON reader this used to call
-// directly (repo.ts's getAllModuleMetadata) needs node:fs and can't run in
-// the on-demand path.
+// (build-time JSON or the built course file), since repo.ts needs node:fs and
+// can't run in the on-demand path.
 const RelatedModules = ({ related, emptyHref, emptyLabel }: Props) =>
   related.length > 0 ? (
     <ul className="grid grid-cols-1 gap-x-8 md:grid-cols-2">

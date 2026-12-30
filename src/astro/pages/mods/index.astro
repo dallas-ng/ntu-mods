@@ -1,41 +1,36 @@
 ---
 import { readFile } from "node:fs/promises"
 
-import type { AllModule } from "@/types/mods"
+import type { ModulesFile } from "@/types/data"
 import { siteConfig } from "@/config/site"
 import { formatCount } from "@/lib/format"
 import { collectionPageJsonLd } from "@/lib/json-ld"
+import { groupByPrefix } from "@/lib/module-code"
 import { getModuleUrl } from "@/lib/module-url"
-import { getAllModuleMetadata, getLatestSemester } from "@/lib/server/db/repo"
+import { pageImageUrl } from "@/lib/og/image-url"
+import { formatSemesterLong } from "@/lib/semesters"
+import { getAllModuleMetadata } from "@/lib/server/db/repo"
 import { TextLink } from "@/components/ui/text-link"
 import { SectionHeading } from "@/components/header"
 import ModsPage from "@/components/mods/mods-page"
+import AssistantCta from "@/astro/components/AssistantCta.astro"
 import JsonLd from "@/astro/components/JsonLd.astro"
 import BaseLayout from "@/astro/layouts/BaseLayout.astro"
+import { CURRENT_SEMESTER } from "@/lib/semester-terms"
 
 // The interactive browser is client-rendered (search/filter state lives in the
 // URL), so it ships no module links in the HTML. The directory below is
 // server-rendered so crawlers and no-JS visitors can reach every module page.
 export const prerender = true
 
-const { year, semester } = await getLatestSemester()
+const { year, semester } = CURRENT_SEMESTER
 const modules = await getAllModuleMetadata(year, semester)
 
-// Group by the letter prefix of the code (SC1005 -> SC).
-const groups = new Map<string, { code: string; title: string }[]>()
-for (const { code, title } of Object.values(modules)) {
-  const prefix = /^[A-Z]+/.exec(code)![0]
-  if (!groups.has(prefix)) groups.set(prefix, [])
-  groups.get(prefix)!.push({ code, title })
-}
-const directory = [...groups.entries()]
-  .sort(([a], [b]) => a.localeCompare(b))
-  .map(
-    ([prefix, list]) =>
-      [prefix, list.sort((a, b) => a.code.localeCompare(b.code))] as const
-  )
+const directory = [...groupByPrefix(Object.values(modules))].sort(([a], [b]) =>
+  a.localeCompare(b)
+)
 const moduleCount = formatCount(Object.keys(modules).length)
-const coverage = `AY${year} Semester ${semester} with ${moduleCount} modules`
+const coverage = `${formatSemesterLong(year, semester)} with ${moduleCount} modules`
 
 // The first cards of the default view (current semester, no filters), in the
 // order the client list shows them. Rendering these in the HTML lets the page
@@ -43,7 +38,7 @@ const coverage = `AY${year} Semester ${semester} with ${moduleCount} modules`
 const INITIAL_CARDS = 12
 const { modules: allModules } = JSON.parse(
   await readFile("public/data/api/modules.json", "utf-8")
-) as { modules: AllModule[] }
+) as ModulesFile
 const initialModules = allModules
   .filter((m) => m.isCurrentSemester)
   .slice(0, INITIAL_CARDS)
@@ -66,10 +61,17 @@ const modsJsonLd = collectionPageJsonLd({
   title={siteConfig.metatags.mods.title}
   description={siteConfig.metatags.mods.desc}
   canonical="/mods"
-  ogImage={`${siteConfig.url}/og/mods.png`}
+  ogImage={pageImageUrl("/mods")}
   ogImageAlt="NTUMods module browser searching NTU modules, listing Digital Logic and other SC modules">
   <JsonLd data={modsJsonLd} />
   <ModsPage client:load initialModules={initialModules} />
+
+  <AssistantCta
+    class="mt-12"
+    prompt="Use NTUMods to find [3 AU] BDEs about [AI] this semester with [no exam]. Tell me which ones have prerequisites."
+    source="/topics.md"
+    hint="Open the page for my topic, where the Labels column marks BDEs, modules with no exam and modules with no prerequisites. If my topic is not listed, tell me."
+  />
 
   <section class="mt-12 space-y-3" aria-labelledby="mods-about">
     <SectionHeading id="mods-about">

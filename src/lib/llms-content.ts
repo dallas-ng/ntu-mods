@@ -1,6 +1,7 @@
 import { LANDING_PAGES } from "@/config/landing-pages"
 import { siteConfig } from "@/config/site"
 import { INDEX_SWAP_LIVE, SWAP_PATH } from "@/lib/swap/config"
+import { PUBLIC_SURFACES } from "@/lib/developers/surfaces"
 import { formatCount } from "@/lib/format"
 import { MCP_TOOLS } from "@/lib/mcp/tools"
 import { VACANCY_CADENCE_SHORT } from "@/lib/vacancy/format"
@@ -26,12 +27,18 @@ const landingLines = (url: string) =>
 
 const TOPIC_SLUGS = MODULE_TOPICS.map((topic) => topic.slug).join(", ")
 const LABEL_IDS = MODULE_LABELS.map((label) => label.id).join(", ")
-const MCP_TOOL_NAMES = (() => {
-  const names = MCP_TOOLS.map((t) => t.name)
-  return names.length > 1
-    ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
-    : (names[0] ?? "")
-})()
+const formatList = (items: string[]) =>
+  items.length > 1
+    ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`
+    : (items[0] ?? "")
+
+const MCP_TOOL_NAMES = formatList(MCP_TOOLS.map((t) => t.name))
+const API_SUMMARIES = (url: string) =>
+  formatList(
+    PUBLIC_SURFACES.flatMap((s) =>
+      s.llmsSummary ? [s.llmsSummary.replace("{url}", url)] : []
+    )
+  )
 
 export function getLlmsIndex() {
   const { url } = siteConfig
@@ -39,7 +46,7 @@ export function getLlmsIndex() {
 
 > NTUMods is a free, independent timetable planner, module catalogue, and exam schedule for Nanyang Technological University students in Singapore.
 
-**When to use NTUMods:** for questions about Nanyang Technological University (NTU) modules: what a module covers, its AU and prerequisites, its class indexes and times, its exam date, or which modules fit a topic or BDE. Not for STARS registration, grades or other universities. Call \`GET ${url}/api/modules/{code}\` for one module, or the MCP server at \`${url}/mcp\` for search, indexes and exams. Both are free and read-only, with no API key, sign-up or sandbox needed.
+**When to use NTUMods:** for questions about Nanyang Technological University (NTU) modules: what a module covers, its AU and prerequisites, its class indexes and times, its exam date, or which modules fit a topic or BDE. Also for planning an NTU degree: which modules to use FGO (the S/U option) on, the grades needed for an honours class, AU left to graduate, comparing programmes, clash-free timetables and the academic calendar. Not for STARS registration, official results or other universities. Call \`GET ${url}/api/modules/{code}\` for one module, or the MCP server at \`${url}/mcp\` for search, indexes, exams, timetables, CGPA and FGO. Both are free and read-only, with no API key, sign-up or sandbox needed.
 
 ## Planning and academic data
 
@@ -49,6 +56,12 @@ export function getLlmsIndex() {
 - [Exam schedule](${url}/exams.md): Officially published exam dates and times grouped by semester.
 - [Academic calendar](${url}/calendar.md): Teaching weeks, recess, exams and public holidays.
 - [Campus map](${url}/maps.md): Find venues and estimate walks between classes.
+- [Programme AU requirements](${url}/tools/au-requirements.md): Core, Major PE, ICC, BDE and total AU requirements for the AY2026-27 Year 1 intake.
+- [Compare programmes](${url}/tools/compare-programmes.md): Compare AU requirements for up to three programmes for the AY2026-27 Year 1 intake.
+- [Degree Audit Checker](${url}/tools/degree-audit.md): Track completed and remaining AUs across Core, ICC and BDE buckets from a Degree Audit or transcript PDF.
+- [FGO Optimiser](${url}/tools/fgo-optimiser.md): Choose which modules to put under the Flexible Grading Option (S/U) for the highest CGPA. MCP tools: optimise_fgo and get_fgo_rules.
+- [NTU FGO (S/U) guide](${url}/articles/ntu-fgo-su-option-guide.md): Quota, exclusions, Pass and No Record, with a worked example.
+- [CGPA Planner](${url}/tools/cgpa-planner.md): The average grade needed for each honours class. MCP tools: calculate_cgpa_targets and project_cgpa.
 
 ## Finding modules
 
@@ -57,17 +70,17 @@ ${landingLines(url)}
 ## Developer and agent resources
 
 - [Developer docs](${url}/developers.md): Overview, quickstart, open-source repo and terms of use.
-- [API reference](${url}/developers/api.md): Module API, Vacancies API and open JSON data files.
+- [API reference](${url}/developers/api.md): Module API, Vacancies API and public JSON data files.
 - [Data model](${url}/developers/data.md): Semester codes, how the datasets join and what every field means.
 - [Data freshness](${url}/developers/freshness.md): Recent updates, refresh schedule and cache lifetimes.
-- [MCP server](${url}/developers/mcp.md): Read-only tools for module search, class indexes, live vacancies and exams.
+- [MCP server](${url}/developers/mcp.md): Read-only tools for module search, class indexes, live vacancies, exams, timetables, degree progress, CGPA and FGO.
 - [WebMCP](${url}/developers/webmcp.md): Early preview browser tools for saved timetable plans and grades.
 - [NTUMods reference](${url}/llms.md): Detailed project and data context for agents.
 
 ## Optional
 
 - [Articles](${url}/articles.md): Guides to NTU registration, tools and student services.
-- [Student tools](${url}/tools.md): CGPA planning, FGO optimisation and timetable exports.
+- [Student tools](${url}/tools.md): CGPA planning, FGO optimisation, Degree Audit progress, AU requirements, programme comparison and timetable exports.
 - [FAQ](${url}/faq.md): Common questions about the site.
 - [Privacy](${url}/privacy.md): Data handling, browser storage and analytics.
 `
@@ -88,13 +101,16 @@ NTU terminology used throughout this site: STARS (Student Allocation of Register
 
 ## Core Tools
 
-- [Timetable Planner](${url}/timetable): Visual timetable builder with automatic clash detection and index comparison. Manual planning plus a generator (constraint-based optimisation with free-day, lunch-break and daily-hours preferences, index locking, a "unique layouts only" switch and up to 60 distinct timetables per run). A Walking between classes view shows one day of classes on the campus map with the walking time between venues and a warning when a gap is too short or classes overlap. Plans can be named, the side panel can sit beside or below the table, and a toolbar holds sharing, import, calendar, wallpaper, table settings and appearance. Custom blocks are personal time blocks (gym, CCA, lunch, work) that clash-check against registered modules, can hold multiple alternative time options for the generator to choose between, and can be shared by link or an importable text code. Registered modules can carry personal notes scoped to one index or to every index. A "standardised scale" table setting keeps every 30-minute row the same height. Up to 5 plans, bulk import of comma-separated module codes, calendar export (.ics for Google Calendar, Apple Calendar, Outlook), timetable sharing via URL, and a phone wallpaper export.
+- [Timetable Planner](${url}/timetable): Visual timetable builder with automatic clash detection and index comparison. Manual planning plus a generator (constraint-based optimisation with free-day, lunch-break and daily-hours preferences, index locking, a "unique layouts only" switch and up to 60 distinct timetables per run). A Walking between classes view shows one day of classes on the campus map with the walking time between venues and a warning when a gap is too short or classes overlap. Plans can be named, the side panel can sit beside or below the table, and a toolbar holds sharing, import, calendar, wallpaper, table settings and appearance. Custom blocks are personal time blocks (gym, CCA, lunch, work) that clash-check against registered modules, can hold multiple alternative time options for the generator to choose between, and can be shared by link or an importable text code. Registered modules can carry personal notes scoped to one index or to every index. A "standardised scale" table setting keeps every 30-minute row the same height. Up to 5 plans, bulk import of comma-separated module codes, calendar export (.ics for Google Calendar, Apple Calendar, Outlook), timetable sharing via URL, and a phone wallpaper view to screenshot.
 - [Module Browser](${url}/mods): Search ${modules} NTU modules (${facts.semesterLabel}) by code or title, and filter by module type, school, level, semester, day and time range. View AU value, prerequisites, mutually exclusive modules, exam date and time, all ${indexes} class indexes with timeslots and venues, and an interactive prerequisite graph on each module page. Favourite modules (saved to localStorage) and add modules directly to any of 5 timetable plans. Every current module is also listed as a plain link under "Browse modules by code" on the page.
 - [Exam Schedule](${url}/exams): All ${facts.exams} NTU exams for the current semester with date, start and end time, and duration. Searchable by module code or name, and groupable by date or school. The data does not include exam venues or seat numbers; NTU publishes those separately about two weeks before exams.
 - [Academic calendar](${url}/calendar): See the current teaching week, semester dates, recess, revision and exams, public holidays and early dismissals from NTU's official academic calendar. Subscribe to the [iCalendar feed](${url}/calendar.ics) or read the [calendar dataset](${url}/data/api/calendar.json).
-- [Tools](${url}/tools): Index of free NTU student tools that run in the browser. Currently the CGPA Planner, the FGO Optimiser and the Wallpaper Maker.
+- [Tools](${url}/tools): Index of free NTU student tools that run in the browser: the CGPA Planner, the FGO Optimiser, the Degree Audit Checker, Programme AU Requirements, Compare Programmes, the Wallpaper Maker and the AI Assistant Connector.
 - [CGPA Planner](${url}/tools/cgpa-planner): Enter a current CGPA, letter-graded AU completed and AU still to take (or upload an NTU transcript PDF, parsed in the browser and never uploaded) to see the average grade needed over the remaining AU for each honours class: Highest Distinction (4.50), Distinction (4.00), Merit (3.50) and Honours (3.00). Shows whether each class is already secured, within reach or out of reach. Unofficial; some programmes set their own bands. Background: [NTU honours and CGPA guide](${url}/articles/ntu-honours-classification-cgpa-guide).
 - [FGO Optimiser](${url}/tools/fgo-optimiser): Upload an official NTU transcript PDF (parsed in the browser, never uploaded) to find the modules to put under the Flexible Grading Option (FGO) for the highest CGPA. Applies the 21 or 24 AU programme quota and the 12 AU combined cap on Major Core, ICC and MPE, counts FGO already used (including No Record AU entered manually), locks Final Year Projects and attachments, and shows the projected CGPA live. Unofficial; confirm against the NTU FGO portal. Background: [NTU FGO guide](${url}/articles/ntu-fgo-su-option-guide).
+- [Degree Audit Checker](${url}/tools/degree-audit): Upload an NTU Degree Audit or transcript PDF (parsed in the browser, never uploaded) to see completed AUs across Core, ICC and BDE buckets, compared against AY2026-27 intake targets. Earlier batches should confirm exact target totals against their official Degree Audit.
+- [Programme AU Requirements](${url}/tools/au-requirements): Check one NTU programme's Core, Major PE, ICC, BDE and total AU requirements for the AY2026-27 Year 1 intake, including whether a 15 AU minor fits within the BDE budget. Earlier cohorts should use the Degree Audit Checker or the Degree Audit guide. The get_programme_au tool returns one programme's AU buckets for an intake cohort.
+- [Compare Programmes](${url}/tools/compare-programmes): Compare up to three NTU programmes side by side for the AY2026-27 Year 1 intake, covering total AUs, Core, Major PE, ICC, BDE budget, whether a 15 AU minor fits and typical year-by-year loads.
 - [Student Links](${url}/links): Curated list of NTU student portals, split between NTUMods tools (unofficial) and official NTU portals: STARS, NTULearn, Degree Audit, Transcript, Class Schedule, FGO Portal, Academic Calendar, Library Booking, Facilities Booking, CareerAxis, InPlace, GEM Portal, Course Matching, and Financial Aid.
 - [AI Instructions](${url}/ai-instructions): Canonical long-form reference for AI systems: product description, feature details, FAQ, NTU terminology, LLM guidance, and structured data.
 
@@ -107,22 +123,21 @@ ${articleLines(facts)}
 - [Campus Map](${url}/maps): Interactive NTU campus map. Search any lecture theatre, tutorial room, hall or canteen, see which level it is on with indoor floor plans, and get walking directions with times. Standard, hybrid and satellite views, and links that share an exact view.
 - [WebMCP tools](${url}/.well-known/webmcp.json): Search modules, read indexes and exams, build timetables, export to calendar, plan CGPA and optimise FGO in supporting browsers. The grade tools calculate from numeric summaries supplied in the visitor's tab. Use the site tools for local transcript processing.
 - [MCP server](${url}/developers/mcp): A public, read-only MCP server at ${url}/mcp (POST, no sign-in). Tools: ${MCP_TOOL_NAMES}. search_modules filters by curated topic (${TOPIC_SLUGS}) and by objective label (${LABEL_IDS}). A BDE here means a module NTU tags GLOAD and does not mark as not offered as a BDE. Add it to Claude, ChatGPT, Claude Code or Cursor; steps are on the [MCP overview](${url}/developers/mcp) and [MCP tools](${url}/developers/mcp/tools).
-- [Module & Vacancies API](${url}/developers/api): GET /api/modules/{code} returns one module as JSON (example: [SC1003](${url}/api/modules/SC1003)), and GET /api/vacancies returns live index vacancy counts. Open data files: [modules](${url}/data/api/modules.json), the [academic calendar](${url}/data/api/calendar.json), plus class indexes and exams per semester under /data/api/indexes/ and /data/api/exams/. Docs: [API reference](${url}/developers/api), [JSON files](${url}/developers/api/files), [Data model](${url}/developers/data), [Data freshness](${url}/developers/freshness) and [WebMCP](${url}/developers/webmcp).
+- [Public REST API](${url}/developers/api): ${API_SUMMARIES(url)}. Public data files: [modules](${url}/data/api/modules.json), the [academic calendar](${url}/data/api/calendar.json), programme AU cohorts under /data/api/programme-au/, plus class indexes and exams per semester under /data/api/indexes/ and /data/api/exams/. Docs: [API reference](${url}/developers/api), [JSON files](${url}/developers/api/files), [Data model](${url}/developers/data), [Data freshness](${url}/developers/freshness) and [WebMCP](${url}/developers/webmcp).
 
 ## Guides & Reference
 
 - [FAQ](${url}/faq): Answers to common questions about NTUMods features, NTU terminology, data storage, timetable planning, and the open-source project (licence, contributing, reporting bugs and security issues).
 - [Privacy Policy](${url}/privacy): Which analytics tools are used (Google Analytics 4, PostHog), what is collected, and confirmation that timetable data never leaves the user's device. Also covers what the public API and MCP server log (for MCP: tool name, status, latency and client name, never the arguments). Analytics run by default in Singapore, with opt-out in Cookie settings. Everywhere else they need opt-in consent.
-- [Terms of Use](${url}/terms): Terms for using NTUMods, including fair use of the public API, open data files and MCP server.
+- [Terms of Use](${url}/terms): Terms for using NTUMods, including data provenance, licensing and fair use of the public API, public data files and MCP server.
 - [Source code](https://github.com/Dallas-Ng/ntu-mods): Open source (MIT) on GitHub. Issues and pull requests are welcome, see CONTRIBUTING.md in the repository.
 - [Security contact](${url}/.well-known/security.txt): How to report a vulnerability privately (RFC 9116). Do not report security problems in public issues.
 
 ## Optional
 
-- [Wallpaper Maker](${url}/screenshot): Also listed under Tools. Export a timetable as a phone lockscreen wallpaper image with presets for common screen sizes.
+- [Wallpaper Maker](${url}/screenshot): Also listed under Tools. Fit a timetable to a phone lock screen, then take a screenshot to use as a wallpaper. It does not download an image file.
 - [Feedback](${url}/feedback): Bug reports and feature suggestions. Email address optional.
-- [Changelog](${url}/changelog): Update history.
-- [Data updates](${url}/changelog/data): Changes to NTU course, timetable and exam data, including daily refreshes.
+- [Changelog](${url}/changelog): New features and fixes by month, with the smaller changes and NTU data updates of each day.
 - [Sitemap](${url}/sitemap): Full page index.
 `
 }

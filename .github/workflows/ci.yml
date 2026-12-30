@@ -1,11 +1,11 @@
-name: CI
+name: "Check: Code"
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main] # caches only, no tests: PRs can read main's caches, not each other's
-  # Runs the PR checks on a branch head. data-refresh.yml dispatches this for
+  # Runs the PR checks on a branch head. courses.yml dispatches this for
   # its bot PR, because a PR opened with GITHUB_TOKEN does not trigger
   # pull_request. The check run lands on the PR's head commit.
   workflow_dispatch:
@@ -21,7 +21,7 @@ concurrency:
 
 # On a PR (or a dispatch) `checks` and `ci` run in parallel on separate 4-core
 # runners so static checks never contend with the build or E2E suite. On main
-# `ci` only warms the caches PRs restore (dependencies and seeded D1).
+# `ci` only warms the caches PRs restore (dependencies).
 # PR runs use ubuntu-24.04's pre-installed Node 22 + node_modules/.bin directly
 # on a cache hit, skipping setup-node and corepack completely.
 jobs:
@@ -46,27 +46,35 @@ jobs:
       - name: Detect code changes
         id: changes
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # A dispatch is for a pipeline's data PR, so compare it with main.
+          BASE: ${{ github.event.pull_request.base.sha || 'main' }}
         run: |
           code=true
           diff_ok=false
-          if [ -n "$BASE" ] && [ "${BASE//0/}" != "" ] && git fetch --no-tags --depth=1 origin "$BASE" 2>/dev/null; then
-            files=$(git diff --name-only "$BASE" HEAD || true)
+          # Scraper tests run only when a file they read changes.
+          scraper=true
+          if git fetch --no-tags --depth=1 origin "$BASE" 2>/dev/null; then
+            files=$(git diff --name-only FETCH_HEAD HEAD || true)
             if [ -n "$files" ]; then
               diff_ok=true
               code=false
+              scraper=false
               while read -r f; do
+                case "$f" in
+                  scraper/*.py | scraper/fixtures/* | scraper/requirements.txt | src/config/semester-terms.json | tests/fixtures/times.json | pipelines/formats.json | src/data/api/programme-au/* | .github/workflows/ci.yml) scraper=true ;;
+                esac
                 case "$f" in
                   content/*) code=true ;;
                   docs/* | .claude/* | .github/FUNDING.yml | .github/ISSUE_TEMPLATE/* | *.md) ;;
                   *) code=true ;;
                 esac
               done <<< "$files"
-              git diff --name-only --diff-filter=ACMR "$BASE" HEAD -- '*.ts' '*.tsx' '*.mdx' '*.astro' 'package.json' > "$RUNNER_TEMP/format-files.txt" || true
+              git diff --name-only --diff-filter=ACMR FETCH_HEAD HEAD -- '*.ts' '*.tsx' '*.mdx' '*.astro' 'package.json' > "$RUNNER_TEMP/format-files.txt" || true
             fi
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "diff_ok=$diff_ok" >> "$GITHUB_OUTPUT"
+          echo "scraper=$scraper" >> "$GITHUB_OUTPUT"
 
       - name: Restore node_modules
         if: steps.changes.outputs.code == 'true'
@@ -82,10 +90,17 @@ jobs:
           corepack enable pnpm
           pnpm install --frozen-lockfile --prefer-offline --ignore-scripts
 
+      - name: Set up Python 3.12
+        if: steps.changes.outputs.scraper == 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
       - name: Lint, typecheck, format and unit tests
         if: steps.changes.outputs.code == 'true'
         env:
           DIFF_OK: ${{ steps.changes.outputs.diff_ok }}
+          SCRAPER: ${{ steps.changes.outputs.scraper }}
         run: |
           export PATH="$PWD/node_modules/.bin:$PATH"
           log_dir="$RUNNER_TEMP/ci-logs"
@@ -112,6 +127,21 @@ jobs:
             start format prettier --check "**/*.{ts,tsx,mdx,astro}" package.json --cache
           fi
           start test vitest run
+          # The committed course data, whoever changed it. Standard library only.
+          start data python3 scraper/check.py --committed
+          # The files the build above made from it.
+          start built python3 scraper/formats.py --built
+          if [ "$SCRAPER" = "true" ]; then
+            # Same packages as courses.yml: the tests need nothing else.
+            start scraper bash -c '
+              set -eo pipefail
+              grep -E "^(requests|beautifulsoup4|soupsieve|urllib3|certifi|idna|charset-normalizer|typing_extensions)==" \
+                scraper/requirements.txt > "$RUNNER_TEMP/requirements-scrape.txt"
+              pip install --disable-pip-version-check -q -r "$RUNNER_TEMP/requirements-scrape.txt"
+              cd scraper
+              python -m unittest discover
+              python -m unittest discover -s tests'
+          fi
 
           failed=()
           for i in "${!pids[@]}"; do
@@ -186,7 +216,7 @@ jobs:
     timeout-minutes: 15
     env:
       # Prerender an evenly spread subset of module pages (20 codes and 20
-      # offerings); the rest render on demand from the seeded D1 through
+      # offerings); the rest render on demand from the course files through
       # 404.astro, matching production.
       PRERENDER_MODULE_LIMIT: 20
       # Small fixed sample, so a failing run reproduces locally.
@@ -245,36 +275,8 @@ jobs:
           corepack enable pnpm
           pnpm install --frozen-lockfile --prefer-offline --ignore-scripts
 
-      # The seeded local D1 is a pure function of the data, migrations and
-      # seed scripts, so reuse it until one of them changes.
-      - name: Restore seeded local D1
+      - name: Build
         if: steps.changes.outputs.code == 'true' && github.event_name != 'push'
-        id: d1
-        uses: actions/cache/restore@v5
-        with:
-          path: .wrangler/state
-          key: d1-${{ runner.os }}-${{ hashFiles('src/data/api/**', 'db/migrations/**', 'scripts/db/**', 'wrangler.jsonc', 'pnpm-lock.yaml') }}
-
-      - name: Cache seeded local D1
-        if: steps.changes.outputs.code == 'true' && github.event_name == 'push'
-        id: d1-main
-        uses: actions/cache@v5
-        with:
-          path: .wrangler/state
-          key: d1-${{ runner.os }}-${{ hashFiles('src/data/api/**', 'db/migrations/**', 'scripts/db/**', 'wrangler.jsonc', 'pnpm-lock.yaml') }}
-
-      # main: warm the D1 cache only (skipped when hit). PRs use the runner's
-      # pre-installed Google Chrome, so Playwright browsers do not need caching.
-      - name: Seed D1 cache
-        if: steps.changes.outputs.code == 'true' && github.event_name == 'push' && steps.d1-main.outputs.cache-hit != 'true'
-        run: |
-          corepack enable pnpm
-          pnpm db:seed-local
-
-      - name: Build and seed D1
-        if: steps.changes.outputs.code == 'true' && github.event_name != 'push'
-        env:
-          D1_CACHED: ${{ steps.d1.outputs.cache-hit }}
         run: |
           export PATH="$PWD/node_modules/.bin:$PATH"
           pids=""
@@ -292,9 +294,7 @@ jobs:
           fi
 
           (tsx scripts/build-static-data.mts && ASTRO_REACT_SSR_CACHE=1 astro build --silent && node scripts/build-post.mjs) & pids="$pids $!"
-          if [ "$D1_CACHED" != "true" ]; then
-            (corepack enable pnpm && pnpm db:seed-local) & pids="$pids $!"
-          fi
+          wrangler d1 migrations apply DB --local & pids="$pids $!"
           for p in $pids; do wait "$p"; done
 
       # Start one preview server and run HTTP specs (4 workers) alongside the
@@ -320,7 +320,7 @@ jobs:
 
           E2E_BASE_URL=http://localhost:4399 PLAYWRIGHT_HTML_REPORT=playwright-report/browser \
             playwright test --workers=1 \
-            e2e/runtime.spec.ts e2e/transcript.spec.ts &
+            e2e/changelog.spec.ts e2e/festive.spec.ts e2e/runtime.spec.ts e2e/transcript.spec.ts &
           p_browser=$!
 
           rc=0

@@ -1,0 +1,33 @@
+name: "Data: Campus maps"
+
+# Rebuilds the campus maps from MazeMap and NTU's location list, and opens a PR
+# when they changed or when a merged timetable uses a venue that is not on them.
+
+on:
+  schedule:
+    - cron: "30 0 * * 1" # Mondays 08:30 SGT
+  push:
+    branches: [main]
+    paths:
+      - src/data/api/indexes/**
+  workflow_dispatch:
+
+permissions:
+  actions: write # dispatch CI on the bot PR
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: venues
+
+jobs:
+  refresh:
+    uses: ./.github/workflows/refresh.yml
+    with:
+      pipeline: venues
+      site: MazeMap's or NTU's
+      title: "chore(data): update the campus maps (automated)"
+      body: |
+        The campus maps changed, and the new ones passed the scraper's checks. Open a few of the venues below on [the campus map](https://ntumods.com/maps) before merging.
+
+        {changes}

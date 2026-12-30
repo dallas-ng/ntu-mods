@@ -1,10 +1,32 @@
-import { env } from "cloudflare:workers"
+import { cached } from "@/lib/server/admin/cache"
+import {
+  failedSteps,
+  githubGet,
+  headLabel,
+  stepsOf,
+  didNothing,
+  type Jobs,
+  type PullRequest,
+  type WorkflowRun,
+  type WorkflowStep
+} from "@/lib/server/pipelines/github"
+import { startedBy } from "@/lib/server/pipelines/start"
+import { readSiteStarts } from "@/lib/server/pipelines/status"
+
 export type RunOutcome =
-  "changed" | "no-change" | "check-failed" | "failed" | "running" | "cancelled"
+  | "changed"
+  | "no-change"
+  | "nothing"
+  | "check-failed"
+  | "failed"
+  /** It passed, but its steps could not be read. */
+  | "finished"
+  | "running"
+  | "cancelled"
 export interface ScrapeRun {
   id: number
   url: string
-  event: string
+  startedBy: ReturnType<typeof startedBy>
   startedAt: string
   durationMs: number | null
   outcome: RunOutcome
@@ -27,7 +49,6 @@ export interface CheckReportSemester {
 }
 export interface ScrapeStatus {
   runs: ScrapeRun[] | { error: string }
-  nextRunAt: string
   pullRequest:
     | {
         number: number
@@ -39,67 +60,8 @@ export interface ScrapeStatus {
     | null
     | { error: string }
 }
-interface WorkflowRun {
-  id: number
-  html_url: string
-  event: string
-  status: string
-  conclusion: string | null
-  run_started_at: string
-  updated_at: string
-}
-interface WorkflowStep {
-  name?: string
-  conclusion?: string | null
-}
-interface Jobs {
-  jobs?: { steps?: WorkflowStep[] }[]
-}
-interface PullRequest {
-  number: number
-  html_url: string
-  title: string
-  updated_at: string
-  body: string | null
-}
-const API = "https://api.github.com/repos/Dallas-Ng/ntu-mods"
-const CACHE_MS = 5 * 60_000
 const DIFF_RE = /^(\w+): live (\d+) -> new (\d+) \| \+(\d+) -(\d+) ~(\d+)$/
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
-let cache: { at: number; value: ScrapeStatus } | null = null
-async function githubGet<T>(path: string): Promise<T> {
-  const headers: Record<string, string> = {
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-    "User-Agent": "ntumods-cmd"
-  }
-  if (env.GITHUB_READ_TOKEN)
-    headers.Authorization = `Bearer ${env.GITHUB_READ_TOKEN}`
-  const res = await fetch(`${API}${path}`, {
-    headers,
-    signal: AbortSignal.timeout(4000)
-  })
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { message?: unknown }
-    const detail =
-      typeof body.message === "string" && body.message
-        ? body.message
-        : res.statusText
-    throw new Error(`GitHub ${res.status}${detail ? `: ${detail}` : ""}`)
-  }
-  return (await res.json()) as T
-}
-function nextRunAt(now: number): string {
-  const date = new Date(now)
-  const midnight = Date.UTC(
-    date.getUTCFullYear(),
-    date.getUTCMonth(),
-    date.getUTCDate()
-  )
-  return new Date(
-    midnight > now ? midnight : midnight + 86_400_000
-  ).toISOString()
-}
 function classifyRun(
   run: WorkflowRun,
   jobs?: Jobs
@@ -108,8 +70,7 @@ function classifyRun(
     return { outcome: "running", failedStep: null }
   if (run.conclusion === "cancelled")
     return { outcome: "cancelled", failedStep: null }
-  const steps = (jobs?.jobs ?? []).flatMap((job) => job.steps ?? [])
-  const failed = steps.filter((step) => step.conclusion === "failure")
+  const failed = failedSteps(jobs)
   const isScrape = (step: WorkflowStep) =>
     step.name?.startsWith("Scrape") ?? false
   if (failed.some(isScrape))
@@ -118,7 +79,11 @@ function classifyRun(
   if (other) return { outcome: "failed", failedStep: other.name ?? null }
   if (run.conclusion !== "success")
     return { outcome: "failed", failedStep: null }
-  const pr = steps.find((step) => step.name === "Open or update pull request")
+  if (!jobs) return { outcome: "finished", failedStep: null }
+  if (didNothing(jobs)) return { outcome: "nothing", failedStep: null }
+  const pr = stepsOf(jobs).find(
+    (step) => step.name === "Open or update pull request"
+  )
   return {
     outcome: pr?.conclusion === "success" ? "changed" : "no-change",
     failedStep: null
@@ -126,9 +91,12 @@ function classifyRun(
 }
 async function readRuns(): Promise<ScrapeRun[] | { error: string }> {
   try {
-    const data = await githubGet<{ workflow_runs?: WorkflowRun[] }>(
-      "/actions/workflows/data-refresh.yml/runs?per_page=5"
-    )
+    const [data, siteStarts] = await Promise.all([
+      githubGet<{ workflow_runs?: WorkflowRun[] }>(
+        "/actions/workflows/courses.yml/runs?per_page=5"
+      ),
+      readSiteStarts()
+    ])
     const runs = (data.workflow_runs ?? []).slice(0, 5)
     const jobs = new Map<number, Jobs>()
     await Promise.all(
@@ -159,7 +127,7 @@ async function readRuns(): Promise<ScrapeRun[] | { error: string }> {
       return {
         id: run.id,
         url: run.html_url,
-        event: run.event,
+        startedBy: startedBy(run, siteStarts.courses),
         startedAt: run.run_started_at,
         durationMs,
         ...classifyRun(run, jobs.get(run.id))
@@ -224,7 +192,7 @@ export function parseCheckReport(text: string): CheckReportSemester[] {
 async function readPullRequest(): Promise<ScrapeStatus["pullRequest"]> {
   try {
     const pulls = await githubGet<PullRequest[]>(
-      "/pulls?head=Dallas-Ng:data/auto-refresh&state=open&per_page=1"
+      `/pulls?head=${headLabel("data/courses")}&state=open&per_page=1`
     )
     const pr = pulls[0]
     if (!pr) return null
@@ -241,10 +209,7 @@ async function readPullRequest(): Promise<ScrapeStatus["pullRequest"]> {
     return { error: msg(error) }
   }
 }
-export async function getScrapeStatus(now = Date.now()): Promise<ScrapeStatus> {
-  if (cache && now >= cache.at && now - cache.at < CACHE_MS) return cache.value
+export const getScrapeStatus = cached<ScrapeStatus>(5 * 60_000, async () => {
   const [runs, pullRequest] = await Promise.all([readRuns(), readPullRequest()])
-  const value: ScrapeStatus = { runs, nextRunAt: nextRunAt(now), pullRequest }
-  cache = { at: now, value }
-  return value
-}
+  return { runs, pullRequest }
+})

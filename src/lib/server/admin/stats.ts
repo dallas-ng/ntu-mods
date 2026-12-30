@@ -1,236 +1,146 @@
 import { env } from "cloudflare:workers"
 
+import type { DataStatus } from "@/types/data"
+import { CURRENT_SEM } from "@/lib/semester-terms"
+import { cached } from "@/lib/server/admin/cache"
+import { readBuiltFile } from "@/lib/server/edge/built-file"
+import { latestReading } from "@/lib/server/pipelines/watchdog"
 import { currentSwap, isMissingTable } from "@/lib/server/swap/semester"
-import { readSwapStats, type SwapStats } from "@/lib/server/swap/stats"
-import type { SwapPhase } from "@/lib/swap/phase"
-export interface CommandCenterStats {
-  d1:
-    | {
-        semesters: {
-          sem: string
-          name: string
-          offerings: number
-          indexes: number
-          exams: number
-          coursesLoadedAt: string | null
-          examsLoadedAt: string | null
-        }[]
-        tables: { name: string; rows: number }[]
-        vacancy: {
-          latestAt: number | null
-          courses: number
-          historyRows: number
-          breaker: string | null
-          leaseHeld: boolean
-        }
-        articles: { slug: string; views: number }[]
-      }
-    | { error: string }
-  build: {
-    sem: string
-    modules: number
-    indexes: number
-    updated: string | null
-  } | null
-  dataVersion: string | null
-  /** Null when the swap database is not set up. */
-  swaps: (SwapStats & { phase: SwapPhase }) | { error: string } | null
-  switches: {
-    mcpDisabled: boolean
-    vacancySweepDisabled: boolean
-    indexSwapDisabled: boolean
-  }
-}
-type Semester = {
+import { readSwapStats } from "@/lib/server/swap/stats"
+import { readBreaker, type Breaker } from "@/lib/server/vacancy/sweep"
+import { vacancyMode, type VacancyMode } from "@/lib/vacancy/schedule"
+
+type OrError<T> = T | { error: string }
+
+export interface SemesterStats {
+  /** "2026_2" */
   sem: string
-  name: string
-  sort_key: number
-  offerings: number
+  courses: number
   indexes: number
   exams: number
-  coursesLoadedAt: string | null
-  examsLoadedAt: string | null
 }
-type LoadRow = {
-  sem: string
-  name: string
-  sort_key: number
-  scope: string
-  loaded_at: string
-  row_counts: string | null
+
+export interface DataStats {
+  /** The six newest. Empty outside a deployed build. */
+  semesters: SemesterStats[]
+  /** When the course data in this build last changed: "2026-12-24". */
+  updated: string | null
+  dataVersion: string | null
 }
-const CACHE_MS = 60_000
-const KEYS = [
-  "offerings",
-  "offering_programmes",
-  "class_indexes",
-  "class_slots",
-  "prerequisites",
-  "exams"
+
+export interface SystemStats {
+  tables: { name: string; rows: number }[]
+  vacancy: {
+    latestAt: number | null
+    courses: number
+    breaker: Breaker
+    leaseHeld: boolean
+  }
+  articles: { slug: string; views: number }[]
+}
+
+const TABLES = [
+  "article_views",
+  "pipeline_events",
+  "vacancy_history",
+  "vacancy_latest",
+  "walks"
 ]
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
-const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
-let cache: [string, number, CommandCenterStats] | null = null
-function parseCounts(raw: unknown): Record<string, number> {
-  if (typeof raw !== "string") return {}
+
+async function withDb<T>(
+  read: (db: D1Database) => Promise<T>
+): Promise<OrError<T>> {
+  if (!env.DB) return { error: "D1 binding missing" }
   try {
-    const parsed: unknown = JSON.parse(raw)
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
-      return {}
-    return Object.fromEntries(
-      Object.entries(parsed).map(([key, value]) => [key, num(value)])
-    )
-  } catch {
-    return {}
-  }
-}
-async function readAssets<T>(origin: string, path: string): Promise<T | null> {
-  if (!env.ASSETS) return null
-  try {
-    const res = await env.ASSETS.fetch(`${origin}${path}`)
-    return res.ok ? ((await res.json()) as T) : null
-  } catch {
-    return null
-  }
-}
-async function readD1(): Promise<CommandCenterStats["d1"]> {
-  const db = env.DB
-  if (!db) return { error: "D1 binding missing" }
-  try {
-    const results = await db.batch([
-      db.prepare(
-        "SELECT l.sem, s.name, s.sort_key, l.scope, l.loaded_at, l.row_counts FROM loads l JOIN semesters s ON s.sem = l.sem"
-      ),
-      db.prepare("SELECT COUNT(*) AS n FROM semesters"),
-      db.prepare(
-        "SELECT (SELECT COUNT(*) FROM article_views) AS article_views, (SELECT COUNT(*) FROM walks) AS walks, (SELECT COUNT(*) FROM vacancy_history) AS vacancy_history, (SELECT COUNT(*) FROM vacancy_latest) AS vacancy_latest, (SELECT MAX(at) FROM vacancy_latest) AS latest_at"
-      ),
-      db.prepare(
-        "SELECT key, value FROM vacancy_state WHERE key IN ('breaker','lease')"
-      ),
-      db.prepare(
-        "SELECT slug, COUNT(*) AS views FROM article_views GROUP BY slug ORDER BY views DESC, slug LIMIT 5"
-      )
-    ])
-    const rows = <T>(index: number) => (results[index]?.results ?? []) as T[]
-    const sems = new Map<string, Semester>()
-    const sums = new Map(KEYS.map((key) => [key, 0]))
-    for (const load of rows<LoadRow>(0)) {
-      const counts = parseCounts(load.row_counts)
-      for (const [key, value] of Object.entries(counts))
-        sums.set(key, (sums.get(key) ?? 0) + value)
-      const sem = sems.get(load.sem) ?? {
-        sem: load.sem,
-        name: load.name,
-        sort_key: load.sort_key,
-        offerings: 0,
-        indexes: 0,
-        exams: 0,
-        coursesLoadedAt: null,
-        examsLoadedAt: null
-      }
-      sems.set(load.sem, sem)
-      if (load.scope === "courses") {
-        sem.offerings = counts.offerings ?? 0
-        sem.indexes = counts.class_indexes ?? 0
-        sem.coursesLoadedAt = load.loaded_at
-      } else if (load.scope === "exams") {
-        sem.exams = counts.exams ?? 0
-        sem.examsLoadedAt = load.loaded_at
-      }
-    }
-    const semesters = [...sems.values()]
-      .sort((a, b) => b.sort_key - a.sort_key)
-      .slice(0, 6)
-      .map(({ sort_key: _, ...rest }) => rest)
-    const live = rows<Record<string, unknown>>(2)[0] ?? {}
-    const state = rows<{ key: string; value: string }>(3)
-    const stateValue = (key: string) =>
-      state.find((row) => row.key === key)?.value
-    const lease = Number(stateValue("lease"))
-    const liveKeys = [
-      "article_views",
-      "walks",
-      "vacancy_history",
-      "vacancy_latest"
-    ]
-    return {
-      semesters,
-      tables: [
-        { name: "semesters", rows: num(rows<{ n: unknown }>(1)[0]?.n) },
-        ...[...sums].map(([name, count]) => ({ name, rows: count })),
-        ...liveKeys.map((name) => ({ name, rows: num(live[name]) }))
-      ],
-      vacancy: {
-        latestAt: live.latest_at == null ? null : num(live.latest_at),
-        courses: num(live.vacancy_latest),
-        historyRows: num(live.vacancy_history),
-        breaker: stateValue("breaker") ?? null,
-        leaseHeld: Number.isFinite(lease) && lease > Date.now()
-      },
-      articles: rows<{ slug: string; views: unknown }>(4).map((row) => ({
-        slug: row.slug,
-        views: num(row.views)
-      }))
-    }
+    return await read(env.DB)
   } catch (error) {
-    return { error: msg(error) }
+    return { error: error instanceof Error ? error.message : String(error) }
   }
 }
-async function readSwaps(): Promise<CommandCenterStats["swaps"]> {
-  if (!env.SWAPS_DB) return null
-  try {
-    const now = Date.now()
-    const [{ phase }, stats] = await Promise.all([
-      currentSwap(env.DB, now),
-      readSwapStats(env.SWAPS_DB, now)
-    ])
-    return { phase, ...stats }
-  } catch (error) {
-    return isMissingTable(error) ? null : { error: msg(error) }
-  }
-}
-export async function getCommandCenterStats(
-  origin: string
-): Promise<CommandCenterStats> {
-  const now = Date.now()
-  if (
-    cache &&
-    cache[0] === origin &&
-    now >= cache[1] &&
-    now - cache[1] < CACHE_MS
-  )
-    return cache[2]
-  const [d1, swaps, status, version] = await Promise.all([
-    readD1(),
-    readSwaps(),
-    readAssets<{
-      year: string
-      semester: string
-      modules: number
-      indexes: number
-      updated?: string | null
-    }>(origin, "/data/api/status.json"),
-    readAssets<{ version?: string }>(origin, "/data-version.json")
+
+export const getDataStats = cached<DataStats>(60_000, async () => {
+  const [semesters, status, version] = await Promise.all([
+    readBuiltFile<Record<string, { counts: Omit<SemesterStats, "sem"> }>>(
+      "/semester-versions.json"
+    ),
+    readBuiltFile<DataStatus>("/data/api/status.json"),
+    readBuiltFile<{ version: string }>("/data-version.json")
   ])
-  const value: CommandCenterStats = {
-    d1,
-    build: status
-      ? {
-          sem: `${status.year}_${status.semester}`,
-          modules: num(status.modules),
-          indexes: num(status.indexes),
-          updated: status.updated ?? null
-        }
-      : null,
-    dataVersion: typeof version?.version === "string" ? version.version : null,
-    swaps,
-    switches: {
-      indexSwapDisabled: Boolean(env.INDEX_SWAP_DISABLED),
-      mcpDisabled: Boolean(env.MCP_DISABLED),
-      vacancySweepDisabled: Boolean(env.VACANCY_SWEEP_DISABLED)
-    }
+  return {
+    semesters: Object.entries(semesters ?? {})
+      .map(([sem, { counts }]) => ({ sem, ...counts }))
+      .sort((a, b) => (a.sem < b.sem ? 1 : -1))
+      .slice(0, 6),
+    updated: status?.updated ?? null,
+    dataVersion: version?.version ?? null
   }
-  cache = [origin, now, value]
-  return value
+})
+
+async function readSystem(db: D1Database): Promise<SystemStats> {
+  const [counts, state, articles] = await Promise.all([
+    // Counting reads every row, so this runs for the System view only.
+    db
+      .prepare(
+        `SELECT (SELECT MAX(at) FROM vacancy_latest) AS latest_at, ${TABLES.map((name) => `(SELECT COUNT(*) FROM ${name}) AS ${name}`).join(", ")}`
+      )
+      .first<Record<string, number | null>>(),
+    db
+      .prepare(
+        "SELECT key, value FROM vacancy_state WHERE key IN ('breaker','lease')"
+      )
+      .all<{ key: string; value: string }>(),
+    db
+      .prepare(
+        "SELECT slug, COUNT(*) AS views FROM article_views GROUP BY slug ORDER BY views DESC, slug LIMIT 6"
+      )
+      .all<{ slug: string; views: number }>()
+  ])
+  const stateValue = (key: string) =>
+    state.results?.find((row) => row.key === key)?.value
+  return {
+    tables: TABLES.map((name) => ({ name, rows: num(counts?.[name]) })).sort(
+      (a, b) => b.rows - a.rows
+    ),
+    vacancy: {
+      latestAt: counts?.latest_at ?? null,
+      courses: num(counts?.vacancy_latest),
+      breaker: readBreaker(stateValue("breaker")),
+      leaseHeld: num(stateValue("lease")) > Date.now()
+    },
+    articles: articles.results ?? []
+  }
 }
+
+export const getSystemStats = cached(60_000, () => withDb(readSystem))
+
+/** Null until the marketplace has its database. */
+export const getSwapStats = cached(60_000, async () => {
+  if (!env.SWAPS_DB) return null
+  const now = Date.now()
+  try {
+    const stats = await readSwapStats(env.SWAPS_DB, now)
+    return { phase: currentSwap(now).phase, ...stats }
+  } catch (error) {
+    return isMissingTable(error) ? null : { error: String(error) }
+  }
+})
+
+/** When vacancies were last read, and how often they are read now. */
+export const getVacancyReading = async (): Promise<{
+  at: number | null
+  mode: VacancyMode
+}> => {
+  const at = await withDb(latestReading)
+  return {
+    at: typeof at === "number" ? at : null,
+    mode: vacancyMode(Date.now(), CURRENT_SEM)
+  }
+}
+
+/** Worker secrets that turn a feature off without a deploy. */
+export const killSwitches = () => ({
+  indexSwapDisabled: Boolean(env.INDEX_SWAP_DISABLED),
+  mcpDisabled: Boolean(env.MCP_DISABLED),
+  vacancySweepDisabled: Boolean(env.VACANCY_SWEEP_DISABLED)
+})

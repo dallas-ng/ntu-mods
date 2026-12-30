@@ -1,10 +1,11 @@
+import type { SearchDescriptions, SeasonIndexes } from "@/types/data"
 import type { AllModule, ModsGroupBy } from "@/types/mods"
-import { MODULE_LABELS, isBde } from "@/lib/module-labels"
+import { getModuleLevel } from "@/lib/module-code"
+import { MODULE_LABELS, isBde, shownCategories } from "@/lib/module-labels"
 import { MODULE_CATEGORY, MODULE_FACULTY } from "@/lib/module-constants"
 import { searchModules, type SearchMatch } from "@/lib/module-search"
-import type { SeasonIndexes } from "@/hooks/use-season-indexes"
-
-export const CODE_QUERY_RE = /^[a-z]{2,4}\d*/i
+import { parseTimeNumber } from "@/lib/parse-time"
+import { formatAu } from "@/lib/format"
 
 export const TYPE_PRIORITY: ModuleType[] = [
   "CNY",
@@ -18,13 +19,13 @@ export const TYPE_PRIORITY: ModuleType[] = [
 export function getGroupKey(module: AllModule, groupBy: ModsGroupBy): string {
   switch (groupBy) {
     case "level":
-      return module.code.slice(2, 3)
+      return getModuleLevel(module.code)
     case "au":
-      return module.au ?? "?"
+      return formatAu(module.au)
     case "faculty":
       return module.faculty || "OTHER"
     case "type": {
-      const cats = module.categories ?? []
+      const cats = shownCategories(module)
       if (cats.length === 0) return "OTHER"
       return TYPE_PRIORITY.find((p) => cats.includes(p)) ?? cats[0]
     }
@@ -61,9 +62,9 @@ export function groupModules(modules: AllModule[], groupBy: ModsGroupBy) {
     modules: mods
   }))
   if (groupBy === "level" || groupBy === "au") {
-    entries.sort((a, b) =>
-      a.key.localeCompare(b.key, "en-US", { numeric: true })
-    )
+    // Both keys are numbers, so compare them as numbers: a browser where a key
+    // was not a string crashed the page on `localeCompare` (#522).
+    entries.sort((a, b) => Number(a.key) - Number(b.key))
   } else {
     entries.sort((a, b) => a.label.localeCompare(b.label, "en-US"))
   }
@@ -94,10 +95,10 @@ export interface FilterModulesOptions {
   timeEnd?: number
   indexes?: SeasonIndexes
   /**
-   * Code to [title, description] for the newest semester, from the lazy search
+   * Code to [title, description] for the current semester, from the lazy search
    * file. Without it, search covers codes and titles only.
    */
-  descriptions?: Record<string, [string, string]>
+  descriptions?: SearchDescriptions
 }
 
 /**
@@ -123,9 +124,7 @@ export function filterModulesWithMatches(
     filtered = filtered.filter((m) =>
       types.some((t) =>
         // GLOAD means BDE, which is isBde's call, not a raw category check.
-        t === "GLOAD"
-          ? isBde(m)
-          : (m.categories ?? []).includes(t as ModuleType)
+        t === "GLOAD" ? isBde(m) : m.categories.includes(t as ModuleType)
       )
     )
   }
@@ -140,12 +139,12 @@ export function filterModulesWithMatches(
 
   const faculties = parseFilterList(opts.moduleFaculty)
   if (faculties.length > 0) {
-    filtered = filtered.filter((m) => faculties.includes(m.faculty ?? ""))
+    filtered = filtered.filter((m) => faculties.includes(m.faculty))
   }
 
   const levels = parseFilterList(opts.moduleLevel)
   if (levels.length > 0) {
-    filtered = filtered.filter((m) => levels.includes(m.code.slice(2, 3)))
+    filtered = filtered.filter((m) => levels.includes(getModuleLevel(m.code)))
   }
 
   if (opts.allowedDays && opts.allowedDays.length > 0 && opts.indexes) {
@@ -167,12 +166,10 @@ export function filterModulesWithMatches(
       if (!mi) return true
       return Object.values(mi).some((slots) =>
         slots.every((s) => {
-          const [startStr, endStr] = s.time.split("-")
-          const st = parseInt(startStr)
-          const en = parseInt(endStr)
+          const { startTime, endTime } = parseTimeNumber(s)
           return (
-            (opts.timeStart === undefined || st >= opts.timeStart) &&
-            (opts.timeEnd === undefined || en <= opts.timeEnd)
+            (opts.timeStart === undefined || startTime >= opts.timeStart) &&
+            (opts.timeEnd === undefined || endTime <= opts.timeEnd)
           )
         })
       )

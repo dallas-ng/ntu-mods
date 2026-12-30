@@ -48,6 +48,29 @@ describe("parseTranscriptLines", () => {
   })
 })
 
+// A code the reader does not know drops the whole row and changes the CGPA.
+describe("module codes of every shape", () => {
+  const codes = ["SC1003", "E1102L", "AAA08A", "ADP26D", "CS9A17", "BDE1"]
+
+  it("are read from a transcript", () => {
+    const { mods } = parseTranscriptLines([
+      "2025-2026 SEMESTER 1",
+      ...codes.map((code) => `${code} A TITLE 3.0 A`)
+    ])
+    expect(mods.map((m) => m.code)).toEqual(codes)
+  })
+
+  it("are read from a degree audit", () => {
+    const { mods } = parseDegreeAuditLines([
+      "Examination Results",
+      "Academic Year 2025 ,Semester 1 Study Year 2",
+      ...codes.map((code) => `${code} A TITLE 3 A C`),
+      "Total AU Earned 18"
+    ])
+    expect(mods.map((m) => m.code)).toEqual(codes)
+  })
+})
+
 describe("parseTranscriptLines edge cases", () => {
   it("reads a row where pdf.js merged the name and the AU", () => {
     const { mods } = parseTranscriptLines([
@@ -299,8 +322,10 @@ describe("transcriptErrorProps", () => {
   const file = {
     size: 1234,
     type: "application/pdf",
-    name: "Jane Tan.pdf"
+    name: "Jane Tan.pdf",
+    lastModified: 0
   } as File
+  const upload = { source: "picker", file_ext: "pdf", file_age: "over_1d" }
 
   it("reports the failing stage and counts, never the file name", () => {
     const e = new TranscriptReadError("extract_text", new Error("x"), {
@@ -312,7 +337,8 @@ describe("transcriptErrorProps", () => {
       stage: "extract_text",
       bytes: 1234,
       pages: 3,
-      file_type: "application/pdf"
+      file_type: "application/pdf",
+      ...upload
     })
     expect(JSON.stringify(props)).not.toContain("Jane")
   })
@@ -321,7 +347,8 @@ describe("transcriptErrorProps", () => {
     expect(transcriptErrorProps(new Error("no modules found"), file)).toEqual({
       stage: "no_modules",
       bytes: 1234,
-      file_type: "application/pdf"
+      file_type: "application/pdf",
+      ...upload
     })
   })
 
@@ -339,7 +366,8 @@ describe("transcriptErrorProps", () => {
       pages: 2,
       lines: 123,
       markers: [],
-      file_type: "application/pdf"
+      file_type: "application/pdf",
+      ...upload
     })
     expect(JSON.stringify(props)).not.toContain("Jane")
   })
@@ -351,12 +379,18 @@ describe("transcriptErrorProps", () => {
       bytes: 1234,
       pages: 1,
       lines: 20,
-      file_type: "application/pdf"
+      file_type: "application/pdf",
+      ...upload
     })
   })
 })
 
 describe("transcriptDiagnostics", () => {
+  it("masks letters and digits of every script in line shapes", () => {
+    const diag = transcriptDiagnostics(["陈小明 José Ñandú é ４2"])
+    expect(diag.sample_shapes).toEqual(["a Aa Aa a 9"])
+  })
+
   it("captures parser near-misses, char classes and masked line shapes", () => {
     const lines = [
       "AY2025/26 SEM 1",

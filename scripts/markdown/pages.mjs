@@ -8,7 +8,7 @@ import { MCP_CLIENTS } from "../../src/lib/developers/mcp-clients.ts"
 import { DEV_LINKS } from "../../src/lib/developers/pages.ts"
 import { formatCount } from "../../src/lib/format.ts"
 import { escapeMarkdown, markdownTable } from "../../src/lib/markdown/format.ts"
-import { getModuleLabels } from "../../src/lib/module-labels.ts"
+import { getModuleLabels, isBde } from "../../src/lib/module-labels.ts"
 import { getModuleUrl } from "../../src/lib/module-url.ts"
 import {
   getLandingChildren,
@@ -25,6 +25,7 @@ import {
   splitCardLinks,
   stripHeadingPermalinks
 } from "./html.mjs"
+import { formatAu } from "@/lib/format"
 
 function landing(context) {
   const demo = island(context.content, "landing-demo")
@@ -65,9 +66,13 @@ async function landingPage(context) {
   const rows = data.modules.map((module) => [
     `[${escapeMarkdown(module.code)}](${new URL(getModuleUrl(module.code), url).href})`,
     module.title,
-    module.au?.replace(/\.0$/, "") ?? "",
-    getModuleLabels(module)
-      .map((label) => label.label)
+    formatAu(module.au),
+    [
+      // Every row on a BDE page is one, so only the other pages need to say so.
+      !page.startsWith("/bde") && isBde(module) && "BDE",
+      ...getModuleLabels(module).map((label) => label.label)
+    ]
+      .filter(Boolean)
       .join(", ")
   ])
 
@@ -176,9 +181,9 @@ Open the original share link in a browser to view the plan. You can copy a share
 function wallpaper({ url }) {
   return `# NTU timetable wallpaper maker
 
-Add modules in the [timetable planner](${new URL("/timetable.md", url).href}), then open the [wallpaper maker](${url.href}) in the same browser. Pick a phone preset or customise the layout, then export an image.
+Add modules in the [timetable planner](${new URL("/timetable.md", url).href}), then open the [wallpaper maker](${url.href}) in the same browser. Move and resize the timetable, hide the controls, then take a screenshot to use as your wallpaper.
 
-The wallpaper maker uses the timetable saved in your browser.`
+The wallpaper maker uses the timetable saved in your browser. It does not download an image file.`
 }
 
 function feedback(context) {
@@ -203,6 +208,30 @@ function gradeTool(component, instructions) {
       `## How to use it\n\n${instructions}\n\n[Open the tool](${context.url.href}).`
     )
   }
+}
+
+function programmeAuRequirements(context) {
+  remove(context.content, "astro-island")
+  splitCardLinks(context)
+  context.append.push(
+    `Choose your programme to see its Core, Major PE, ICC, BDE and total AU requirements for the AY2026-27 Year 1 intake. Earlier cohorts should use the [Degree Audit Checker](${new URL("/tools/degree-audit", context.url).href}) or read the [Degree Audit guide](${new URL("/articles/ntu-degree-audit-guide", context.url).href}).\n\n[Open the programme AU requirements tool](${context.url.href}).`
+  )
+}
+
+function compareProgrammes(context) {
+  remove(context.content, "astro-island")
+  splitCardLinks(context)
+  context.append.push(
+    `Choose up to three programmes to compare total AUs, Core, Major PE, ICC, BDE budget, whether a 15 AU minor fits and typical year-by-year loads for the AY2026-27 Year 1 intake.\n\n[Open the programme comparison tool](${context.url.href}).`
+  )
+}
+
+function degreeAudit(context) {
+  remove(context.content, "astro-island")
+  splitCardLinks(context)
+  context.append.push(
+    `Upload your NTU Degree Audit or official transcript PDF to see completed and remaining AUs across Core, ICC and BDE buckets for any batch. Everything runs in your browser and nothing is uploaded.\n\n[Open the Degree Audit Checker](${context.url.href}).`
+  )
 }
 
 function article(context) {
@@ -289,8 +318,6 @@ const pages = new Map([
   ["/articles", articleCatalogue],
   ["/calendar", calendar],
   ["/changelog", changelog],
-  // The changelog renderer works generically for any page using data-markdown-label and data-markdown-subheading.
-  ["/changelog/data", changelog],
   ["/debug", debug],
   ["/developers/api", developerReference],
   ["/developers/api/modules", developerReference],
@@ -314,6 +341,9 @@ const pages = new Map([
   ["/terms", prose],
   ["/timetable", timetable],
   ["/tools", tools],
+  ["/tools/au-requirements", programmeAuRequirements],
+  ["/tools/compare-programmes", compareProgrammes],
+  ["/tools/degree-audit", degreeAudit],
   [
     "/tools/cgpa-planner",
     gradeTool(

@@ -14,7 +14,7 @@ import { runSwapJob } from "@/lib/server/swap/job"
 import { deleteStudents } from "@/lib/server/swap/release"
 import { CONSENT_VERSION } from "@/lib/swap/config"
 
-import { ADD_DROP, all, makeDbs, one, PURGE_AT, type Dbs } from "./d1"
+import { ADD_DROP, all, makeDbs, one, PURGE_AT, type Dbs, ASSETS } from "./d1"
 
 const RETURN = "https://ntumods.com/index-swap/telegram"
 let dbs: Dbs
@@ -29,6 +29,7 @@ beforeEach(() => {
   Object.assign(env, {
     SWAPS_DB: dbs.db,
     DB: dbs.data,
+    ASSETS,
     SWAP_SECRET: "secret",
     TELEGRAM_CLIENT_ID: "777",
     TELEGRAM_CLIENT_SECRET: "shh"

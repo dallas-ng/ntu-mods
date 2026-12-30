@@ -1,13 +1,30 @@
 import { spawnSync } from "node:child_process"
 import fs from "node:fs/promises"
 
+import {
+  batchPurgeOps,
+  CACHE_MANIFEST_FILE,
+  diffCacheManifest,
+  parseCacheManifest
+} from "./cache-manifest.mjs"
+import { runDeployChecks } from "./deploy-checks.mjs"
+
 const KEY = "59b2d3cb6fb844b8b9d417ea7c92c380"
 const HOST = "ntumods.com"
 const SITE = `https://${HOST}`
 const ENDPOINT = "https://api.indexnow.org/IndexNow"
 const MANIFEST = "indexnow-manifest.json"
-const DATA_VERSION = "data-version.json"
 const BATCH_SIZE = 100
+const LIVE_PROPAGATION_ATTEMPTS = 6
+const LIVE_PROPAGATION_DELAY_MS = 2_000
+/**
+ * Extra settle time after the runner's PoP serves the new manifest so global
+ * PoPs finish switching to the new Worker version before Instant Purge runs.
+ */
+const GLOBAL_PROPAGATION_SETTLE_MS = 15_000
+const PURGE_MAX_ATTEMPTS = 4
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function readLiveFile(name) {
   const response = await fetch(`${SITE}/${name}?v=${Date.now()}`, {
@@ -36,77 +53,101 @@ function parseManifest(raw) {
   return new Map(routes)
 }
 
-function parseDataVersion(raw) {
-  const version = JSON.parse(raw)?.version
-  if (typeof version !== "string" || !/^[a-f0-9]{64}$/.test(version)) {
-    throw new Error("Invalid data version")
+async function waitForLiveFile(name, expectedText) {
+  for (let attempt = 1; attempt <= LIVE_PROPAGATION_ATTEMPTS; attempt++) {
+    try {
+      if ((await readLiveFile(name)) === expectedText) return true
+    } catch {
+      // Retry while the newly deployed Worker version propagates.
+    }
+    if (attempt < LIVE_PROPAGATION_ATTEMPTS) {
+      await sleep(LIVE_PROPAGATION_DELAY_MS)
+    }
   }
-  return version
+  return false
 }
 
-async function readLocalDataVersion() {
-  try {
-    return parseDataVersion(await fs.readFile(`dist/client/${DATA_VERSION}`, "utf8"))
-  } catch (error) {
-    console.warn("[Cache] Could not read local data version:", error.message)
-    return null
-  }
-}
-
-async function readLiveDataVersion() {
-  try {
-    const raw = await readLiveFile(DATA_VERSION)
-    return raw === null ? null : parseDataVersion(raw)
-  } catch (error) {
-    console.warn("[Cache] Could not read live data version:", error.message)
-    return null
-  }
-}
-
-async function purgeCacheIfDataChanged(localVersion, liveVersion) {
-  if (localVersion === null) {
-    console.warn("[Cache] No local data version. Cache not purged.")
-    return
-  }
-  if (liveVersion === localVersion) {
-    console.log("[Cache] data unchanged, cache kept")
-    return
-  }
-
-  const zone = process.env.CLOUDFLARE_ZONE_ID
-  const token = process.env.CLOUDFLARE_PURGE_TOKEN
-  if (!zone || !token) {
-    console.warn(
-      "[Cache] data changed, but CLOUDFLARE_ZONE_ID or CLOUDFLARE_PURGE_TOKEN is missing; cache not purged"
-    )
-    return
-  }
-
-  try {
-    const response = await fetch(
-      `https://api.cloudflare.com/client/v4/zones/${zone}/purge_cache`,
-      {
+async function sendPurgeBatch(token, batch) {
+  let lastError
+  for (let attempt = 1; attempt <= PURGE_MAX_ATTEMPTS; attempt++) {
+    try {
+      const response = await fetch(`${SITE}/api/cache-purge`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ purge_everything: true }),
+        body: JSON.stringify(batch),
         signal: AbortSignal.timeout(10_000)
-      }
-    )
-    const body = await response.json().catch(() => null)
-    if (!response.ok || body?.success !== true) {
-      throw new Error(`Purge HTTP ${response.status}`)
+      })
+      const body = await response.json().catch(() => null)
+      if (response.ok && body?.ok === true) return
+      lastError = new Error(
+        `Purge HTTP ${response.status}: ${JSON.stringify(body)}`
+      )
+      const retryable =
+        response.status === 429 ||
+        response.status === 404 ||
+        response.status >= 500
+      if (!retryable) throw lastError
+    } catch (error) {
+      lastError = error
     }
-    console.log("[Cache] data changed, cache purged")
-  } catch (error) {
-    console.warn("[Cache] Purge failed:", error.message)
+    if (attempt < PURGE_MAX_ATTEMPTS) {
+      await sleep(2_000 * 2 ** (attempt - 1))
+    }
   }
+  throw lastError
+}
+
+async function purgeChangedWorkerCache(previousCache, currentCache, localCacheRaw) {
+  const diff = diffCacheManifest(previousCache, currentCache)
+  const totalOps = diff.tags.length + diff.pathPrefixes.length
+  if (totalOps === 0) {
+    console.log(
+      "[Cache] no cached Worker routes or static files changed; keeping 100% of Workers Cache warm"
+    )
+    return
+  }
+
+  const token = process.env.CACHE_PURGE_TOKEN
+  if (!token) {
+    throw new Error(
+      `${totalOps} cache op(s) need purging, but CACHE_PURGE_TOKEN is missing`
+    )
+  }
+
+  const liveReady = await waitForLiveFile(CACHE_MANIFEST_FILE, localCacheRaw)
+  if (!liveReady) {
+    console.warn(
+      "[Cache] New cache manifest not observed yet; waiting settle period before purging."
+    )
+  }
+  await sleep(GLOBAL_PROPAGATION_SETTLE_MS)
+
+  const batches = batchPurgeOps(diff.tags, diff.pathPrefixes)
+  for (const batch of batches) {
+    await sendPurgeBatch(token, batch)
+  }
+  const sample = [...diff.tags, ...diff.pathPrefixes].slice(0, 8).join(", ")
+  const suffix = totalOps > 8 ? ", ..." : ""
+  console.log(
+    `[Cache] selectively purged ${diff.tags.length} tag(s) and ${diff.pathPrefixes.length} path prefix(es) in ${batches.length} request(s) (${sample}${suffix})`
+  )
+}
+
+try {
+  runDeployChecks()
+} catch (error) {
+  console.error("[Deploy]", error.message)
+  process.exit(1)
 }
 
 const local = await fs.readFile(`dist/client/${MANIFEST}`, "utf8")
 const current = parseManifest(local)
+
+// Read live baselines independently so an IndexNow failure never forces a
+// baseline-less cache purge (and vice versa).
 let previous
 try {
   const live = await readLiveManifest()
@@ -115,18 +156,34 @@ try {
   console.warn("[IndexNow] Could not read live baseline:", error.message)
 }
 
+let previousCache = null
+try {
+  const liveCache = await readLiveFile(CACHE_MANIFEST_FILE)
+  if (liveCache !== null) previousCache = parseCacheManifest(liveCache)
+} catch (error) {
+  console.warn("[Cache] Could not read live cache manifest:", error.message)
+}
+
 // Written here rather than in `pnpm build`, so it ships with every production
-// deploy (and only those) whatever the build pipeline looks like.
+// deploy (and only those) whatever the build pipeline looks like. Fatal on
+// error so we never deploy without a fresh cache-manifest.json.
 const writeVersion = spawnSync("node", ["scripts/write-data-version.mjs"], {
   stdio: "inherit"
 })
+if (writeVersion.error) throw writeVersion.error
 if (writeVersion.status !== 0) {
-  console.warn("[Cache] Could not write the data version.")
+  console.error("[Deploy] write-data-version.mjs failed; aborting deploy.")
+  process.exit(writeVersion.status ?? 1)
 }
 
-const localDataVersion = await readLocalDataVersion()
-const liveDataVersion = await readLiveDataVersion()
+const localCacheRaw = await fs.readFile(
+  `dist/client/${CACHE_MANIFEST_FILE}`,
+  "utf8"
+)
+const currentCache = parseCacheManifest(localCacheRaw)
 
+// Workers Cache uses `cross_version_cache: true` (wrangler.jsonc), so deploy
+// keeps unchanged entries warm and only changed tags/prefixes are purged below.
 const deploy = spawnSync(
   "pnpm",
   ["exec", "wrangler", "deploy", "--config", "dist/server/wrangler.json"],
@@ -135,22 +192,28 @@ const deploy = spawnSync(
 if (deploy.error) throw deploy.error
 if (deploy.status !== 0) process.exit(deploy.status ?? 1)
 
-await purgeCacheIfDataChanged(localDataVersion, liveDataVersion)
+try {
+  await purgeChangedWorkerCache(previousCache, currentCache, localCacheRaw)
+} catch (error) {
+  console.error("[Cache] Workers Cache purge failed:", error.message)
+  process.exit(1)
+}
 
 if (!previous) {
   console.log("[IndexNow] No live baseline. Skipping submission.")
   process.exit(0)
 }
 
+const changed = [...current]
+  .filter(([route, hash]) => !previous.has(route) || previous.get(route) !== hash)
+  .map(([route]) => route)
+const dropped = [...previous.keys()].filter((route) => !current.has(route))
+
 try {
   if ((await readLiveManifest()) !== local) {
     throw new Error("The deployed manifest is not live yet")
   }
 
-  const changed = [...current]
-    .filter(([route, hash]) => !previous.has(route) || previous.get(route) !== hash)
-    .map(([route]) => route)
-  const dropped = [...previous.keys()].filter((route) => !current.has(route))
   for (let i = 0; i < dropped.length; i += 20) {
     // Older modules can leave the sitemap while their pages still resolve.
     await Promise.all(dropped.slice(i, i + 20).map(async (route) => {

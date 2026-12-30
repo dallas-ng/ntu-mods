@@ -2,7 +2,19 @@
 // modules to Flexible-Grade that maximises CGPA. Pure functions, no DOM, so it
 // runs in the browser (transcripts never leave the device) and under vitest.
 
-export const FGO_CORE_SUBCAP = 12
+import "@/lib/promise-with-resolvers"
+
+import { parseStatedAuTargets, type AuTargets } from "@/lib/au-targets"
+import type { ExtraUsage } from "@/lib/fgo-optimise"
+import { MODULE_CODE_PATTERN } from "@/lib/module-code"
+
+export {
+  cgpa,
+  FGO_CORE_SUBCAP,
+  optimise,
+  quotaUsage,
+  type ExtraUsage
+} from "@/lib/fgo-optimise"
 
 const GRADE_POINTS: Record<string, number> = {
   "A+": 5,
@@ -22,14 +34,20 @@ const GRADE_POINTS: Record<string, number> = {
 const LOCKED_NAME_RE =
   /FINAL YEAR PROJECT|HONOURS PROJECT|ATTACHMENT|INTERNSHIP/i
 
+// A row starts with a module code, or with a shorter placeholder for credit
+// that has no module of its own ("BDE1 3.0 EX").
+const ROW_CODE = `${MODULE_CODE_PATTERN}|[A-Z]{2,5}\\d[A-Z\\d]?`
+
 const TERM_RE = /^(\d{4}-\d{4})\s+(SEMESTER\s+\d|SPECIAL TERM(?:\s+\d)?)/i
 // pdf.js merges a long name with the AU next to it ("SECURITY3.0"), so the gap
 // between name and AU is optional.
 // Some transcripts add a grade-points column after the grade ("3.0 B- 3.00"),
 // so an optional trailing number is allowed.
-const ROW_RE =
-  /^\*?\s*([A-Z]{2,5}\d{1,4}[A-Z]?)\s+(?:(.*?)\s*)?(?<!\d)(\d{1,2}\.\d)\s+([A-Z][A-Za-z+-]*)(?:\s+\d{1,2}\.\d{1,2})?$/
+const ROW_RE = new RegExp(
+  `^\\*?\\s*(${ROW_CODE})\\s+(?:(.*?)\\s*)?(?<!\\d)(\\d{1,2}\\.\\d)\\s+([A-Z][A-Za-z+-]*)(?:\\s+\\d{1,2}\\.\\d{1,2})?$`
+)
 const CGPA_RE = /Cumulative Grade Point Average\s*:\s*(\d\.\d+)/i
+const TRANSCRIPT_PROGRAMME_RE = /^(?:Programme|Program|Degree)\s*:\s*(.+)$/i
 
 // NTU Degree Audit (wish.wis.ntu.edu.sg/pls/webexe/dars_result_ro) printed to
 // PDF from a browser. Uses "Academic Year YYYY ,Semester N" headers, integer
@@ -49,17 +67,30 @@ const DA_EXERCISED_CORE_RE =
 const DA_EXERCISED_BDE_RE = /FGO\s+Exercised\s*\(BDE\)\s*:\s*(\d{1,2})\b/i
 const DA_IGNORE_RE =
   /^(?:\d{1,4}[/-]\d{1,2}[/-]\d{1,4}\b|https?:\/\/|.*wish\.wis\.ntu\.edu\.sg|.*\bDegree\s+Audit$|Page\s+\d+(?:\s+of\s+\d+)?$|\d+\s*\/\s*\d+$|Course\s+(?:Course\s+)?AU\s+Grade\b|(?:Course|AU|Grade|Type|Group|FGO|Opt-?In)(?:\s+(?:Course|AU|Grade|Type|Group|FGO|Opt-?In))*$)/i
-const DA_CODE_START_RE = /^\*?\s*([A-Z]{2,5}\d{1,4}[A-Z]?)(?:\s+(.*))?$/
+const DA_CODE_START_RE = new RegExp(`^\\*?\\s*(${ROW_CODE})(?:\\s+(.*))?$`)
 const DA_METRICS_TAIL_RE =
   /(?:^|\s)(\d{1,2}(?:\.\d)?)\s+(A\+|A-|A|B\+|B-|B|C\+|C|D\+|D|F|PASS|FAIL|P|S|U|EX|TC|IP|NR|DI|ABS|LOA|IC|I|W|AUD)\s+(C|P|BDE|UE|PE|MPE|CORE|ICC|GER-?PE|GER-?CORE|GER|MAJOR-?PE|2ND(?:\s+Spec-PE|-?(?:PE|MAJ|SPEC))?|SPEC-?PE|SP|MINOR|FC|CC|EL)(?:\s+(?!Yes\b|No\b)([A-Z0-9][A-Z0-9-]{0,11}))?(?:\s+(Yes|No))?$/i
 const DA_BDE_TYPE_RE = /^(?:BDE|UE)$/i
+const DA_HEADER_STOP_RE =
+  /^(?:Examination\s+Results|AU\s+Requirements|Overseas\/Exchange\s+Programme|Courses\s+Registered)\b/i
+const DA_PROGRAMME_RE =
+  /^(?:Programme|Program)(?:\s*:\s*|\s+(?!\(|Requirements?\b|AU\b|Electives?\b|Summary\b))(.+)$/i
+const DA_NEXT_HEADER_LABEL_RE =
+  /^(?:Name|Sex|Matric(?:ulation)?|Programme|Program|Student\s+Type|Study\s+Year|Minimum\s+Period|Maximum\s+Period|Period\s+of\s+Candidature|Cumulative\s+Grade|Total\s+(?:\(Grade|AU)|Status|Admission\s+Year|Cohort|School|Degree|Legend|Overseas\/Exchange|Examination\s+Results|AU\s+Requirements|Courses\s+Registered)\b/i
+const DA_RIGHT_COL_LABEL_RE =
+  /\s+(?:Home\s+(?:Address|Tel)|Contact\s+Tel|Mobile\s+Tel|Tel(?:\s+No)?|Email\s+Address|Hall\s+Address|English\s+Proficiency|In-House\s+Practical|Internship\s+(?:Status|Programme|Organisation)|Project\s+Eligible|FGO\s+(?:Quota|Exercised)|Student\s+Type|Study\s+Year|Admission\s+Year|Academic\s+Year|Matric(?:ulation)?)\b.*$/i
+const DA_TRAILING_CODE_CUT_RE =
+  /^(.*?\((?!HONS\)|HONOURS\)|GROUP\s+[A-Z0-9]+\))[A-Z]{2,6}(?:-[A-Z0-9]{1,4})?\))(?:\s+.*)?$/
+const DA_PII_RE = /\S+@\S+|\+\d|\b\d{6,}\b|\b\d{4}[-\s]\d{4}\b|#\d{1,3}-\d{1,4}/
+const DA_ADMISSION_YEAR_RE =
+  /\b(?:Admission\s+Year|Cohort(?:\s+Year)?)\s*[:#-]?\s*(?:AY\s*)?(20\d{2})\b/i
 const TERM_ORDER_RE =
   /^(\d{4})-\d{4}\s+(SEMESTER\s+(\d)|SPECIAL TERM(?:\s+(\d))?)$/i
 
 const WHITESPACE_RE = /\s+/g // e.g. "A  B" -> "  "
-const UPPERCASE_RE = /[A-Z]/g // e.g. "Ab3" -> "A"
-const LOWERCASE_RE = /[a-z]/g // e.g. "Ab3" -> "b"
-const DIGIT_RE = /\d/g // e.g. "Ab3" -> "3"
+const UPPERCASE_RE = /\p{Lu}/gu // e.g. "Éb3" -> "Ab3"
+const LOWERCASE_RE = /(?!\p{Lu})[\p{L}\p{M}]/gu // any other letter, including Chinese
+const DIGIT_RE = /\p{N}/gu // e.g. "Ab3" -> "Ab9"
 const REPEATED_CHAR_RE = /(.)\1+/g // e.g. "AAA" -> "AAA"
 
 export type ModStatus =
@@ -69,6 +100,8 @@ export type ModStatus =
   | "fgo"
   /** EX, TC, IP, etc.: ignored entirely. */
   | "other"
+
+export type CourseGroup = "CORE" | "MPE" | "ICC" | "BDE" | "OTHER"
 
 export interface Mod {
   id: string
@@ -82,7 +115,11 @@ export interface Mod {
   locked: boolean
   /** Pre-detected as BDE/UE (e.g. from a Degree Audit PDF). */
   bde?: boolean
+  /** Requirement bucket from a Degree Audit PDF. */
+  courseGroup?: CourseGroup
 }
+
+export type ParsedMod = Mod
 
 export type TranscriptFormat = "transcript" | "degree_audit"
 
@@ -94,21 +131,41 @@ export interface ParsedTranscript {
   fgoQuota?: number | null
   /** FGO AU exercised on the document beyond visible FGO rows (e.g. No Record). */
   extraFgoUsed?: ExtraUsage | null
+  /** Programme name stated on a Degree Audit header. */
+  programme?: string
+  /** Required AUs stated in a Degree Audit's AU Requirements table. */
+  requiredAu?: AuTargets
+  /** Admission/cohort year from a Degree Audit, or its earliest term year. */
+  admissionYear?: number
 }
 
 export function parseTranscriptLines(lines: string[]): ParsedTranscript {
   const mods: Mod[] = []
   let term = ""
   let statedCgpa: number | null = null
+  let programme: string | undefined
+  let earliestYear: number | undefined
 
   for (const raw of lines) {
     const line = raw.replace(WHITESPACE_RE, " ").trim()
     const cgpa = CGPA_RE.exec(line)
     if (cgpa) statedCgpa = Number(cgpa[1])
 
+    if (!programme) {
+      const prog = TRANSCRIPT_PROGRAMME_RE.exec(line)
+      if (prog?.[1]?.trim()) programme = prog[1].trim()
+    }
+
     const t = TERM_RE.exec(line)
     if (t) {
       term = `${t[1]} ${t[2].toUpperCase()}`
+      const startYear = Number(t[1].slice(0, 4))
+      if (Number.isFinite(startYear)) {
+        earliestYear =
+          earliestYear === undefined
+            ? startYear
+            : Math.min(earliestYear, startYear)
+      }
       continue
     }
 
@@ -132,7 +189,13 @@ export function parseTranscriptLines(lines: string[]): ParsedTranscript {
       locked
     })
   }
-  return { mods, statedCgpa, format: "transcript" }
+  return {
+    mods,
+    statedCgpa,
+    format: "transcript",
+    ...(programme ? { programme } : {}),
+    ...(earliestYear !== undefined ? { admissionYear: earliestYear } : {})
+  }
 }
 
 function termSortKey(term: string): number {
@@ -150,6 +213,7 @@ interface PendingDegreeAuditRow {
     au: number
     grade: string
     courseType: string
+    courseGroup: string
     fgoOptIn: boolean
   } | null
 }
@@ -163,20 +227,101 @@ function matchDegreeAuditMetrics(text: string) {
       au: Number(m[1]),
       grade: m[2],
       courseType: m[3],
+      courseGroup: m[4] ?? "",
       fgoOptIn: /^yes$/i.test(m[5] ?? "")
     }
   }
+}
+
+function degreeAuditCourseGroup(
+  courseGroup: string,
+  courseType: string
+): CourseGroup {
+  for (const token of [courseGroup, courseType]) {
+    const value = token.trim().toUpperCase()
+    if (!value) continue
+    if (value === "BDE" || value === "UE") return "BDE"
+    if (value === "CORE" || value === "C") return "CORE"
+    if (value === "MPE" || value === "PE" || value === "P") return "MPE"
+    if (
+      value === "ICC" ||
+      value === "GER-CORE" ||
+      value === "GER-PE" ||
+      value === "GERCORE" ||
+      value === "GERPE"
+    ) {
+      return "ICC"
+    }
+  }
+  return "OTHER"
+}
+
+function cleanProgrammeLine(raw: string): {
+  text: string
+  endedAtCode: boolean
+} {
+  const stripped = raw
+    .replace(DA_RIGHT_COL_LABEL_RE, "")
+    .replace(WHITESPACE_RE, " ")
+    .trim()
+  const codeCut = DA_TRAILING_CODE_CUT_RE.exec(stripped)
+  if (codeCut) return { text: codeCut[1].trim(), endedAtCode: true }
+  return { text: stripped, endedAtCode: false }
+}
+
+function extractDegreeAuditProgramme(lines: string[]): {
+  found: boolean
+  value?: string
+} {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (DA_HEADER_STOP_RE.test(line) || DA_TERM_RE.test(line)) break
+    const match = DA_PROGRAMME_RE.exec(line)
+    if (!match?.[1]) continue
+
+    const first = cleanProgrammeLine(match[1])
+    const parts = first.text ? [first.text] : []
+    let endedAtCode = first.endedAtCode
+
+    for (let j = i + 1; !endedAtCode && j < lines.length && j <= i + 2; j++) {
+      const next = lines[j]
+      if (
+        DA_HEADER_STOP_RE.test(next) ||
+        DA_TERM_RE.test(next) ||
+        DA_NEXT_HEADER_LABEL_RE.test(next)
+      ) {
+        break
+      }
+      const cont = cleanProgrammeLine(next)
+      if (!cont.text) break
+      parts.push(cont.text)
+      endedAtCode = cont.endedAtCode
+    }
+
+    const joined = parts.join(" ").replace(WHITESPACE_RE, " ").trim()
+    if (!joined || DA_PII_RE.test(joined)) return { found: true }
+    return { found: true, value: joined }
+  }
+  return { found: false }
 }
 
 /**
  * Parse lines extracted (without a midpoint split) from an NTU Degree Audit PDF
  * printed from a browser (`dars_result_ro`). Handles vertically centred metrics
  * when long course titles wrap across 2+ lines, and stops before `Courses
- * Registered`.
+ * Registered`. When `headerLines` (left-column lines from page 1) are provided,
+ * the programme name is extracted from them first to avoid right-column
+ * leakage.
  */
-export function parseDegreeAuditLines(lines: string[]): ParsedTranscript {
+export function parseDegreeAuditLines(
+  lines: string[],
+  headerLines?: string[]
+): ParsedTranscript {
   const normalized = lines
     .map((raw) => raw.replace(WHITESPACE_RE, " ").trim())
+    .filter(Boolean)
+  const normalizedHeader = headerLines
+    ?.map((raw) => raw.replace(WHITESPACE_RE, " ").trim())
     .filter(Boolean)
   const fullText = normalized.join(" ")
 
@@ -192,10 +337,24 @@ export function parseDegreeAuditLines(lines: string[]): ParsedTranscript {
   const fgoExercisedBde = exercisedBdeMatch
     ? Number(exercisedBdeMatch[1])
     : null
+  const headerProgramme = normalizedHeader
+    ? extractDegreeAuditProgramme(normalizedHeader)
+    : undefined
+  // When left-column lines exist and contain a Programme row that was rejected
+  // (e.g. leaked PII), do not fall back to merged full-width lines.
+  const programmeMatch = headerProgramme?.found
+    ? headerProgramme.value
+    : extractDegreeAuditProgramme(normalized).value
+  const requiredAu = parseStatedAuTargets(normalized)
+  const admissionYearMatch = DA_ADMISSION_YEAR_RE.exec(fullText)
+  let admissionYear = admissionYearMatch
+    ? Number(admissionYearMatch[1])
+    : undefined
 
   let term = ""
   let seenTerm = false
   let firstSemesterCgpa: number | null = null
+  const termsSeen = new Set<string>()
   const byTerm = new Map<string, Omit<Mod, "id">[]>()
   let pending: PendingDegreeAuditRow | null = null
 
@@ -217,6 +376,10 @@ export function parseDegreeAuditLines(lines: string[]): ParsedTranscript {
     const grade = isFgo && rawGrade === "P" ? "PASS" : rawGrade
     const locked = status === "graded" && LOCKED_NAME_RE.test(name)
     const bde = DA_BDE_TYPE_RE.test(metrics.courseType)
+    const courseGroup = degreeAuditCourseGroup(
+      metrics.courseGroup,
+      metrics.courseType
+    )
     const bucket = byTerm.get(term) ?? []
     bucket.push({
       code,
@@ -227,7 +390,8 @@ export function parseDegreeAuditLines(lines: string[]): ParsedTranscript {
       gp: gp ?? 0,
       status,
       locked,
-      ...(bde ? { bde: true } : {})
+      ...(bde ? { bde: true } : {}),
+      courseGroup
     })
     byTerm.set(term, bucket)
     pending = null
@@ -244,6 +408,7 @@ export function parseDegreeAuditLines(lines: string[]): ParsedTranscript {
       flushPending()
       const year = Number(t[1])
       term = `${year}-${year + 1} ${t[2].replace(WHITESPACE_RE, " ").toUpperCase()}`
+      termsSeen.add(term)
       seenTerm = true
       continue
     }
@@ -324,131 +489,109 @@ export function parseDegreeAuditLines(lines: string[]): ParsedTranscript {
   const extraFgoUsed =
     extraCore > 0 || extraBde > 0 ? { core: extraCore, bde: extraBde } : null
 
+  if (admissionYear === undefined && termsSeen.size > 0) {
+    const earliest = [...termsSeen].sort(
+      (a, b) => termSortKey(a) - termSortKey(b)
+    )[0]
+    const yearMatch = /^(\d{4})/.exec(earliest)
+    if (yearMatch) admissionYear = Number(yearMatch[1])
+  }
+
   return {
     mods,
     statedCgpa: summaryCgpa ?? firstSemesterCgpa,
     format: "degree_audit",
     fgoQuota,
-    extraFgoUsed
+    extraFgoUsed,
+    ...(programmeMatch ? { programme: programmeMatch } : {}),
+    ...(requiredAu ? { requiredAu } : {}),
+    ...(admissionYear !== undefined ? { admissionYear } : {})
   }
 }
 
-/** CGPA over letter-graded modules, treating `selected` as Flexible-Graded. */
-export function cgpa(mods: Mod[], selected: ReadonlySet<string> = new Set()) {
-  let points = 0
-  let au = 0
-  for (const m of mods) {
-    if (m.status !== "graded" || selected.has(m.id)) continue
-    points += m.au * m.gp
-    au += m.au
-  }
-  return au > 0 ? points / au : 0
-}
+const EARNED_GRADES = new Set([
+  "A+",
+  "A",
+  "A-",
+  "B+",
+  "B",
+  "B-",
+  "C+",
+  "C",
+  "D+",
+  "D",
+  "P",
+  "PASS",
+  "S",
+  "EX",
+  "TC",
+  "DI"
+])
 
-export interface ExtraUsage {
-  /** Core / ICC / MPE AU already FGO'd but missing from the transcript. */
+export interface ModBucketSummary {
   core: number
-  /** BDE AU already FGO'd but missing from the transcript. */
+  majorPe: number
+  icc: number
   bde: number
+  other: number
+  total: number
+  inProgress: number
 }
 
 /**
- * Quota used so far: modules already Pass on the transcript, the picks, and
- * `extra` for earlier FGO / S/U that the transcript hides (a No Record module
- * is removed from the external transcript but still used quota).
+ * Sum earned AUs per requirement bucket from Degree Audit rows using an
+ * explicit allowlist of earned grades, deduplicated by course code. In-progress
+ * (`IP`) rows without an earned row for the same code are tracked separately in
+ * `inProgress` and excluded from `total`.
  */
-export function quotaUsage(
-  mods: Mod[],
-  picked: ReadonlySet<string>,
-  bde: ReadonlySet<string>,
-  extra: ExtraUsage = { core: 0, bde: 0 }
-) {
-  let total = extra.core + extra.bde
-  let core = extra.core
+export function summariseModBuckets(mods: ParsedMod[]): ModBucketSummary {
+  const summary: ModBucketSummary = {
+    core: 0,
+    majorPe: 0,
+    icc: 0,
+    bde: 0,
+    other: 0,
+    total: 0,
+    inProgress: 0
+  }
+  const earnedCodes = new Set<string>()
   for (const m of mods) {
-    if (m.status !== "fgo" && !picked.has(m.id)) continue
-    total += m.au
-    if (!bde.has(m.id)) core += m.au
-  }
-  return { total, core }
-}
-
-/**
- * Best subset of eligible modules to FGO. Maximising a ratio, so Dinkelbach:
- * for a target lambda, a set S reaches lambda iff sum(au * (lambda - gp)) over
- * S is at least lambda*A - P. Solve that as a 2D knapsack (total AU, core AU),
- * move lambda to the result, repeat until it stops improving.
- */
-export function optimise(
-  mods: Mod[],
-  opts: { quota: number; bde: ReadonlySet<string>; extra?: ExtraUsage }
-): Set<string> {
-  const { quota, bde, extra } = opts
-  const used = quotaUsage(mods, new Set(), bde, extra)
-  // AU come in halves at most, so scale by 2 to stay on an integer grid.
-  const capT = Math.max(0, Math.round((quota - used.total) * 2))
-  const capC = Math.max(0, Math.round((FGO_CORE_SUBCAP - used.core) * 2))
-  const items = mods.filter(
-    (m) => m.status === "graded" && !m.locked && m.au > 0
-  )
-
-  let best = new Set<string>()
-  let bestCgpa = cgpa(mods)
-  let lambda = bestCgpa
-
-  for (let iter = 0; iter < 30; iter++) {
-    const picked = knapsack(items, lambda, capT, capC, bde)
-    const next = cgpa(mods, picked)
-    if (picked.size === 0 || next <= bestCgpa + 1e-12) break
-    best = picked
-    bestCgpa = next
-    lambda = next
-  }
-  return best
-}
-
-function knapsack(
-  items: Mod[],
-  lambda: number,
-  capT: number,
-  capC: number,
-  bde: ReadonlySet<string>
-): Set<string> {
-  const w = capC + 1
-  const size = (capT + 1) * w
-  let dp = new Float64Array(size)
-  const take: Uint8Array[] = []
-
-  for (const m of items) {
-    const a = Math.round(m.au * 2)
-    const c = bde.has(m.id) ? 0 : a
-    const v = m.au * (lambda - m.gp)
-    const next = dp.slice()
-    const took = new Uint8Array(size)
-    for (let t = a; t <= capT; t++) {
-      for (let k = c; k <= capC; k++) {
-        const cand = dp[(t - a) * w + (k - c)] + v
-        if (cand > next[t * w + k] + 1e-12) {
-          next[t * w + k] = cand
-          took[t * w + k] = 1
-        }
-      }
+    if (!(m.au > 0)) continue
+    const grade = m.grade.toUpperCase()
+    if (!EARNED_GRADES.has(grade)) continue
+    const code = m.code.trim().toUpperCase()
+    if (earnedCodes.has(code)) continue
+    earnedCodes.add(code)
+    switch (m.courseGroup ?? "OTHER") {
+      case "CORE":
+        summary.core += m.au
+        break
+      case "MPE":
+        summary.majorPe += m.au
+        break
+      case "ICC":
+        summary.icc += m.au
+        break
+      case "BDE":
+        summary.bde += m.au
+        break
+      default:
+        summary.other += m.au
     }
-    dp = next
-    take.push(took)
+    summary.total += m.au
   }
 
-  const out = new Set<string>()
-  let t = capT
-  let k = capC
-  for (let i = items.length - 1; i >= 0; i--) {
-    if (!take[i][t * w + k]) continue
-    const a = Math.round(items[i].au * 2)
-    out.add(items[i].id)
-    t -= a
-    if (!bde.has(items[i].id)) k -= a
+  const ipCodes = new Set<string>()
+  for (const m of mods) {
+    if (!(m.au > 0)) continue
+    if (m.grade.toUpperCase() !== "IP") continue
+    const code = m.code.trim().toUpperCase()
+    if (earnedCodes.has(code) || ipCodes.has(code)) continue
+    ipCodes.add(code)
+    summary.inProgress += m.au
   }
-  return out
+
+  return summary
 }
 
 interface TextItem {
@@ -544,6 +687,12 @@ type TranscriptInfo = {
   empty_pages?: number
   orientation?: "portrait" | "landscape" | "mixed"
   producer_bucket?: ProducerBucket
+  /** Whether the bytes start like a PDF, whatever type the browser gave. */
+  pdf_header?: boolean
+  /** What failed within the load_pdf stage. */
+  load_step?: "read_file" | "load_reader" | "open_pdf"
+  /** Name of the browser error behind the failure, e.g. NotFoundError. */
+  cause_name?: string
   bytes: number
 } & Partial<TranscriptDiagnostics>
 
@@ -718,6 +867,15 @@ export class InvalidTranscriptPdfError extends Error {
   }
 }
 
+export class UnavailableFileError extends Error {
+  constructor(readonly info?: TranscriptInfo) {
+    super(
+      "This file could not be opened. It may have been moved, deleted or not downloaded yet. Save it to your device, then choose it again."
+    )
+    this.name = "UnavailableFileError"
+  }
+}
+
 export class NotATranscriptError extends Error {
   constructor(readonly info?: TranscriptInfo) {
     super(
@@ -742,6 +900,7 @@ export function isExpectedTranscriptError(e: unknown) {
   return (
     e instanceof NoTranscriptTextError ||
     e instanceof InvalidTranscriptPdfError ||
+    e instanceof UnavailableFileError ||
     e instanceof NotATranscriptError ||
     e instanceof NoGradedModulesError
   )
@@ -772,20 +931,53 @@ function looksLikeTranscript(
   )
 }
 
+// The browser only opens the chosen file here, so one that has since moved, been
+// deleted or never synced from cloud storage fails at this point.
+async function readFileBytes(file: File) {
+  try {
+    return await file.arrayBuffer()
+  } catch (e) {
+    if (
+      e instanceof Error &&
+      (e.name === "NotFoundError" || e.name === "NotReadableError")
+    ) {
+      throw new UnavailableFileError({ bytes: file.size, cause_name: e.name })
+    }
+    throw e
+  }
+}
+
+// The PDF spec allows the header anywhere in the first 1024 bytes.
+const hasPdfHeader = (data: ArrayBuffer) =>
+  new TextDecoder("latin1")
+    .decode(new Uint8Array(data, 0, Math.min(data.byteLength, 1024)))
+    .includes("%PDF-")
+
 export async function readTranscriptPdf(file: File): Promise<ParsedTranscript> {
-  if (file.type.startsWith("image/")) {
+  // Only the file picker filters by type; a drop can be an image or, as in
+  // issue #489, an empty web page.
+  if (/^(image|text)\//.test(file.type)) {
     throw new InvalidTranscriptPdfError({ bytes: file.size })
   }
   const info: TranscriptInfo = { bytes: file.size }
+  const loading = <T>(
+    step: TranscriptInfo["load_step"],
+    promise: Promise<T>
+  ): Promise<T> =>
+    promise.catch((e: unknown) => {
+      info.load_step ??= step
+      throw e
+    })
   let stage: TranscriptStage = "load_pdf"
   try {
     const [pdfjs, { default: PdfWorker }, data] = await Promise.all([
-      import("pdfjs-dist/legacy/build/pdf.mjs"),
-      import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker"),
-      file.arrayBuffer()
+      loading("load_reader", import("pdfjs-dist/legacy/build/pdf.mjs")),
+      loading("load_reader", import("@/lib/pdf.worker?worker")),
+      loading("read_file", readFileBytes(file))
     ])
+    info.pdf_header = hasPdfHeader(data)
     pdfjs.GlobalWorkerOptions.workerPort = new PdfWorker()
-    const pdf = await pdfjs.getDocument({ data }).promise
+    const pdf = await loading("open_pdf", pdfjs.getDocument({ data }).promise)
     info.pages = pdf.numPages
     if (typeof pdf.getMetadata === "function") {
       const metadata = await pdf.getMetadata().catch(() => null)
@@ -794,6 +986,7 @@ export async function readTranscriptPdf(file: File): Promise<ParsedTranscript> {
     stage = "extract_text"
     const lines: string[] = []
     const pagesItems: TextItem[][] = []
+    const pageWidths: number[] = []
     let itemCount = 0
     let emptyPages = 0
     let portraitPages = 0
@@ -818,6 +1011,7 @@ export async function readTranscriptPdf(file: File): Promise<ParsedTranscript> {
         }
       }
       pagesItems.push(items)
+      pageWidths.push(width)
       const pageLines = itemsToLines(items, width)
       if (pageLines.length === 0) emptyPages++
       lines.push(...pageLines)
@@ -844,7 +1038,14 @@ export async function readTranscriptPdf(file: File): Promise<ParsedTranscript> {
     const singleParsed = parseTranscriptLines(singleLines)
     if (hasGradedModules(singleParsed)) return singleParsed
 
-    const degreeAuditParsed = parseDegreeAuditLines(singleLines)
+    const leftHeaderLines =
+      pagesItems.length > 0 && pageWidths[0] > 0
+        ? groupColumnLines(pagesItems[0].filter((i) => i.x < pageWidths[0] / 2))
+        : undefined
+    const degreeAuditParsed = parseDegreeAuditLines(
+      singleLines,
+      leftHeaderLines
+    )
     if (hasGradedModules(degreeAuditParsed)) return degreeAuditParsed
 
     const diag = transcriptDiagnostics(lines, parsed)
@@ -877,6 +1078,7 @@ export async function readTranscriptPdf(file: File): Promise<ParsedTranscript> {
   } catch (e) {
     if (
       e instanceof NoTranscriptTextError ||
+      e instanceof UnavailableFileError ||
       e instanceof NotATranscriptError ||
       e instanceof NoGradedModulesError
     )
@@ -888,13 +1090,76 @@ export async function readTranscriptPdf(file: File): Promise<ParsedTranscript> {
     ) {
       throw new InvalidTranscriptPdfError(info)
     }
+    if (e instanceof Error) info.cause_name = e.name
     throw new TranscriptReadError(stage, e, info)
   }
 }
 
+/** How a dropped file arrived. Absent when it came from the file picker. */
+export interface TranscriptDrop {
+  drop_files: number
+  /** Dragged out of a web page (a link or image), not from a folder. */
+  drop_from_page: boolean
+  drop_folder: boolean
+}
+
+// Call during the drop event: the browser empties dataTransfer afterwards.
+export function describeDrop(data: DataTransfer): TranscriptDrop {
+  return {
+    drop_files: data.files.length,
+    drop_from_page: ["text/uri-list", "text/html"].some((t) =>
+      data.types.includes(t)
+    ),
+    drop_folder: Boolean(data.items?.[0]?.webkitGetAsEntry?.()?.isDirectory)
+  }
+}
+
+// Dragging a link or some text can give a drop with no file in it.
+export const EMPTY_DROP_MESSAGE =
+  "There was no file in what you dropped. Save the PDF to your device, then drop it here or choose it."
+
+export const emptyDropProps = (drop: TranscriptDrop) => ({
+  stage: "no_file",
+  source: "drop",
+  ...drop
+})
+
+function fileExtBucket(name: string) {
+  const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase()
+  if (!ext) return "none"
+  if (ext === "pdf") return "pdf"
+  if (/^(x?html?|mhtml|webarchive|webloc|url)$/.test(ext)) return "web_page"
+  if (/^(png|jpe?g|heic|webp|gif)$/.test(ext)) return "image"
+  if (/^(crdownload|download|part|icloud)$/.test(ext)) return "incomplete"
+  return "other"
+}
+
+function fileAgeBucket(lastModified: number) {
+  const minutes = (Date.now() - lastModified) / 60_000
+  if (minutes < 1) return "under_1m"
+  if (minutes < 60) return "under_1h"
+  if (minutes < 1440) return "under_1d"
+  return "over_1d"
+}
+
 // Properties for reportError / upload_failed when a transcript upload fails.
-// File name is left out (it often holds the student's name).
-export function transcriptErrorProps(e: unknown, file: File) {
+// The file name often holds the student's name, so only a fixed category of
+// its extension is sent, never the name or the raw extension.
+export function transcriptErrorProps(
+  e: unknown,
+  file: File,
+  drop?: TranscriptDrop
+) {
+  return {
+    ...transcriptStageProps(e, file),
+    source: drop ? "drop" : "picker",
+    ...drop,
+    file_ext: fileExtBucket(file.name),
+    file_age: fileAgeBucket(file.lastModified)
+  }
+}
+
+function transcriptStageProps(e: unknown, file: File) {
   if (e instanceof TranscriptReadError) {
     return { stage: e.stage, ...e.info, file_type: file.type }
   }
@@ -909,6 +1174,14 @@ export function transcriptErrorProps(e: unknown, file: File) {
   if (e instanceof InvalidTranscriptPdfError) {
     return {
       stage: "invalid_pdf",
+      bytes: file.size,
+      ...e.info,
+      file_type: file.type
+    }
+  }
+  if (e instanceof UnavailableFileError) {
+    return {
+      stage: "file_unavailable",
       bytes: file.size,
       ...e.info,
       file_type: file.type

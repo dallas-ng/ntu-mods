@@ -1,11 +1,13 @@
 ---
 title: "Best BDEs for NTU Engineering Students: How to Choose"
+shortTitle: "BDEs for Engineering"
 description: "Which BDEs suit NTU engineering students: categories that fit around labs and dense core modules, workload by year, and mistakes to avoid when registering."
+summary: "Labs and deadlines already stack up. Pick a BDE that does not make it worse."
 date: "2026-05-19"
-updated: "2026-05-19"
+updated: "2026-12-28"
+semester: "current"
 author: "NTUMods"
 category: "BDE"
-thumbnailText: "Engineering BDEs"
 tags: ["NTU BDE", "engineering BDE NTU", "NTU engineering electives", "NTUMods", "NTU electives", "NTU module planning", "bde ntu engineering", "ntu engineering modules", "bde guide ntu"]
 related: ["easy-bde-at-ntu", "complete-ntu-bde-list", "bde-vs-minor-at-ntu"]
 ---
@@ -48,7 +50,7 @@ The catch is the attendance commitment. Language BDEs have two sessions per week
 
 Language BDEs are a good fit in lighter engineering semesters. In semesters where you know you will be stretched, the consistent attendance requirement adds to the constraint rather than providing relief.
 
-Browse: [LJ5001](/mods/LJ5001), [LK5001](/mods/LK5001), [LF5001](/mods/LF5001)
+Browse: {{pick LJ5001 LK5001 LF5001}}
 
 ### Psychology and humanities BDEs
 
@@ -56,7 +58,7 @@ Good fit for engineering semesters, especially if you want something that feels 
 
 These modules are not cumulative the way language BDEs are. Missing a lecture in a humanities module is recoverable from a classmate's notes in a way that missing a language session is not. The main demand is reading and writing: essays are common. If writing is something you find effortful, factor that in. If you do not mind it, psychology and humanities BDEs tend to have a flexible enough rhythm to pair reasonably well with engineering core loads.
 
-Browse: [BU5341 Practical Ethics](/mods/BU5341), [HR1001 Ways of Seeing](/mods/HR1001), [AED10A Educational Psychology](/mods/AED10A)
+Browse: {{pick BU5341 HR1001 HR1004 AED10A}}
 
 ### Design and arts BDEs
 
@@ -64,7 +66,7 @@ Mostly project-based and exam-free, which sounds ideal in a semester full of tec
 
 The timing caveat worth checking: design projects tend to be due near the end of semester. If your engineering project deadlines also cluster at the end, you might have a stressful final three weeks regardless of how light the BDE felt through weeks one to nine. Look at when the BDE's main deliverable is due before you register.
 
-Browse: [AAA18E Drawing](/mods/AAA18E), [AAA18H Painting with Oil & Acrylic](/mods/AAA18H), [ADP16A Introduction to Theatre & Performance](/mods/ADP16A)
+Browse: {{pick AAA18E AAA18H ADP16A}}
 
 ### Computing BDEs
 
@@ -74,7 +76,7 @@ Computing BDEs like [BC2406 Analytics I](/mods/BC2406) are designed for non-comp
 
 The content being familiar does not mean the assignments take less time. The hours are still real. Additionally, a computing BDE does not give you much of a break from your core engineering content: you are still doing technical problem-solving, just in a slightly different context. It is not the relief that a psychology or design BDE would be. If you want the specific skill, take it in a lighter semester when you can engage with it properly. If you want a BDE that balances your engineering workload, a computing BDE is usually the wrong choice.
 
-Browse: [BC2406](/mods/BC2406), [SC5002 Artificial Intelligence Fundamentals](/mods/SC5002)
+Browse: {{pick BC2406 SC5002}}
 
 ### Business BDEs
 
@@ -82,7 +84,7 @@ Good option for engineering students. The content is genuinely different from en
 
 The two risks to be aware of: group projects are common in business BDEs, and when you already have engineering group projects running in the same semester, the coordination overhead adds up. Also, class participation is often graded. A participation component of 15 to 20% is not trivial, and attending without contributing is a grading decision rather than a neutral one.
 
-Browse: [BU5604 Leadership in Organisations](/mods/BU5604), [BU5341 Practical Ethics](/mods/BU5341), [BU5501 Marketing for the 21st Century](/mods/BU5501)
+Browse: {{pick BU5604 BU5341 BU5501}}
 
 ## What engineering students often get wrong
 

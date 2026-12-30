@@ -2,33 +2,32 @@
   "name": "ntu-mods",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "pnpm data && ASTRO_REACT_SSR_CACHE=1 astro build --silent && node scripts/build-post.mjs",
     "build:archive": "node scripts/build-archive.mjs",
+    "build:production": "pnpm install --prod --frozen-lockfile && node scripts/deploy-checks.mjs && pnpm build",
     "data": "tsx scripts/build-static-data.mts",
-    "db:build": "node scripts/db/sync-db.mjs --from json",
-    "db:dump": "node scripts/db/reseed-d1.mjs",
-    "db:load": "node scripts/db/load-semester.mjs",
-    "db:pull": "node scripts/db/sync-db.mjs --from d1",
-    "db:seed-local": "pnpm db:build && rm -rf .wrangler/state/v3/d1 && node scripts/db/reseed-d1.mjs --max-stmt-bytes 60000 && wrangler d1 migrations apply DB --local && wrangler d1 execute DB --local --file db/out/full.sql && wrangler d1 migrations apply SWAPS_DB --local",
-    "db:seed-swaps": "node scripts/db/seed-swaps.mjs",
+    "db:migrate": "CI=1 wrangler d1 migrations apply DB --local && CI=1 wrangler d1 migrations apply SWAPS_DB --local",
+    "db:seed-swaps": "npx tsx scripts/db/seed-swaps.mjs",
     "db:seed-walks": "npx tsx scripts/db/seed-walks.mts",
-    "db:verify": "node scripts/db/verify-parity.mjs && npx tsx scripts/db/verify-readers.mts",
     "deploy": "node scripts/deploy.mjs",
-    "deploy:archive": "wrangler deploy --config archive/wrangler.jsonc",
-    "dev": "pnpm data && astro dev --port ${PORT:-4321}",
+    "deploy:archive": "node scripts/deploy-archive.mjs",
+    "deploy:preview": "npx wrangler preview --config dist/server/wrangler.json",
+    "dev": "pnpm data && pnpm db:migrate && astro dev --port ${PORT:-4321}",
     "format:check": "prettier --check \"**/*.{ts,tsx,mdx,astro}\" package.json --cache",
     "format:staged": "git diff --cached --name-only --diff-filter=ACMR -z -- '*.ts' '*.tsx' '*.mdx' '*.astro' 'package.json' | xargs -0 -r prettier --write --ignore-unknown",
     "format:write": "prettier --write \"**/*.{ts,tsx,mdx,astro}\" package.json --cache",
     "lint": "oxlint && astro check && tsc",
     "lint:fix": "oxlint --fix",
+    "og": "tsx scripts/og/generate.mts",
+    "pipelines": "node scripts/pipeline.mjs",
     "prepare": "git config core.hooksPath .githooks",
     "preview": "astro preview --port ${PORT:-4321}",
     "preview:build": "pnpm build && wrangler dev --local --config dist/server/wrangler.json --port ${PORT:-8787}",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test",
-    "verify:archive": "node scripts/verify-archive.mjs"
+    "test:e2e": "playwright test"
   },
   "browserslist": {
     "production": [
@@ -46,7 +45,8 @@
     "@astrojs/react": "^6.0.6",
     "@mixmark-io/domino": "^2.2.0",
     "@modelcontextprotocol/server": "2.3.1",
-    "@posthog/cli": "^0.20.2",
+    "@posthog/cli": "^0.20.3",
+    "@resvg/resvg-wasm": "2.6.2",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.3",
     "astro": "^7.4.13",
@@ -54,11 +54,12 @@
     "cmdk": "^1.1.1",
     "lucide-react": "^0.511.0",
     "pdfjs-dist": "^6.4.299",
-    "posthog-js": "^1.460.0",
-    "posthog-node": "^6.9.2",
+    "posthog-js": "^1.467.14",
+    "posthog-node": "^6.13.5",
     "radix-ui": "^1.4.3",
     "react": "19.2.5",
     "react-dom": "19.2.5",
+    "satori": "0.67.1",
     "shiki": "^4.5.0",
     "sonner": "^2.0.7",
     "tailwind-merge": "^2.6.2",
@@ -92,7 +93,7 @@
   },
   "packageManager": "pnpm@12.14.0",
   "engines": {
-    "node": ">=22.5"
+    "node": ">=22.18"
   },
-  "//engines": "pnpm build/dev no longer touch node:sqlite (they read src/data/api directly via json-source.ts) - the db: scripts still need it for publishing to D1, which is why this stays >=22.5. See also .node-version, which is what Cloudflare Workers Builds reads."
+  "//engines": "scripts that run under plain node import src/lib/*.ts files directly, which needs 22.18. See also .node-version, which is what Cloudflare Workers Builds reads."
 }

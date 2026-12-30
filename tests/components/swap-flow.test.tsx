@@ -448,7 +448,11 @@ describe("My swaps", () => {
     expect(document.querySelector("[data-slot=dialog-close]")).toBeNull()
     await React.act(async () => {
       document.activeElement!.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true
+        })
       )
     })
     expect(find("[role=dialog]")).not.toBeNull()

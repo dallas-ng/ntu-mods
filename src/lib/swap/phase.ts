@@ -4,6 +4,7 @@ import {
   parseUtcDate,
   toIsoDate
 } from "@/lib/academic-calendar-events"
+import { semToCode } from "@/lib/semester-terms"
 
 import {
   HOUR_MS,
@@ -42,7 +43,7 @@ const sgt = (date: string, days = 0) =>
   Date.parse(`${plusDays(date, days)}T00:00:00+08:00`)
 
 function defaultDates(sem: string): SwapDates | null {
-  const week1 = getSemesterCalendar(sem.replace("_", ";"))?.teachingWeeks["1"]
+  const week1 = getSemesterCalendar(semToCode(sem))?.teachingWeeks["1"]
   if (!week1) return null
   const { opensBefore, earlySwaps, addDrop } = SWAP_DEFAULT_DAYS
   return {

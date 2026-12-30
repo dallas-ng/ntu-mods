@@ -1,14 +1,13 @@
 "use client"
 
 import { useEffect, useState, type RefObject } from "react"
-import { Bell, MessageSquare, Moon, Sun, X } from "lucide-react"
+import { Bell, MessageSquare, X } from "lucide-react"
 
 import { siteConfig } from "@/config/site"
 import { track } from "@/lib/analytics"
 import { cn } from "@/lib/utils"
 import { useChangelogUnseenCount } from "@/hooks/use-changelog-unseen"
 import { usePathname } from "@/hooks/use-pathname"
-import { useTheme } from "@/hooks/use-theme"
 import {
   Accordion,
   AccordionContent,
@@ -26,12 +25,14 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ExternalLinkIcon, LinkArrow } from "@/components/ui/text-link"
 import { NewBadge } from "@/components/new-dot"
 
-import { LATEST_SEMESTER_LABEL_SHORT } from "@/lib/semesters"
+import { CURRENT_SEMESTER_LABEL_SHORT } from "@/lib/semesters"
 
-import { formatCount, useDataStatus, useSemesterWeek } from "./data-status"
+import { useDataStatus, useSemesterWeek } from "./data-status"
 import { NAV_MENUS, type Menu, type MenuLink } from "./menus"
 import { isActive, SITE_MENU_ID } from "./nav-shared"
 import { StatusCard } from "./status-card"
+import { ThemeSegments } from "./theme-switcher"
+import { formatCount } from "@/lib/format"
 
 // The semester pill leaves the bar on phones, so its card is a drawer section.
 const SEMESTER_SECTION = "semester"
@@ -231,7 +232,6 @@ type MobileMenuProps = {
  */
 const MobileMenu = ({ open, onOpenChange, returnFocusTo }: MobileMenuProps) => {
   const pathname = usePathname()
-  const { theme, setTheme } = useTheme()
   const changelogUnseen = useChangelogUnseenCount()
   const current = siteConfig.navLinks.find(
     (l) => NAV_MENUS[l.route] && isActive(pathname, l.route)
@@ -298,7 +298,7 @@ const MobileMenu = ({ open, onOpenChange, returnFocusTo }: MobileMenuProps) => {
                   sectionClass(false),
                   "hover:bg-accent items-center rounded-lg px-3 py-3 hover:no-underline"
                 )}>
-                {LATEST_SEMESTER_LABEL_SHORT}
+                {CURRENT_SEMESTER_LABEL_SHORT}
               </AccordionTrigger>
               <AccordionContent className="px-3 pt-1 pb-3">
                 <StatusCard />
@@ -373,16 +373,9 @@ const MobileMenu = ({ open, onOpenChange, returnFocusTo }: MobileMenuProps) => {
               Feedback
             </a>
           </DrawerClose>
-          <button
-            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-            className="hover:bg-accent text-muted-foreground flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors">
-            {theme === "light" ? (
-              <Moon className="size-4" />
-            ) : (
-              <Sun className="size-4" />
-            )}
-            {theme === "light" ? "Dark mode" : "Light mode"}
-          </button>
+          <div className="px-1 pt-2 pb-1">
+            <ThemeSegments />
+          </div>
         </div>
       </DrawerContent>
     </Drawer>

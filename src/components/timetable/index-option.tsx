@@ -2,9 +2,9 @@
 
 import { Check } from "lucide-react"
 
+import { dayName } from "@/lib/format"
 import { getIndexType } from "@/lib/get-index-type"
 import { getIndexTypeStyle } from "@/lib/get-index-type-style"
-import { DAY_MAP } from "@/lib/module-constants"
 import { cn } from "@/lib/utils"
 import {
   VACANCY_TONE_CLASS,
@@ -25,9 +25,7 @@ export const IndexCommandItem = ({ index }: { index: Index }) => {
   return (
     <div>
       <div className="flex w-full justify-between gap-2">
-        <span>
-          {isOnline ? "Online" : (DAY_MAP as Record<number, string>)[index.day]}
-        </span>
+        <span>{isOnline ? "Online" : dayName(index.day)}</span>
 
         <span className={cn(indexStyle.textAlt, "font-semibold")}>
           {getIndexType(index.type)} - {index.group}

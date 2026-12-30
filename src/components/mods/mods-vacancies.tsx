@@ -10,7 +10,7 @@ import {
   vacancyTone
 } from "@/lib/vacancy/format"
 import { fillLabel } from "@/lib/vacancy/history"
-import type { VacancyCounts } from "@/lib/vacancy/parse"
+import type { CourseVacancies } from "@/lib/vacancy/feed"
 
 import ModuleSwapCell from "../swap/module-swap-cell"
 import {
@@ -48,12 +48,11 @@ interface Props {
   /** Own classes per index, from the unfiltered list, for the Classes column. */
   own: Record<string, Index[]>
   /** Only the current offering has vacancy numbers to show and sort by. */
-  course: { at: number; indexes: Record<string, VacancyCounts> } | null
+  course: CourseVacancies | null
   /** Whether the Vacancies column and fill note belong on this page at all. */
   showVacancies: boolean
   /** Whether the vacancy feed has not settled yet. */
   vacanciesLoading: boolean
-  fillTimes: Record<string, number> | null
   /** Set to add the index swap column. */
   swaps?: SwapColumn
   /** Every row from the start, for a table that scrolls by itself. */
@@ -133,7 +132,6 @@ const ModsIndexesTable = ({
   course,
   showVacancies,
   vacanciesLoading,
-  fillTimes,
   swaps,
   showAll = false
 }: Props) => {
@@ -147,7 +145,7 @@ const ModsIndexesTable = ({
   const inPlace = swaps?.onSwap !== undefined
   const collapsible = !showAll && rows.length > COLLAPSED_ROWS
   const shown = expanded || showAll ? rows : rows.slice(0, COLLAPSED_ROWS)
-  const anyFill = !!course && !!fillTimes && Object.keys(fillTimes).length > 0
+  const anyFill = Object.keys(course?.timeToFull ?? {}).length > 0
 
   const ariaSort = (key: SortKey): "ascending" | "descending" | "none" =>
     sort.key === key
@@ -213,7 +211,7 @@ const ModsIndexesTable = ({
               <tbody>
                 {shown.map(([index]) => {
                   const counts = course?.indexes[index]
-                  const fill = fillTimes?.[index]
+                  const fill = course?.timeToFull?.[index]
                   const details = [
                     counts && counts[1] > 0 && `${counts[1]} waiting`,
                     fill !== undefined && fillLabel(fill)

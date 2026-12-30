@@ -1,13 +1,7 @@
 import { getIndexTypeStyle } from "./get-index-type-style"
+import { INDEX_TYPES } from "./module-constants"
 
-export const PRESET_INDEX_TYPES = new Set([
-  "LEC",
-  "TUT",
-  "LAB",
-  "SEM",
-  "DES",
-  "PRJ"
-])
+export const PRESET_INDEX_TYPES = new Set<string>(INDEX_TYPES)
 
 export const CUSTOM_LUNCH_TYPE = "LUNCH"
 

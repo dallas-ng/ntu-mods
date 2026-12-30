@@ -1,4 +1,4 @@
-import type { SeasonIndexes } from "@/hooks/use-season-indexes"
+import type { SeasonIndexes } from "@/types/data"
 import { timeslotsOverlap } from "@/lib/generate-timetable-combinations"
 import { parseTeachingWeeks, weeksOverlap } from "@/lib/teaching-weeks"
 

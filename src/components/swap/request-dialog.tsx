@@ -3,7 +3,7 @@
 import { useState } from "react"
 
 import { useSwapMe } from "@/hooks/use-swap-me"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { CURRENT_SEM } from "@/lib/semester-terms"
 import { isSwapOpen } from "@/lib/swap/phase"
 import type { SwapBoard } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
@@ -71,7 +71,7 @@ const RequestDialog = ({
   // With no board, let the server decide.
   const closed = !!board && !isSwapOpen(board.phase)
   const owed = ready?.matches.find((m) => owesAnswer(m, now))
-  const semester = board?.semester ?? `${latestYear}_${latestSemester}`
+  const semester = board?.semester ?? CURRENT_SEM
   if (owed && !closed)
     return (
       <AnswerFirst

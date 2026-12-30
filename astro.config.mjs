@@ -8,6 +8,7 @@ import react from "@astrojs/react"
 import tailwindcss from "@tailwindcss/vite"
 import { defineConfig, fontProviders, sessionDrivers } from "astro/config"
 
+import { computeVacancyCacheVersion } from "./scripts/cache-manifest.mjs"
 import { hashDir } from "./scripts/hash-dir.mjs"
 
 import { fontVariants } from "./src/config/fonts.mjs"
@@ -92,8 +93,16 @@ const BUILD_ENV =
 // page's hash. Empty (re-check as before) when the folder is missing.
 const DATA_VERSION = await hashDir(
   fileURLToPath(new URL("./public/data/api", import.meta.url)),
-  // Reshuffled on every build, so it would change the hash with no new data.
-  ["random-samples.json"]
+  // The samples are reshuffled on every build, and no browser reads the rest, so
+  // none of them may tell a browser its stored files are old.
+  ["random-samples.json", "courses/", "vacancy-codes.json"]
+).catch(() => "")
+
+// Hash of the full runtime dependency graph and edge cache headers for
+// `/api/vacancies/[code]` so `caches.default` (shared with POST /mcp) never
+// serves a pre-deploy Response after a deploy purges the `vacancies` tag.
+const VACANCY_CACHE_VERSION = await computeVacancyCacheVersion(
+  fileURLToPath(new URL(".", import.meta.url))
 ).catch(() => "")
 
 // Tags each data file with the version it belongs to, so the browser trusts a
@@ -131,8 +140,9 @@ const dataVersionHeader = () => ({
 // island on its first pointerdown, focusin, keydown or touchstart instead of
 // when it scrolls into view. Used by the feedback form at the bottom of every
 // page, so its ~37 kB gzip is never downloaded unless someone uses it.
-const interactionDirective = () => ({
-  name: "interaction-client-directive",
+// `client:scroll` (src/astro/lib/scroll-directive.ts) waits for the first scroll.
+const clientDirectives = () => ({
+  name: "client-directives",
   hooks: {
     "astro:config:setup": ({ addClientDirective }) => {
       addClientDirective({
@@ -141,9 +151,92 @@ const interactionDirective = () => ({
           new URL("./src/astro/lib/interaction-directive.ts", import.meta.url)
         )
       })
+      addClientDirective({
+        name: "scroll",
+        entrypoint: fileURLToPath(
+          new URL("./src/astro/lib/scroll-directive.ts", import.meta.url)
+        )
+      })
     }
   }
 })
+
+const packages = (...names) => `/node_modules/(?:${names.join("|")})/`
+
+/** The files in src/components/ui that need no Radix. */
+const PLAIN_UI = [
+  "alert",
+  "button",
+  "card",
+  "inline-code",
+  "input",
+  "modal-parts",
+  "side-nav",
+  "skeleton",
+  "text-link",
+  "textarea"
+]
+
+// Left alone, the bundler gives almost every shared module its own file, so a
+// page asked for 90 to 150 scripts, most under 1 KB. These groups put the code
+// most pages use into five files. A module matches the group with the highest
+// `priority`; anything not matched is still split automatically, so code for
+// one page and lazy code (pdf.js) stay in their own files. `minShareCount` is
+// how many entry points must use a module: lower means fewer files, but more
+// code a page does not need. e2e/budget.spec.ts caps the size per page.
+const CLIENT_CHUNKS = [
+  {
+    name: "react",
+    test: new RegExp(packages("react", "react-dom", "scheduler")),
+    priority: 4
+  },
+  {
+    // Apart from "ui", so a page with only buttons, cards and the like does not
+    // load Radix.
+    name: "styles",
+    test: new RegExp(
+      `${packages(
+        "class-variance-authority",
+        "clsx",
+        "tailwind-merge",
+        "@radix-ui/react-slot",
+        "@radix-ui/react-compose-refs"
+      )}|/src/lib/utils\\.ts|/src/components/ui/(?:${PLAIN_UI.join("|")})\\.tsx?`
+    ),
+    priority: 3
+  },
+  {
+    name: "icons",
+    test: new RegExp(packages("lucide-react")),
+    priority: 2
+  },
+  {
+    name: "ui",
+    test: new RegExp(
+      `${packages(
+        "radix-ui",
+        "@radix-ui/[^/]+",
+        "@floating-ui/[^/]+",
+        "aria-hidden",
+        "react-remove-scroll",
+        "react-remove-scroll-bar",
+        "react-style-singleton",
+        "use-callback-ref",
+        "use-sidecar",
+        "get-nonce",
+        "tslib"
+      )}|/src/components/ui/`
+    ),
+    minShareCount: 12,
+    priority: 1
+  },
+  {
+    name: "shared",
+    test: /\/src\/(?:lib|hooks)\//,
+    minShareCount: 6,
+    maxModuleSize: 6000
+  }
+]
 
 export default defineConfig({
   srcDir: "./src/astro",
@@ -159,7 +252,7 @@ export default defineConfig({
   // session. wrangler.jsonc marks the D1 binding remote:true, but that session
   // is a preview-hostname worker, which Cloudflare Access (enabled on Preview
   // URLs) bounces in a redirect loop: "Too many redirects. http://d1/query".
-  // Dev reads a local D1 instead — seed it with `pnpm db:seed-local`.
+  // Dev reads a local D1 instead, which `pnpm dev` creates.
   adapter: cloudflare({
     imageService: "passthrough",
     prerenderEnvironment: "node",
@@ -171,7 +264,7 @@ export default defineConfig({
   // namespace is gone (deploy error 10210). memory() satisfies the
   // adapter's session requirement without needing any KV namespace at all.
   session: { driver: sessionDrivers.memory() },
-  integrations: [react(), interactionDirective(), dataVersionHeader()],
+  integrations: [react(), clientDirectives(), dataVersionHeader()],
   // Replaces next/font's Inter. Same deal: self-hosted, so there's no
   // render-blocking request to fonts.googleapis.com and no third-party origin in
   // the critical path. Wired to Tailwind's --font-sans in src/styles/globals.css.
@@ -180,7 +273,7 @@ export default defineConfig({
   // extended one behind unicode-range that only downloads when a page needs one
   // of its characters. Both are the same family and the same weights, so Astro's
   // generated fallback faces and `display` are unchanged. The files are made by
-  // scripts/fonts/subset-fonts.py (docs/fonts.md); don't edit them by hand.
+  // scripts/fonts/subset-fonts.py; don't edit them by hand.
   fonts: [
     {
       provider: fontProviders.local(),
@@ -188,16 +281,6 @@ export default defineConfig({
       cssVariable: "--font-inter",
       options: { variants: fontVariants("inter", [400, 500, 600, 700]) },
       fallbacks: ["ui-sans-serif", "system-ui", "sans-serif"]
-    },
-    // Handwriting for the article thumbnails (src/components/articles/article-thumb.tsx).
-    {
-      provider: fontProviders.local(),
-      name: "Patrick Hand",
-      cssVariable: "--font-hand",
-      options: { variants: fontVariants("patrick-hand", [400]) },
-      // Preloaded on article pages; hide text for the instant it takes rather than swap and shift.
-      display: "block",
-      fallbacks: ["cursive"]
     }
   ],
   // Article images get a <figure>/<figcaption> and a dark-mode twin
@@ -215,7 +298,7 @@ export default defineConfig({
   prefetch: false,
   // Prerender on every core. ~34,000 module pages make the build CPU-bound,
   // and the main thread only hands out pages, so it gets no core of its own
-  // (Astro's default is one fewer). See docs/architecture.md, "Build".
+  // (Astro's default is one fewer).
   experimental: {
     parallelPrerender: { workers: PRERENDER_WORKERS }
   },
@@ -242,6 +325,8 @@ export default defineConfig({
     "/help": { status: 301, destination: "/faq" },
     "/fgo": { status: 301, destination: "/tools/fgo-optimiser" },
     "/settings": { status: 301, destination: "/feedback" },
+    // Browsers keep the #anchor, so links to one data update still land on it.
+    "/changelog/data": { status: 301, destination: "/changelog" },
     // The MCP and WebMCP guides became the developer docs.
     "/articles/ntu-mods-mcp-server-guide": {
       status: 301,
@@ -250,6 +335,10 @@ export default defineConfig({
     "/articles/ntu-ai-agents-webmcp-guide": {
       status: 301,
       destination: "/developers/webmcp"
+    },
+    "/developers/webmcp/examples": {
+      status: 301,
+      destination: "/developers/webmcp#what-you-can-ask"
     },
     // Deleted articles go to the article that now covers them, else /articles.
     "/articles/ntu-cgpa-planner-guide": {
@@ -277,7 +366,10 @@ export default defineConfig({
     },
     define: {
       "import.meta.env.PUBLIC_BUILD_ENV": JSON.stringify(BUILD_ENV),
-      "import.meta.env.PUBLIC_DATA_VERSION": JSON.stringify(DATA_VERSION)
+      "import.meta.env.PUBLIC_DATA_VERSION": JSON.stringify(DATA_VERSION),
+      "import.meta.env.VACANCY_CACHE_VERSION": JSON.stringify(
+        VACANCY_CACHE_VERSION
+      )
     },
     plugins: [tailwindcss(), revalidateDevDeps(), prerenderingFlag()],
     resolve: {
@@ -326,6 +418,9 @@ export default defineConfig({
     environments: {
       client: {
         build: {
+          rolldownOptions: {
+            output: { codeSplitting: { groups: CLIENT_CHUNKS } }
+          },
           sourcemap:
             process.env.POSTHOG_CLI_API_KEY &&
             process.env.POSTHOG_CLI_PROJECT_ID

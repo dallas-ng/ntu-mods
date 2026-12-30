@@ -1,0 +1,216 @@
+name: "Data: Courses and exams"
+
+on:
+  schedule:
+    - cron: "30 0 * * *" # 08:30 SGT
+  workflow_dispatch:
+    inputs:
+      accept_drop:
+        description: Accept a large drop in courses, indexes or exams (you checked NTU's pages and it is real)
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  actions: write # dispatch CI on the bot PR
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: courses
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      # The runner image already has 3.12, so this only puts it on PATH.
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # Only what courses.py imports (requests, BeautifulSoup and their
+      # dependencies), at the versions pinned in requirements.txt. The rest
+      # (liteparse) reads the PDFs of the calendar and the degree requirements.
+      # A few small wheels install in about the time a pip cache takes to
+      # restore and save.
+      - name: Install scraper dependencies
+        run: |
+          grep -E '^(requests|beautifulsoup4|soupsieve|urllib3|certifi|idna|charset-normalizer|typing_extensions)==' \
+            scraper/requirements.txt > "$RUNNER_TEMP/requirements-scrape.txt"
+          pip install --disable-pip-version-check -q -r "$RUNNER_TEMP/requirements-scrape.txt"
+
+      # Every semester due a refresh is scraped, checked and copied into
+      # src/data/api on its own. One that fails is left out, the others still
+      # go into the pull request, and the last steps fail the run.
+      - name: Scrape, check and sync into src/data/api
+        id: scrape
+        continue-on-error: true
+        shell: bash
+        env:
+          ACCEPT_DROP: ${{ inputs.accept_drop && '--accept-drop' || '' }}
+        run: |
+          set -o pipefail
+          node scripts/pipeline.mjs run courses $ACCEPT_DROP 2>&1 | tee scrape-report.txt
+
+      - name: "Nothing ran: off, or already done"
+        if: steps.scrape.outputs.status == 'nothing'
+        run: exit 0
+
+      - name: Detect data changes
+        id: changes
+        if: steps.scrape.outputs.status != 'nothing'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCRAPE: ${{ steps.scrape.outcome }}
+        run: |
+          if [ -n "$(git status --porcelain src/data/api scraper/data/exams)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No changes to publish."
+            # main already matches NTU, so an open refresh PR is out of date.
+            # After a failed scrape nobody knows, so it stays open.
+            number=$(gh pr list --head data/courses --base main --state open --json number --jq '.[0].number')
+            if [ -n "$number" ] && [ "$SCRAPE" = success ]; then
+              gh pr close "$number" --delete-branch --comment "Closed automatically: main already matches NTU's data."
+            fi
+          fi
+
+      # The data update entry for this refresh, from a fixed template filled
+      # in with what changed (scraper/changelog_entry.py). A failure here must
+      # not hold the data back: the pull request opens without the entry.
+      - name: Write data update entry
+        id: changelog
+        if: steps.changes.outputs.changed == 'true'
+        continue-on-error: true
+        run: python3 scraper/changelog_entry.py --write
+
+      - name: Open or update pull request
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGELOG: ${{ steps.changelog.outcome }}
+        run: |
+          set -euo pipefail
+          title=$(python3 scraper/pr_summary.py --title)
+          if [ "$CHANGELOG" != success ]; then git checkout -- src/data/data-updates.json; fi
+
+          base=$(git rev-parse HEAD) # the main that was scraped onto
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B data/courses
+          git add src/data/api scraper/data/exams src/data/data-updates.json
+          git commit -m "$title"
+
+          # The scrape takes about 10 minutes, and main can move meanwhile (a
+          # refresh PR merged, say). If main now holds this exact data, there
+          # is nothing to open. Otherwise move the refresh commit onto the new
+          # main, keeping the old base only if it does not apply cleanly.
+          git fetch --quiet --no-tags --depth=1 origin main
+          latest=$(git rev-parse FETCH_HEAD)
+          if [ "$latest" != "$base" ]; then
+            if [ "$(git rev-parse HEAD:src/data/api)" = "$(git rev-parse "$latest:src/data/api")" ] &&
+              [ "$(git rev-parse HEAD:scraper/data/exams)" = "$(git rev-parse "$latest:scraper/data/exams" 2>/dev/null)" ]; then
+              echo "main already has this data (merged during the scrape). Nothing to open."
+              number=$(gh pr list --head data/courses --base main --state open --json number --jq '.[0].number')
+              if [ -n "$number" ]; then
+                gh pr close "$number" --delete-branch --comment "Closed automatically: main already matches NTU's data."
+              fi
+              exit 0
+            fi
+            refresh=$(git rev-parse HEAD)
+            git checkout -q -B data/courses "$latest"
+            if git cherry-pick "$refresh" >/dev/null 2>&1; then
+              base="$latest"
+            else
+              git cherry-pick --abort
+              git checkout -q -B data/courses "$refresh"
+              echo "::warning::main moved during the scrape and the refresh commit does not apply on it; the PR is based on the older main."
+            fi
+          fi
+
+          # There is only ever one refresh PR: this branch, rebuilt from the
+          # latest main on every day with new data. Merging it always ships the
+          # newest scrape, the changelog entry is regenerated on top of main's
+          # changelog (no merge conflicts), and nothing older lingers. Commits
+          # pushed to the branch by hand are replaced, which the PR body says.
+          git push --force origin data/courses
+
+          # What changed against main, for a human reader. HEAD is now the
+          # refresh commit, so compare with the main commit it sits on. The raw
+          # scrape report stays available, folded, below it.
+          python3 scraper/pr_summary.py --base "$base" --head HEAD > summary.md
+          if [ ! -s summary.md ]; then
+            echo "No course, index or exam changes in \`src/data/api\`. Only the exam timetable CSV in \`scraper/data/exams\` changed." > summary.md
+          fi
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+
+          {
+            cat <<'EOF'
+          Automated daily refresh of NTU course data. Everything in this pull request passed the scraper's check (row counts, data shape, exam dates).
+
+          EOF
+            python3 scraper/pr_summary.py --left-out
+            if [ "$CHANGELOG" != success ]; then
+              printf '> [!WARNING]\n> The changelog entry could not be written, so this pull request has none. Add one by hand if students should hear about these changes.\n\n'
+            fi
+            printf '## What changed\n\n'
+            cat summary.md
+            cat <<'EOF'
+
+          <details>
+          <summary>Scrape and check report</summary>
+
+          ```
+          EOF
+            tail -n 200 scrape-report.txt
+            cat <<'EOF'
+          ```
+
+          </details>
+
+          ## Before merging
+
+          - Skim the changes above. Large removals or many rescheduled exams are worth a look on NTU's own pages.
+          - The data update entry for this refresh is in `src/data/data-updates.json`, written from the template in `scraper/changelog_entry.py`.
+          - This branch is rebuilt from `main` each day NTU's data changes, so a commit pushed here (a reworded changelog, say) only survives if you merge the same day. Otherwise merge first and follow up in a separate PR.
+
+          ## Merging publishes
+
+          Merging is the approval. On merge, Workers Builds deploys the site and purges the Cloudflare cache. The live site check then confirms that the site and the old course pages serve this data.
+          EOF
+          } > pr-body.md
+
+          number=$(gh pr list --head data/courses --base main --state open --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "$title" --body-file pr-body.md
+          else
+            gh pr create --base main --head data/courses --title "$title" --body-file pr-body.md
+          fi
+
+          # The push above starts no usable pull_request run: GitHub holds it
+          # as "action required" until someone approves it. So start CI on the
+          # new head commit; it reports the required check on the PR.
+          gh workflow run ci.yml --ref data/courses
+
+      # Last, so the semesters that passed are already in the pull request. The
+      # watchdog and /cmd read these step names.
+      - name: "Scrape failed: NTU's site is down"
+        if: steps.scrape.outputs.status == 'ntu-down'
+        run: exit 1
+
+      - name: "Scrape failed: new data was blocked"
+        if: steps.scrape.outputs.status == 'failed'
+        run: exit 1
+
+      - name: "Nothing ran: the live site could not be read"
+        if: steps.scrape.outcome == 'failure' && steps.scrape.outputs.status == ''
+        run: exit 1

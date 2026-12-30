@@ -6,7 +6,7 @@
 // worker requests"). An untagged fetch is served from the edge cache like any
 // other request and honours the long Cache-Control on prerendered pages.
 const seen = new Set<string>()
-const moduleSnapshotPath = /^\/mods\/[^/]+\/\d{4}\/[12ST]\/?$/i
+const moduleSnapshotPath = /^\/mods\/[^/]+\/\d{4}\/[^/]+\/?$/i
 // Prefetching would compete with the page's own requests on a slow link.
 const slowEffectiveTypes = new Set(["slow-2g", "2g"])
 let timer: number | undefined
@@ -33,7 +33,7 @@ function prefetch(target: EventTarget | null) {
   if (a.dataset.noPrefetch !== undefined) return
   const url = new URL(a.href, location.href)
   if (url.origin !== location.origin) return
-  // Semester snapshots can trigger a Worker render and D1 reads on a miss.
+  // Semester snapshots can trigger a Worker render on a miss.
   // Fetch them when the visitor follows the link.
   if (moduleSnapshotPath.test(url.pathname)) return
   if (url.pathname === location.pathname && url.search === location.search)

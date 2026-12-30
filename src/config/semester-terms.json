@@ -1,0 +1,26 @@
+[
+  {
+    "code": "1",
+    "order": 1,
+    "name": "Semester 1",
+    "portalName": "Semester 1"
+  },
+  {
+    "code": "2",
+    "order": 2,
+    "name": "Semester 2",
+    "portalName": "Semester 2"
+  },
+  {
+    "code": "S",
+    "order": 3,
+    "name": "Special Term",
+    "portalName": "Special Term"
+  },
+  {
+    "code": "T",
+    "order": 4,
+    "name": "Special Term",
+    "portalName": "Teaching Term"
+  }
+]

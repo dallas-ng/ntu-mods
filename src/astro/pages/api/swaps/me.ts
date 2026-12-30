@@ -14,10 +14,8 @@ export const GET: APIRoute = ({ request }) =>
   read(request, async () => {
     const now = Date.now()
     const db = env.SWAPS_DB
-    const [swap, student] = await Promise.all([
-      currentSwap(env.DB, now),
-      db ? readSession(db, request, now) : null
-    ])
+    const swap = currentSwap(now)
+    const student = db && (await readSession(db, request, now))
     return reply(
       db && student
         ? await readMe(db, student, swap, now)

@@ -42,10 +42,10 @@ export const organizationJsonLd = (): JsonLd => ({
   description:
     "Free, independent timetable planner and module browser for Nanyang Technological University students. Not affiliated with NTU.",
   sameAs: [siteConfig.links.repo],
-  // The site publishes no mailbox, so contact is the feedback form.
   contactPoint: {
     "@type": "ContactPoint",
     contactType: "customer support",
+    email: siteConfig.email,
     url: absoluteUrl("/feedback")
   },
   address: {
@@ -96,6 +96,12 @@ interface DatasetInput {
   downloads: { name: string; url: string }[]
 }
 
+const datasetLicense = {
+  "@type": "CreativeWork",
+  name: "NTUMods Terms of Use (underlying data from NTU)",
+  url: absoluteUrl("/terms#open-source-and-content")
+}
+
 const dataset = ({
   name,
   description,
@@ -109,7 +115,9 @@ const dataset = ({
   description,
   url: absoluteUrl(path),
   isAccessibleForFree: true,
+  creator: organization,
   publisher: organization,
+  license: datasetLicense,
   ...(source && { isBasedOn: source }),
   distribution: downloads.map(({ name, url }) => ({
     "@type": "DataDownload",
@@ -308,13 +316,16 @@ export const courseJsonLd = ({
   code: string
   title: string
   description: string
-  credits: string | number
+  credits: number
 }): JsonLd => {
   const url = absoluteUrl(getModuleUrl(code))
-  const units = Number(credits)
-  const numberOfCredits = Number.isInteger(units)
-    ? units
-    : { "@type": "QuantitativeValue", value: units, unitText: "Academic units" }
+  const numberOfCredits = Number.isInteger(credits)
+    ? credits
+    : {
+        "@type": "QuantitativeValue",
+        value: credits,
+        unitText: "Academic units"
+      }
 
   return {
     "@context": CONTEXT,
@@ -325,9 +336,7 @@ export const courseJsonLd = ({
     name: title,
     courseCode: code,
     description,
-    ...(String(credits).trim() &&
-      Number.isFinite(units) &&
-      units >= 0 && { numberOfCredits }),
+    numberOfCredits,
     provider: {
       "@type": "CollegeOrUniversity",
       name: "Nanyang Technological University",

@@ -15,19 +15,22 @@ import {
 import { siteConfig } from "@/config/site"
 import { formatCount } from "@/lib/format"
 import { webApplicationJsonLd } from "@/lib/json-ld"
-import { LATEST_SEMESTER_LABEL } from "@/lib/semesters"
-import { getLatestSemester, getSemesterCounts } from "@/lib/server/db/repo"
+import { pageImageUrl } from "@/lib/og/image-url"
+import { CURRENT_SEMESTER_LABEL } from "@/lib/semesters"
+import { getSemesterCounts } from "@/lib/server/db/repo"
 import { cardVariants } from "@/components/ui/card"
 import { CardCta } from "@/components/ui/text-link"
 import { SectionHeading } from "@/components/header"
 import TimetablePageContent from "@/components/timetable/timetable-page-content"
+import AssistantCta from "@/astro/components/AssistantCta.astro"
 import JsonLd from "@/astro/components/JsonLd.astro"
 import TimetableGridHeight from "@/astro/components/TimetableGridHeight.astro"
 import BaseLayout from "@/astro/layouts/BaseLayout.astro"
+import { CURRENT_SEMESTER } from "@/lib/semester-terms"
 
 export const prerender = true
 
-const { year, semester } = await getLatestSemester()
+const { year, semester } = CURRENT_SEMESTER
 const counts = await getSemesterCounts(year, semester)
 
 const STEPS = [
@@ -73,7 +76,7 @@ const STEPS = [
   },
   {
     title: "Share and export",
-    body: "Share a plan by link, add it to your calendar as an .ics file, or save it as a phone wallpaper.",
+    body: "Share a plan by link, add it to your calendar as an .ics file, or turn it into a phone wallpaper.",
     Icon: Share2
   }
 ]
@@ -110,8 +113,8 @@ const GUIDES = [
   title={siteConfig.metatags.timetable.title}
   description={siteConfig.metatags.timetable.desc}
   canonical="/timetable"
-  ogImage={`${siteConfig.url}/og/timetable.png`}
-  ogImageAlt="NTUMods timetable planner showing a weekly NTU class schedule with lectures, tutorials and labs">
+  ogImage={pageImageUrl("/timetable")}
+  ogImageAlt="NTUMods timetable planner showing a clash-free week of NTU classes">
   <JsonLd
     data={webApplicationJsonLd({
       path: "/timetable",
@@ -128,6 +131,13 @@ const GUIDES = [
   />
   <TimetableGridHeight />
   <TimetablePageContent client:load />
+
+  <AssistantCta
+    class="mt-12"
+    prompt="Use NTUMods to build a clash-free timetable with [SC2002, SC2005 and SC2008]. I want [no classes on Friday]. Point out any exam clashes and give me the link to the best option."
+    source="/mods/SC2002.md"
+    hint="Every module has a page like that under its own code, and a page with no exam line has no exam listed. If you cannot open the others, ask me to paste their links. The timetable link has one index per module, like https://ntumods.com/share?SC2002=10204&SC2005=10253."
+  />
 
   <section class="mt-12 space-y-6" aria-labelledby="timetable-how">
     <div class="space-y-1.5">
@@ -188,7 +198,7 @@ const GUIDES = [
     <div class="space-y-1">
       <SectionHeading id="timetable-guides"> Planning guides </SectionHeading>
       <p class="text-muted-foreground text-sm">
-        {LATEST_SEMESTER_LABEL} · {formatCount(counts.modules)} modules · {
+        {CURRENT_SEMESTER_LABEL} · {formatCount(counts.modules)} modules · {
           formatCount(counts.indexes)
         } class indexes
       </p>

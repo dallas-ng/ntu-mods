@@ -8,8 +8,8 @@
  * quality to search engines. How: fetches the sampled pages and all articles
  * once (JS off, documents only) and shares the HTML between tests. Module links
  * are checked against the data and every built HTML file instead of by request.
- * Needs: `pnpm build`, a running server and a seeded local D1. Sample:
- * SEO_SAMPLE pages per kind (semester capped at 5), all articles.
+ * Needs: `pnpm build`, a running server and a local D1. Sample: SEO_SAMPLE
+ * pages per kind (semester capped at 5), all articles.
  */
 
 import fs from "node:fs"
@@ -70,11 +70,10 @@ test.describe("crawl", () => {
     await request.dispose()
   })
 
-  test("sampled titles and descriptions are unique", () => {
+  test("titles and descriptions of sampled pages and articles are unique", () => {
     const seen = new Map<string, string>()
     const dupes: string[] = []
-    for (const { path: p } of pages) {
-      const h = html.get(p) ?? ""
+    for (const [p, h] of html) {
       const title = h.match(/<title>(.*?)<\/title>/s)?.[1]
       const desc = h.match(/<meta name="description" content="([^"]*)"/)?.[1]
       for (const [k, v] of [
@@ -91,14 +90,14 @@ test.describe("crawl", () => {
     expect(dupes).toEqual([])
   })
 
-  test("internal links on sampled pages are clean and resolve", async ({
+  test("internal links on sampled pages and articles are clean and resolve", async ({
     playwright
   }) => {
     const request = await playwright.request.newContext({ baseURL: BASE_URL })
     const problems: string[] = []
     const targets = new Map<string, string>() // target -> first page linking it
-    for (const { path: p } of pages) {
-      for (const { tag, href } of hrefsOf(html.get(p) ?? "")) {
+    for (const [p, page] of html) {
+      for (const { tag, href } of hrefsOf(page)) {
         if (href === "" || href === "#") {
           problems.push(`${p}: empty href ${tag.slice(0, 80)}`)
           continue

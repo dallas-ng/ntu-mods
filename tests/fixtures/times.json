@@ -1,0 +1,16 @@
+{
+  "class": [
+    { "time": "0830-0950", "start": 510, "end": 590, "duration": 3 },
+    { "time": "0930-1020", "start": 570, "end": 620, "duration": 2 },
+    { "time": "1430-1720", "start": 870, "end": 1040, "duration": 6 },
+    { "time": "1300-1500", "start": 780, "end": 900, "duration": 4 },
+    { "time": "0000-0030", "start": 0, "end": 30, "duration": 1 },
+    { "time": "", "start": null, "end": null, "duration": 0 }
+  ],
+  "exam": [
+    { "time": "9.00 am", "minutes": 540 },
+    { "time": "12.00 pm", "minutes": 720 },
+    { "time": "12.30 am", "minutes": 30 },
+    { "time": "5.30 pm", "minutes": 1050 }
+  ]
+}

@@ -4,7 +4,7 @@ import { useRef, useState } from "react"
 import { ChevronDown } from "lucide-react"
 
 import { parseFilterList } from "@/lib/filter-modules"
-import { LATEST_SEMESTER_LABEL_COMPACT } from "@/lib/semesters"
+import { CURRENT_SEMESTER_LABEL_COMPACT } from "@/lib/semesters"
 import { cn } from "@/lib/utils"
 import { useSettings } from "@/hooks/use-settings"
 import { Button } from "@/components/ui/button"
@@ -86,7 +86,7 @@ export const ModsFilterChips = ({
         onClick={() =>
           f.setParam("currentOnly", f.semesterOnly ? "false" : "true", "true")
         }>
-        {LATEST_SEMESTER_LABEL_COMPACT} only
+        {CURRENT_SEMESTER_LABEL_COMPACT} only
       </FilterToggle>
 
       {props.onClearAll && (

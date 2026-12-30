@@ -11,15 +11,17 @@ import {
 import { ChevronDown, Search } from "lucide-react"
 
 import { track } from "@/lib/analytics"
-import { CODE_QUERY_RE } from "@/lib/filter-modules"
 import {
   compareCodePoints,
   formatDisplayDateWeekday,
-  getModulePrefix,
+  formatExamTime,
   parseDisplayDateUtc
 } from "@/lib/format"
+import { getModuleLevel, getModulePrefix } from "@/lib/module-code"
 import { EXAM_FACULTY_LABELS } from "@/lib/module-constants"
+import { searchModules } from "@/lib/module-search"
 import { getExamModuleUrl } from "@/lib/module-url"
+import { parseClock } from "@/lib/parse-time"
 import type { DbExam } from "@/lib/server/db/types"
 import { cn } from "@/lib/utils"
 import { useDebounce } from "@/hooks/use-debounce"
@@ -80,7 +82,7 @@ export function packExams(exams: ListedExam[]): string {
       exam.day,
       exam.start_time,
       exam.end_time,
-      exam.duration ?? "",
+      exam.duration,
       semester,
       exam.hasPage ? 1 : 0
     ].join(PACK_FIELD)
@@ -95,18 +97,17 @@ export function unpackExams(packed: string): ListedExam[] {
   return rows.map((row) => {
     const [key, name, date, day, start, end, duration, semester, hasPage] =
       row.split(PACK_FIELD)
-    const exam: ListedExam = {
+    return {
       key,
       name,
       date,
       day: Number(day),
       start_time: start,
       end_time: end,
+      duration: Number(duration),
       semester: semesters[Number(semester)] ?? "",
       hasPage: hasPage === "1"
     }
-    if (duration) exam.duration = Number(duration)
-    return exam
   })
 }
 
@@ -151,22 +152,15 @@ function toTitleCase(str: string) {
   return str.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
-function toMinutes(t: string) {
-  const m = t.match(/(\d+)[.:](\d+)\s*(am|pm)/i)
-  if (!m) return NaN
-  const h = (Number(m[1]) % 12) + (m[3].toLowerCase() === "pm" ? 12 : 0)
-  return h * 60 + Number(m[2])
-}
-
 function formatDuration(
   exam: Pick<DbExam, "start_time" | "end_time" | "duration">
 ) {
-  if (exam.duration !== undefined && exam.duration > 0) {
+  if (exam.duration > 0) {
     // Stored in half-hour units.
     const hours = exam.duration / 2
     return `${Number(hours.toFixed(2))} h`
   }
-  const mins = toMinutes(exam.end_time) - toMinutes(exam.start_time)
+  const mins = parseClock(exam.end_time) - parseClock(exam.start_time)
   if (!(mins > 0)) return null
   return `${Number((mins / 60).toFixed(2))} h`
 }
@@ -221,7 +215,7 @@ const ExamTable = memo(function ExamTable({ items }: { items: ListedExam[] }) {
               </span>
               <span className="text-muted-foreground shrink-0 text-xs tabular-nums md:w-56 md:text-right">
                 <span className="whitespace-nowrap">
-                  {exam.start_time} to {exam.end_time}
+                  {formatExamTime(exam)}
                 </span>
                 {duration && (
                   <span className="bg-background ml-2 rounded-md px-1.5 py-0.5 whitespace-nowrap">
@@ -237,12 +231,8 @@ const ExamTable = memo(function ExamTable({ items }: { items: ListedExam[] }) {
   )
 })
 
-function getLevel(code: string) {
-  return code.match(/\d/)?.[0] ?? ""
-}
-
 function getTimeBucket(start: string) {
-  const m = toMinutes(start)
+  const m = parseClock(start)
   if (m < 12 * 60) return "Morning"
   return m < 17 * 60 ? "Afternoon" : "Evening"
 }
@@ -253,7 +243,7 @@ function matchesFilters(exam: ListedExam, f: Filters) {
     (!f.date.length || f.date.includes(exam.date)) &&
     (!f.school.length ||
       f.school.includes(getPrefixLabel(getModulePrefix(exam.key)))) &&
-    (!f.level.length || f.level.includes(getLevel(exam.key))) &&
+    (!f.level.length || f.level.includes(getModuleLevel(exam.key))) &&
     (!f.time.length || f.time.includes(getTimeBucket(exam.start_time)))
   )
 }
@@ -340,16 +330,9 @@ export default function ExamsList({
     () => exams ?? (packedExams ? unpackExams(packedExams) : []),
     [exams, packedExams]
   )
-  // Lower-cased search fields, built once per exam list instead of on every
-  // keystroke. Filtering ~800 exams would otherwise allocate a throwaway
-  // string for every key and every name each time a character is typed.
-  const searchIndex = useMemo(
-    () =>
-      examList.map((exam) => ({
-        exam,
-        keyLower: exam.key.toLowerCase(),
-        nameLower: exam.name.toLowerCase()
-      })),
+  // Each exam as searchModules reads a module, built once per exam list.
+  const searchList = useMemo(
+    () => examList.map((exam) => ({ code: exam.key, title: exam.name, exam })),
     [examList]
   )
   const [search, setSearch] = useState("")
@@ -419,7 +402,7 @@ export default function ExamsList({
           compareCodePoints(a.label, b.label)
       ),
       level: toOptions(
-        tally((e) => getLevel(e.key)),
+        tally((e) => getModuleLevel(e.key)),
         (l) => `${l}000 level`
       )
         .filter((o) => o.value)
@@ -433,35 +416,16 @@ export default function ExamsList({
   }, [examList])
 
   const filtered = useMemo(() => {
-    const q = deferredSearch.trim().toLowerCase()
+    const q = deferredSearch.trim()
     const active = q && !semesterChosen ? { ...filters, semester: [] } : filters
     const hasActive = Object.values(active).some((v) => v.length > 0)
     if (!q && !hasActive) return examList
     const base = hasActive
-      ? searchIndex.filter((entry) => matchesFilters(entry.exam, active))
-      : searchIndex
-    if (!q) return base.map((entry) => entry.exam)
-
-    // Code-shaped queries (e.g. "SC") show every module whose code contains
-    // it before title-only matches, mirroring /mods search — otherwise
-    // searching "SC" buries SC-coded modules under unrelated titles that
-    // happen to contain "sc" somewhere in their name.
-    if (CODE_QUERY_RE.test(q)) {
-      const codeMatches: ListedExam[] = []
-      const nameMatches: ListedExam[] = []
-      for (const entry of base) {
-        if (entry.keyLower.includes(q)) codeMatches.push(entry.exam)
-        else if (entry.nameLower.includes(q)) nameMatches.push(entry.exam)
-      }
-      return [...codeMatches, ...nameMatches]
-    }
-
-    return base
-      .filter(
-        (entry) => entry.keyLower.includes(q) || entry.nameLower.includes(q)
-      )
-      .map((entry) => entry.exam)
-  }, [examList, searchIndex, deferredSearch, filters, semesterChosen])
+      ? searchList.filter((entry) => matchesFilters(entry.exam, active))
+      : searchList
+    const found = q ? searchModules(base, q).results : base
+    return found.map((entry) => entry.exam)
+  }, [examList, searchList, deferredSearch, filters, semesterChosen])
 
   const groups = useMemo(() => groupByDate(filtered), [filtered])
 

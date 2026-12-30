@@ -4,6 +4,8 @@ import type { AllModule } from "@/types/mods"
 import { describeSlot, normaliseDate, searchModuleList } from "@/lib/mcp/shared"
 import type { SearchArgs } from "@/lib/mcp/shared"
 
+import { testModule } from "../../fixtures/module"
+
 const slot = (over: Partial<Index> = {}): Index => ({
   key: "1",
   type: "LEC",
@@ -46,20 +48,35 @@ describe("normaliseDate", () => {
     expect(normaliseDate("  23 November 2026 ")).toBe("23 november 2026")
   })
 
+  it("expands short months", () => {
+    expect(normaliseDate("3 Nov 2026")).toBe("3 november 2026")
+    expect(normaliseDate("03 Sept 2026")).toBe("3 september 2026")
+  })
+
+  it.each([
+    "23/11/2026",
+    "23 November",
+    "tomorrow",
+    "2026-13-01",
+    "31 Feb 2026",
+    "0026-11-23"
+  ])("rejects %s", (value) => {
+    expect(() => normaliseDate(value)).toThrow(/is not a date/)
+  })
+
   it("returns an empty string for blank input", () => {
     expect(normaliseDate("   ")).toBe("")
   })
 })
 
-const mod = (over: Partial<AllModule> = {}): AllModule => ({
-  code: "AB1000",
-  title: "Algebra",
-  au: "3.0",
-  faculty: "CSC",
-  categories: [],
-  isCurrentSemester: true,
-  ...over
-})
+const mod = (over: Partial<AllModule> = {}) =>
+  testModule({
+    code: "AB1000",
+    title: "Algebra",
+    au: 3,
+    categories: [],
+    ...over
+  })
 
 const args = (over: Partial<SearchArgs> = {}): SearchArgs => ({
   query: "",

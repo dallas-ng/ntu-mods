@@ -100,7 +100,7 @@ function DrawerContent({
   dismissible = true,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Content> & {
-  /** Pass the same to the root: off, the mask and drag handle do nothing. */
+  /** Set it to match the root, which cannot reach the overlay below. */
   dismissible?: boolean
 }) {
   const kb = useKeyboard()
@@ -109,7 +109,7 @@ function DrawerContent({
       {/* A close control, not just a backdrop: on touch, Radix waits for the
           click after a tap, and iOS Safari sends none from an element with
           no click handler, so tapping the mask did nothing. It would close
-          even a dismissible={false} drawer, so there it is left out. */}
+          even a dismissible={false} drawer, which gets a plain overlay. */}
       {dismissible ? (
         <DrawerPrimitive.Close asChild>
           <DrawerOverlay />
@@ -149,6 +149,7 @@ function DrawerContent({
             panel.focus({ preventScroll: true })
         }}
         {...props}>
+        {/* The handle invites a swipe down, so only show it if that works. */}
         <div
           className={cn(
             "bg-muted mx-auto mt-4 mb-4 hidden h-2 w-[100px] shrink-0 rounded-full group-data-[vaul-drawer-direction=bottom]/drawer-content:block",

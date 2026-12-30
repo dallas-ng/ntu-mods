@@ -20,7 +20,6 @@ network. Output, per family:
                      astro.config.mjs reads it, so ranges can never drift from
                      the files.
 
-What is removed, and why rendering stays identical: see docs/fonts.md.
 Setup: pip install -r scripts/fonts/requirements.txt
 """
 
@@ -51,8 +50,8 @@ SOURCE_DIR = ROOT / "scripts/fonts/source"
 OUT_DIR = ROOT / "src/assets/fonts"
 
 # The unicode-range of the @font-face rules Google generated for the `latin`
-# subset. Both families used it. A character outside this range was never drawn
-# by these fonts (the browser skipped them), so it is not "served" and stays out
+# subset. A character outside this range was never drawn
+# by the font (the browser skipped them), so it is not "served" and stays out
 # even when the file happens to hold a glyph for it (e.g. U+0300).
 SERVED_RANGE = (
     "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,"
@@ -93,8 +92,8 @@ FAMILIES = [
         # the low end of the axis goes. The top stays at 900 on purpose: cutting it
         # to 700 would save ~1 KB per page, but the new end-point must store its
         # deltas in whole font units, which moves glyph edges by up to half a unit
-        # at 500/600/700 and changes antialiasing on every page (measured:
-        # docs/fonts.md). Use (400, 400, 700) only if that is approved.
+        # at 500/600/700 and changes antialiasing on every page (measured).
+        # Use (400, 400, 700) only if that is approved.
         axes={"wght": (400, 400, 900)},
         # calt, ccmp, kern, mark, mkmk are on by default in browsers. tnum is
         # switched on by Tailwind's `tabular-nums`. Not kept: frac/numr/dnom
@@ -107,7 +106,7 @@ FAMILIES = [
         # must list none) and no line of text on one straddles two files. Kerning
         # and contextual alternates do not cross files: `f` + `é` at 30px sits
         # 0.34px further right once `é` comes from the extended file.
-        # Found with a browser crawl, not by reading text (docs/fonts.md):
+        # Found with a browser crawl, not by reading text:
         #   ©  footer, every page.   ·  97% of pages.   —  74%.   ’ “ ”  articles.
         #   –  16 pages.   ×  ÷  −  the CGPA articles.
         #   …  in no markup: Chromium draws it for `text-overflow: ellipsis`
@@ -120,15 +119,6 @@ FAMILIES = [
             0x00A9, 0x00B7, 0x2014, 0x2013, 0x2019, 0x201C, 0x201D,
             0x2026, 0x2022, 0x00D7, 0x00F7, 0x2212,
         ),  # fmt: skip
-    ),
-    Family(
-        slug="patrick-hand",
-        name="Patrick Hand",
-        source="PatrickHand-Regular-latin.woff2",
-        licence="OFL-PatrickHand.txt",
-        # liga is on by default. frac and locl (Catalan only) are never used.
-        features=("liga",),
-        # Only draws article thumbnail text, which is ASCII.
     ),
 ]
 
@@ -200,9 +190,8 @@ def rename(font: TTFont, suffix: str) -> None:
 
 
 def build(fam: Family, cps: set[int], force_rename: bool = False) -> bytes:
-    # recalcBBoxes=False: Patrick Hand's glyph headers hold bounding boxes that
-    # differ from the outlines by a unit in 52 glyphs, and the rasteriser places a
-    # glyph with them. Rewriting them would shift those glyphs.
+    # recalcBBoxes=False: keep the source's glyph bounding boxes. The rasteriser
+    # places a glyph with them, so rewriting one can shift it.
     font = TTFont(SOURCE_DIR / fam.source, recalcBBoxes=False, recalcTimestamp=False)
     reserved = declares_reserved_name(fam, font)
     opts = subset.Options()
@@ -476,7 +465,7 @@ def audit(dist: Path, families: list[Family]) -> None:
     print("\nDrawn by the browser, not in the markup (static guess; a browser run is the real answer):")
     for cp, label, n in generated:
         print(f" {chr(cp):<3} U+{cp:04X} {n:>6} {100 * n / len(pages):>5.0f}%   {label}   {'core' if cp in core else 'ext'}")
-    print("\nThe exact check is a browser crawl: node scripts/fonts/measure.mjs (docs/fonts.md).")
+    print("\nThe exact check is a browser crawl: node scripts/fonts/measure.mjs")
 
 
 # --------------------------------------------------------------------------

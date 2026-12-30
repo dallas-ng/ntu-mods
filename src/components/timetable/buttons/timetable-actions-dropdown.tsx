@@ -6,12 +6,12 @@ import {
   Calendar,
   Copy,
   Download,
-  ImageDown,
   Link as LinkIcon,
   MousePointerClick,
   Palette,
   PanelRight,
   Settings2,
+  Smartphone,
   Wrench,
   X
 } from "lucide-react"
@@ -21,7 +21,7 @@ import { reportError, track } from "@/lib/analytics"
 import { customCoursesToIcsInputs } from "@/lib/custom-course-to-index"
 import { getIcs } from "@/lib/get-ics"
 import { planHasData } from "@/lib/plan-name"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { cn } from "@/lib/utils"
 import { useAllModules } from "@/hooks/use-all-modules"
 import { useAppearanceNew } from "@/hooks/use-appearance-new"
@@ -80,8 +80,8 @@ const TimetableActionsDropdown = ({
   const { timetable, timetables, timetableIndex, duplicateTimetable } =
     useTimetable()
   const { customCourses } = useCustomCourses()
-  const year = latestYear
-  const semester = latestSemester
+  const year = currentYear
+  const semester = currentSemester
   const { indexes: seasonIndexes } = useSeasonIndexes(year, semester)
   const { modules } = useAllModules()
   const { settings, updateSettings } = useSettings()
@@ -276,9 +276,9 @@ const TimetableActionsDropdown = ({
       onClick: closeThen(openCalendar)
     },
     {
-      title: "Export image",
-      hint: "Save it as a wallpaper or picture.",
-      icon: ImageDown,
+      title: "Wallpaper",
+      hint: "Fit it to your lock screen, then take a screenshot.",
+      icon: Smartphone,
       href: "/screenshot"
     },
     {
@@ -528,16 +528,16 @@ const TimetableActionsDropdown = ({
                     })
                 )}
                 {tool(
-                  "Export image",
-                  "Save it as a wallpaper or picture.",
-                  <ImageDown className="size-4" />,
+                  "Wallpaper",
+                  "Fit it to your lock screen, then take a screenshot.",
+                  <Smartphone className="size-4" />,
                   (icon) => (
                     <Button
                       asChild
                       variant="ghost"
                       size="icon"
                       className="size-8"
-                      aria-label="Export as image">
+                      aria-label="Make a wallpaper">
                       <a href="/screenshot">{icon}</a>
                     </Button>
                   )

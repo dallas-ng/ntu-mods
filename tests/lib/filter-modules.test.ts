@@ -10,15 +10,7 @@ import {
   parseFilterList
 } from "@/lib/filter-modules"
 
-const mod = (overrides: Partial<AllModule> = {}): AllModule => ({
-  code: "CZ2001",
-  title: "Algorithms",
-  au: "3",
-  faculty: "CSC",
-  categories: ["CORE"],
-  isCurrentSemester: true,
-  ...overrides
-})
+import { testModule as mod } from "../fixtures/module"
 
 const baseOpts = {
   searchTerm: "",
@@ -29,8 +21,10 @@ const baseOpts = {
 }
 
 describe("getGroupKey / getGroupLabel", () => {
-  it("groups by level using the 3rd character of the code", () => {
+  it("groups by level using the first digit of the code", () => {
     expect(getGroupKey(mod({ code: "CZ2001" }), "level")).toBe("2")
+    expect(getGroupKey(mod({ code: "AAA08A" }), "level")).toBe("0")
+    expect(getGroupKey(mod({ code: "E1102L" }), "level")).toBe("1")
     expect(getGroupLabel("2", "level")).toBe("Level 2")
   })
 
@@ -42,6 +36,13 @@ describe("getGroupKey / getGroupLabel", () => {
 
   it("falls back to OTHER when a module has no categories", () => {
     expect(getGroupKey(mod({ categories: [] }), "type")).toBe("OTHER")
+  })
+
+  it("does not group a module under BDE when NTU does not offer it as one", () => {
+    const excluded = { categories: ["CORE", "GLOAD"], notOfferedAsBde: true }
+    expect(getGroupKey(mod(excluded as Partial<AllModule>), "type")).toBe(
+      "CORE"
+    )
   })
 })
 
@@ -55,6 +56,12 @@ describe("groupModules", () => {
     const groups = groupModules(modules, "level")
     expect(groups.map((g) => g.key)).toEqual(["0", "1", "2"])
     expect(groups[0].modules).toHaveLength(1)
+  })
+
+  it("sorts AU groups numerically", () => {
+    const modules = [10, 1.5, 2, 1].map((au) => mod({ au }))
+    const groups = groupModules(modules, "au")
+    expect(groups.map((g) => g.key)).toEqual(["1", "1.5", "2", "10"])
   })
 
   it("sorts non-level/au groupings alphabetically by label", () => {
@@ -118,6 +125,16 @@ describe("filterModules", () => {
         moduleLevel: "2"
       }).map((m) => m.code)
     ).toEqual(["CZ2001", "EE2001"])
+  })
+
+  it("finds codes with longer prefixes by level", () => {
+    const modules = ["AAA08A", "AAE18F", "E1102L", "SC2001"].map((code) =>
+      mod({ code })
+    )
+    const codes = (moduleLevel: string) =>
+      filterModules(modules, { ...baseOpts, moduleLevel }).map((m) => m.code)
+    expect(codes("0")).toEqual(["AAA08A"])
+    expect(codes("1")).toEqual(["AAE18F", "E1102L"])
   })
 
   it("accepts several comma-separated values per filter", () => {
@@ -286,7 +303,7 @@ describe("filterModules", () => {
     const indexes = {
       A: { A1: [{ day: 1 }, { day: 3 }] },
       B: { B1: [{ day: 6 }] }
-    } as unknown as import("@/hooks/use-season-indexes").SeasonIndexes
+    } as unknown as import("@/types/data").SeasonIndexes
     const result = filterModules(modules, {
       ...baseOpts,
       allowedDays: [1, 3],
@@ -300,7 +317,7 @@ describe("filterModules", () => {
     const result = filterModules(modules, {
       ...baseOpts,
       allowedDays: [1],
-      indexes: {} as import("@/hooks/use-season-indexes").SeasonIndexes
+      indexes: {} as import("@/types/data").SeasonIndexes
     })
     expect(result.map((m) => m.code)).toEqual(["A"])
   })
@@ -310,7 +327,7 @@ describe("filterModules", () => {
     const indexes = {
       A: { A1: [{ time: "0900-1000" }] },
       B: { B1: [{ time: "0700-0800" }] }
-    } as unknown as import("@/hooks/use-season-indexes").SeasonIndexes
+    } as unknown as import("@/types/data").SeasonIndexes
     const result = filterModules(modules, {
       ...baseOpts,
       timeStart: 800,

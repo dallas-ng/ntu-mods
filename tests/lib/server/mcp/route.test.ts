@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { MCP_TOOL_NAMES } from "@/lib/mcp/tools"
 import { createMcpEndpoint, MAX_BODY_BYTES } from "@/lib/server/mcp/endpoint"
 
 import { setup } from "./fixtures"
@@ -84,6 +85,25 @@ describe("request checks", () => {
     const res = await handle()(new Request(URL_, { method }))
     expect(res.status).toBe(405)
     expect(res.headers.get("allow")).toBe("POST")
+  })
+
+  it.each(["GET", "HEAD"])("sends a browser %s to the docs", async (method) => {
+    const res = await handle()(
+      new Request(URL_, {
+        method,
+        headers: { accept: "text/html,application/xhtml+xml,*/*;q=0.8" }
+      })
+    )
+    expect(res.status).toBe(302)
+    expect(res.headers.get("location")).toBe("/developers/mcp")
+    expect(res.headers.get("vary")).toBe("Accept")
+  })
+
+  it("keeps the 405 for a client opening an SSE stream", async () => {
+    const res = await handle()(
+      new Request(URL_, { headers: { accept: "text/event-stream" } })
+    )
+    expect(res.status).toBe(405)
   })
 
   it("rejects a body that is not JSON", async () => {
@@ -195,18 +215,12 @@ describe("request checks", () => {
 })
 
 describe("protocol", () => {
-  it("serves the seven tools to a 2026 client", async () => {
+  it("serves every tool to a 2026 client", async () => {
     const res = await handle()(modern("tools/list"))
     expect(res.headers.get("x-content-type-options")).toBe("nosniff")
     const msg = await message(res)
     expect(msg.result.tools.map((t: { name: string }) => t.name)).toEqual([
-      "list_semesters",
-      "search_modules",
-      "get_module",
-      "get_module_indexes",
-      "get_vacancies",
-      "get_exam",
-      "list_exams"
+      ...MCP_TOOL_NAMES
     ])
   })
 
@@ -234,7 +248,7 @@ describe("protocol", () => {
         )
       )
     )
-    expect(list.result.tools).toHaveLength(7)
+    expect(list.result.tools).toHaveLength(MCP_TOOL_NAMES.length)
   })
 
   it("marks every tool read-only", async () => {
@@ -374,20 +388,71 @@ describe("logging", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {})
     const res = await createMcpEndpoint(
       setup({
-        getKnownCodes: vi.fn(async () => {
+        loadAsset: vi.fn(async () => {
           throw new Error("secret-internal-detail")
         })
       }).handlers
-    )(call("get_module", { code: "AB1000" }))
+    )(call("get_exam", { code: "AB1000" }))
     const msg = await message(res)
     expect(msg.result.isError).toBe(true)
     expect(msg.result.content[0].text).toBe("The tool failed unexpectedly.")
     expect(msg.result.content[0].text).not.toContain("secret-internal-detail")
     expect(JSON.parse(lines(log)[0])).toMatchObject({
-      tool: "get_module",
+      tool: "get_exam",
       status: "error"
     })
     expect(error).toHaveBeenCalled()
+  })
+
+  it("warns on an unsupported protocol version and malformed body, not errors", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    const h = handle()
+    const version = await h(
+      post(
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/list",
+          params: {
+            _meta: {
+              ...META,
+              "io.modelcontextprotocol/protocolVersion": "2025-06-18"
+            }
+          }
+        },
+        {
+          "mcp-protocol-version": "2025-06-18",
+          "mcp-method": "tools/list"
+        }
+      )
+    )
+    expect(version.status).toBe(400)
+    expect(warn).toHaveBeenCalledWith(
+      "[mcp] protocol error",
+      "Unsupported protocol version: 2025-06-18"
+    )
+    const body = await h(post({ jsonrpc: "2.0", id: 1 }))
+    expect(body.status).toBe(400)
+    expect(warn).toHaveBeenCalledWith(
+      "[mcp] protocol error",
+      expect.stringContaining("Rejected inbound request")
+    )
+    expect(error).not.toHaveBeenCalled()
+  })
+
+  it("still logs an unrecognised failure as an error", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    const handlers = new Proxy(setup().handlers, {
+      get() {
+        throw new Error("factory failed")
+      }
+    })
+    const res = await createMcpEndpoint(handlers)(modern("tools/list"))
+    expect(res.status).toBe(500)
+    expect(error).toHaveBeenCalledWith("[mcp] protocol error", "factory failed")
+    expect(warn).not.toHaveBeenCalled()
   })
 })
 
@@ -443,5 +508,33 @@ describe("metrics", () => {
       post({ jsonrpc: "2.0", id: 1, result: {} }, { "mcp-method": "ping" })
     )
     expect(blobs().map((b) => b[1])).toEqual(["other", ""])
+  })
+})
+
+describe("inputs through the tool schema", () => {
+  const run = async (name: string, args: Record<string, unknown>) => {
+    vi.spyOn(console, "log").mockImplementation(() => {})
+    const res = await handle()(call(name, args))
+    return (await res.text()).replaceAll("\\", "")
+  }
+
+  it("accepts category all, as the REST API does", async () => {
+    const body = await run("get_programme_au", { category: "all", limit: 1 })
+    expect(body).toContain('"shown":1')
+  })
+
+  it("rejects a limit over the maximum", async () => {
+    const body = await run("get_programme_au", { limit: 500 })
+    expect(body).toContain("limit must be <= 25")
+  })
+
+  it("checks the whole date, however much space surrounds it", async () => {
+    const pad = " ".repeat(40)
+    expect(await run("list_exams", { date: `${pad}not-a-date` })).toContain(
+      "is not a date"
+    )
+    expect(
+      await run("list_exams", { date: `${pad}23 November 2026` })
+    ).toContain('"total":')
   })
 })

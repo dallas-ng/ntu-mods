@@ -1,5 +1,6 @@
 import { TABLE_SETTINGS } from "@/config/table-settings"
-import { formatRemarks, formatTitle } from "@/lib/format"
+import type { ModuleOffering } from "@/lib/course-file"
+import { formatAu, formatExam, formatTitle, shortDayName } from "@/lib/format"
 import {
   generateTimetableMatrix,
   getFirstTsIndex
@@ -12,26 +13,26 @@ import {
   serializeJsonLd
 } from "@/lib/json-ld"
 import {
+  INDEX_TYPES,
   MODULE_CATEGORY,
-  STARS_TIMESLOTS,
-  TRUN_DAY_MAP
+  STARS_TIMESLOTS
 } from "@/lib/module-constants"
+import { shownCategories } from "@/lib/module-labels"
 import { getModuleUrl, getModuleVersionUrl } from "@/lib/module-url"
+import { moduleImageAlt, offeringImageUrl } from "@/lib/og/module-card-data"
 import { formatAcademicYear, termNameLong } from "@/lib/semesters"
-import type { ModuleOffering } from "@/lib/server/db/repo"
+import { formatRemarks } from "@/lib/teaching-weeks"
 import { cn } from "@/lib/utils"
-
-export type OfferingPageProps = ModuleOffering & {
-  code: string
-  year: string
-  semester: string
-}
+import { additionalInfo } from "@/lib/course-fields"
+import { isCurrentSemester, semesterStatus } from "@/lib/semester-terms"
 
 export interface OfferingHeadMeta {
   title: string
   description: string
   canonical: string
   markdownFor: string
+  ogImage: string
+  ogImageAlt: string
 }
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -59,10 +60,9 @@ export const escapeAttr = (value: unknown): string => {
 const attr = (name: string, value: unknown): string =>
   ` ${name}="${escapeAttr(value)}"`
 
-export function getOfferingHeadMeta(
-  props: OfferingPageProps
-): OfferingHeadMeta {
-  const { code, year, semester, moduleData, canonicalToLatest } = props
+export function getOfferingHeadMeta(props: ModuleOffering): OfferingHeadMeta {
+  const { year, semester, moduleData, canonicalToLatest } = props
+  const { code } = moduleData
   const semName = termNameLong(semester)
   return {
     title: `${code} ${moduleData.title} | ${formatAcademicYear(year)} ${semName}`,
@@ -70,7 +70,9 @@ export function getOfferingHeadMeta(
     canonical: canonicalToLatest
       ? getModuleUrl(code)
       : getModuleVersionUrl(code, year, semester),
-    markdownFor: getModuleVersionUrl(code, year, semester)
+    markdownFor: getModuleVersionUrl(code, year, semester),
+    ogImage: offeringImageUrl(props),
+    ogImageAlt: moduleImageAlt(moduleData)
   }
 }
 
@@ -158,7 +160,6 @@ const CLASSES = {
   timeLabel: "bg-card absolute top-[-8px] left-0 w-full px-1 text-center"
 } as const
 
-const INDEX_TYPES = ["LEC", "LAB", "SEM", "TUT", "DES", "PRJ"] as const
 const INDEX_STYLE_CLASSES = INDEX_TYPES.flatMap((type) => {
   const style = getIndexTypeStyle(type)
   return [style.borderLeft, style.text, style.textAlt, style.background]
@@ -214,12 +215,11 @@ function renderIndexTable(indexes: Record<string, Index[]>): string {
   const TABLE_MATRIX = matrix.TABLE_MATRIX
   const TABLE_MAX_DAY_COLUMNS = matrix.TABLE_MAX_DAY_COLUMNS
   const TABLE_OVERFLOW_THRESHOLD = matrix.TABLE_OVERFLOW_THRESHOLD
-  const dayLabels: Record<number, string> = TRUN_DAY_MAP
 
   let tableHead = `<tr><th class="${escapeAttr(CLASSES.timeslot)}"></th>`
   const dayCount = Object.keys(TABLE_MAX_DAY_COLUMNS).length
   for (let i = 0; i < dayCount; i++) {
-    tableHead += `<th colspan="${TABLE_MAX_DAY_COLUMNS[i + 1]}">${escapeHtml(dayLabels[i + 1])}</th>`
+    tableHead += `<th colspan="${TABLE_MAX_DAY_COLUMNS[i + 1]}">${escapeHtml(shortDayName(i + 1))}</th>`
   }
   tableHead += "</tr>"
 
@@ -265,7 +265,7 @@ function renderIndexTable(indexes: Record<string, Index[]>): string {
         const indexStyle = getIndexTypeStyle(index.type)
         const indexType = getIndexType(index.type)
         const moduleKeyText = isLecture ? "COMMON" : moduleKey
-        const dayLabel = dayLabels[index.day]
+        const dayLabel = shortDayName(index.day)
         const cellClass = `${CELL_BASE} ${indexStyle.background}`
         const cellHeightPx = TABLE_SETTINGS.ROW_HEIGHT_PX * index.duration
 
@@ -287,18 +287,20 @@ function renderIndexTable(indexes: Record<string, Index[]>): string {
   return `<div class="${escapeAttr(CLASSES.relative)}">${scrollWrapper}<table class="${escapeAttr(tableClass)}"><thead>${tableHead}</thead><tbody>${tableBody}</tbody></table></div><div aria-hidden="true" style="background:linear-gradient(to right, hsl(var(--background)), transparent)" class="${escapeAttr(CLASSES.fadeLeft)}"></div><div aria-hidden="true" style="background:linear-gradient(to left, hsl(var(--background)) 15%, transparent)" class="${escapeAttr(CLASSES.fadeRight)}">${FADE_ICON_SVG}</div></div>`
 }
 
-export function renderOfferingBodyHtml(props: OfferingPageProps): string {
+export function renderOfferingBodyHtml(props: ModuleOffering): string {
   const {
-    code,
     year,
     semester,
     moduleData,
     indexes,
     exam,
-    isCurrentOffering,
+    latest,
     canonicalToLatest
   } = props
-  const categories = moduleData.categories ?? []
+  const { code } = moduleData
+  const status = semesterStatus(year, semester)
+  const runsNow = isCurrentSemester(latest.year, latest.semester)
+  const categories = shownCategories(moduleData)
   const semName = termNameLong(semester)
   const semLabel = `${formatAcademicYear(year, "full")} ${semName}`
   const crumbs = [
@@ -330,8 +332,20 @@ export function renderOfferingBodyHtml(props: OfferingPageProps): string {
     }
   }
 
-  if (!isCurrentOffering) {
-    html += `<div data-slot="alert" role="note" class="${escapeAttr(alertWarningLargeClass)}">${TRIANGLE_ALERT_SVG}<div data-slot="alert-title" class="${escapeAttr(alertTitleClass)}">You are viewing an old semester: ${escapeHtml(semLabel)}</div><div data-slot="alert-description" class="${escapeAttr(alertDescriptionBlockClass)}">Class times, venues and exams may have changed since. <a data-slot="text-link" class="${escapeAttr(mutedArrowLinkClass)}" href="${escapeAttr(getModuleUrl(code))}">View current offering${ARROW_RIGHT_SVG}</a></div></div>`
+  if (status !== "current") {
+    const heading =
+      status === "past"
+        ? "You are viewing an old semester"
+        : "You are viewing a later semester"
+    const changes =
+      status === "past"
+        ? "Class times, venues and exams may have changed since."
+        : "Class times, venues and exams may still change."
+    const now = runsNow
+      ? ""
+      : "This module is not offered in the current semester. "
+    const link = runsNow ? "View current offering" : "View module page"
+    html += `<div data-slot="alert" role="note" class="${escapeAttr(alertWarningLargeClass)}">${TRIANGLE_ALERT_SVG}<div data-slot="alert-title" class="${escapeAttr(alertTitleClass)}">${heading}: ${escapeHtml(semLabel)}</div><div data-slot="alert-description" class="${escapeAttr(alertDescriptionBlockClass)}">${changes} ${now}<a data-slot="text-link" class="${escapeAttr(mutedArrowLinkClass)}" href="${escapeAttr(getModuleUrl(code))}">${link}${ARROW_RIGHT_SVG}</a></div></div>`
   }
 
   html += `<div class="${escapeAttr(CLASSES.layout)}"><div class="${escapeAttr(CLASSES.mainColumn)}"><span class="${escapeAttr(CLASSES.breadcrumbs)}">`
@@ -350,7 +364,7 @@ export function renderOfferingBodyHtml(props: OfferingPageProps): string {
     html += `<p class="${escapeAttr(CLASSES.description)}">${escapeHtml(moduleData.description)}</p>`
   }
   html += `</div><div class="${escapeAttr(CLASSES.tableColumn)}"><table class="${escapeAttr(CLASSES.dataTable)}"><tbody>`
-  html += `<tr><td>AUs</td><td>${escapeHtml(moduleData.au)} AUs</td></tr>`
+  html += `<tr><td>AUs</td><td>${formatAu(moduleData.au)} AU</td></tr>`
 
   if (categories.length > 0) {
     html += `<tr><td>Categories</td><td><div class="${escapeAttr(CLASSES.categories)}">`
@@ -360,45 +374,25 @@ export function renderOfferingBodyHtml(props: OfferingPageProps): string {
     html += "</div></td></tr>"
   }
 
-  const optionalRows: Array<[string, string | undefined]> = [
-    ["Grade Type", moduleData.gradeType],
-    ["Not Available To Programme", moduleData.notAvailableToProgramme],
-    [
-      "Not Available To All Programme With",
-      moduleData.notAvailableToAllProgrammeWith
-    ],
-    [
-      "Not Available As BDE/UE To Programme",
-      moduleData.notAvailableAsBdeueToProgramme
-    ],
-    [
-      "Not Available As Core To Programme",
-      moduleData.notAvailableAsCoreToProgramme
-    ],
-    ["Not Available As PE To Programme", moduleData.notAvailableAsPeToProgramme]
+  const optionalRows = [
+    { label: "Grade Type", value: moduleData.gradeType },
+    ...additionalInfo(moduleData)
   ]
-  for (const [label, value] of optionalRows) {
+  for (const { label, value } of optionalRows) {
     if (value) {
-      html += `<tr><td>${label}</td><td>${escapeHtml(value)}</td></tr>`
-    }
-  }
-
-  if (moduleData.mutuallyExclusiveWith) {
-    html += `<tr><td>Mutually Exclusive With</td><td>${escapeHtml(moduleData.mutuallyExclusiveWith.join(", "))}</td></tr>`
-  }
-
-  if (moduleData.extras) {
-    for (const [label, value] of Object.entries(moduleData.extras)) {
       html += `<tr><td>${escapeHtml(label)}</td><td>${escapeHtml(value)}</td></tr>`
     }
   }
 
-  html += `<tr><td>Exam</td><td>${exam ? escapeHtml(`${exam.date}, ${exam.start_time} - ${exam.end_time}`) : ""}</td></tr>`
+  html += `<tr><td>Exam</td><td>${exam ? escapeHtml(formatExam(exam)) : ""}</td></tr>`
   html += `</tbody></table></div></div>`
 
   html += `<div class="${escapeAttr(CLASSES.indexSection)}"><h2 class="${escapeAttr(sectionHeadingClass)}">Available indexes</h2>`
-  if (!isCurrentOffering) {
-    html += `<div data-slot="alert" role="note" class="${escapeAttr(alertWarningClass)}">${TRIANGLE_ALERT_SVG}<div data-slot="alert-description" class="${escapeAttr(alertDescriptionBlockOnlyClass)}">These class times are for ${escapeHtml(semLabel)} only. <a data-slot="text-link" class="${escapeAttr(mutedArrowLinkClass)}" href="${escapeAttr(getModuleUrl(code))}">See the current timings${ARROW_RIGHT_SVG}</a></div></div>`
+  if (status !== "current") {
+    const link = runsNow
+      ? ` <a data-slot="text-link" class="${escapeAttr(mutedArrowLinkClass)}" href="${escapeAttr(getModuleUrl(code))}">See the current timings${ARROW_RIGHT_SVG}</a>`
+      : ""
+    html += `<div data-slot="alert" role="note" class="${escapeAttr(alertWarningClass)}">${TRIANGLE_ALERT_SVG}<div data-slot="alert-description" class="${escapeAttr(alertDescriptionBlockOnlyClass)}">These class times are for ${escapeHtml(semLabel)} only.${link}</div></div>`
   }
   html += renderIndexTable(indexes)
   html += "</div>"

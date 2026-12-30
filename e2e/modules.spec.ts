@@ -9,9 +9,9 @@
  * when they do. How: derives the expected result from the module data, then
  * requests a sample of URLs without following redirects. The per-page checks
  * for /mods/CODE itself (200, indexable, self-canonical) live in pages.spec.
- * Needs: `pnpm build`, a running server and a seeded local D1. Sample:
- * SEO_SAMPLE modules per group for the canonical checks (capped at 10), 5 for
- * the data and Course JSON-LD checks, and 10 for h1.
+ * Needs: `pnpm build`, a running server and a local D1. Sample: SEO_SAMPLE
+ * modules per group for the canonical checks (capped at 10), 5 for the data and
+ * Course JSON-LD checks, and 10 for h1.
  */
 
 import { type APIRequestContext, expect, test } from "@playwright/test"
@@ -21,7 +21,6 @@ import {
   activeOfferingCodes,
   latestOfferings
 } from "../src/lib/server/db/json-source"
-import { moduleYearCutoff } from "../src/lib/sitemap-policy"
 import { sample, SITE, sitemapPaths } from "./lib/urls"
 
 // SEO contract for module URLs:
@@ -196,16 +195,10 @@ test.describe("module URL strategy", () => {
     expect(bad).toEqual([])
   })
 
-  test("sitemap lists /mods/CODE for recently offered modules only, and no latest-semester duplicates", () => {
+  test("sitemap lists /mods/CODE for every module, and no latest-semester duplicates", () => {
     const paths = new Set(sitemapPaths())
-    const cutoff = moduleYearCutoff()
-    const recent = offerings.filter((o) => Number(o.year) >= cutoff)
-    const stale = offerings.filter((o) => Number(o.year) < cutoff)
-    expect(recent.length).toBeGreaterThan(100)
-    expect(stale.length).toBeGreaterThan(0)
-    expect(recent.filter((o) => !paths.has(`/mods/${o.code}`))).toEqual([])
-    // Stale pages stay live and indexable, just not advertised.
-    expect(stale.filter((o) => paths.has(`/mods/${o.code}`))).toEqual([])
+    expect(offerings.length).toBeGreaterThan(100)
+    expect(offerings.filter((o) => !paths.has(`/mods/${o.code}`))).toEqual([])
     const dupes = offerings
       .map((o) => `/mods/${o.code}/${o.year}/${o.semester}`)
       .filter((p) => paths.has(p))

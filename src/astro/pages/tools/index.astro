@@ -1,4 +1,5 @@
 ---
+import { pageImageUrl } from "@/lib/og/image-url"
 import { ChevronRight } from "lucide-react"
 
 import { siteConfig } from "@/config/site"
@@ -47,8 +48,8 @@ const MORE = [
   title={title}
   description={desc}
   canonical="/tools"
-  ogImage={`${siteConfig.url}/og/links.png`}
-  ogImageAlt="NTUMods student tools: FGO Optimiser and timetable wallpaper maker"
+  ogImage={pageImageUrl("/tools")}
+  ogImageAlt="NTUMods student tools: FGO Optimiser, CGPA Planner, Degree Audit Checker and Programme AU Requirements"
   size="md"
   containerClassName="space-y-8">
   <JsonLd
@@ -65,8 +66,8 @@ const MORE = [
   <Header
     title="NTU student tools"
     subtitle={INDEX_SWAP_LIVE
-      ? "Free tools for grades, CGPA, timetables and index swaps. The grade and timetable tools run in your browser with no login. Index Marketplace needs your NTU email."
-      : "Free tools for grades, CGPA and timetables. Everything runs in your browser, nothing you enter is uploaded, and there is no login."}
+      ? "Free tools for grades, degree planning, timetables and index swaps. The other tools run in your browser with no login. Index Marketplace needs your NTU email."
+      : "Free tools for grades, degree planning and timetables. Everything runs in your browser, nothing you enter is uploaded, and there is no login."}
   />
 
   <div>
@@ -75,7 +76,7 @@ const MORE = [
 
   <section class="space-y-3" aria-labelledby="more-tools">
     <SectionHeading id="more-tools"> More for NTU students </SectionHeading>
-    <div class="grid gap-3 sm:grid-cols-2">
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {
         MORE.map(({ href, title, desc }) => (
           <a

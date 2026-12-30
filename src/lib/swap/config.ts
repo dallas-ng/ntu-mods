@@ -12,6 +12,9 @@ export const INDEX_SWAP_LIVE: boolean = false
 
 export const SWAP_PATH = "/index-swap"
 
+/** The hours the vacancy schedule leaves out: the swap job runs on both. */
+export const SWAP_CRON = "* 0,14-23 * * *"
+
 /** Bump when the consent wording changes: everyone is asked again. */
 export const CONSENT_VERSION = "2026-12-22"
 

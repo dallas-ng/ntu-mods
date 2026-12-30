@@ -9,19 +9,34 @@
 
 import type { AllModule } from "@/types/mods"
 
+/** The list payload keeps a flag; the course files keep NTU's "true". */
+type BdeFields = {
+  categories?: ModuleType[]
+  notOfferedAsBde?: boolean | string
+}
+
 /**
  * A module is a BDE when its programme keys contain GLOAD and NTU does not
  * exclude it from BDE count via `notOfferedAsBde`. NIE `AA*` electives stay
  * in.
  */
-export function isBde(
-  m: Pick<AllModule, "categories" | "notOfferedAsBde">
-): boolean {
+export function isBde(m: BdeFields): boolean {
   return (m.categories ?? []).includes("GLOAD") && !m.notOfferedAsBde
 }
 
+/**
+ * The categories to show or count for a module: GLOAD reads as "BDE", so it is
+ * left out when NTU does not offer the module as one.
+ */
+export function shownCategories(m: BdeFields): ModuleType[] {
+  const categories = m.categories ?? []
+  return isBde(m) ? categories : categories.filter((c) => c !== "GLOAD")
+}
+
+export type ModuleLabelId = "noExam" | "noPrerequisites" | "passFail"
+
 export interface ModuleLabel {
-  id: "noExam" | "noPrerequisites" | "passFail"
+  id: ModuleLabelId
   label: string
   /** Where the label comes from, for the chip's tooltip. */
   description: string

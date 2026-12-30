@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { CURRENT_SEMESTER_CODE } from "@/state/timetable.state"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { CURRENT_SEMESTER_CODE } from "@/lib/semester-terms"
 
 const memoryStorage = (entries: Record<string, string>) => ({
   getItem: (key: string) => entries[key] ?? null,

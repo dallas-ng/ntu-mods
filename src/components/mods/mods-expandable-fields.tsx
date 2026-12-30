@@ -3,32 +3,10 @@
 import { useState } from "react"
 import { ChevronDown, ChevronUp } from "lucide-react"
 
+import { additionalInfo } from "@/lib/course-fields"
 import type { DbModule } from "@/lib/server/db/types"
 
-import { hasValue, renderModuleValue, ROW_CLASS } from "./mods-info-table"
-
-const FIELDS: Array<{ key: keyof DbModule; label: string }> = [
-  { key: "notAvailableToProgramme", label: "Not Available To Programme" },
-  {
-    key: "notAvailableToAllProgrammeWith",
-    label: "Not Available To All Programme With"
-  },
-  {
-    key: "notAvailableAsBdeueToProgramme",
-    label: "Not Available As BDE/UE To Programme"
-  },
-  {
-    key: "notAvailableAsCoreToProgramme",
-    label: "Not Available As Core To Programme"
-  },
-  {
-    key: "notAvailableAsPeToProgramme",
-    label: "Not Available As PE To Programme"
-  },
-  { key: "mutuallyExclusiveWith", label: "Mutually Exclusive With" },
-  { key: "notOfferedAsBde", label: "Not Offered As BDE" },
-  { key: "notOfferedAsUe", label: "Not Offered As Unrestricted Elective" }
-]
+import { ROW_CLASS } from "./mods-info-table"
 
 interface Props {
   module: DbModule
@@ -37,12 +15,10 @@ interface Props {
 const ModsExpandableFields = ({ module }: Props) => {
   const [expanded, setExpanded] = useState(false)
 
-  const extrasRows = module.extras ? Object.entries(module.extras) : []
-  const count =
-    FIELDS.filter(({ key }) => hasValue(module[key])).length + extrasRows.length
-  const hasContent = count > 0
+  const rows = additionalInfo(module)
+  const count = rows.filter(({ value }) => value).length
 
-  if (!hasContent) return null
+  if (count === 0) return null
 
   return (
     <div className="bg-muted overflow-hidden rounded-2xl">
@@ -65,22 +41,10 @@ const ModsExpandableFields = ({ module }: Props) => {
 
       {expanded && (
         <dl className="space-y-3 border-t p-5 text-sm">
-          {FIELDS.map(({ key, label }) => {
-            const value = module[key]
-            const has = hasValue(value)
-            return (
-              <div key={key} className={ROW_CLASS}>
-                <dt className="text-muted-foreground">{label}</dt>
-                <dd className="min-w-0 break-words">
-                  {has ? renderModuleValue(key, value) : "None"}
-                </dd>
-              </div>
-            )
-          })}
-          {extrasRows.map(([label, value]) => (
+          {rows.map(({ label, value }) => (
             <div key={label} className={ROW_CLASS}>
               <dt className="text-muted-foreground">{label}</dt>
-              <dd className="min-w-0 break-words">{value}</dd>
+              <dd className="min-w-0 break-words">{value ?? "None"}</dd>
             </div>
           ))}
         </dl>

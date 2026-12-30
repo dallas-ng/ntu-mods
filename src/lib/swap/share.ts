@@ -1,3 +1,4 @@
+import { MODULE_CODE_INPUT } from "@/lib/module-code"
 import { MAX_WANTS, SWAP_PATH } from "@/lib/swap/config"
 import type { IndexRef } from "@/lib/swap/types"
 
@@ -7,8 +8,7 @@ export interface SharedSwap {
   wants: string[]
 }
 
-const CODE = /^[A-Z0-9]{2,12}$/
-const INDEX = /^[A-Z0-9]{1,10}$/
+export const INDEX_INPUT = /^[A-Z0-9]{1,10}$/
 
 const parse = (
   code: string | undefined,
@@ -18,11 +18,11 @@ const parse = (
   const wants = [...new Set(wanted?.split("-"))].filter((w) => w !== have)
   return code &&
     have &&
-    CODE.test(code) &&
-    INDEX.test(have) &&
+    MODULE_CODE_INPUT.test(code) &&
+    INDEX_INPUT.test(have) &&
     wants.length > 0 &&
     wants.length <= MAX_WANTS &&
-    wants.every((want) => INDEX.test(want))
+    wants.every((want) => INDEX_INPUT.test(want))
     ? { have: { code, index: have }, wants }
     : null
 }
@@ -33,6 +33,9 @@ const parse = (
  */
 export const sharePath = ({ have, wants }: SharedSwap) =>
   `${SWAP_PATH}/${have.code}/${have.index}/${wants.join("-")}`
+
+/** Its preview picture. */
+export const shareImage = (shared: SharedSwap) => `/og${sharePath(shared)}.png`
 
 export const parseSharePath = (params: Record<string, string | undefined>) =>
   parse(params.code, params.have, params.wants)

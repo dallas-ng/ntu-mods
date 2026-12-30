@@ -7,7 +7,8 @@ import { useCurrentPlan } from "@/hooks/use-current-plan"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import { useStarsOpensAt } from "@/hooks/use-swap-board"
 import { useCourseVacancies } from "@/hooks/use-vacancies"
-import { ownSessions } from "@/lib/common-lecture"
+import { parseSem } from "@/lib/semester-terms"
+import { ownSessions } from "@/lib/own-sessions"
 import { clashesWith } from "@/lib/swap/clashes"
 import type { IndexRef } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
@@ -86,7 +87,7 @@ export const IndexClasses = ({
   /** Leaves out the classes this index has too, so only changes show. */
   unlike?: string
 }) => {
-  const [year, term] = semester.split("_")
+  const { year, semester: term } = parseSem(semester)
   const { indexes, isLoading } = useSeasonIndexes(year, term)
   const all = indexes[code]
   const own = useMemo(() => {
@@ -127,7 +128,7 @@ export const ClashNote = ({
   index,
   semester
 }: IndexRef & { semester: string }) => {
-  const [year, term] = semester.split("_")
+  const { year, semester: term } = parseSem(semester)
   const { indexes } = useSeasonIndexes(year, term)
   const plan = useCurrentPlan()
   const clashes = clashesWith(indexes[code]?.[index] ?? [], plan, indexes, code)
@@ -154,7 +155,7 @@ export const GetNotes = ({
   get: IndexRef
   semester: string
 }) => {
-  const [year, term] = semester.split("_")
+  const { year, semester: term } = parseSem(semester)
   const { indexes } = useSeasonIndexes(year, term)
   const ours = indexes[code]?.[give]
   const same = !!ours && slotsOf(ours) === slotsOf(indexes[code][index])

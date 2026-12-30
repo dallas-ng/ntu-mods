@@ -1,34 +1,47 @@
 import type { APIRoute } from "astro"
 
-import { ON_DEMAND_CACHE_CONTROL } from "@/lib/edge-cache"
+import { latestOffering, moduleOffering } from "@/lib/course-file"
+import {
+  CACHE_TAGS,
+  MISS_CACHE_HEADERS,
+  moduleCacheTag,
+  ON_DEMAND_CACHE_HEADERS,
+  withCacheTags
+} from "@/lib/edge-cache"
 import { MARKDOWN_FOOTER } from "@/lib/markdown-footer"
 import {
   markdownFrontmatter,
   type MarkdownMetadata
 } from "@/lib/markdown/metadata"
 import { renderModuleMarkdown } from "@/lib/markdown/module"
+import { MODULE_CODE_INPUT } from "@/lib/module-code"
 import { getModuleUrl, getModuleVersionUrl } from "@/lib/module-url"
-import {
-  getLatestModuleSnapshot,
-  getModuleSnapshot
-} from "@/lib/server/edge/get-module-snapshot"
-import { getKnownCodes } from "@/lib/server/edge/known-codes"
+import { readCourse } from "@/lib/server/edge/built-file"
 
 function markdownResponse(
   metadata: MarkdownMetadata,
   markdown: string,
-  status = 200
+  status = 200,
+  code?: string
 ) {
+  const baseCache =
+    status === 200 ? ON_DEMAND_CACHE_HEADERS : MISS_CACHE_HEADERS
+  const cacheHeaders =
+    code && MODULE_CODE_INPUT.test(code)
+      ? withCacheTags(
+          baseCache,
+          CACHE_TAGS.courseData,
+          moduleCacheTag(code),
+          CACHE_TAGS.routeModuleMd
+        )
+      : withCacheTags(baseCache, CACHE_TAGS.routeModuleMd)
   return new Response(
     `${markdownFrontmatter(metadata)}\n\n${markdown.trimEnd()}\n\n---\n\n${MARKDOWN_FOOTER}\n`,
     {
       status,
       headers: {
         "Content-Type": "text/markdown; charset=utf-8",
-        "Cache-Control":
-          status === 200
-            ? ON_DEMAND_CACHE_CONTROL
-            : "public, max-age=300, s-maxage=3600",
+        ...cacheHeaders,
         "X-Content-Type-Options": "nosniff",
         "Content-Signal": "search=yes, ai-input=yes, ai-train=no",
         "X-Robots-Tag": "noindex"
@@ -38,11 +51,33 @@ function markdownResponse(
 }
 
 export const getModuleMarkdown: APIRoute = async ({ params, url, site }) => {
-  const code = params.module?.toUpperCase() ?? ""
+  const raw = params.module ?? ""
+  const code = raw.toUpperCase()
   const { year, semester } = params
-  const known = await getKnownCodes(url.origin)
+  if (MODULE_CODE_INPUT.test(code) && (url.search || raw !== code)) {
+    const location =
+      year && semester
+        ? `/mods/${code}/${year}/${semester}.md`
+        : `/mods/${code}.md`
+    return new Response(null, {
+      status: 308,
+      headers: {
+        Location: location,
+        "Cache-Control": "public, max-age=86400",
+        "Cache-Tag": CACHE_TAGS.routeModuleMd,
+        "X-Content-Type-Options": "nosniff",
+        "X-Robots-Tag": "noindex"
+      }
+    })
+  }
   const origin = site ?? url.origin
-  if (known && !known.has(code))
+  const course = await readCourse(code)
+  const offering =
+    course &&
+    (year && semester
+      ? moduleOffering(course, year, semester)
+      : latestOffering(course))
+  if (!offering)
     return markdownResponse(
       {
         title: "Module not found",
@@ -50,28 +85,14 @@ export const getModuleMarkdown: APIRoute = async ({ params, url, site }) => {
         url: new URL(url.pathname.slice(0, -3), origin).href
       },
       "# Module not found",
-      404
-    )
-  const latest = year ? null : await getLatestModuleSnapshot(code)
-  const snapshot =
-    year && semester ? await getModuleSnapshot(code, year, semester) : latest
-  const offeringYear = year ?? latest?.year
-  const offeringSemester = semester ?? latest?.semester
-  if (!snapshot || !offeringYear || !offeringSemester)
-    return markdownResponse(
-      {
-        title: "Module not found",
-        description: "The requested NTU module offering could not be found.",
-        url: new URL(url.pathname.slice(0, -3), origin).href
-      },
-      "# Module not found",
-      404
+      404,
+      code
     )
 
-  const { moduleData } = snapshot
+  const { moduleData } = offering
   const canonicalPath =
-    year && !("canonicalToLatest" in snapshot && snapshot.canonicalToLatest)
-      ? getModuleVersionUrl(code, offeringYear, offeringSemester)
+    year && !offering.canonicalToLatest
+      ? getModuleVersionUrl(code, offering.year, offering.semester)
       : getModuleUrl(code)
 
   return markdownResponse(
@@ -82,12 +103,8 @@ export const getModuleMarkdown: APIRoute = async ({ params, url, site }) => {
         `Module details and class indexes for ${code}.`,
       url: new URL(canonicalPath, origin).href
     },
-    renderModuleMarkdown({
-      ...snapshot,
-      year: offeringYear,
-      semester: offeringSemester,
-      otherSemesters: latest?.otherSemesters,
-      origin
-    })
+    renderModuleMarkdown({ ...offering, origin }),
+    200,
+    code
   )
 }

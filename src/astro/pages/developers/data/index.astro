@@ -5,8 +5,12 @@ import StaticCode from "@/astro/components/StaticCode.astro"
 import DevDocsLayout from "@/astro/layouts/DevDocsLayout.astro"
 import Term from "@/astro/components/Term.astro"
 import { TextLink } from "@/components/ui/text-link"
+import { formatSemesterLong } from "@/lib/semesters"
+import { getEarliestExamSemester } from "@/lib/server/db/repo"
 
 export const prerender = true
+
+const earliestExams = await getEarliestExamSemester()
 
 const sample = {
   module: `{
@@ -69,13 +73,29 @@ const sample = {
       }
     }
   }
+}`,
+  programmeAu: `{
+  "id": "single-major/computer-science-pi",
+  "name": "Computer Science (PI)",
+  "category": "single-major",
+  "durationYears": 4,
+  "flags": { "hasPi": true },
+  "totals": {
+    "core": { "au": 46 },
+    "majorPe": { "au": 35 },
+    "iccCommonCore": { "au": 14 },
+    "iccProfessional": { "au": 17 },
+    "iccCareServeLearn": { "au": 3 },
+    "bde": { "au": 20 },
+    "total": { "au": 135 }
+  }
 }`
 }
 ---
 
 <DevDocsLayout
   title="NTUMods data model"
-  description="What the NTUMods data fields mean: semester codes, modules, class indexes and slots, vacancies, exams and the academic calendar."
+  description="What the NTUMods data fields mean: semester codes, modules, class indexes and slots, vacancies, exams, the academic calendar and programme AU requirements."
   path="/developers/data"
   eyebrow="Build with the data"
   heading="Data model"
@@ -89,7 +109,7 @@ const sample = {
       "academic-calendar"
     ].map((id) => [id, "/developers/api/files"])
   )}
-  intro="What the fields mean across modules, class indexes, vacancies, exams and the academic calendar, and how they join together.">
+  intro="What the fields mean across modules, class indexes, vacancies, exams, the academic calendar and programme AU requirements, and how they join together.">
   <div class="flex flex-col gap-4">
     <p>
       Every endpoint and data file returns plain <Term id="json" />. This page
@@ -104,8 +124,9 @@ const sample = {
       <li>
         A <Term id="semester-code" /> is written <code>year_semester</code> in file
         names, such as <code>2026_2</code>, and <code>year;semester</code>{" "}
-        inside some records, such as <code>2026;2</code>. The year is the
-        academic year, so <code>2026</code> covers AY2026/27.
+        inside records and in the AI tools, such as <code>2026;2</code>. They
+        are the same code. The <code>/api/vacancies</code> feed uses the file name
+        form. The year is the academic year, so <code>2026</code> covers AY2026/27.
       </li>
       <li>
         The semester is <code>1</code>, <code>2</code> or <code>S</code> for a special
@@ -113,9 +134,12 @@ const sample = {
         term.
       </li>
       <li>
-        The newest semester with classes and the newest with an exam timetable
-        are often different. Exams come out later, so a new semester's exam file
-        can be empty (<code>{"{}"}</code>).
+        The current semester and the newest one with an exam timetable are often
+        different. Exams come out later, so a new semester's exam file can be
+        empty (<code>{"{}"}</code>).{
+          earliestExams &&
+            ` Exam data starts at ${formatSemesterLong(earliestExams.year, earliestExams.semester)}, so earlier exam files are empty too.`
+        }
       </li>
     </ul>
 
@@ -153,15 +177,13 @@ const sample = {
     />
     <ul>
       <li>
-        <code>au</code> is the number of Academic Units (<Term id="au" />). It
-        is a number in <code>/api/modules/{"{code}"}</code> and text, such as <code
-          >"3.0"</code
-        >, in <code>modules.json</code>.
+        <code>au</code> is the number of Academic Units (<Term id="au" />),
+        always as a number.
       </li>
       <li>
-        <code>prerequisites</code> is a list of groups. Every group must be met, and
-        any one module in a group meets it. In the example above you need (MH1812
-        or SC1007) and (SC1007 or SC1124). A code with a suffix, such as <code
+        <code>prerequisites</code> is a list of groups. Any one group is enough, and
+        it needs every module in it. In the example above you need (MH1812 and SC1007)
+        or (SC1007 and SC1124). A code with a suffix, such as <code
           >SC1003(Corequisite)</code
         >, may be taken at the same time.
       </li>
@@ -174,7 +196,9 @@ const sample = {
           >GLOAD</code
         > for a <Term id="bde" /> module, <code>MLOAD</code> for a minor, <code
           >GERP</code
-        > for general education, and a few others.
+        > for general education, and a few others. NTU tags some modules <code
+          >GLOAD</code
+        > but does not offer them as BDEs, so read <code>isBde</code> to tell.
       </li>
       <li>
         The <code>restrictions</code> fields are free text exactly as NTU publishes
@@ -206,12 +230,13 @@ const sample = {
         <code>type</code> is <code>LEC</code>, <code>TUT</code>, <code>LAB</code
         >, <code>SEM</code> or a rarer kind such as <code>PRJ</code> or <code
           >DES</code
-        >.
+        >. Older files write <code>LEC/STUDIO</code> instead of <code>LEC</code
+        >, and a few slots have no type.
       </li>
       <li>
         <code>day</code> counts from <code>1</code> for Monday to <code>6</code> for
-        Saturday. A few slots use <code>0</code>, which means the class is
-        online or its time is still to be announced.
+        Saturday. A few slots use <code>0</code>, or <code>null</code> in older semesters,
+        which means the class has no set day, such as an online course.
       </li>
       <li>
         <code>time</code> is <code>HHMM-HHMM</code> on a 24-hour clock, with no colon
@@ -298,6 +323,45 @@ const sample = {
       <li>
         <code>indicative</code> is <code>true</code> when NTU has only published a
         provisional calendar for that year.
+      </li>
+    </ul>
+
+    <DocHeading id="programme-au" label="Programme AU requirements" />
+    <p>
+      <code>/data/api/programme-au/cohorts.json</code> lists every intake cohort newest
+      first, and{" "}
+      <code>/data/api/programme-au/{"{cohort}"}.json</code> (such as{" "}
+      <code>2026-2027.json</code>) holds the full AU breakdown for every degree
+      programme in that cohort. Call <code>/api/programme-au</code> to search or filter
+      server-side.
+    </p>
+    <StaticCode
+      lang="json"
+      code={sample.programmeAu}
+      title="One programme in 2026-2027.json"
+    />
+    <ul>
+      <li>
+        <code>category</code> is one of <code>single-major</code>,{" "}
+        <code>second-major</code>, <code>double-major</code>,{" "}
+        <code>double-degree</code>, <code>cn-yang</code>, <code>usp</code>,{" "}
+        <code>taisp</code>, <code>ngl</code> or <code>integrated</code>.
+      </li>
+      <li>
+        Each AU cell is an object with <code>au</code>, plus optional{" "}
+        <code>noPhysicsAu</code> (for students without A-Level Physics who take PH1012)
+        and <code>overlapAu</code> (AUs that double-count towards a second or double
+        major).
+      </li>
+      <li>
+        <code>years</code> gives the same bucket keys per year of study, and scholar
+        tracks add <code>uspCore</code>, <code>uspPe</code>,{" "}
+        <code>taispCore</code>, <code>taispMpe</code> or <code>nglCore</code>.
+      </li>
+      <li>
+        <code>flags.isTbc</code> is <code>true</code> for placeholder rows that NTU
+        has not finalised yet. Those entries have an empty{" "}
+        <code>years</code> array and <code>total.au</code> of <code>0</code>.
       </li>
     </ul>
   </div>

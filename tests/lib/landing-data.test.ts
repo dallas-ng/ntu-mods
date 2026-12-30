@@ -1,71 +1,66 @@
 import { describe, expect, it } from "vitest"
 
+import type { SearchDescriptions } from "@/types/data"
 import type { AllModule } from "@/types/mods"
 import { LANDING_PAGES, getChildPages } from "@/config/landing-pages"
-import {
-  selectLandingModules,
-  type SearchEntries
-} from "@/lib/server/landing-data"
+import { CURRENT_SEMESTER } from "@/lib/semester-terms"
+import { selectLandingModules } from "@/lib/server/landing-data"
 import * as json from "@/lib/server/db/json-source"
 
-const modules: AllModule[] = [
-  {
+import { testModule } from "../fixtures/module"
+
+const modules = [
+  testModule({
     code: "AI1001",
     title: "AI Basics",
-    au: "3.0",
-    categories: ["GLOAD"],
-    isCurrentSemester: true
-  },
-  {
+    au: 3,
+    categories: ["GLOAD"]
+  }),
+  testModule({
     code: "LK5001",
     title: "Korean Language Level 1",
-    au: "3.0",
+    au: 3,
     categories: ["GLOAD"],
-    isCurrentSemester: true,
     noExam: true
-  },
-  {
+  }),
+  testModule({
     code: "NOBDE1",
     title: "Not a BDE",
-    au: "3.0",
+    au: 3,
     categories: ["GLOAD"],
-    isCurrentSemester: true,
     notOfferedAsBde: true
-  },
-  {
+  }),
+  testModule({
     code: "OLD5001",
     title: "Old AI Module",
-    au: "3.0",
+    au: 3,
     categories: ["GLOAD"],
     isCurrentSemester: false
-  },
-  {
+  }),
+  testModule({
     code: "PF5001",
     title: "Pass or Fail Module",
-    au: "4.0",
+    au: 4,
     categories: ["GLOAD"],
-    isCurrentSemester: true,
     gradeType: "Pass/Fail"
-  },
-  {
+  }),
+  testModule({
     code: "SC1005",
     title: "Digital Logic",
-    au: "3.0",
-    categories: ["CORE"],
-    isCurrentSemester: true
-  },
-  {
+    au: 3,
+    categories: ["CORE"]
+  }),
+  testModule({
     code: "SS5101",
     title: "Badminton",
-    au: "3.0",
+    au: 3,
     categories: ["GLOAD"],
-    isCurrentSemester: true,
     noExam: true,
     noPrerequisites: true
-  }
+  })
 ]
 
-const search: SearchEntries = {
+const search: SearchDescriptions = {
   AI1001: ["AI Basics", "An introduction to artificial intelligence"],
   LK5001: ["Korean Language Level 1", ""],
   SC1005: [
@@ -118,19 +113,20 @@ describe("selectLandingModules", () => {
 })
 
 describe("current data", () => {
-  it("gives every module page at least eight modules and every hub its children", () => {
-    const [latest] = json.semestersWithOfferings()
-    expect(latest).toBeDefined()
-
-    const metadata = json.getAllModuleMetadata(latest.year, latest.semester)
-    const exams = json.readExams(latest.sem)
+  it("gives every module page and every hub at least three entries", () => {
+    const { year, semester, sem } = CURRENT_SEMESTER
+    const metadata = json.getAllModuleMetadata(year, semester)
+    const exams = json.readExams(sem)
     const current = Object.values(metadata)
 
     const currentModules: AllModule[] = current.map((module) => ({
       code: module.code,
       title: module.title,
       au: module.au,
+      faculty: module.faculty ?? "",
       categories: module.categories ?? [],
+      latestYear: year,
+      latestSemester: semester,
       isCurrentSemester: true,
       ...(module.notOfferedAsBde === "true" && {
         notOfferedAsBde: true as const
@@ -150,20 +146,31 @@ describe("current data", () => {
         module.code,
         [module.title, module.description ?? ""]
       ])
-    ) as SearchEntries
+    ) as SearchDescriptions
+
+    // Low on purpose: topics shrink in some semesters (robotics had 5 modules in
+    // 2025 Semester 1), and that must not block a new semester's data.
+    const MIN_ENTRIES = 3
 
     for (const page of LANDING_PAGES) {
       if (page.hub) {
         expect(
           getChildPages(page.path).length,
           `${page.path} children`
-        ).toBeGreaterThanOrEqual(3)
+        ).toBeGreaterThanOrEqual(MIN_ENTRIES)
         continue
       }
+      // A new semester has no exam timetable for its first weeks.
+      if (
+        page.selector.kind === "bde-label" &&
+        page.selector.label === "noExam" &&
+        Object.keys(exams).length === 0
+      )
+        continue
       expect(
         selectLandingModules(page.selector, currentModules, entries).length,
         page.path
-      ).toBeGreaterThanOrEqual(8)
+      ).toBeGreaterThanOrEqual(MIN_ENTRIES)
     }
   })
 })

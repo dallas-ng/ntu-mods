@@ -1,7 +1,7 @@
 import { useBoundState } from "@/state/bound.state"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { webMcpHandlers } from "@/lib/webmcp/handlers"
 
 // The store persists to localStorage, which Node does not have. It only sets
@@ -10,6 +10,8 @@ import { webMcpHandlers } from "@/lib/webmcp/handlers"
 // the session already holds an answer (no fetch) and `window` can take the
 // event it dispatches.
 vi.hoisted(() => {
+  // Test files share modules, so an earlier one may have loaded the course data.
+  vi.resetModules()
   const memory = (entries: [string, string][] = []) => {
     const data = new Map(entries)
     return {
@@ -49,9 +51,9 @@ const slot = (key: string, day: number, time: string): Index => ({
 })
 
 const modules = [
-  { code: "AA1001", title: "Alpha", au: "3.0", isCurrentSemester: true },
-  { code: "BB1002", title: "Beta", au: "3.0", isCurrentSemester: true },
-  { code: "CC1003", title: "Gamma", au: "4.0", isCurrentSemester: true }
+  { code: "AA1001", title: "Alpha", au: 3, isCurrentSemester: true },
+  { code: "BB1002", title: "Beta", au: 3, isCurrentSemester: true },
+  { code: "CC1003", title: "Gamma", au: 4, isCurrentSemester: true }
 ]
 
 // AA1001 has one index. BB1002 has a clashing one and a free one.
@@ -65,7 +67,7 @@ const indexes = {
 }
 
 const vacancies = {
-  semester: `${latestYear}_${latestSemester}`,
+  semester: `${currentYear}_${currentSemester}`,
   mode: "registration",
   intervalMinutes: 10,
   courses: { AA1001: { at: 1_790_000_000_000, indexes: { "100": [5, 2] } } }
@@ -76,9 +78,9 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (url: string) => {
       if (url.endsWith("/modules.json")) return Response.json({ modules })
-      if (url.endsWith(`/indexes/${latestYear}_${latestSemester}.json`))
+      if (url.endsWith(`/indexes/${currentYear}_${currentSemester}.json`))
         return Response.json(indexes)
-      if (url.endsWith("/api/vacancies")) return Response.json(vacancies)
+      if (url.includes("/api/vacancies/")) return Response.json(vacancies)
       if (url.includes("/exams/")) return Response.json({})
       return new Response("{}", { status: 404 })
     })
@@ -333,7 +335,7 @@ describe("data tools", () => {
       if (url.endsWith("/modules.json")) return Response.json({ modules })
       if (url.includes("/search/"))
         return Response.json({
-          semester: `${latestYear}_${latestSemester}`,
+          semester: `${currentYear}_${currentSemester}`,
           modules: { BB1002: ["Beta", "A study of film and cinema."] }
         })
       return new Response("{}", { status: 404 })
@@ -367,25 +369,35 @@ describe("data tools", () => {
     expect(await codes(1_000_000)).toEqual(["AA1001", "BB1002", "CC1003"])
   })
 
-  it("caps the search query at 200 characters", async () => {
+  it("rejects search queries over 100 characters, matching MCP", async () => {
+    await expect(h.search_modules({ query: "x".repeat(101) })).rejects.toThrow(
+      /at most 100 characters/
+    )
+  })
+
+  it("rejects unknown semesters and surfaces network failures as errors", async () => {
+    await expect(
+      h.get_exam({ code: "AA1001", year: "1999", semester: "1" })
+    ).rejects.toThrow(/No data for 1999;1/)
+
+    // Fresh modules: files that loaded earlier are still in memory.
     vi.resetModules()
     localStorage.setItem("ntumods-consent", "denied")
-    const fetchSpy = vi.fn(async (url: string) => {
-      if (url.endsWith("/modules.json")) return Response.json({ modules })
-      if (url.includes("/search/"))
-        return Response.json({
-          semester: `${latestYear}_${latestSemester}`,
-          modules: { BB1002: ["Beta", "x".repeat(200)] }
-        })
-      return new Response("{}", { status: 404 })
-    })
-    vi.stubGlobal("fetch", fetchSpy)
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("error", { status: 503 }))
+    )
     const { webMcpHandlers: fresh } = await import("@/lib/webmcp/handlers")
-
-    const result = (await fresh.search_modules({ query: "x".repeat(250) })) as {
-      modules: { code: string }[]
-    }
-    expect(result.modules.map((m) => m.code)).toEqual(["BB1002"])
+    const args = { code: "AA1001" }
+    await expect(fresh.get_exam(args)).rejects.toThrow(/exams.*unavailable/)
+    await expect(fresh.get_module_indexes(args)).rejects.toThrow(
+      /indexes.*unavailable/
+    )
+    // Not "no module AA1001 exists" or an empty plan.
+    await expect(fresh.add_module_to_timetable(args)).rejects.toThrow(
+      /unavailable/
+    )
+    await expect(fresh.get_timetable({})).rejects.toThrow(/unavailable/)
     localStorage.removeItem("ntumods-consent")
   })
 
@@ -405,23 +417,82 @@ describe("data tools", () => {
     const result = (await h.get_vacancies({ code: "aa1001" })) as {
       code: string
       semester: string
+      available: boolean
       updatedAt: string
       refresh: string
       indexes: { index: string; vacancies: number; waitlist: number }[]
     }
     expect(result).toMatchObject({
       code: "AA1001",
-      semester: `${latestYear}_${latestSemester}`,
+      semester: `${currentYear};${currentSemester}`,
+      available: true,
       updatedAt: new Date(1_790_000_000_000).toISOString(),
       indexes: [{ index: "100", vacancies: 5, waitlist: 2 }]
     })
     expect(result.refresh).toContain("STARS has the final say")
   })
 
-  it("rejects a module the vacancy feed does not list", async () => {
-    await expect(h.get_vacancies({ code: "BB1002" })).rejects.toThrow(
-      /no vacancy data/
+  it("returns a structured not-found result for missing vacancies, exams, indexes and modules", async () => {
+    expect(await h.get_vacancies({ code: "BB1002" })).toMatchObject({
+      code: "BB1002",
+      available: false,
+      updatedAt: null,
+      indexes: [],
+      note: expect.stringContaining("no vacancy data")
+    })
+    expect(await h.get_exam({ code: "AA1001" })).toMatchObject({
+      code: "AA1001",
+      hasExam: false,
+      venue: "not published in this data",
+      note: expect.stringContaining("no exam listed")
+    })
+    expect(await h.get_module_indexes({ code: "ZZ9999" })).toMatchObject({
+      code: "ZZ9999",
+      offered: false,
+      indexCount: 0,
+      indexes: [],
+      note: expect.stringContaining("no indexes")
+    })
+    expect(await h.get_module({ code: "ZZ9999" })).toMatchObject({
+      code: "ZZ9999",
+      found: false,
+      note: expect.stringContaining("No module ZZ9999")
+    })
+  })
+
+  it("maps category BDE to GLOAD in search_modules", async () => {
+    vi.resetModules()
+    localStorage.setItem("ntumods-consent", "denied")
+    const bdeModules = [
+      {
+        code: "AA1001",
+        title: "Alpha",
+        au: 3,
+        categories: ["GLOAD"],
+        isCurrentSemester: true
+      },
+      {
+        code: "BB1002",
+        title: "Beta",
+        au: 3,
+        categories: ["CORE"],
+        isCurrentSemester: true
+      }
+    ]
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.endsWith("/modules.json"))
+          return Response.json({ modules: bdeModules })
+        return new Response("{}", { status: 404 })
+      })
     )
+    const { webMcpHandlers: fresh } = await import("@/lib/webmcp/handlers")
+    const result = (await fresh.search_modules({ category: "BDE" })) as {
+      modules: { code: string }[]
+    }
+    expect(result.modules.map((m) => m.code)).toEqual(["AA1001"])
+    localStorage.removeItem("ntumods-consent")
   })
 
   it("only navigates to pages of this site", async () => {

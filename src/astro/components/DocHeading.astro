@@ -7,7 +7,7 @@ interface Props {
   as?: "h2" | "h3"
 }
 
-const { id, label, as: Tag = "h2" } = Astro.props
+const { id, label, as: Tag = "h2" }: Props = Astro.props
 ---
 
 <Tag id={id}>{label}<HeadingAnchor id={id} label={label} /></Tag>

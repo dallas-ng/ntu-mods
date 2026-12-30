@@ -1,6 +1,7 @@
 /**
  * The NTU portals and NTUMods pages listed on /links. The navbar's Links menu
  * shows the QUICK_LINKS subset, so a portal renamed here is renamed there too.
+ * Open an NTU link before adding it; do not write a URL from memory.
  */
 
 export interface InternalLink {
@@ -238,6 +239,21 @@ export const LINK_CATEGORIES: LinkCategory[] = [
         desc: "Upload your transcript and find the modules to Flexible-Grade for the highest CGPA"
       },
       {
+        name: "Degree Audit Checker",
+        href: "/tools/degree-audit",
+        desc: "Upload your Degree Audit or transcript PDF to track completed and remaining AUs across Core, ICC and BDE"
+      },
+      {
+        name: "Programme AU Requirements",
+        href: "/tools/au-requirements",
+        desc: "Check Core, Major PE, ICC, BDE and total AU requirements for 600+ NTU programmes"
+      },
+      {
+        name: "Compare Programmes",
+        href: "/tools/compare-programmes",
+        desc: "Compare AU requirements for up to three NTU degree programmes side by side"
+      },
+      {
         name: "Campus Map",
         href: "/maps",
         desc: "Find any room by its timetable code and get walking directions between classes"
@@ -245,7 +261,7 @@ export const LINK_CATEGORIES: LinkCategory[] = [
       {
         name: "Wallpaper Maker",
         href: "/screenshot",
-        desc: "Export your timetable as a phone wallpaper or shareable image"
+        desc: "Fit your timetable to your lock screen, then screenshot it as your wallpaper"
       },
       {
         name: "AI Assistant Connector",
@@ -275,7 +291,7 @@ export const LINK_CATEGORIES: LinkCategory[] = [
       {
         name: "Developer Docs",
         href: "/developers",
-        desc: "Free REST API, open data files, and the MCP server"
+        desc: "Free REST API, public JSON data files, and the MCP server"
       }
     ]
   }

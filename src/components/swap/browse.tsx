@@ -10,10 +10,10 @@ import { hasSignedInBefore, useSwapMe } from "@/hooks/use-swap-me"
 import { track } from "@/lib/analytics"
 import { formatCount } from "@/lib/format"
 import { searchModules } from "@/lib/module-search"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { getModuleLevel } from "@/lib/module-code"
+import { CURRENT_SEM } from "@/lib/semester-terms"
 import {
   groupBoard,
-  levelOf,
   parseBoardParams,
   type BoardContext,
   type BoardFilters,
@@ -141,7 +141,7 @@ const Browse = ({
   )
   const { levels, schools } = filters
 
-  const semester = board?.semester ?? `${latestYear}_${latestSemester}`
+  const semester = board?.semester ?? CURRENT_SEM
   const { modules, isLoading: modulesLoading } = useAllModules()
   const watched = useBoundState((s) => s.watchedModules)
   const fromTimetable = useBoundState((s) => s.swapsFromTimetable)
@@ -292,7 +292,7 @@ const Browse = ({
   const empty = board.offers.length === 0
 
   const present = {
-    moduleLevel: new Set(everything.map(({ code }) => levelOf(code))),
+    moduleLevel: new Set(everything.map(({ code }) => getModuleLevel(code))),
     moduleFaculty: new Set(
       everything.map(({ code }) => context.schools.get(code) ?? "")
     )

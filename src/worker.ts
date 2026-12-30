@@ -1,32 +1,183 @@
-import astro from "@astrojs/cloudflare/entrypoints/server"
+import { MISS_CACHE_HEADERS } from "@/lib/edge-cache"
+import { MODULE_PAGE_PATH } from "@/lib/module-url"
+import { DAILY } from "@/lib/pipelines"
+import { SWAP_CRON } from "@/lib/swap/config"
+import { CURRENT_SEM } from "@/lib/semester-terms"
+import { readBuiltFile } from "@/lib/server/edge/built-file"
+import {
+  ARCHIVE_OFFERING_PATH,
+  proxyArchiveRequest,
+  shouldProxyToArchive
+} from "@/lib/server/edge/worker-archive"
+import {
+  hasCourseAsset,
+  isDynamicAstroPath,
+  isJunkPath,
+  notFoundResponse,
+  staticNotFoundResponse
+} from "@/lib/server/edge/worker-not-found"
+import { matchWorkerRedirect } from "@/lib/server/edge/worker-redirects"
 
-import { scheduledSwapJob } from "@/lib/server/swap/job"
-import { runVacancySweep } from "@/lib/server/vacancy/sweep"
+export { isJunkPath, shouldProxyToArchive }
 
 /**
- * The Worker entry (`main` in wrangler.jsonc). Astro's adapter handles every
- * request, except historical offering HTML/Markdown and fallback `/_astro/*`
- * assets, which are proxied to the `ntu-mods-archive` worker via the ARCHIVE
- * service binding when present. This file also adds the cron triggers: one
- * slice of the vacancy sweep a minute while NTU's vacancy page is open
- * (docs/vacancies.md), and the index swap job every minute of the day
- * (docs/index-swap.md).
+ * The Worker entry (`main` in wrangler.jsonc). High-frequency lightweight
+ * routes (/mcp, /ingest/_, /api/consent-region, /api/vacancies_,
+ * /api/modules/*), redirects, junk 404s and archive proxies are handled here
+ * before Astro is loaded, so isolates serving them or running cron triggers
+ * never pay the Astro/React SSR cold start. Everything else falls through to
+ * Astro's adapter, loaded lazily on first use.
  */
 
-/** The cron in wrangler.jsonc that also runs the vacancy sweep. */
-const SWEEP_CRON = "* 1-13 * * *"
+const MODULE_MD_PATH = /^\/mods\/([^/]+)\.md$/
+const OG_MODULE_PATH = /^\/og\/mods\/([^/]+)\.png$/
+const OG_OFFERING_PATH = /^\/og\/mods\/([^/]+)\/([^/]+)\/([^/]+)\.png$/
+const INGEST_METHODS = new Set(["GET", "POST", "HEAD", "OPTIONS"])
 
-const ARCHIVE_OFFERING_PATH = /^\/mods\/[A-Z0-9]+\/\d{4}\/(?:1|2|S|T)(?:\.md)?$/
-const ARCHIVE_ASSET_PATH = /^\/_astro\//
+let astroEntry:
+  | Promise<{
+      fetch: (
+        req: Request,
+        env: WorkerEnv,
+        ctx: ExecutionContext
+      ) => Promise<Response>
+    }>
+  | undefined
+const loadAstro = () =>
+  (astroEntry ??= import("@astrojs/cloudflare/entrypoints/server").then(
+    (m) => m.default
+  ))
 
-export function shouldProxyToArchive(
-  method: string,
-  pathname: string
-): boolean {
-  if (method !== "GET" && method !== "HEAD") return false
-  return (
-    ARCHIVE_OFFERING_PATH.test(pathname) || ARCHIVE_ASSET_PATH.test(pathname)
+function withNosniff(response: Response): Response {
+  if (response.headers.has("X-Content-Type-Options")) return response
+  const headers = new Headers(response.headers)
+  headers.set("X-Content-Type-Options", "nosniff")
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  })
+}
+
+/** When the refreshes are due, then twice an hour while the page is open. */
+const isWatchdogTime = ({ cron, scheduledTime }: ScheduledController) =>
+  cron === DAILY || Math.floor(scheduledTime / 60_000) % 30 === 5
+
+// Built files are immutable for the lifetime of a deployed isolate; cache
+// resolved values (never in-flight promises, which could wedge if a run is
+// terminated mid-read) so cron ticks do not re-parse JSON.
+let cachedVacancyCodes: string[] | undefined
+let cachedClassKeys: Record<string, Record<string, true>> | undefined
+
+/** The current semester's courses with classes (scripts/build-static-data.mts). */
+async function vacancyCodes(): Promise<string[]> {
+  if (cachedVacancyCodes) return cachedVacancyCodes
+  const codes = await readBuiltFile<string[]>("/data/api/vacancy-codes.json")
+  if (!codes) throw new Error("vacancy-codes.json is missing from this build")
+  cachedVacancyCodes = codes
+  return codes
+}
+
+/**
+ * Only course -> index keys, dropping class slot payloads after the first
+ * parse.
+ */
+async function currentClassKeys(): Promise<Record<
+  string,
+  Record<string, true>
+> | null> {
+  if (cachedClassKeys) return cachedClassKeys
+  const indexes = await readBuiltFile<Record<string, Record<string, unknown>>>(
+    `/data/api/indexes/${CURRENT_SEM}.json`
   )
+  if (!indexes) return null
+  const keys: Record<string, Record<string, true>> = {}
+  for (const [code, byIndex] of Object.entries(indexes)) {
+    const entry: Record<string, true> = {}
+    for (const index of Object.keys(byIndex)) entry[index] = true
+    keys[code] = entry
+  }
+  cachedClassKeys = keys
+  return keys
+}
+
+async function checkPipelines(db: D1Database, env: WorkerEnv, now: number) {
+  try {
+    const [
+      { githubGet, startWorkflow },
+      { sendAlert },
+      { readVersions },
+      { runWatchdog },
+      { checkRouter }
+    ] = await Promise.all([
+      import("@/lib/server/pipelines/github"),
+      import("@/lib/server/pipelines/status"),
+      import("@/lib/server/pipelines/match"),
+      import("@/lib/server/pipelines/watchdog"),
+      import("@/lib/server/walks")
+    ])
+    const state = await runWatchdog(
+      {
+        db,
+        github: githubGet,
+        send: sendAlert,
+        sem: CURRENT_SEM,
+        vacancySweepDisabled: Boolean(env.VACANCY_SWEEP_DISABLED),
+        start: env.GITHUB_RUN_TOKEN ? startWorkflow : undefined,
+        classes: currentClassKeys,
+        versions: () => readVersions(env.ARCHIVE),
+        checkRouter
+      },
+      now
+    )
+    const { problems, emailError, starts } = state
+    const line = JSON.stringify({ watchdog: { problems, emailError, starts } })
+    if (problems.length || emailError) console.error(line)
+    else console.log(line)
+  } catch (error) {
+    console.error(JSON.stringify({ watchdog: "error", error: String(error) }))
+  }
+}
+
+async function clearOldWalks(db: D1Database) {
+  try {
+    const { clearOldRoutes } = await import("@/lib/server/walks")
+    const cleared = await clearOldRoutes(db)
+    if (cleared) console.log(JSON.stringify({ oldWalksCleared: cleared }))
+  } catch (error) {
+    console.error(JSON.stringify({ oldWalks: "error", error: String(error) }))
+  }
+}
+
+async function sweepVacancies(db: D1Database, now: number) {
+  try {
+    const [{ isPipelineOn }, { runVacancySweep }] = await Promise.all([
+      import("@/lib/server/pipelines/switches"),
+      import("@/lib/server/vacancy/sweep")
+    ])
+    const result = (await isPipelineOn(db, "vacancies"))
+      ? await runVacancySweep({ db, codes: vacancyCodes }, now)
+      : { status: "switched-off" as const }
+    const line = JSON.stringify({ vacancySweep: result })
+    // An alert is a standing problem, not routine: Workers Logs shows it
+    // as an error so it can be filtered and flagged.
+    if ("alert" in result && result.alert) console.error(line)
+    else if (result.status === "db-busy") console.warn(line)
+    else console.log(line)
+  } catch (error) {
+    console.error(
+      JSON.stringify({ vacancySweep: "error", error: String(error) })
+    )
+  }
+}
+
+async function runSwapJob(env: WorkerEnv, now: number) {
+  try {
+    const { scheduledSwapJob } = await import("@/lib/server/swap/job")
+    await scheduledSwapJob(env, now)
+  } catch (error) {
+    console.error(JSON.stringify({ swapJob: "error", error: String(error) }))
+  }
 }
 
 interface ScheduledController {
@@ -36,6 +187,25 @@ interface ScheduledController {
 
 interface ExecutionContext {
   waitUntil(promise: Promise<unknown>): void
+  cache?: WorkersCache
+}
+
+async function runDirect(
+  fn: () => Response | Promise<Response>
+): Promise<Response> {
+  try {
+    return withNosniff(await fn())
+  } catch (error) {
+    console.error("[worker] direct route error", error)
+    return new Response("Internal Server Error", {
+      status: 500,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store"
+      }
+    })
+  }
 }
 
 export default {
@@ -50,41 +220,168 @@ export default {
       const { handleMcpRequest } = await import("@/lib/server/mcp/runtime")
       return handleMcpRequest(request, url.origin)
     }
+    if (pathname === "/api/cache-purge" && request.method === "POST") {
+      return runDirect(async () => {
+        const { handleCachePurge } =
+          await import("@/astro/pages/api/cache-purge")
+        return handleCachePurge(request, ctx.cache)
+      })
+    }
+    if (
+      (request.method === "GET" || request.method === "HEAD") &&
+      isJunkPath(pathname)
+    ) {
+      return notFoundResponse(request.method, MISS_CACHE_HEADERS)
+    }
+    if (pathname.startsWith("/ingest/") && INGEST_METHODS.has(request.method)) {
+      return runDirect(async () => {
+        const { GET } = await import("@/astro/pages/ingest/[...path]")
+        return GET({
+          params: { path: pathname.slice("/ingest/".length) },
+          request,
+          url
+        } as unknown as Parameters<typeof GET>[0])
+      })
+    }
+    const redirected = matchWorkerRedirect(request.method, pathname, url.search)
+    if (redirected) return redirected
+    if (pathname === "/api/article-views") {
+      if (request.method === "GET") {
+        return runDirect(async () => {
+          const { GET } = await import("@/astro/pages/api/article-views")
+          return GET({ request, url } as unknown as Parameters<typeof GET>[0])
+        })
+      }
+      if (request.method === "POST") {
+        return runDirect(async () => {
+          const { POST } = await import("@/astro/pages/api/article-views")
+          return POST({ request, url } as unknown as Parameters<typeof POST>[0])
+        })
+      }
+    }
+    // Percent-encoded paths fall through to Astro for consistent decoding.
+    if (request.method === "GET" && !pathname.includes("%")) {
+      if (pathname === "/api/consent-region") {
+        return runDirect(async () => {
+          const { GET } = await import("@/astro/pages/api/consent-region")
+          return GET({ request, url } as unknown as Parameters<typeof GET>[0])
+        })
+      }
+      if (pathname === "/api/vacancies") {
+        return runDirect(async () => {
+          const { GET } = await import("@/astro/pages/api/vacancies")
+          return GET({ request, url } as unknown as Parameters<typeof GET>[0])
+        })
+      }
+      if (pathname.startsWith("/api/vacancies/")) {
+        const code = pathname.slice("/api/vacancies/".length)
+        if (code && !code.includes("/") && code !== "history") {
+          return runDirect(async () => {
+            const { GET } = await import("@/astro/pages/api/vacancies/[code]")
+            return GET({
+              params: { code },
+              request,
+              url
+            } as unknown as Parameters<typeof GET>[0])
+          })
+        }
+      }
+      if (pathname.startsWith("/api/modules/")) {
+        const code = pathname.slice("/api/modules/".length)
+        if (code && !code.includes("/")) {
+          return runDirect(async () => {
+            const { GET } = await import("@/astro/pages/api/modules/[code]")
+            return GET({
+              params: { code },
+              request,
+              url
+            } as unknown as Parameters<typeof GET>[0])
+          })
+        }
+      }
+      if (pathname === "/api/walk") {
+        return runDirect(async () => {
+          const { GET } = await import("@/astro/pages/api/walk")
+          return GET({ request, url } as unknown as Parameters<typeof GET>[0])
+        })
+      }
+      if (pathname === "/api/programme-au") {
+        return runDirect(async () => {
+          const { GET } = await import("@/astro/pages/api/programme-au")
+          return GET({ request, url } as unknown as Parameters<typeof GET>[0])
+        })
+      }
+      if (pathname === "/og/calendar.png") {
+        return runDirect(async () => {
+          const { GET } = await import("@/astro/pages/og/calendar.png")
+          return GET({ request, url } as unknown as Parameters<typeof GET>[0])
+        })
+      }
+      const ogMod = OG_MODULE_PATH.exec(pathname)
+      if (ogMod) {
+        return runDirect(async () => {
+          const { GET } = await import("@/astro/pages/og/mods/[code].png")
+          return GET({
+            params: { code: ogMod[1] },
+            request,
+            url
+          } as unknown as Parameters<typeof GET>[0])
+        })
+      }
+      const ogOff = OG_OFFERING_PATH.exec(pathname)
+      if (ogOff) {
+        return runDirect(async () => {
+          const { GET } =
+            await import("@/astro/pages/og/mods/[code]/[year]/[semester].png")
+          return GET({
+            params: { code: ogOff[1], year: ogOff[2], semester: ogOff[3] },
+            request,
+            url
+          } as unknown as Parameters<typeof GET>[0])
+        })
+      }
+      const modMd = MODULE_MD_PATH.exec(pathname)
+      if (modMd) {
+        return runDirect(async () => {
+          const { GET } = await import("@/astro/pages/mods/[module].md")
+          return GET({
+            params: { module: modMd[1] },
+            request,
+            url
+          } as unknown as Parameters<typeof GET>[0])
+        })
+      }
+    }
     const isOfferingPath = ARCHIVE_OFFERING_PATH.test(pathname)
     let archiveFallback = false
     if (env.ARCHIVE && shouldProxyToArchive(request.method, pathname)) {
-      let res: Response | undefined
-      let err: unknown
-      try {
-        res = await env.ARCHIVE.fetch(request)
-        if (res.ok || res.status === 304) {
-          const headers = new Headers(res.headers)
-          headers.set("X-Archive-Hit", "1")
-          return new Response(res.status === 304 ? null : res.body, {
-            status: res.status,
-            statusText: res.statusText,
-            headers
-          })
-        }
-      } catch (error) {
-        err = error
-      }
-      void res?.body?.cancel?.()
-      archiveFallback = true
-      if (isOfferingPath) {
-        const log =
-          err || (res && res.status >= 500) ? console.error : console.warn
-        log(
-          JSON.stringify({
-            archiveFallback: true,
-            pathname,
-            status: res?.status ?? "error",
-            error: err ? String(err) : undefined
-          })
-        )
-      }
-      // Fall through to Astro/D1 below.
+      const proxied = await proxyArchiveRequest(request, pathname, env.ARCHIVE)
+      if (proxied.response) return proxied.response
+      archiveFallback = proxied.fallback
+      // Fall through to Astro below.
     }
+    // Serve the prerendered /not-found shell directly from ASSETS for unknown
+    // GET/HEAD URLs (and nonexistent module codes) so typos and scanners never
+    // load the ~1.6 MB Astro/React SSR runtime.
+    if (
+      env.ASSETS &&
+      (request.method === "GET" || request.method === "HEAD") &&
+      !isDynamicAstroPath(pathname)
+    ) {
+      const modPage = MODULE_PAGE_PATH.exec(pathname)
+      const needsAstro = modPage
+        ? await hasCourseAsset(modPage[1], env.ASSETS)
+        : false
+      if (!needsAstro) {
+        const html404 = await staticNotFoundResponse(
+          request.method,
+          env.ASSETS,
+          modPage?.[1]
+        )
+        if (html404) return html404
+      }
+    }
+    const astro = await loadAstro()
     const response = await astro.fetch(request, env, ctx)
     if (archiveFallback && isOfferingPath) {
       const headers = new Headers(response.headers)
@@ -103,30 +400,15 @@ export default {
     env: WorkerEnv,
     ctx: ExecutionContext
   ) {
-    // Separate waitUntil and error handling: neither job can break the other.
-    ctx.waitUntil(
-      scheduledSwapJob(env, controller.scheduledTime).catch((error) =>
-        console.error(
-          JSON.stringify({ swapJob: "error", error: String(error) })
-        )
-      )
-    )
-    if (controller.cron !== SWEEP_CRON) return
-    if (env.VACANCY_SWEEP_DISABLED || !env.DB) return
-    ctx.waitUntil(
-      runVacancySweep({ db: env.DB }, controller.scheduledTime).then(
-        (result) => {
-          const line = JSON.stringify({ vacancySweep: result })
-          // An alert is a standing problem, not routine: Workers Logs shows it
-          // as an error so it can be filtered and flagged.
-          if (result.alert) console.error(line)
-          else console.log(line)
-        },
-        (error) =>
-          console.error(
-            JSON.stringify({ vacancySweep: "error", error: String(error) })
-          )
-      )
-    )
+    // The daily cron falls in one of the swap cron's minutes.
+    if (controller.cron !== DAILY)
+      ctx.waitUntil(runSwapJob(env, controller.scheduledTime))
+    if (!env.DB || controller.cron === SWAP_CRON) return
+    if (isWatchdogTime(controller)) {
+      ctx.waitUntil(checkPipelines(env.DB, env, controller.scheduledTime))
+      ctx.waitUntil(clearOldWalks(env.DB))
+    }
+    if (env.VACANCY_SWEEP_DISABLED) return
+    ctx.waitUntil(sweepVacancies(env.DB, controller.scheduledTime))
   }
 }

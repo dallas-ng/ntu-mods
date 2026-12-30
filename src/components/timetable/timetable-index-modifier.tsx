@@ -5,9 +5,8 @@ import { useBoundState } from "@/state/bound.state"
 import { useIndexHover } from "@/state/index-hover.state"
 
 import { track } from "@/lib/analytics"
-import { commonLectures } from "@/lib/common-lecture"
-import { DAY_MAP } from "@/lib/module-constants"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { commonLectures } from "@/lib/common-lectures"
+import { currentSemester, currentYear } from "@/lib/semesters"
 import { REMARK_SCOPE_ICON_CLASS } from "@/lib/remark-scope"
 import { cn } from "@/lib/utils"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
@@ -35,6 +34,8 @@ import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group"
 import { IndexListHeader, IndexOption } from "./index-option"
 import InfoTip from "./info-tip"
 import { NoteDiamond } from "./note-diamond"
+import { CURRENT_SEM } from "@/lib/semester-terms"
+import { dayName } from "@/lib/format"
 
 type Indexes = Record<string, Index[]>
 
@@ -171,8 +172,8 @@ interface Props {
 const TimetableIndexModifier = (props: Props) => {
   const { moduleKey, onOpenChange, open = false } = props
   const { indexes: seasonIndexes } = useSeasonIndexes(
-    latestYear,
-    latestSemester
+    currentYear,
+    currentSemester
   )
   const [indexes, setIndexes] = useState<Indexes>({})
   const [filteredIndexes, setFilteredIndexes] = useState<Indexes>({})
@@ -180,10 +181,7 @@ const TimetableIndexModifier = (props: Props) => {
   const { timetable, updateItemIndex } = useTimetable()
   const containerRef = useRef<HTMLDivElement>(null)
   const setHovered = useIndexHover((s) => s.setHovered)
-  const vacancies = useCourseVacancies(
-    moduleKey,
-    `${latestYear}_${latestSemester}`
-  )
+  const vacancies = useCourseVacancies(moduleKey, CURRENT_SEM)
 
   // Drop the preview when the picker closes or this row unmounts.
   useEffect(() => {
@@ -214,9 +212,7 @@ const TimetableIndexModifier = (props: Props) => {
             ? itemVal.toLowerCase().includes(searchTerm)
             : // means itemVal is a number
               itemKey != "duration" && // duration is also a number, so dont use it to filter days
-              (DAY_MAP as Record<number, string>)[itemVal]
-                .toLowerCase()
-                .includes(searchTerm)
+              dayName(itemVal).toLowerCase().includes(searchTerm)
         )
       )
 

@@ -3,9 +3,9 @@
 import { useId, useMemo, useState } from "react"
 
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
-import { useCourseVacancies } from "@/hooks/use-vacancies"
-import { useVacancyHistory } from "@/hooks/use-vacancy-history"
-import { ownSessions } from "@/lib/common-lecture"
+import { useModulePageVacancies } from "@/hooks/use-vacancies"
+import { parseSem } from "@/lib/semester-terms"
+import { ownSessions } from "@/lib/own-sessions"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TextLink } from "@/components/ui/text-link"
@@ -37,13 +37,12 @@ const IndexesDialog = ({
   const [filters, setFilters] = useState<IndexFilters>(EMPTY_INDEX_FILTERS)
   const [view, setView] = useState(savedIndexView)
   const panelId = useId()
-  const [year, term] = semester.split("_")
+  const { year, semester: term } = parseSem(semester)
   const { indexes: all, isLoading } = useSeasonIndexes(year, term)
   const indexes = useMemo(() => all[code] ?? {}, [all, code])
   const own = useMemo(() => ownSessions(indexes), [indexes])
   // The column and its filter only show when NTU lists the module.
-  const course = useCourseVacancies(code, semester)
-  const fillTimes = useVacancyHistory(code, semester)
+  const course = useModulePageVacancies(code, semester, true)
   const filtered = useMemo(
     () => filterIndexes(indexes, own, filters, course),
     [indexes, own, filters, course]
@@ -104,7 +103,6 @@ const IndexesDialog = ({
               indexes={filtered}
               own={own}
               course={course}
-              fillTimes={fillTimes}
               showVacancies={!!course}
               vacanciesLoading={false}
               swaps={swaps}

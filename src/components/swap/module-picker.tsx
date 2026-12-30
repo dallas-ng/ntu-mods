@@ -6,7 +6,7 @@ import { useBoundState } from "@/state/bound.state"
 import { useAllModules } from "@/hooks/use-all-modules"
 import { useCurrentPlan } from "@/hooks/use-current-plan"
 import { useModuleSearchApi } from "@/hooks/use-module-search-api"
-import type { SeasonIndexes } from "@/hooks/use-season-indexes"
+import type { SeasonIndexes } from "@/types/data"
 import type { IndexRef } from "@/lib/swap/types"
 import {
   Command,

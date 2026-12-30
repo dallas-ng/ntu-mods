@@ -1,4 +1,4 @@
-import { LATEST_SEMESTER_SQL } from "@/lib/server/db/queries"
+import { CURRENT_SEM } from "@/lib/semester-terms"
 import { parseVacancyPage, type VacancyCounts } from "@/lib/vacancy/parse"
 import {
   inSlice,
@@ -11,7 +11,7 @@ import {
  * One minute's slice of the vacancy sweep, run by the cron trigger in
  * src/worker.ts. Reads NTU's public vacancy page for each course in the slice,
  * one request at a time with jittered gaps spread over the minute, and stops at
- * the first sign of trouble. Design and limits: docs/vacancies.md.
+ * the first sign of trouble.
  */
 
 export const VACANCY_URL =
@@ -28,8 +28,19 @@ const TIMEOUT_MS = 10_000
  * - 10s) before the next minute's run.
  */
 const RUN_DEADLINE_MS = 45_000
-/** Only one run at a time: the lease outlasts the longest possible run. */
-const LEASE_MS = 70_000
+/**
+ * Only one run at a time: the lease outlasts the longest possible run, but ends
+ * before the next minute's, so a lease D1 would not let us release never costs
+ * that run.
+ */
+const LEASE_MS = 58_000
+/**
+ * Requests stop by RUN_DEADLINE_MS and the last may take TIMEOUT_MS, so the
+ * run's whole limit stays inside the lease. D1 retries share that limit.
+ */
+const RUN_LIMIT_MS = Math.min(LEASE_MS, RUN_DEADLINE_MS + TIMEOUT_MS)
+/** Wait between retries while D1 is busy with a long export or import. */
+const DB_RETRY_MS = 1_000
 /** A reply slower than this means NTU is struggling: stop the run. */
 const SLOW_MS = 5_000
 /** Consecutive failed runs before the breaker first pauses all sweeps. */
@@ -105,6 +116,10 @@ export function retryAfterMs(header: string | null, now: number): number {
 
 export interface SweepDeps {
   db: D1Database
+  /** The courses with classes in that semester. */
+  codes: () => Promise<string[]>
+  /** Semester to read, as "2026_2". Default: the site's current one. */
+  sem?: string
   fetch?: typeof fetch
   sleep?: (ms: number) => Promise<void>
   random?: () => number
@@ -116,9 +131,9 @@ export interface SweepResult {
   status:
     | "paused"
     | "busy"
+    | "db-busy"
     | "off"
     | "closed"
-    | "no-semester"
     | "semester-mismatch"
     | "done"
     | "stopped"
@@ -132,7 +147,6 @@ export interface SweepResult {
 }
 
 const BREAKER_SQL = "SELECT value FROM vacancy_state WHERE key = 'breaker'"
-const START_SQL = `SELECT (${BREAKER_SQL}) AS breaker, (${LATEST_SEMESTER_SQL}) AS sem`
 const SAVE_BREAKER_SQL = `INSERT INTO vacancy_state (key, value) VALUES ('breaker', ?1)
   ON CONFLICT (key) DO UPDATE SET value = excluded.value`
 // Taken only when free or expired, in one statement, so two runs cannot both
@@ -142,9 +156,11 @@ const TAKE_LEASE_SQL = `INSERT INTO vacancy_state (key, value) VALUES ('lease', 
   WHERE CAST(vacancy_state.value AS INTEGER) < ?2`
 const RELEASE_LEASE_SQL =
   "DELETE FROM vacancy_state WHERE key = 'lease' AND value = ?1"
-const CODES_SQL = "SELECT DISTINCT code FROM class_indexes WHERE sem = ?1"
 const PREVIOUS_SQL = `SELECT code, data FROM vacancy_latest
   WHERE sem = ?1 AND code IN (SELECT value FROM json_each(?2))`
+const DELETE_DROPPED_SQL = `DELETE FROM vacancy_latest WHERE sem = ?1
+  AND code NOT IN (SELECT value FROM json_each(?2))`
+const DELETE_ONE_SQL = "DELETE FROM vacancy_latest WHERE sem = ?1 AND code = ?2"
 const SAVE_LATEST_SQL = `INSERT INTO vacancy_latest (sem, code, at, data) VALUES (?1, ?2, ?3, ?4)
   ON CONFLICT (sem, code) DO UPDATE SET at = excluded.at, data = excluded.data`
 const SAVE_HISTORY_SQL = `INSERT OR IGNORE INTO vacancy_history
@@ -153,11 +169,51 @@ const SAVE_HISTORY_SQL = `INSERT OR IGNORE INTO vacancy_history
 const defaultSleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms))
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/** D1 rejects every query while it runs a long export or import. */
+function isDbBusy(error: unknown): boolean {
+  const message = errorMessage(error)
+  return (
+    message.includes("long-running export") ||
+    message.includes("long-running import")
+  )
+}
+
+/**
+ * Retry a D1 call while it is busy with an export or import, until `deadline`
+ * (a clock() time). Any other error is rethrown at once.
+ */
+async function retryDbBusy<T>(
+  call: () => Promise<T>,
+  sleep: (ms: number) => Promise<void>,
+  clock: () => number,
+  deadline: number
+): Promise<T> {
+  let waited = 0
+  const started = clock()
+  for (;;) {
+    try {
+      return await call()
+    } catch (error) {
+      if (!isDbBusy(error)) throw error
+      const now = Math.max(clock(), started + waited)
+      if (now >= deadline) throw error
+      const wait = Math.min(DB_RETRY_MS, deadline - now)
+      waited += wait
+      await sleep(wait)
+      if (Math.max(clock(), started + waited) >= deadline) throw error
+    }
+  }
+}
+
 /**
  * A missing or unreadable breaker row reads as closed, so it cannot wedge the
  * sweep.
  */
-function readBreaker(value: string | undefined): Breaker {
+export function readBreaker(value: string | undefined): Breaker {
   if (!value) return CLOSED
   try {
     const b = JSON.parse(value) as Partial<Breaker>
@@ -181,38 +237,63 @@ function shuffle<T>(items: T[], random: () => number): T[] {
   return out
 }
 
+async function releaseLease(db: D1Database, token: string): Promise<void> {
+  try {
+    await db.prepare(RELEASE_LEASE_SQL).bind(token).run()
+  } catch (error) {
+    // Busy release must not hide the result; the lease expires before the next
+    // run.
+    if (!isDbBusy(error)) throw error
+  }
+}
+
 /** `now` is the cron's scheduled time; it picks the slice and stamps rows. */
 export async function runVacancySweep(
   deps: SweepDeps,
   now: number
 ): Promise<SweepResult> {
-  const { db } = deps
+  const { db, sem = CURRENT_SEM } = deps
   const clock = deps.clock ?? Date.now
-
-  // Both reads in one query, so one D1 round trip.
-  const state = await db
-    .prepare(START_SQL)
-    .first<{ breaker: string | null; sem: string | null }>()
-  const breaker = readBreaker(state?.breaker ?? undefined)
-  if (breaker.pausedUntil > now) return { status: "paused" }
-  if (!state?.sem) return { status: "no-semester" }
-  const sem = state.sem
+  const deadline = clock() + RUN_LIMIT_MS
 
   const interval = VACANCY_INTERVAL_MINUTES[vacancyMode(now, sem)]
   if (!interval) return { status: "off", sem }
   // NTU's page is closed overnight. Asking would only get its notice back, and
-  // counting that as a failure would trip the breaker every night.
+  // counting that as a failure would trip the breaker every night. Check both
+  // before touching D1 so off-season and overnight ticks do zero DB work.
   if (!ntuVacancyPageOpen(now)) return { status: "closed", sem }
+
+  let state: { value: string } | null
+  try {
+    state = await db.prepare(BREAKER_SQL).first<{ value: string }>()
+  } catch (error) {
+    if (isDbBusy(error))
+      return { status: "db-busy", reason: errorMessage(error) }
+    throw error
+  }
+  const breaker = readBreaker(state?.value)
+  if (breaker.pausedUntil > now) return { status: "paused" }
 
   // The expiry doubles as this run's token, so a run that overran its lease
   // cannot release the next run's.
   const token = String(clock() + LEASE_MS)
-  const lease = await db.prepare(TAKE_LEASE_SQL).bind(token, clock()).run()
+  let lease
+  try {
+    lease = await db.prepare(TAKE_LEASE_SQL).bind(token, clock()).run()
+  } catch (error) {
+    if (isDbBusy(error))
+      return { status: "db-busy", sem, reason: errorMessage(error) }
+    throw error
+  }
   if (!lease.meta.changes) return { status: "busy", sem }
   try {
-    return await sweepSlice(deps, now, sem, interval, breaker)
+    return await sweepSlice(deps, now, sem, interval, breaker, deadline)
+  } catch (error) {
+    if (isDbBusy(error))
+      return { status: "db-busy", sem, reason: errorMessage(error) }
+    throw error
   } finally {
-    await db.prepare(RELEASE_LEASE_SQL).bind(token).run()
+    await releaseLease(db, token)
   }
 }
 
@@ -221,7 +302,8 @@ async function sweepSlice(
   now: number,
   sem: string,
   interval: number,
-  breaker: Breaker
+  breaker: Breaker,
+  deadline: number
 ): Promise<SweepResult> {
   const { db } = deps
   const doFetch = deps.fetch ?? fetch
@@ -230,12 +312,9 @@ async function sweepSlice(
   const clock = deps.clock ?? Date.now
   const slice = Math.floor(now / 60_000) % interval
 
-  const { results: rows = [] } = await db
-    .prepare(CODES_SQL)
-    .bind(sem)
-    .all<{ code: string }>()
+  const allCodes = await deps.codes()
   const codes = shuffle(
-    rows.map((r) => r.code).filter((code) => inSlice(code, now, interval)),
+    allCodes.filter((code) => inSlice(code, now, interval)),
     random
   )
   if (!codes.length) return { status: "done", sem, slice, fetched: 0 }
@@ -252,6 +331,13 @@ async function sweepSlice(
   )
 
   const writes: D1PreparedStatement[] = []
+  if (slice === 0 && allCodes.length) {
+    writes.push(
+      db.prepare(DELETE_DROPPED_SQL).bind(sem, JSON.stringify(allCodes))
+    )
+  }
+  const notOffered: string[] = []
+  let readOwnSemester = false
   const gap = RUN_BUDGET_MS / codes.length
   const started = clock()
   let fetched = 0
@@ -329,6 +415,7 @@ async function sweepSlice(
         }
         break
       }
+      readOwnSemester = true
       const before = previous.get(code) ?? {}
       writes.push(
         db
@@ -348,6 +435,9 @@ async function sweepSlice(
         )
       }
     }
+    if (page.kind === "not-offered" && previous.has(code)) {
+      notOffered.push(code)
+    }
     if (ms > SLOW_MS) {
       stop = { status: "stopped", reason: `slow reply ${ms}ms` }
       break
@@ -356,6 +446,13 @@ async function sweepSlice(
 
   const failed = stop?.status === "stopped"
   const mismatched = stop?.status === "semester-mismatch"
+  // When NTU's page moves on to another semester, most courses answer "not
+  // offered", and that must not empty the feed.
+  if (readOwnSemester && !mismatched) {
+    for (const code of notOffered) {
+      writes.push(db.prepare(DELETE_ONE_SQL).bind(sem, code))
+    }
+  }
   const after = mismatched
     ? // Not a fault, so the back-off counters are untouched; just ask less
       // often, and remember how long this has gone on.
@@ -367,7 +464,18 @@ async function sweepSlice(
     : nextBreaker(breaker, failed, now, retryAfter)
   if (JSON.stringify(after) !== JSON.stringify(breaker))
     writes.push(db.prepare(SAVE_BREAKER_SQL).bind(JSON.stringify(after)))
-  if (writes.length) await db.batch(writes)
+  if (writes.length) {
+    try {
+      await retryDbBusy(() => db.batch(writes), sleep, clock, deadline)
+    } catch (error) {
+      if (!isDbBusy(error)) throw error
+      // Keep why the run stopped: the breaker row was in the lost batch.
+      const reason = [stop?.reason, errorMessage(error)]
+        .filter(Boolean)
+        .join("; ")
+      return { status: "db-busy", sem, slice, fetched, reason }
+    }
+  }
 
   // A mismatch that has lasted this long needs a human: a data refresh has not
   // caught up, and the sweep can go on checking hourly indefinitely.

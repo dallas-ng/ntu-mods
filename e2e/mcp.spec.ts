@@ -6,7 +6,7 @@
  * Why: the route runs in workerd with the real MCP SDK, which unit tests cannot
  * cover, and the docs must not name tools the server lacks. How: plain HTTP
  * requests (no browser) against the running server. Needs: `pnpm build`, a
- * running server and a seeded local D1.
+ * running server and a local D1.
  */
 
 import { expect, test } from "@playwright/test"
@@ -58,6 +58,17 @@ test("answers GET with 405 and never caches", async ({ request }) => {
   const res = await request.get("/mcp")
   expect(res.status()).toBe(405)
   expect(res.headers()["cache-control"]).toBe("no-store")
+})
+
+test("sends a browser that opens the address to the docs", async ({
+  request
+}) => {
+  const res = await request.get("/mcp", {
+    headers: { accept: "text/html" },
+    maxRedirects: 0
+  })
+  expect(res.status()).toBe(302)
+  expect(res.headers().location).toBe("/developers/mcp")
 })
 
 test("advertises the MCP endpoint through both server card URLs", async ({

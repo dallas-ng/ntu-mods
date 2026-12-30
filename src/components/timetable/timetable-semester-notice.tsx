@@ -4,10 +4,10 @@ import { TriangleAlert } from "lucide-react"
 
 import { formatSemesterShort, parseSemesterCode } from "@/lib/semesters"
 import { useBoundState } from "@/state/bound.state"
-import { CURRENT_SEMESTER_CODE } from "@/state/timetable.state"
 import { useTimetable } from "@/hooks/use-timetable"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { CURRENT_SEMESTER_CODE } from "@/lib/semester-terms"
 
 /** "2026;1" to "AY2026 S1"; special terms carry no semester number. */
 export const semesterLabel = (code: string) => {

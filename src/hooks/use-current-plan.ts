@@ -1,5 +1,5 @@
 import { useBoundState } from "@/state/bound.state"
-import { CURRENT_SEMESTER_CODE } from "@/state/timetable.state"
+import { CURRENT_SEMESTER_CODE } from "@/lib/semester-terms"
 
 const NO_PLAN: Record<string, string> = {}
 

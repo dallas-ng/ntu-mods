@@ -10,15 +10,12 @@
  * over when the data refreshes.
  */
 
-import { MODULE_LABELS } from "@/lib/module-labels"
+import type { ModuleLabelId } from "@/lib/module-labels"
 import {
-  formatAcademicYearSlash,
-  latestSemester,
-  latestYear,
-  termNameLong
+  formatSemesterSlash,
+  currentSemester,
+  currentYear
 } from "@/lib/semesters"
-
-export type ModuleLabelId = (typeof MODULE_LABELS)[number]["id"]
 
 /**
  * What a page lists. BDE pages start from `isBde` and the current semester;
@@ -72,7 +69,10 @@ export interface LandingPage {
 }
 
 /** "AY2026/27 Semester 2", or "AY2026/27 Special Term" in a special term. */
-export const LANDING_SEMESTER_LABEL = `${formatAcademicYearSlash(latestYear)} ${termNameLong(latestSemester)}`
+export const LANDING_SEMESTER_LABEL = formatSemesterSlash(
+  currentYear,
+  currentSemester
+)
 
 const BDE_ARTICLES: LandingLink[] = [
   {

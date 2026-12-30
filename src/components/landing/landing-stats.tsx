@@ -3,6 +3,11 @@ import { ChevronRight } from "lucide-react"
 import { formatCount } from "@/lib/format"
 
 import type { SemesterStats } from "./landing-stats-data"
+import {
+  formatSemesterSlash,
+  currentSemester,
+  currentYear
+} from "@/lib/semesters"
 
 interface Props {
   semesterLabel: string
@@ -50,11 +55,7 @@ const LandingStats = ({ semesterLabel, stats }: Props) => {
       aria-label={`${semesterLabel} data`}
       className="mx-auto max-w-7xl px-4">
       <p className="mb-4 text-lg font-semibold">
-        What is in{" "}
-        {semesterLabel.replace(
-          /^AY(\d{4})/,
-          (_, y) => `AY${y}/${String(Number(y) + 1).slice(2)}`
-        )}
+        What is in {formatSemesterSlash(currentYear, currentSemester)}
       </p>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {tiles.map((t) => (

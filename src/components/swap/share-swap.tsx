@@ -4,7 +4,7 @@ import { useRef } from "react"
 
 import { track } from "@/lib/analytics"
 import { BASE_URL } from "@/lib/constants"
-import { sharePath, type SharedSwap } from "@/lib/swap/share"
+import { shareImage, sharePath, type SharedSwap } from "@/lib/swap/share"
 import type { MyRequest } from "@/lib/swap/types"
 import { buttonVariants } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
@@ -86,7 +86,7 @@ export const ShareDialog = ({
     <div className="space-y-4">
       <ModalSection title="Preview">
         <img
-          src={`${sharePath(sharedOf(request))}.png`}
+          src={shareImage(sharedOf(request))}
           alt={`${request.have.code} ${request.have.index} for ${orList(request.wants.map(({ index }) => index))}`}
           width={1200}
           height={630}

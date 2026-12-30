@@ -56,8 +56,11 @@ const TRANSPORTS = {
             }),
             signal: AbortSignal.timeout(15_000)
           })
-          if (!res.ok)
-            throw new EmailError(`Resend ${res.status}`, await res.text())
+          if (!res.ok) {
+            const code = `Resend ${res.status}`
+            const detail = (await res.text()).slice(0, 500)
+            throw new EmailError(code, `${code}: ${detail}`)
+          }
         }
       : null
 }

@@ -106,7 +106,7 @@ export async function mutation(
     const { SWAPS_DB: db, DB: data } = env
     if (!db || !data) throw new SwapHttpError(503, NOT_SET_UP)
     const now = Date.now()
-    const swap = await currentSwap(data, now)
+    const swap = currentSwap(now)
     const needsOpen =
       typeof options.open === "function" ? options.open(body) : options.open
     if (needsOpen && !isSwapOpen(swap.phase))

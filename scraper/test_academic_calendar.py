@@ -2,8 +2,12 @@
 Run: python3 test_academic_calendar.py"""
 
 import datetime as dt
+from unittest import mock
+
+import requests
 
 import academic_calendar as ac
+import portal
 
 D = dt.date
 
@@ -30,5 +34,25 @@ assert ac.colour_distance("ffffaa71", "ffabbfff") > ac.MAX_COLOUR_DISTANCE
 
 # Weekday runs, skipping weekends.
 assert ac._ranges([D(2026, 11, 20), D(2026, 11, 23), D(2026, 11, 16)]) == [(D(2026, 11, 16), D(2026, 11, 16)), (D(2026, 11, 20), D(2026, 11, 23))]
+
+
+def downloads(*answers):
+    """What download() returns, or exits with, when NTU answers like this."""
+    with mock.patch.object(ac, "fetch_listed", side_effect=answers):
+        try:
+            return ac.download(None, False)
+        except SystemExit as e:
+            return e.code
+
+
+dead, down = requests.HTTPError("404"), requests.ConnectionError("no answer")
+assert downloads(dead, "new pdf") == "new pdf"  # the page is read again
+assert "dead" in downloads(dead, dead)  # a message exits 1
+assert downloads(down) == downloads(dead, down) == portal.EXIT_SITE_DOWN
+for status, site_down in ((404, False), (520, True), (524, True)):  # Cloudflare's own 5xx are not retried
+    answer = requests.Response()
+    answer.status_code = status
+    error = requests.HTTPError(response=answer)
+    assert (downloads(error, error) == portal.EXIT_SITE_DOWN) is site_down, status
 
 print("ok")

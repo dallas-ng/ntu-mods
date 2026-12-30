@@ -4,8 +4,8 @@ import { ChevronDown } from "lucide-react"
 
 import { track } from "@/lib/analytics"
 import {
-  LATEST_SEMESTER_LABEL,
-  LATEST_SEMESTER_LABEL_SHORT
+  CURRENT_SEMESTER_LABEL,
+  CURRENT_SEMESTER_LABEL_SHORT
 } from "@/lib/semesters"
 import {
   Popover,
@@ -24,8 +24,8 @@ const SemesterStatus = () => (
   <Popover onOpenChange={(open) => open && track("semester_status_opened")}>
     <PopoverTrigger
       className="group text-muted-foreground hover:bg-accent data-[state=open]:bg-accent flex h-8 items-center gap-1.5 rounded-full px-2.5 text-sm whitespace-nowrap transition-colors"
-      aria-label={`Data for ${LATEST_SEMESTER_LABEL}. Show what is covered`}>
-      {LATEST_SEMESTER_LABEL_SHORT}
+      aria-label={`Data for ${CURRENT_SEMESTER_LABEL}. Show what is covered`}>
+      {CURRENT_SEMESTER_LABEL_SHORT}
       <ChevronDown
         className="size-3 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none"
         aria-hidden

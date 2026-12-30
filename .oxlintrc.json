@@ -125,7 +125,15 @@
     },
     {
       // Edge/Worker code cannot read build-time filesystem data.
-      "files": ["src/lib/server/edge/**", "src/worker.ts"],
+      "files": [
+        "src/lib/server/edge/**",
+        "src/worker.ts",
+        "src/astro/pages/api/**",
+        "src/astro/pages/mcp.ts",
+        "src/astro/pages/cmd.astro",
+        "src/components/cmd/**",
+        "src/astro/pages/ingest/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -138,29 +146,37 @@
               },
               {
                 "name": "node:fs",
-                "message": "Edge/Worker code must read from D1 or public assets, never build-time filesystem readers (repo/json-source/node:fs)."
+                "message": "Edge/Worker code must read from built files (edge/built-file.ts) or D1, never build-time filesystem readers (repo/json-source/node:fs)."
               },
               {
                 "name": "fs",
-                "message": "Edge/Worker code must read from D1 or public assets, never build-time filesystem readers (repo/json-source/node:fs)."
+                "message": "Edge/Worker code must read from built files (edge/built-file.ts) or D1, never build-time filesystem readers (repo/json-source/node:fs)."
+              },
+              {
+                "name": "node:fs/promises",
+                "message": "Edge/Worker code must read from built files (edge/built-file.ts) or D1, never build-time filesystem readers (repo/json-source/node:fs)."
+              },
+              {
+                "name": "fs/promises",
+                "message": "Edge/Worker code must read from built files (edge/built-file.ts) or D1, never build-time filesystem readers (repo/json-source/node:fs)."
               },
               {
                 "name": "@/lib/server/db/repo",
-                "message": "Edge/Worker code must read from D1 or public assets, never build-time filesystem readers (repo/json-source/node:fs)."
+                "message": "Edge/Worker code must read from built files (edge/built-file.ts) or D1, never build-time filesystem readers (repo/json-source/node:fs)."
               },
               {
                 "name": "@/lib/server/db/json-source",
-                "message": "Edge/Worker code must read from D1 or public assets, never build-time filesystem readers (repo/json-source/node:fs)."
+                "message": "Edge/Worker code must read from built files (edge/built-file.ts) or D1, never build-time filesystem readers (repo/json-source/node:fs)."
               }
             ],
             "patterns": [
               {
                 "group": ["*json-source*"],
-                "message": "Edge/Worker code must read from D1 or public assets, never build-time filesystem readers (repo/json-source/node:fs)."
+                "message": "Edge/Worker code must read from built files (edge/built-file.ts) or D1, never build-time filesystem readers (repo/json-source/node:fs)."
               },
               {
                 "group": ["*db/repo*"],
-                "message": "Edge/Worker code must read from D1 or public assets, never build-time filesystem readers (repo/json-source/node:fs)."
+                "message": "Edge/Worker code must read from built files (edge/built-file.ts) or D1, never build-time filesystem readers (repo/json-source/node:fs)."
               }
             ]
           }

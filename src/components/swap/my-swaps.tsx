@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react"
 import { useAllModules } from "@/hooks/use-all-modules"
 import { hasSignedInBefore, useSwapMe } from "@/hooks/use-swap-me"
 import { useVacanciesSettled } from "@/hooks/use-vacancies"
-import { latestSemester, latestYear } from "@/lib/semesters"
+import { CURRENT_SEM } from "@/lib/semester-terms"
 import { isSwapOpen } from "@/lib/swap/phase"
 import type { MyRequest, SwapBoard } from "@/lib/swap/types"
 
@@ -73,7 +73,7 @@ const MySwaps = ({
   return (
     <Dashboard
       me={me}
-      semester={board?.semester ?? `${latestYear}_${latestSemester}`}
+      semester={board?.semester ?? CURRENT_SEM}
       phase={board?.phase ?? null}
       // With no board, let the server decide.
       open={board ? isSwapOpen(board.phase) : true}

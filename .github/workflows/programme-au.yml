@@ -1,0 +1,29 @@
+name: "Data: Degree requirements"
+
+# Re-reads the academic unit requirements PDF NTU lists for the newest intake and
+# opens a PR when it no longer matches src/data/api/programme-au.
+
+on:
+  schedule:
+    - cron: "30 0 * * 1" # Mondays 08:30 SGT
+  workflow_dispatch:
+
+permissions:
+  actions: write # dispatch CI on the bot PR
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: programme-au
+
+jobs:
+  refresh:
+    uses: ./.github/workflows/refresh.yml
+    with:
+      pipeline: programme-au
+      site: NTU's
+      title: "chore(data): update the degree requirements (automated)"
+      body: |
+        NTU's [AU requirements PDF](https://www.ntu.edu.sg/admissions/matriculation/academic-structure) changed, and the new one passed the scraper's checks. Compare a few programmes below with it before merging.
+
+        {changes}

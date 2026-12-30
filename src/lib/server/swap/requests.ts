@@ -1,3 +1,5 @@
+import { MODULE_CODE_INPUT } from "@/lib/module-code"
+import { INDEX_INPUT } from "@/lib/swap/share"
 import {
   DAY_MS,
   MAX_LIVE_REQUESTS,
@@ -6,39 +8,33 @@ import {
 } from "@/lib/swap/config"
 import type { IndexRef } from "@/lib/swap/types"
 
+import { readOffered } from "./course"
 import { orConflict, SwapHttpError } from "./errors"
 import { touchStats } from "./outbox"
 import { LIVE_REQUEST, MY_ACCEPT, SIDES } from "./sql"
 
 /** A student's requests. */
 
-const CODE = /^[A-Z0-9]{2,12}$/
-const INDEX = /^[A-Z0-9]{1,10}$/
-
 export function parseRef(value: unknown): IndexRef {
   const { code, index } = (value ?? {}) as Partial<IndexRef>
   if (
     typeof code !== "string" ||
     typeof index !== "string" ||
-    !CODE.test(code) ||
-    !INDEX.test(index)
+    !MODULE_CODE_INPUT.test(code) ||
+    !INDEX_INPUT.test(index)
   )
     throw new SwapHttpError(400, "Choose a module and an index.")
   return { code, index }
 }
 
-/** All of them must be class indexes of this semester. */
-async function assertExist(data: D1Database, sem: string, refs: IndexRef[]) {
-  const row = await data
-    .prepare(
-      `SELECT COUNT(*) AS n FROM json_each(?2) j WHERE EXISTS
-       (SELECT 1 FROM class_indexes c WHERE c.sem = ?1
-        AND c.code = json_extract(j.value, '$.code')
-        AND c.index_key = json_extract(j.value, '$.index'))`
-    )
-    .bind(sem, JSON.stringify(refs))
-    .first<{ n: number }>()
-  if (row?.n !== refs.length)
+/** All of them must be this module's indexes this semester. */
+async function assertExist(code: string, refs: IndexRef[]) {
+  if (
+    !(await readOffered(
+      code,
+      refs.map(({ index }) => index)
+    ))
+  )
     throw new SwapHttpError(400, "That index is not offered this semester.")
 }
 
@@ -169,7 +165,7 @@ export async function postRequest(
       "Each index you want must be different, and not the one you hold."
     )
   await assertAnswered(db, studentId, now)
-  await assertExist(data, sem, [have, ...wants])
+  await assertExist(have.code, [have, ...wants])
   const today = await db
     .prepare(
       "SELECT COUNT(*) AS n FROM requests WHERE student_id = ?1 AND created_at > ?2"
@@ -308,7 +304,7 @@ export async function addWants(
   const code = request.have_code
   if (wants.some((w) => w.code !== code || w.index === request.have_index))
     throw new SwapHttpError(400, "Choose another index of the same module.")
-  await assertExist(data, sem, wants)
+  await assertExist(code, wants)
 
   const target = { id, sem, code }
   const entries = wants.map(({ index }) => entry(index, false))

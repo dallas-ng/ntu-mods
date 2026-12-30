@@ -1,11 +1,12 @@
 ---
 title: "NTU Timetable Planner Redesign: Walking Times, Named Plans and a Cleaner Layout"
+shortTitle: "Planner Redesign"
 description: "The redesigned NTUMods timetable planner: see the walk between classes on the campus map, name your plans, move the panel below the grid and restyle it."
+summary: "No clashes, but can you walk there in time? The new planner tells you."
 date: "2026-10-21"
 updated: "2026-11-18"
 author: "NTUMods"
 category: "Module Planning"
-thumbnailText: "Planner redesign"
 tags:
   [
     "ntu timetable planner",
@@ -18,8 +19,6 @@ tags:
     "ntu stars timetable",
     "ntu plan timetable"
   ]
-thumbnail: "/og/timetable.png"
-thumbnailAlt: "The redesigned NTUMods timetable planner with a toolbar, a weekly grid and a side panel"
 related: ["ntu-timetable-planner-guide", "ntu-campus-map-guide", "custom-courses-timetable-ntu"]
 ---
 
@@ -111,7 +110,7 @@ The calendar button no longer downloads a file at once. It first shows what will
 
 ## A cleaner shared timetable page
 
-When someone sends you a timetable link, the page you open now uses the same toolbar card as the planner. It shows how many modules are in the plan, and has Copy to my plans, Save to Calendar and Export as Image beside it. Copy to my plans lets you choose which of your plans to copy into, and warns you before it overwrites one. See [how to share a timetable](/articles/ntu-timetable-planner-guide) for the full flow.
+When someone sends you a timetable link, the page you open now uses the same toolbar card as the planner. It shows how many modules are in the plan, and has Copy to my plans, Save to Calendar and Make Wallpaper beside it. Copy to my plans lets you choose which of your plans to copy into, and warns you before it overwrites one. See [how to share a timetable](/articles/ntu-timetable-planner-guide) for the full flow.
 
 ## Smaller changes
 

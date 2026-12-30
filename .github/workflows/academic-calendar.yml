@@ -1,0 +1,29 @@
+name: "Data: Academic calendar"
+
+# Re-reads NTU's academic calendar PDF and opens a PR when it no longer matches
+# src/data/api/calendar.json.
+
+on:
+  schedule:
+    - cron: "30 0 * * 1" # Mondays 08:30 SGT
+  workflow_dispatch:
+
+permissions:
+  actions: write # dispatch CI on the bot PR
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: academic-calendar
+
+jobs:
+  refresh:
+    uses: ./.github/workflows/refresh.yml
+    with:
+      pipeline: academic-calendar
+      site: NTU's
+      title: "chore(data): update the academic calendar (automated)"
+      body: |
+        NTU's [academic calendar](https://www.ntu.edu.sg/admissions/matriculation/academic-calendars) changed, and the new PDF passed the scraper's checks. Compare the dates below with it before merging. Articles that quote a moved date need updating by hand.
+
+        {diff}

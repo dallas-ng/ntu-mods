@@ -3,6 +3,7 @@ import { INDEX_SWAP_LIVE, SWAP_PATH } from "../lib/swap/config"
 export const siteConfig = {
   url: "https://ntumods.com",
   name: "NTUMods",
+  email: "feedback@ntumods.com",
   ogImage: "https://ntumods.com/og-image.png",
   ogImageAlt:
     "NTUMods: build your NTU timetable in minutes, shown with a weekly class schedule",
@@ -56,7 +57,7 @@ export const siteConfig = {
     },
     screenshot: {
       title: "NTU Timetable Wallpaper Maker",
-      desc: "Compose your NTU timetable as a clean lockscreen wallpaper or shareable image, with presets for phone screens and simple positioning controls."
+      desc: "Fit your NTU timetable to your phone screen, hide the controls and take a screenshot to use as your lock screen wallpaper. Free, no login."
     },
     calendar: {
       title: "NTU Academic Calendar: Teaching Weeks, Recess and Holidays",
@@ -66,25 +67,21 @@ export const siteConfig = {
       title: "Changelog",
       desc: "See recent NTUMods updates, including timetable planning improvements, module browser changes, article guides, data refreshes, and export fixes."
     },
-    changelogData: {
-      title: "Data updates",
-      desc: "Changes to NTU course, timetable and exam data on NTUMods, including daily refreshes."
-    },
     articles: {
       title: "NTU Module Planning Guides",
       desc: "Read NTUMods guides on planning NTU modules, choosing BDEs, understanding Common Core modules, balancing workload, and preparing for STARS."
     },
     developers: {
       title: "NTUMods API for Developers",
-      desc: "Free public API and open data for NTU modules, class indexes and exam timetables. No key needed. Built for student projects and AI tools."
+      desc: "Free public API and public JSON data for NTU modules, class indexes and exam timetables. No key needed. Built for student projects and AI tools."
     },
     developersApi: {
-      title: "NTUMods REST API and Open Data",
-      desc: "Free public module API and open JSON files for NTU modules, class indexes and exam timetables. No key needed, with an OpenAPI file."
+      title: "NTUMods REST API and Public Data",
+      desc: "Free public module API and public JSON files for NTU modules, class indexes and exam timetables. No key needed, with an OpenAPI file."
     },
     developersMcp: {
       title: "NTUMods MCP Server for Claude and ChatGPT",
-      desc: "Add the NTUMods MCP server to Claude, ChatGPT, Claude Code or Cursor to look up NTU modules, class indexes and exams. Free, read-only, no sign-in."
+      desc: "Add the NTUMods MCP server to Claude, ChatGPT, Claude Code or Cursor to look up NTU modules and exams, plan timetables and CGPA, and choose FGO modules. Free, no sign-in."
     },
     developersWebmcp: {
       title: "NTUMods WebMCP and AI Discovery Files",
@@ -122,6 +119,18 @@ export const siteConfig = {
       title: "NTU FGO Optimiser: Which Modules Should You FGO?",
       desc: "Upload your NTU transcript and find the modules to Flexible-Grade (FGO) for the highest CGPA. Handles earlier FGO and S/U use. Runs in your browser, nothing is uploaded."
     },
+    auRequirements: {
+      title: "Programme AU Requirements",
+      desc: "Check NTU programme AU requirements by intake year: Core, Major PE, ICC, BDE and total AUs, and whether a 15 AU minor fits your BDE budget."
+    },
+    compareProgrammes: {
+      title: "Compare NTU Programmes: AU Requirements Side by Side",
+      desc: "Compare up to three NTU degree programmes side by side. See total AUs, Core, Major PE, ICC, BDE budget and whether a 15 AU minor fits for the AY2026-27 Year 1 intake."
+    },
+    degreeAudit: {
+      title: "NTU Degree Audit Checker: Track Your AU Progress",
+      desc: "Upload your NTU Degree Audit or transcript PDF to see completed and remaining AUs across Core, ICC and BDE buckets. Works for all batches. Runs in your browser, nothing is uploaded."
+    },
     exams: {
       title: "NTU Exam Schedule",
       desc: "Browse the NTU exam schedule by date, time, and module code. Find exam durations and search by module for the latest semester.",
@@ -152,32 +161,22 @@ export const siteConfig = {
           {
             name: "Index Marketplace",
             href: SWAP_PATH,
+            category: "utilities",
             isNew: true,
             desc: "Find another student to swap class indexes with",
-            facts: ["NTU email to post", "Agree before add/drop"],
+            fact: "Sign in with your NTU email",
             time: "2 min",
             guide: null
           }
         ]
       : []),
     {
-      name: "AI Assistant Connector",
-      href: "/developers/mcp",
-      isNew: true,
-      desc: "Add NTUMods to Claude or ChatGPT and ask about modules, class indexes and exams",
-      facts: ["No sign-in", "Read-only course data"],
-      time: "1 min",
-      guide: {
-        label: "Read about it",
-        href: "/developers/mcp"
-      }
-    },
-    {
       name: "FGO Optimiser",
       href: "/tools/fgo-optimiser",
+      category: "grades",
       isNew: false,
-      desc: "Upload your transcript and find the modules to Flexible-Grade for the highest CGPA",
-      facts: ["Reads your transcript PDF", "24 or 21 AU quota"],
+      desc: "Find the modules to Flexible-Grade for the highest CGPA",
+      fact: "Reads your transcript PDF",
       time: "5 min",
       guide: {
         label: "Step-by-step guide",
@@ -187,9 +186,10 @@ export const siteConfig = {
     {
       name: "CGPA Planner",
       href: "/tools/cgpa-planner",
+      category: "grades",
       isNew: false,
-      desc: "See the average grade you need over your remaining AU to reach Merit, Distinction or Highest Distinction",
-      facts: ["Type your CGPA or upload", "Grade needed per class"],
+      desc: "See the average grade you need for each honours class",
+      fact: "Type your CGPA or upload",
       time: "2 min",
       guide: {
         label: "Step-by-step guide",
@@ -197,13 +197,60 @@ export const siteConfig = {
       }
     },
     {
-      name: "Wallpaper Maker",
-      href: "/screenshot",
-      isNew: false,
-      desc: "Export your timetable as a phone wallpaper or shareable image",
-      facts: ["Phone sized", "Uses your timetable"],
+      name: "Degree Audit Checker",
+      href: "/tools/degree-audit",
+      category: "grades",
+      isNew: true,
+      desc: "Track completed and remaining AUs across Core, ICC and BDE buckets from a Degree Audit or transcript PDF",
+      fact: "Degree Audit or transcript PDF",
+      time: "2 min",
+      guide: {
+        label: "Degree Audit guide",
+        href: "/articles/ntu-degree-audit-guide"
+      }
+    },
+    {
+      name: "Programme AU Requirements",
+      href: "/tools/au-requirements",
+      category: "degree",
+      isNew: true,
+      desc: "Check Core, Major PE, ICC and BDE requirements for your programme",
+      fact: "AY2026-27 intake",
       time: "1 min",
       guide: null
+    },
+    {
+      name: "Compare Programmes",
+      href: "/tools/compare-programmes",
+      category: "degree",
+      isNew: true,
+      desc: "Compare up to three programmes side by side, including total AUs and BDE budget",
+      fact: "AY2026-27 intake",
+      time: "1 min",
+      guide: null
+    },
+    {
+      name: "Wallpaper Maker",
+      href: "/screenshot",
+      category: "utilities",
+      isNew: false,
+      desc: "Fit your timetable to your lock screen, then screenshot it as your wallpaper",
+      fact: "Phone sized",
+      time: "1 min",
+      guide: null
+    },
+    {
+      name: "AI Assistant Connector",
+      href: "/developers/mcp",
+      category: "utilities",
+      isNew: true,
+      desc: "Connect Claude or ChatGPT to NTUMods to ask about modules, indexes and exams",
+      fact: "No sign-in",
+      time: "1 min",
+      guide: {
+        label: "Read about it",
+        href: "/developers/mcp"
+      }
     }
   ],
   links: {

@@ -6,23 +6,24 @@ import { PanelBottom, X } from "lucide-react"
 import { track } from "@/lib/analytics"
 import { cn } from "@/lib/utils"
 import { useSettings } from "@/hooks/use-settings"
-import { CURRENT_SEMESTER_CODE } from "@/state/timetable.state"
 import { Button } from "@/components/ui/button"
 import { cardVariants } from "@/components/ui/card"
+import { ErrorBoundary } from "@/components/error-boundary"
 import { Migration } from "@/components/migration"
 import MobileTimetableModifierButton from "@/components/timetable/buttons/mobile-timetable-modifier-button"
 import TimetableActionsDropdown from "@/components/timetable/buttons/timetable-actions-dropdown"
 import TimetablePlanSwitcher from "@/components/timetable/buttons/timetable-plan-switcher"
+import TimetableChangesDialog from "@/components/timetable/timetable-changes-dialog"
 import TimetableHiddenContentHelper from "@/components/timetable/timetable-hidden-content-helper"
 import TimetableLegend from "@/components/timetable/timetable-legend"
 import TimetableModifier from "@/components/timetable/timetable-modifier"
 import TimetableOverview from "@/components/timetable/timetable-overview"
 import TimetableSemesterNotice from "@/components/timetable/timetable-semester-notice"
 import TimetableTable from "@/components/timetable/timetable-table"
+import { CURRENT_SEM } from "@/lib/semester-terms"
 
 const LAYOUT_HINT_KEY = "ntumods-timetable-layout-hint"
 /** The vacancy feed uses "2026_2"; the plan code uses "2026;2". */
-const VACANCY_SEMESTER = CURRENT_SEMESTER_CODE.replace(";", "_")
 
 const TimetablePageContent = () => {
   const [indexPickerEnabled, setIndexPickerEnabled] = useState(false)
@@ -88,6 +89,9 @@ const TimetablePageContent = () => {
         </div>
 
         <TimetableSemesterNotice />
+        <ErrorBoundary feature="timetable_changes">
+          <TimetableChangesDialog />
+        </ErrorBoundary>
 
         {overflow && !below && !hintDismissed && (
           <div
@@ -127,7 +131,7 @@ const TimetablePageContent = () => {
           <div className="space-y-4">
             <TimetableTable
               indexPickerEnabled={indexPickerEnabled}
-              vacancySemester={VACANCY_SEMESTER}
+              vacancySemester={CURRENT_SEM}
               onOverflowChange={setOverflow}
             />
             {/* Phones keep the drawer, so this is md and up only. */}
@@ -142,7 +146,7 @@ const TimetablePageContent = () => {
               <div>
                 <TimetableTable
                   indexPickerEnabled={indexPickerEnabled}
-                  vacancySemester={VACANCY_SEMESTER}
+                  vacancySemester={CURRENT_SEM}
                   onOverflowChange={setOverflow}
                 />
               </div>

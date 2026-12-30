@@ -2,10 +2,12 @@
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react"
 
-import { useVacancyHistory } from "@/hooks/use-vacancy-history"
-import { fetchVacancies, useCourseVacancies } from "@/hooks/use-vacancies"
+import {
+  fetchModulePageVacancies,
+  useModulePageVacancies
+} from "@/hooks/use-vacancies"
 import { INDEX_SWAP_LIVE } from "@/lib/swap/config"
-import { ownSessions } from "@/lib/common-lecture"
+import { ownSessions } from "@/lib/own-sessions"
 import { cn } from "@/lib/utils"
 
 import { cardVariants } from "@/components/ui/card"
@@ -59,8 +61,7 @@ const ModsIndexes = ({
   // The feed can resolve without this module, which also leaves `course` null,
   // so the filter row needs its own signal for "still loading".
   const [vacanciesLoading, setVacanciesLoading] = useState(showVacancies)
-  const course = useCourseVacancies(moduleKey, semester, showVacancies)
-  const fillTimes = useVacancyHistory(moduleKey, semester)
+  const course = useModulePageVacancies(moduleKey, semester, showVacancies)
 
   useEffect(() => {
     setMounted(true)
@@ -72,14 +73,14 @@ const ModsIndexes = ({
   useEffect(() => {
     if (!showVacancies) return
     let live = true
-    // Shares useCourseVacancies' request; this only watches for it to settle.
-    fetchVacancies().then(() => {
+    // The same request as above; this only watches for it to settle.
+    fetchModulePageVacancies(moduleKey).then(() => {
       if (live) setVacanciesLoading(false)
     })
     return () => {
       live = false
     }
-  }, [showVacancies])
+  }, [moduleKey, showVacancies])
 
   const changeView = (next: IndexView) => {
     setView(next)
@@ -128,7 +129,6 @@ const ModsIndexes = ({
             indexes={filtered}
             own={own}
             course={course}
-            fillTimes={fillTimes}
             showVacancies={showVacancies}
             vacanciesLoading={vacanciesLoading}
             swaps={

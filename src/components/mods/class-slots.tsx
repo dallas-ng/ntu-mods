@@ -1,7 +1,7 @@
 "use client"
 
 import { getIndexTypeStyle } from "@/lib/get-index-type-style"
-import { TRUN_DAY_MAP } from "@/lib/module-constants"
+import { shortDayName } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import {
   Tooltip,
@@ -45,9 +45,7 @@ export const ClassSlots = ({
               )}>
               {s.type}
             </span>
-            <span>
-              {TRUN_DAY_MAP[s.day as keyof typeof TRUN_DAY_MAP] ?? ""}
-            </span>
+            <span>{shortDayName(s.day)}</span>
             <span>{s.time}</span>
           </TooltipTrigger>
           <TooltipContent side="top" className="max-w-none text-left">

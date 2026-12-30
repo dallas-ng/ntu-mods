@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react"
 import { useBoundState } from "@/state/bound.state"
 
 import { track } from "@/lib/analytics"
-import { formatHhmm } from "@/lib/format"
-import { STARS_TIMESLOTS, TRUN_DAY_MAP } from "@/lib/module-constants"
+import { formatHhmm, shortDayName } from "@/lib/format"
+import { STARS_TIMESLOTS } from "@/lib/module-constants"
 
 const WEEKDAYS = [1, 2, 3, 4, 5] as const
 
@@ -223,7 +223,7 @@ const TimetableBlacklistEditor = () => {
                 <th
                   key={d}
                   className="text-muted-foreground pb-1 text-center font-normal">
-                  {TRUN_DAY_MAP[d as keyof typeof TRUN_DAY_MAP]}
+                  {shortDayName(d)}
                 </th>
               ))}
             </tr>
@@ -246,7 +246,7 @@ const TimetableBlacklistEditor = () => {
                         aria-pressed={interactive ? isUserBlocked : undefined}
                         aria-label={
                           interactive
-                            ? `${isUserBlocked ? "Unblock" : "Block"} ${TRUN_DAY_MAP[day as keyof typeof TRUN_DAY_MAP]} ${t.label}`
+                            ? `${isUserBlocked ? "Unblock" : "Block"} ${shortDayName(day)} ${t.label}`
                             : undefined
                         }
                         data-row={interactive ? rowIdx : undefined}

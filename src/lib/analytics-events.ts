@@ -3,12 +3,17 @@
 // name would silently start a new event and split its data. To add an event,
 // add its name here.
 //
+// Prefer a property on an existing event, or on $pageview
+// (setPageViewProperties), to a new event. Debounce searches by at least 800ms.
+//
 // Kept apart from analytics.ts, which imports posthog-js, so the server-side
 // feedback route can check its event name without bundling the browser SDK.
 export const ANALYTICS_EVENTS = [
   "academic_calendar_downloaded",
   "academic_calendar_feed_copied",
+  "academic_calendar_link_clicked",
   "academic_calendar_subscribed",
+  "academic_calendar_view_changed",
   "api_example_sent",
   "api_operation_opened",
   "articles_category_filtered",
@@ -20,11 +25,13 @@ export const ANALYTICS_EVENTS = [
   "cgpa_transcript_loaded",
   "cgpa_upload_failed",
   "cgpa_what_if_used",
-  "changelog_filter_changed",
   "changelog_opened",
   "custom_course_created",
   "custom_course_deleted",
   "custom_course_edited",
+  "degree_audit_au_edited",
+  "degree_audit_transcript_loaded",
+  "degree_audit_upload_failed",
   "exams_grouped",
   "exams_searched",
   "feedback_submitted",
@@ -100,6 +107,8 @@ export const ANALYTICS_EVENTS = [
   "settings_theme_changed",
   "settings_timetable_style_changed",
   "timetable_blacklist_changed",
+  "timetable_changes_reviewed",
+  "timetable_changes_shown",
   "timetable_copied",
   "timetable_dialog_opened",
   "timetable_generation_completed",

@@ -8,24 +8,33 @@ NTU map, and write the map data the site draws.
     python3 venues.py                  # newest two semesters, reuse the MazeMap snapshot
     python3 venues.py -s "2026;2"
     python3 venues.py --refresh        # re-download the MazeMap snapshot first
+    python3 venues.py --changes        # list what a run changed, for the pull request
 
 Sources (all public, no key):
   - NTU FBS location list    -> short name (LT1, TR+3) to room code (NS3-02-09)
   - MazeMap (maps.ntu.edu.sg) -> buildings, every level's rooms, stairs, lifts,
                                  landmarks (see mazemap_dump.py for the raw snapshot)
 
-Writes src/data/venues/:
+Writes src/data/venues/, unless only class counts changed or a check fails:
   venues.json          campus outlines, levels, venues, landmarks (loaded by the map page)
   buildings/<id>.json  one building's levels: footprint, rooms, corridors, stairs, lifts
+  routes.json          version of what walking routes follow; a new one clears the saved routes
 Prints which venue strings could not be resolved, most used first.
+
+A venue that is only guessed ("fuzzy") keeps its place while MazeMap still has
+it, because MazeMap's search ranks differently from week to week. Correct a
+wrong guess in venue_overrides.json.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import re
+import subprocess
+import sys
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -35,6 +44,8 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 import mazemap_dump
+import portal
+import semesters
 
 SCRAPER_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRAPER_DIR.parent
@@ -55,8 +66,6 @@ SIMPLIFY_M = 1.2
 
 #: Not physical places: never try to locate these.
 NOT_A_PLACE = {"", "ONLINE", "TBC", "TBA", "NIL", "-"}
-
-SEM_ORDER = {"1": 1, "2": 2, "S": 3, "T": 4}
 
 M_PER_DEG_LAT = 111_320
 M_PER_DEG_LON = 111_320 * math.cos(math.radians((LAT0 + LAT1) / 2))
@@ -205,7 +214,7 @@ def clean(s: str | None) -> str:
 
 def load_snapshot(refresh: bool) -> tuple[list[dict], list[dict]]:
     if refresh or not (SNAPSHOT / "pois_2123.json").exists():
-        mazemap_dump.main()
+        mazemap_dump.campus(CAMPUS_ID)
     pois = [p for p in json.loads((SNAPSHOT / "pois_2123.json").read_text()) if not p.get("deleted")]
     for p in pois:
         p["poiId"] = int(p["poiId"])
@@ -253,7 +262,9 @@ class Index:
 def load_fbs() -> dict[str, str]:
     """FBS facility name -> room code. Keys are upper-case first tokens plus any
     '(LT2)'-style alias, e.g. 'TCT-LT Tan Chin Tuan Lecture Theatre (LT2)'."""
-    html = session.get(FBS_URL, timeout=30).text
+    r = session.get(FBS_URL, timeout=30)
+    r.raise_for_status()
+    html = r.text
     out: dict[str, str] = {}
     for row in re.findall(r"<tr.*?</tr>", html, flags=re.S | re.I):
         cells = [re.sub(r"<[^>]+>|&nbsp;", " ", c).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", row, flags=re.S | re.I)]
@@ -272,21 +283,14 @@ def load_fbs() -> dict[str, str]:
 
 
 def search(q: str) -> list[dict]:
-    try:
-        return get_json(f"{MAZE}/search/equery/", q=q, rows=5, start=0, withpois="true", campusid=CAMPUS_ID)["result"]
-    except requests.RequestException:
-        return []
+    """MazeMap's search. An outage stops the run: it must not look like "no such room"."""
+    return get_json(f"{MAZE}/search/equery/", q=q, rows=5, start=0, withpois="true", campusid=CAMPUS_ID)["result"]
 
 
 def latest_venues(acadsem: str | None, last: int = 2) -> Counter:
     """Venue string -> class slots, over one semester or the newest `last` ones
     (a student can open last semester's timetable too)."""
-
-    def key(p: Path):
-        y, s = p.stem.split("_")
-        return int(y), SEM_ORDER.get(s, 0)
-
-    files = sorted(INDEXES_DIR.glob("*.json"), key=key)[-last:]
+    files = sorted(INDEXES_DIR.glob("*.json"), key=lambda p: semesters.sort_key(p.stem.replace("_", ";")))[-last:]
     if acadsem:
         files = [INDEXES_DIR / (acadsem.replace(";", "_") + ".json")]
     counts: Counter = Counter()
@@ -304,15 +308,16 @@ def latest_venues(acadsem: str | None, last: int = 2) -> Counter:
 
     for path in files:
         walk(json.loads(path.read_text()))
-    print(f"[venues] {', '.join(p.name for p in files)}: {len(counts)} distinct venue strings")
+    print(f"[venues] {', '.join(p.name for p in files)}: {len(counts)} distinct venue strings", file=sys.stderr)
     return counts
 
 
 # --- resolve --------------------------------------------------------------
 
 
-def resolve(venue: str, fbs: dict[str, str], overrides: dict[str, str], idx: Index) -> tuple[dict | None, str]:
-    """-> (poi | None, how). `how` is override | fbs | exact | fuzzy | skip | none."""
+def resolve(venue: str, fbs: dict[str, str], overrides: dict[str, str], idx: Index, before: dict[str, dict]) -> tuple[dict | None, str]:
+    """-> (poi | None, how). `how` is override | fbs | exact | fuzzy | skip | none.
+    ``before`` is the venues on the map now."""
     v = venue.lstrip("/").strip()
     if v.upper() in NOT_A_PLACE:
         return None, "skip"
@@ -345,6 +350,9 @@ def resolve(venue: str, fbs: dict[str, str], overrides: dict[str, str], idx: Ind
     p = idx.by_code.get(v.upper()) or (idx.by_name.get(v.upper()) or [None])[0]
     if p:
         return p, "exact"
+    was = before.get(venue)
+    if was and was["how"] == "fuzzy" and was["poi"] in idx.by_id:
+        return idx.by_id[was["poi"]], "fuzzy"
     for h in search(v)[:1]:
         if h["poiId"] in idx.by_id:
             return idx.by_id[h["poiId"]], "fuzzy"
@@ -412,12 +420,111 @@ def building_chunk(b: dict, by_building: dict[int, list[dict]], venue_poi: dict[
     return {"id": b["id"], "floors": {str(z): f for z, f in sorted(floors.items())}}
 
 
+# --- checks ---------------------------------------------------------------
+
+#: NTU's list names about 230 rooms with a code. Far fewer is an error page.
+MIN_FBS_ROOMS = 150
+#: How much may disappear, or move, in one run.
+MAX_DROP = 0.10
+MAX_LOST = 0.05
+MOVED_M = 200
+
+
+def moved_m(a: dict, b: dict) -> float:
+    return math.hypot(a["x"] - b["x"], a["y"] - b["y"])
+
+
+def check(old: dict, new: dict, counts: Counter, fbs_rooms: int) -> list[str]:
+    """Problems that stop the new map from replacing the one on the site."""
+    problems = []
+    if fbs_rooms < MIN_FBS_ROOMS:
+        problems.append(f"NTU's location list has only {fbs_rooms} rooms")
+    for key in ("buildings", "landmarks"):
+        if len(new[key]) < len(old[key]) * (1 - MAX_DROP):
+            problems.append(f"{key} dropped from {len(old[key])} to {len(new[key])}")
+    indoor = [sum(b["indoor"] for b in m["buildings"]) for m in (old, new)]
+    if indoor[1] < indoor[0] * (1 - MAX_DROP):
+        problems.append(f"buildings with floor plans dropped from {indoor[0]} to {indoor[1]}")
+    used = [v for v in old["venues"] if v in counts]
+    lost = [v for v in used if v not in new["venues"]]
+    moved = [v for v in used if v in new["venues"] and moved_m(old["venues"][v], new["venues"][v]) > MOVED_M]
+    for what, names in (("lost their place", lost), (f"moved more than {MOVED_M} m", moved)):
+        if len(names) > max(3, len(used) * MAX_LOST):
+            problems.append(f"{len(names)} of {len(used)} venues {what}: {', '.join(names[:10])}")
+    return problems
+
+
+def without_slots(campus: dict) -> dict:
+    """The map without its class counts, which change with every timetable."""
+    return {
+        **campus,
+        "venues": {k: {**v, "slots": 0} for k, v in sorted(campus["venues"].items())},
+        "buildings": [{**b, "slots": 0} for b in campus["buildings"]],
+    }
+
+
+def route_version(campus: dict, chunks: dict[int, dict]) -> str:
+    """Changes with what a walking route follows: buildings, floors, corridors,
+    stairs and lifts. The site reads no route saved under another version."""
+    shape = [
+        [[b["id"], b["rings"], b["levels"]] for b in campus["buildings"]],
+        [
+            [id_, [[z, f["outline"], f["halls"], f["stairs"], f["lifts"]] for z, f in chunk["floors"].items()]]
+            for id_, chunk in sorted(chunks.items())
+        ],
+    ]
+    return hashlib.sha256(json.dumps(shape).encode()).hexdigest()[:12]
+
+
+def describe_changes(old: dict, new: dict, missing: list[tuple[int, str]], files: int) -> str:
+    """Markdown for the pull request."""
+    ov, nv = old["venues"], new["venues"]
+
+    def place(v: dict) -> str:
+        return f"{v['name'] or v['code']}{' (a guess)' if v['how'] == 'fuzzy' else ''}"
+
+    def section(title: str, lines: list[str]) -> str:
+        return f"**{title}**\n\n" + "\n".join(f"- {line}" for line in lines) + "\n" if lines else ""
+
+    parts = [
+        section("New on the map", [f"`{k}`: {place(v)}" for k, v in nv.items() if k not in ov]),
+        section("Now somewhere else", [
+            f"`{k}`: {place(ov[k])} to {place(v)}, {round(moved_m(ov[k], v))} m"
+            for k, v in nv.items() if k in ov and ov[k]["poi"] != v["poi"]
+        ]),
+        section("Removed, not in the last two semesters", [f"`{k}`" for k in ov if k not in nv]),
+        section("Not found on the map, with their number of classes", [f"`{v}`: {n}" for n, v in missing]),
+    ]
+    return "\n".join([*filter(None, parts), f"{files} map files changed. Correct a wrong guess in `scraper/venue_overrides.json`."])
+
+
+def print_changes() -> None:
+    """What this working tree changes on the map in git's HEAD."""
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=OUT_DIR, check=True, capture_output=True, text=True).stdout
+
+    new = json.loads((OUT_DIR / "venues.json").read_text())
+    overrides = json.loads(OVERRIDES.read_text())
+    missing = [
+        (n, v) for v, n in latest_venues(None).most_common()
+        if v not in new["venues"] and v not in overrides and v.lstrip("/").strip().upper() not in NOT_A_PLACE
+    ]
+    files = len(git("status", "--porcelain", "--untracked-files=all", "--", ".").splitlines())
+    print(describe_changes(json.loads(git("show", "HEAD:./venues.json")), new, missing, files))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("-s", "--semester", help='e.g. "2026;2" (default: newest two)')
     ap.add_argument("--refresh", action="store_true", help="re-download the MazeMap snapshot")
+    ap.add_argument("--force", action="store_true", help="write even if a check fails")
+    ap.add_argument("--changes", action="store_true", help="only list what a run changed")
     args = ap.parse_args()
+    if args.changes:
+        print_changes()
+        return
 
+    old = json.loads((OUT_DIR / "venues.json").read_text())
     counts = latest_venues(args.semester)
     overrides = json.loads(OVERRIDES.read_text()) if OVERRIDES.exists() else {}
     fbs = load_fbs()
@@ -426,7 +533,7 @@ def main() -> None:
     print(f"[venues] FBS names {len(fbs)}, MazeMap buildings {len(buildings)}, places {len(pois)}")
 
     with ThreadPoolExecutor(8) as ex:
-        resolved = list(ex.map(lambda v: resolve(v, fbs, overrides, idx), counts))
+        resolved = list(ex.map(lambda v: resolve(v, fbs, overrides, idx, old["venues"]), counts))
 
     by_building: dict[int, list[dict]] = defaultdict(list)
     for p in pois:
@@ -498,24 +605,20 @@ def main() -> None:
         landmarks.append({"id": f"hall:{label}", "c": "hall", "n": label, "b": None, "z": 0, "x": round(sum(p[0] for p in pts) / len(pts), 1), "y": round(sum(p[1] for p in pts) / len(pts), 1)})
 
     hall_buildings = {b["id"] for b in buildings if hall_label(b.get("name") or "")}
-    venue_poi = {v["poi"]: k for k, v in venues.items()}
+    # One name per room, whatever order the timetable lists them in: a room
+    # found for certain beats a guess, then the first by name.
+    venue_poi = {v["poi"]: k for k, v in sorted(venues.items(), key=lambda kv: (kv[1]["how"] == "fuzzy", kv[0]), reverse=True)}
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    chunks = OUT_DIR / "buildings"
-    chunks.mkdir(exist_ok=True)
-    for old in chunks.glob("*.json"):
-        old.unlink()
     # MazeMap lists floors for ~240 buildings but only maps the inside of ~40
     # (halls and most others have floor names and nothing else). Ship only those
     # with real rooms or outlines.
-    indoor: set[int] = set()
+    chunks: dict[int, dict] = {}
     for b in buildings:
         if not b["floors"]:
             continue
         chunk = building_chunk(b, by_building, venue_poi)
         if any(f["rooms"] or f["outline"] for f in chunk["floors"].values()):
-            (chunks / f"{b['id']}.json").write_text(json.dumps(chunk, separators=(",", ":")))
-            indoor.add(b["id"])
+            chunks[b["id"]] = chunk
 
     out = {
         "size": {"width": WIDTH_M, "height": HEIGHT_M},
@@ -527,9 +630,9 @@ def main() -> None:
                 "name": b["name"],
                 "short": short_name(b["name"]),
                 "rings": rings,
-                "levels": sorted({int(f["z"]) for f in b["floors"] if f["z"] == int(f["z"])}) if b["id"] in indoor else [],
+                "levels": sorted({int(f["z"]) for f in b["floors"] if f["z"] == int(f["z"])}) if b["id"] in chunks else [],
                 "slots": slots_by_b[b["id"]],
-                "indoor": b["id"] in indoor,
+                "indoor": b["id"] in chunks,
                 "hall": b["id"] in hall_buildings,
             }
             for b in buildings
@@ -541,15 +644,12 @@ def main() -> None:
         "venues": venues,
         "landmarks": landmarks,
     }
-    (OUT_DIR / "venues.json").write_text(json.dumps(out, separators=(",", ":")))
-    chunk_bytes = sum(f.stat().st_size for f in chunks.glob("*.json"))
 
     total = sum(counts.values())
     print("[venues] how:", dict(by_how))
     for how in ("fbs", "override", "exact", "fuzzy", "none", "skip"):
         print(f"  {how:9} {by_how[how]:4} venues  {100 * slots_by_how[how] / total:5.1f}% of class slots")
     print(f"[venues] {len(venues)} placed; {len(landmarks)} landmarks ({dict(Counter(l['c'] for l in landmarks))})")
-    print(f"[venues] venues.json {(OUT_DIR / 'venues.json').stat().st_size / 1e3:.0f} kB; {len(list(chunks.glob('*.json')))} building files, {chunk_bytes / 1e6:.2f} MB")
     if unresolved:
         print("[venues] unresolved (add to scraper/venue_overrides.json):")
         for n, v in sorted(unresolved, reverse=True)[:25]:
@@ -560,6 +660,36 @@ def main() -> None:
         for n, k, name in fuzzy[:20]:
             print(f"  {n:5} {k!r} -> {name}")
 
+    problems = check(old, out, counts, len(fbs))
+    for problem in problems:
+        print(f"PROBLEM: {problem}")
+    if problems and not args.force:
+        raise SystemExit("[Check] FAILED, nothing written")
+    write(old, out, chunks)
+
+
+def write(old: dict, new: dict, chunks: dict[int, dict]) -> None:
+    def dump(value) -> str:
+        return json.dumps(value, separators=(",", ":"))
+
+    files = {f"buildings/{id_}.json": dump(chunk) for id_, chunk in chunks.items()}
+    files["routes.json"] = json.dumps({"version": route_version(new, chunks)}) + "\n"
+    if without_slots(old) != without_slots(new):
+        files["venues.json"] = dump(new)
+    stale = [f for f in (OUT_DIR / "buildings").glob("*.json") if int(f.stem) not in chunks]
+    changed = {n: t for n, t in files.items() if not (OUT_DIR / n).exists() or (OUT_DIR / n).read_text() != t}
+    for f in stale:
+        f.unlink()
+    for name, text in changed.items():
+        (OUT_DIR / name).write_text(text)
+    print(f"[venues] {len(changed)} files written, {len(stale)} removed" if changed or stale else "[venues] the map has not changed")
+
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except requests.RequestException as e:
+        if portal.is_dead_link(e):
+            raise SystemExit(f"PROBLEM: {e}")
+        print(f"[venues] NTU's or MazeMap's site is down: {e}")
+        sys.exit(portal.EXIT_SITE_DOWN)

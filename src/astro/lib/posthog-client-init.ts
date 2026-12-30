@@ -263,6 +263,8 @@ function initPosthog(posthog: typeof import("posthog-js").default) {
     capture_performance: false,
     debug: import.meta.env.DEV,
     disable_session_recording: true,
+    // Keep batching off: opt_out_capturing() does not flush/clear PostHog's
+    // 3s queue, so batching could still send events after consent withdrawal.
     request_batching: false,
     opt_out_persistence_by_default: true,
     before_send: (event) => {

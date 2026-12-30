@@ -1,0 +1,56 @@
+<html>
+<head>
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE">
+<title>Exam Timetable</title>
+</head>
+<body onLoad="window.focus()" topmargin="0">
+<div id="ui_body_container">
+    <div class="inner-layout">
+      <!-- Container Landing Single-->
+      <section class="eyd-section">
+        <div class="container">
+          <h1>Exam Timetable</h1>
+          <h2>For Undergraduate Programmes</h2>
+        </div>
+      </section>
+      <!-- End: Container Landing Single-->
+      <!-- Container Detail-->
+      <section class="eyd-section">
+        <div class="container">
+          <div style="min-height: 800px; background: #f9f9f9; padding: 10px; color: #333;">
+<p>
+<form action="exam_timetable_und.query_page" method="post">
+<center>
+<br />
+<table>
+<tr>
+<td width=260 align=center>
+<b>Academic Year</b>
+</td>
+</tr>
+<tr>
+<td>
+<input type="radio" name="p_plan_no" value="115" />
+AY2026-27 SEM 1
+<br />
+<input type="radio" name="p_plan_no" value="116" />
+AY2026-27 SEM 2
+<br />
+</td>
+</tr>
+</table>
+<br />
+<input type="hidden" name="p1" value="" />
+<input type="hidden" name="p2" value="" />
+<input type="hidden" name="p_type" value="UE" />
+<input type="submit" name="bOption" value="Next" />
+</center>
+</form>
+ </p>         </div>
+          <!-- End: Test Content-->
+        </div>
+      </section>
+      <!-- End: Container Landing Single-->
+    </div>
+</div>
+</BODY></HTML>

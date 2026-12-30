@@ -1,5 +1,7 @@
 import { siteConfig } from "@/config/site"
-import type { ModuleFullSnapshot } from "@/lib/server/edge/get-module-snapshot"
+import type { LatestOffering } from "@/lib/course-file"
+import { isBde } from "@/lib/module-labels"
+import { isCurrentSemester } from "@/lib/semester-terms"
 
 /**
  * One module as the public JSON record: what GET /api/modules/:code and the MCP
@@ -11,22 +13,24 @@ export function toModuleJson({
   exam,
   year,
   semester,
-  prereqNode,
-  isCurrentOffering,
+  requires,
+  requiredBy,
   otherSemesters
-}: ModuleFullSnapshot) {
+}: LatestOffering) {
   return {
     code: moduleData.code,
     title: moduleData.title,
-    au: Number(moduleData.au),
+    au: moduleData.au,
     description: moduleData.description ?? null,
     gradeType: moduleData.gradeType ?? null,
     school: moduleData.faculty || null,
+    // NTU's own tags. GLOAD alone does not make a module a BDE: isBde does.
     categories: moduleData.categories ?? [],
-    // Groups: every group must be met, and any module in a group meets it.
+    isBde: isBde(moduleData),
+    // Groups: any one group is enough, and it needs every module in it.
     prerequisites: moduleData.prerequisite ?? [],
-    requires: prereqNode?.requires ?? [],
-    requiredBy: prereqNode?.requiredBy ?? [],
+    requires,
+    requiredBy,
     mutuallyExclusiveWith: moduleData.mutuallyExclusiveWith ?? [],
     restrictions: {
       notAvailableToProgramme: moduleData.notAvailableToProgramme ?? null,
@@ -39,7 +43,7 @@ export function toModuleJson({
     latestOffering: {
       year,
       semester,
-      isCurrentSemester: isCurrentOffering,
+      isCurrentSemester: isCurrentSemester(year, semester),
       indexCount: Object.keys(indexes).length
     },
     otherSemesters,

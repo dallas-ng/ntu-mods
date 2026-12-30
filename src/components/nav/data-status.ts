@@ -3,40 +3,13 @@
 import { useEffect, useState } from "react"
 
 import { getAllAcademicYearCalendars } from "@/lib/academic-calendar"
-import { calendarStatus } from "@/lib/academic-calendar-events"
 import { formatDayMonth } from "@/lib/calendar-format"
-import { fetchCachedJson } from "@/lib/data-cache"
+import { statusFile } from "@/lib/data-files"
 import { formatUpdatedRelative } from "@/lib/freshness"
+import { calendarStatus } from "@/lib/semester-now"
 import { parseSemesterCode, termNameShort } from "@/lib/semesters"
 import { singaporeToday } from "@/lib/singapore-time"
-
-/** Public/data/api/status.json, written by scripts/build-static-data.mts. */
-export interface DataStatus {
-  year: string
-  semester: string
-  modules: number
-  indexes: number
-  exams: { year: string; semester: string; count: number }[]
-  /** When the course data last changed (YYYY-MM-DD), if the build knew. */
-  updated?: string
-  /** This semester's modules per type, keyed like MODULE_CATEGORY. */
-  categories: Record<string, number>
-}
-
-// One request per page load, shared by every menu that shows a number. A
-// failed request is forgotten so the next open tries again.
-let statusPromise: Promise<DataStatus> | null = null
-
-export const loadDataStatus = () =>
-  (statusPromise ??= fetchCachedJson<DataStatus>("/data/api/status.json").then(
-    (status) => {
-      if (!status) throw new Error("status.json empty")
-      return status
-    }
-  )).catch((error) => {
-    statusPromise = null
-    throw error
-  })
+import { useDataFile } from "@/hooks/use-data-file"
 
 /**
  * The status once loaded, null before then or on failure. Only mount it where
@@ -44,21 +17,9 @@ export const loadDataStatus = () =>
  * fetched the first time one is looked at.
  */
 export function useDataStatus() {
-  const [status, setStatus] = useState<DataStatus | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let live = true
-    loadDataStatus()
-      .then((s) => live && setStatus(s))
-      .catch(() => live && setFailed(true))
-    return () => {
-      live = false
-    }
-  }, [])
-  return { status, failed }
+  const { data, failed } = useDataFile(statusFile)
+  return { status: data ?? null, failed }
 }
-
-export const formatCount = (value: number) => value.toLocaleString("en-US")
 
 const semesterShortFor = (code: string) => {
   const parsed = parseSemesterCode(code)

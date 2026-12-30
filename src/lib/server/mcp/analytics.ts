@@ -15,7 +15,7 @@ import { createPostHogClient } from "@/lib/posthog-server"
 // sent would need the guide's redaction pass first.
 
 export const MCP_SERVER_NAME = "ntumods"
-export const MCP_SERVER_VERSION = "1.0.0"
+export const MCP_SERVER_VERSION = "1.1.0"
 
 const MAX_LABEL = 256
 const MAX_TEXT = 2048
@@ -116,25 +116,28 @@ export function createMcpCapture(
 ): McpCapture | undefined {
   if (!token) return undefined
   return (event, sessionId, timestamp, properties) => {
-    try {
-      const posthog = createPostHogClient(token)
-      posthog.capture({
-        event,
-        // Anonymous callers: the session is the distinct ID, with no person
-        // profile. disableGeoip because the IP PostHog sees is the Worker's.
-        distinctId: sessionId,
-        timestamp,
-        disableGeoip: true,
-        options: { process_person_profile: false },
-        properties: withoutUndefined({ ...properties, $session_id: sessionId })
-      })
-      waitUntil(
-        posthog.shutdown().catch((error: unknown) => {
+    waitUntil(
+      (async () => {
+        try {
+          const posthog = await createPostHogClient(token)
+          posthog.capture({
+            event,
+            // Anonymous callers: the session is the distinct ID, with no person
+            // profile. disableGeoip because the IP PostHog sees is the Worker's.
+            distinctId: sessionId,
+            timestamp,
+            disableGeoip: true,
+            options: { process_person_profile: false },
+            properties: withoutUndefined({
+              ...properties,
+              $session_id: sessionId
+            })
+          })
+          await posthog.shutdown()
+        } catch (error) {
           console.error("[mcp] analytics send failed", error)
-        })
-      )
-    } catch (error) {
-      console.error("[mcp] analytics capture failed", error)
-    }
+        }
+      })()
+    )
   }
 }

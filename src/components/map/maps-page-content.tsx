@@ -1546,12 +1546,6 @@ const ExplorePanel = ({
       }),
     [places]
   )
-  // Walk each suggestion once in the background, so tapping one is instant.
-  useEffect(() => {
-    const warm = () => routes.forEach(([a, b]) => fetchWalk(a, b))
-    const id = window.setTimeout(warm, 1500)
-    return () => window.clearTimeout(id)
-  }, [routes])
   const popular = useMemo(
     () =>
       Object.entries(data.venues)
@@ -1596,6 +1590,9 @@ const ExplorePanel = ({
                 <button
                   type="button"
                   onClick={() => onRoute(a.id, b.id)}
+                  // A head start on the route, only for the one pointed at.
+                  onPointerEnter={() => void fetchWalk(a, b)}
+                  onFocus={() => void fetchWalk(a, b)}
                   className="group hover:bg-accent focus-visible:ring-ring/50 flex min-h-11 w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-[background-color,transform] duration-150 ease-out outline-none focus-visible:ring-[3px] active:scale-[0.99]">
                   <span className="bg-muted group-hover:bg-background flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors duration-150">
                     <Footprints className="size-4" />

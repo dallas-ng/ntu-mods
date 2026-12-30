@@ -75,7 +75,7 @@ const SILENCE_MS = SWAP_TIMING.askAfterHours * HOUR_MS + ANSWER_MS
 interface JobDeps {
   /** SWAPS_DB. */
   db: D1Database
-  /** DB: course data and vacancy readings. */
+  /** DB: vacancy readings. */
   data: D1Database
   /** Null when email is not hooked up: items wait in the outbox. */
   send: SendEmail | null
@@ -140,21 +140,16 @@ export async function runSwapJob(
     }
   }
   try {
-    let swap: CurrentSwap | undefined
-    await step("semester", async () => {
-      swap = await currentSwap(deps.data, now)
-    })
+    const swap = currentSwap(now)
     await step("expire", () => expire(db, now, result))
     await step("match", async () => {
-      if (swap && isSwapOpen(swap.phase)) await match(db, swap, now, result)
+      if (isSwapOpen(swap.phase)) await match(db, swap, now, result)
     })
     await step("vacancy", async () => {
-      if (swap?.sem && isSwapOpen(swap.phase))
+      if (isSwapOpen(swap.phase))
         await vacancyAlerts(deps, swap.sem, now, result)
     })
-    await step("send", () =>
-      sendOutbox(deps, swap?.window ?? null, now, result)
-    )
+    await step("send", () => sendOutbox(deps, swap.window, now, result))
     await step("purge", () => purge(db, now))
   } finally {
     await db
@@ -920,7 +915,7 @@ export async function scheduledSwapJob(env: WorkerEnv, now: number) {
   if (!Object.values(counts).some(Boolean)) return
   console.log(JSON.stringify({ swapJob: { status, ...counts } }))
   if (!env.PUBLIC_POSTHOG_TOKEN) return
-  const client = createPostHogClient(env.PUBLIC_POSTHOG_TOKEN)
+  const client = await createPostHogClient(env.PUBLIC_POSTHOG_TOKEN)
   client.capture({
     event: "index_swap_job_ran" satisfies AnalyticsEvent,
     distinctId: "server",

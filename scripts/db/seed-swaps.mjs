@@ -1,17 +1,19 @@
 // Fake index swaps for the local board: `pnpm db:seed-swaps`. Always local.
-// Rerunning replaces the fake rows; `pnpm db:seed-local` removes them.
+// Rerunning replaces the fake rows.
 // The fake students accept every match, so one person can test a whole swap.
 // `--mine` also clears and refills My swaps for the last real account that
 // signed in here, and `--all` with it adds one of every other state.
 import { execFileSync } from "node:child_process"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 
-const [newest] = JSON.parse(readFileSync("src/data/api/semesters.json", "utf8"))
+import { getModulePrefix } from "../../src/lib/module-code.ts"
+import { CURRENT_SEM } from "../../src/lib/semester-terms.ts"
+
 const mine = process.argv.includes("--mine")
 const all = process.argv.includes("--all")
 const sem =
   process.argv.slice(2).find((arg) => !arg.startsWith("--")) ??
-  newest.code.replace(";", "_")
+  CURRENT_SEM
 const indexes = JSON.parse(
   readFileSync(`src/data/api/indexes/${sem}.json`, "utf8")
 )
@@ -40,7 +42,7 @@ const prefixes = Object.groupBy(
         !MODULES.includes(code) && Object.keys(indexes[code]).length >= 4
     )
     .sort(),
-  (code) => code.slice(0, 2)
+  getModulePrefix
 )
 const extra = []
 for (let round = 0; extra.length < 35; round++) {

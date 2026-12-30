@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react"
 
 import { siteConfig } from "@/config/site"
-import { getModulePrefix } from "@/lib/format"
+import { groupByPrefix } from "@/lib/module-code"
 import { MCP_TOOLS } from "@/lib/mcp/tools"
 import { getModuleTitles } from "@/lib/server/db/repo"
 import { moduleYearCutoff } from "@/lib/sitemap-policy"
@@ -83,12 +83,6 @@ const TOOL_LINKS = [
     description: "Recent updates and improvements to NTUMods"
   },
   {
-    label: "Data updates",
-    href: "/changelog/data",
-    description:
-      "Changes to NTU course, timetable and exam data, including daily refreshes."
-  },
-  {
     label: "Privacy",
     href: "/privacy",
     description: "How NTUMods handles your data and what stays on your device"
@@ -107,7 +101,7 @@ const TOOL_LINKS = [
     label: "Developers",
     href: "/developers",
     description:
-      "Free public API and open data for NTU modules, indexes and exams"
+      "Free public API and public JSON data for NTU modules, indexes and exams"
   },
   {
     label: "Quickstart",
@@ -192,16 +186,10 @@ const TOOL_LINKS = [
 // already reads articles off the filesystem), so it can fetch module titles
 // here rather than bundling module-map.json into the client payload.
 function getModuleGroups() {
-  const groups = new Map<string, Array<{ code: string; title: string }>>()
-
-  for (const { code, title } of getModuleTitles(moduleYearCutoff())) {
-    const prefix = getModulePrefix(code)
-    const modules = groups.get(prefix) ?? []
-    modules.push({ code, title: title || code })
-    groups.set(prefix, modules)
-  }
-
-  return Array.from(groups.entries()).map(([prefix, modules]) => ({
+  const modules = getModuleTitles(moduleYearCutoff()).map(
+    ({ code, title }) => ({ code, title: title || code })
+  )
+  return Array.from(groupByPrefix(modules), ([prefix, modules]) => ({
     prefix,
     modules
   }))

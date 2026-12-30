@@ -1,42 +1,45 @@
 import type { APIRoute } from "astro"
-import { env, waitUntil } from "cloudflare:workers"
+import { env } from "cloudflare:workers"
 
-import { VACANCY_CACHE_CONTROL } from "@/lib/edge-cache"
-import { json } from "@/lib/server/json"
+import { CACHE_TAGS } from "@/lib/edge-cache"
+import { jsonError, PUBLIC_API_HEADERS } from "@/lib/server/json"
 import { type MetricContext, withApiMetric } from "@/lib/server/metrics"
-import { readVacancyFeed } from "@/lib/server/vacancy/feed"
+import { readVacancyFeedResponse } from "@/lib/server/vacancy/feed"
 
 export const prerender = false
 
 // Index vacancies for the current registration semester, as last read from
 // NTU by the scheduled sweep (src/worker.ts). Visitors never cause a request to
-// NTU: this only reads D1, and the whole feed is one cached response, so a
-// location reads D1 at most once a minute however many people are looking.
+// NTU: this only reads D1, and Workers Caching sits in front with tiered cache,
+// request collapsing and SWR, so a cache tier reads D1 at most once a minute.
 
 export const GET: APIRoute = ({ url, request }) =>
   withApiMetric("vacancies", "feed", request, (metric) => serve(url, metric))
 
 async function serve(url: URL, metric: MetricContext) {
-  const cacheKey = new Request(`${url.origin}/api/vacancies`)
-  const hit = await caches.default.match(cacheKey)
-  metric.detail = hit ? "hit" : "miss"
-  if (hit) return hit
+  // One cache key: arbitrary query strings would bypass Workers Caching and
+  // re-run the D1 query.
+  if (url.search) {
+    return new Response(null, {
+      status: 308,
+      headers: {
+        Location: url.pathname,
+        "Cache-Control": "public, max-age=86400",
+        "Cache-Tag": CACHE_TAGS.vacancies,
+        ...PUBLIC_API_HEADERS
+      }
+    })
+  }
 
-  let feed: Awaited<ReturnType<typeof readVacancyFeed>>
+  metric.detail = "miss"
   try {
-    feed = await readVacancyFeed(env.DB, Date.now())
+    const result = await readVacancyFeedResponse(env.DB, Date.now())
+    return result.response
   } catch (error) {
     console.error("[api/vacancies] read failed", error)
-    return json({ error: "Temporarily unavailable" }, 503, {
-      "Cache-Control": "no-store",
+    return jsonError("Temporarily unavailable", 503, {
+      ...PUBLIC_API_HEADERS,
       "Retry-After": "30"
     })
   }
-  const response = json(feed, 200, {
-    "Cache-Control": VACANCY_CACHE_CONTROL
-  })
-  if (feed.semester !== null) {
-    waitUntil(caches.default.put(cacheKey, response.clone()))
-  }
-  return response
 }

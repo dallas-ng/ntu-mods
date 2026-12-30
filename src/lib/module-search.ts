@@ -7,17 +7,18 @@
  * searched, which is what the in-memory MCP list has.
  */
 
+import type { SearchDescriptions } from "@/types/data"
 import type { AllModule } from "@/types/mods"
 
-export type SearchableModule = Pick<AllModule, "code" | "title" | "categories">
+export type SearchableModule = Pick<AllModule, "code" | "title">
 
 export type SearchMatch = "code" | "title" | "description"
 
-/** A query that starts with a code prefix, e.g. "cz20" or "ab1234". */
-export const CODE_QUERY_RE = /^[a-z]{2,4}\d/i
+/** A query that starts like a code, e.g. "cz20", "ab1234" or "e1102l". */
+export const CODE_QUERY_RE = /^[a-z]{1,6}\d/i
 
-/** A single 2-4 letter word, e.g. "mh" or "sc", which can be a code prefix. */
-const SHORT_CODE_RE = /^[a-z]{2,4}$/i
+/** A query that may be a code prefix on its own, e.g. "sc". */
+const PREFIX_QUERY_RE = /^[a-z]{2,6}$/i
 
 /**
  * Hand-kept aliases seeded from the search log. Keys are lower case; values are
@@ -123,14 +124,14 @@ function queryTerms(query: string): QueryTerm[] {
 
 function titleFor(
   module: SearchableModule,
-  descriptions?: Record<string, [string, string]>
+  descriptions?: SearchDescriptions
 ): string {
   return module.title || descriptions?.[module.code]?.[0] || ""
 }
 
 function descriptionFor(
   module: SearchableModule,
-  descriptions?: Record<string, [string, string]>
+  descriptions?: SearchDescriptions
 ): string {
   return descriptions?.[module.code]?.[1] ?? ""
 }
@@ -140,21 +141,18 @@ function descriptionFor(
  *
  * - Code-shaped queries ("cz20") keep today's code-then-title order: exact code,
  *   code prefix, code contains, title, description.
- * - A single 2-4 letter word ("mh", "sc") also matches codes that start with it
- *   (exact code first), ranked before title and description matches.
  * - Queries of three characters or fewer match word starts in titles only, so
  *   "ai" does not match "painting" or "sustainability".
+ * - A code prefix on its own ("sc") lists its modules before any title match.
  * - Longer queries require every term (or one of its synonyms) to match a word
  *   start in the title or the description. A term found in the title is
  *   preferred; a module that needed its description to match ranks after the
  *   title-only matches.
- *
- * Within a rank the input order is kept.
  */
 export function searchModules<T extends SearchableModule>(
   modules: T[],
   query: string,
-  descriptions?: Record<string, [string, string]>
+  descriptions?: SearchDescriptions
 ): { results: T[]; matchedBy: Record<string, SearchMatch> } {
   const trimmed = query.trim()
   if (!trimmed) return { results: [], matchedBy: {} }
@@ -201,22 +199,14 @@ export function searchModules<T extends SearchableModule>(
   if (terms.length === 0) return { results: [], matchedBy: {} }
 
   const short = trimmed.replace(/\s+/g, "").length <= 3
-  const shortCode = SHORT_CODE_RE.test(trimmed) ? lower : undefined
+  const isPrefix = PREFIX_QUERY_RE.test(lower)
   const ranked: Array<{ module: T; rank: number }> = []
 
   for (const module of modules) {
-    if (shortCode) {
-      const code = module.code.toLowerCase()
-      if (code === shortCode) {
-        ranked.push({ module, rank: RANK.exactCode })
-        matchedBy[module.code] = "code"
-        continue
-      }
-      if (code.startsWith(shortCode)) {
-        ranked.push({ module, rank: RANK.codePrefix })
-        matchedBy[module.code] = "code"
-        continue
-      }
+    if (isPrefix && module.code.toLowerCase().startsWith(lower)) {
+      ranked.push({ module, rank: RANK.codePrefix })
+      matchedBy[module.code] = "code"
+      continue
     }
 
     const title = titleFor(module, descriptions)

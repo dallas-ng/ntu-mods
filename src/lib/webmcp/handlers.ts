@@ -2,10 +2,9 @@
 // goes through the same store, data files and pure helpers the UI uses, so an
 // agent can do nothing a user could not do by clicking.
 
-import SEMESTERS from "@/data/api/semesters.json"
 import { useBoundState } from "@/state/bound.state"
 
-import { classFor, GRADES, planBands, projectedCgpa } from "@/lib/cgpa"
+import { acceptClass } from "@/lib/accepted-classes"
 import {
   customCourseIdFromKey,
   customCourseModuleKey,
@@ -20,26 +19,37 @@ import {
 import { DEFAULT_GENERATION_CONFIG } from "@/lib/generation-config"
 import { getIcs } from "@/lib/get-ics"
 import {
-  DAYS,
+  MCP_EXAMS_DEFAULT_LIMIT,
+  MCP_EXAMS_MAX_LIMIT,
+  MCP_SEARCH_DEFAULT_LIMIT,
+  MCP_SEARCH_MAX_LIMIT
+} from "@/lib/mcp/limits"
+import {
   describeSlot,
+  examResult,
   filterExams,
+  findExamClashes,
+  listSemestersResult,
+  moduleIndexesResult,
+  moduleNotFound,
   searchModuleList,
-  vacancyResult
+  vacancyToolResult
 } from "@/lib/mcp/shared"
 import {
-  moduleCode,
-  flagOf,
   limitOf,
-  topicOf,
+  moduleCode,
+  queryOf,
+  searchFilters,
+  semesterOf,
   type Args
 } from "@/lib/mcp/validate"
 import { CODE_QUERY_RE } from "@/lib/module-search"
 import { hhmmToMinutes } from "@/lib/parse-time"
 import { resolveBestIndex } from "@/lib/resolve-best-index"
 import {
-  LATEST_SEMESTER_LABEL,
-  latestSemester,
-  latestYear
+  CURRENT_SEMESTER_LABEL,
+  currentSemester,
+  currentYear
 } from "@/lib/semesters"
 import {
   buildShareLink,
@@ -48,21 +58,29 @@ import {
 } from "@/lib/timetable-share"
 import type { VacancyFeed } from "@/lib/vacancy/feed"
 import { VACANCY_CADENCE_SHORT } from "@/lib/vacancy/format"
-import { fetchAllModules } from "@/hooks/use-all-modules"
-import { fetchSeasonExams } from "@/hooks/use-season-exams"
-import { fetchSeasonIndexes } from "@/hooks/use-season-indexes"
+import {
+  examsFile,
+  indexesFile,
+  modulesFile,
+  searchFile
+} from "@/lib/data-files"
 
 import { isToolError, ToolError, type ToolHandler } from "./core"
 import type { WebMcpToolName } from "./definitions"
+import { isValidHhmm, sanitiseGenerationConfig } from "./generation-input"
+import {
+  CURRENT_SEM,
+  CURRENT_SEMESTER_CODE,
+  semCode,
+  semKey
+} from "@/lib/semester-terms"
+import { formatExamTime, shortDayName } from "@/lib/format"
 
 // ─── small helpers ──────────────────────────────────────────────────────────
 
 const PLAN_COUNT = 5
-const YEAR = /^\d{4}$/ // e.g. "2026"
-const SEMESTER = /^[12ST]$/ // e.g. "1", "2", "S" or "T"
 const FIXED_TIME = /^\d{4}-\d{4}$/ // e.g. "0830-0920"
 const MODULE_PATH = /^\/mods\/([A-Z0-9]+)/i // e.g. "/mods/SC1001" -> "SC1001"
-const CLOCK_TIME = /^(\d{1,2})[.:](\d{2})\s*(am|pm)$/i // e.g. "9.00 am" -> "9", "00", "am"
 const ALLOWED_PATH =
   /^\/(?:(?:timetable|mods|exams|tools|articles|faq|links|changelog|settings|screenshot|privacy|feedback|ai-instructions|sitemap)(?:\/[A-Za-z0-9_-]+){0,3})?(?:\?[A-Za-z0-9_\-=&.%]*)?$/ // e.g. "/mods/SC1001"
 
@@ -78,30 +96,6 @@ const planOf = (args: Args): number => {
   return plan - 1
 }
 
-const semesterOf = (args: Args) => {
-  const hasYear = args.year !== undefined
-  const hasSemester = args.semester !== undefined
-  if (hasYear !== hasSemester) {
-    throw new ToolError(
-      "Pass both year and semester, or neither for the latest."
-    )
-  }
-  const year = String(args.year ?? latestYear).trim()
-  const semester = String(args.semester ?? latestSemester)
-    .trim()
-    .toUpperCase()
-  if (!YEAR.test(year) || !SEMESTER.test(semester)) {
-    throw new ToolError(
-      "year must be like 2026 and semester one of 1, 2, S, T."
-    )
-  }
-  return {
-    year,
-    semester,
-    isLatest: year === latestYear && semester === latestSemester
-  }
-}
-
 const hasFixedTime = (slot: Index) => slot.day > 0 && FIXED_TIME.test(slot.time)
 
 /** Ask the user before something destructive; the agent cannot answer for them. */
@@ -111,58 +105,39 @@ function confirmWithUser(message: string) {
   }
 }
 
-const isValidHhmm = (value: unknown): value is number =>
-  Number.isInteger(value) &&
-  (value as number) >= 0 &&
-  (value as number) <= 2359 &&
-  (value as number) % 100 < 60
-
 // ─── data ───────────────────────────────────────────────────────────────────
 
-const loadModules = fetchAllModules
-const loadLatestIndexes = () => fetchSeasonIndexes(latestYear, latestSemester)
-
-type SearchDescriptions = Record<string, [string, string]>
-
-let searchDescriptions: Promise<SearchDescriptions | undefined> | null = null
-
 /**
- * The lazy search file: code -> [title, description], about 0.75 MB raw. Loaded
- * on the first non-code query or topic filter, then memoised. Without it,
- * search still matches codes and titles.
+ * A file that failed is an error the agent hears about: read as empty, it would
+ * say "not offered" or "no exam". A semester with no file yet is empty.
  */
-function loadSearchDescriptions(): Promise<SearchDescriptions | undefined> {
-  if (!searchDescriptions) {
-    searchDescriptions = fetch(
-      `/data/api/search/${latestYear}_${latestSemester}.json`
+const orUnavailable = <T>(kind: string, data: Promise<T>): Promise<T> =>
+  data.catch(() => {
+    throw new ToolError(
+      `The ${kind} service is unavailable. Try again shortly.`
     )
-      .then((res) => {
-        // 404: `pnpm data` has not written the file. Fall back to titles.
-        if (res.status === 404) return null
-        if (!res.ok) throw new Error(`search ${res.status}`)
-        return res.json() as Promise<{ modules: SearchDescriptions }>
-      })
-      .then((data) => data?.modules)
-      .catch(() => {
-        // A missing file only costs description matching. Retry next call.
-        searchDescriptions = null
-        return undefined
-      })
-  }
-  return searchDescriptions
-}
+  })
+
+const loadModules = () => orUnavailable("module", modulesFile.load())
+
+const loadIndexes = (year = currentYear, semester = currentSemester) =>
+  orUnavailable("indexes", indexesFile.load(semKey(year, semester)))
+
+const loadExams = (year = currentYear, semester = currentSemester) =>
+  orUnavailable("exams", examsFile.load(semKey(year, semester)))
+
+/** Optional: without descriptions, search still matches codes and titles. */
+const loadSearchDescriptions = () =>
+  searchFile.load(CURRENT_SEM).catch(() => undefined)
 
 async function requireOffered(code: string) {
-  const [modules, indexes] = await Promise.all([
-    loadModules(),
-    loadLatestIndexes()
-  ])
+  const [modules, indexes] = await Promise.all([loadModules(), loadIndexes()])
   const found = modules.find((m) => m.code === code)
   if (!found) throw new ToolError(`No module ${code} exists in the NTU data.`)
   const moduleIndexes = indexes[code]
   if (!moduleIndexes || Object.keys(moduleIndexes).length === 0) {
     throw new ToolError(
-      `${code} (${found.title}) is not offered in ${LATEST_SEMESTER_LABEL}.`
+      `${code} (${found.title}) is not offered in ${CURRENT_SEMESTER_LABEL}.`
     )
   }
   return { module: found, moduleIndexes, indexes }
@@ -170,8 +145,7 @@ async function requireOffered(code: string) {
 
 async function fetchModuleRecord(code: string) {
   const res = await fetch(`/api/modules/${code}`)
-  if (res.status === 404)
-    throw new ToolError(`No module ${code} exists in the NTU data.`)
+  if (res.status === 404) return moduleNotFound(code)
   if (!res.ok)
     throw new ToolError("The module service is unavailable. Try again shortly.")
   return res.json()
@@ -190,10 +164,7 @@ interface PlanEntry {
 }
 
 async function loadPlan(planIndex: number) {
-  const [modules, indexes] = await Promise.all([
-    loadModules(),
-    loadLatestIndexes()
-  ])
+  const [modules, indexes] = await Promise.all([loadModules(), loadIndexes()])
   const state = store()
   const timetable = state.timetables[planIndex] ?? {}
   const customCourses = state.customCourses[planIndex] ?? []
@@ -205,7 +176,7 @@ async function loadPlan(planIndex: number) {
       key: code,
       code,
       title: byCode.get(code)?.title ?? code,
-      au: parseFloat(byCode.get(code)?.au ?? "0") || 0,
+      au: byCode.get(code)?.au ?? 0,
       isCustom: false,
       indexKey,
       slots: indexes[code]?.[indexKey] ?? []
@@ -252,7 +223,7 @@ function findClashes(entries: PlanEntry[]) {
           seen.add(id)
           clashes.push({
             between: [entries[i].code, entries[j].code],
-            day: DAYS[a.day],
+            day: shortDayName(a.day),
             times: [a.time, b.time]
           })
         }
@@ -262,44 +233,10 @@ function findClashes(entries: PlanEntry[]) {
   return clashes
 }
 
-/** "9.00 am" -> minutes since midnight; NaN if the format is unfamiliar. */
-const examMinutes = (value: string) => {
-  const m = CLOCK_TIME.exec(value.trim())
-  if (!m) return NaN
-  return (
-    ((Number(m[1]) % 12) + (m[3].toLowerCase() === "pm" ? 12 : 0)) * 60 +
-    Number(m[2])
-  )
-}
-
-function findExamClashes(
-  exams: Awaited<ReturnType<typeof fetchSeasonExams>>,
-  codes: string[]
-) {
-  const mine = codes.flatMap((code) => (exams[code] ? [exams[code]] : []))
-  const clashes: { between: [string, string]; date: string }[] = []
-  for (let i = 0; i < mine.length; i++) {
-    for (let j = i + 1; j < mine.length; j++) {
-      const a = mine[i]
-      const b = mine[j]
-      if (a.date !== b.date) continue
-      const [aS, aE, bS, bE] = [
-        a.start_time,
-        a.end_time,
-        b.start_time,
-        b.end_time
-      ].map(examMinutes)
-      if (aS < bE && bS < aE)
-        clashes.push({ between: [a.key, b.key], date: a.date })
-    }
-  }
-  return { exams: mine, clashes }
-}
-
 async function describePlan(planIndex: number) {
   const [plan, seasonExams] = await Promise.all([
     loadPlan(planIndex),
-    fetchSeasonExams(latestYear, latestSemester)
+    loadExams()
   ])
   const { exams, clashes: examClashes } = findExamClashes(
     seasonExams,
@@ -311,7 +248,7 @@ async function describePlan(planIndex: number) {
   return {
     plan: planIndex + 1,
     isActivePlan: planIndex === plan.state.timetableIndex,
-    semester: LATEST_SEMESTER_LABEL,
+    semester: CURRENT_SEMESTER_LABEL,
     totalAu: plan.entries.reduce((sum, e) => sum + e.au, 0),
     modules: plan.entries
       .filter((e) => !e.isCustom)
@@ -325,12 +262,12 @@ async function describePlan(planIndex: number) {
         exam: examOf.has(e.code)
           ? {
               date: examOf.get(e.code)!.date,
-              time: `${examOf.get(e.code)!.start_time} to ${examOf.get(e.code)!.end_time}`
+              time: formatExamTime(examOf.get(e.code)!)
             }
           : null,
         note:
           e.slots.length === 0
-            ? `Not offered in ${LATEST_SEMESTER_LABEL}.`
+            ? `Not offered in ${CURRENT_SEMESTER_LABEL}.`
             : undefined
       })),
     customBlocks: plan.entries
@@ -394,88 +331,21 @@ async function addModule(
     .map((c) => c.between[1])
 
   store().updateTimetable({ ...plan.timetable, [code]: chosen }, planIndex)
+  store().acceptAddedClass(
+    planIndex,
+    code,
+    acceptClass(
+      { semester: CURRENT_SEMESTER_CODE, indexes, exams: {} },
+      code,
+      chosen
+    )
+  )
   return {
     code,
     index: chosen,
     plan: planIndex + 1,
     clashesWith: [...new Set(clashesWith)]
   }
-}
-
-function sanitiseGenerationConfig(input: unknown): Partial<GenerationConfig> {
-  if (!input || typeof input !== "object") return {}
-  const c = input as Record<string, unknown>
-  const out: Partial<GenerationConfig> = {}
-  const timeWindow = (w: unknown) => {
-    const o = w as { day?: number; startTime?: number; endTime?: number }
-    if (
-      !Number.isInteger(o?.day) ||
-      !isValidHhmm(o?.startTime) ||
-      !isValidHhmm(o?.endTime) ||
-      hhmmToMinutes(o.endTime) <= hhmmToMinutes(o.startTime)
-    ) {
-      throw new ToolError(
-        "Each time window needs day, startTime and a later endTime."
-      )
-    }
-    return { day: o.day!, startTime: o.startTime, endTime: o.endTime }
-  }
-  for (const key of ["dayStartTime", "dayEndTime"] as const) {
-    if (c[key] === undefined) continue
-    if (!isValidHhmm(c[key]))
-      throw new ToolError(`${key} must be an HHMM time.`)
-    out[key] = c[key] as number
-  }
-  for (const key of [
-    "maxConsecutiveSlots",
-    "minGapBetweenClasses",
-    "maxDailyHours"
-  ] as const) {
-    if (c[key] === undefined) continue
-    if (typeof c[key] !== "number" || (c[key] as number) < 0) {
-      throw new ToolError(`${key} must be a non-negative number.`)
-    }
-    out[key] = c[key] as number
-  }
-  if (c.loadPreference !== undefined) {
-    if (c.loadPreference !== "compact" && c.loadPreference !== "spread") {
-      throw new ToolError('loadPreference must be "compact" or "spread".')
-    }
-    out.loadPreference = c.loadPreference
-  }
-  if (c.preferredDayOrder !== undefined) {
-    if (
-      !["front-load", "back-load", "none"].includes(
-        c.preferredDayOrder as string
-      )
-    ) {
-      throw new ToolError(
-        "preferredDayOrder must be front-load, back-load or none."
-      )
-    }
-    out.preferredDayOrder =
-      c.preferredDayOrder as GenerationConfig["preferredDayOrder"]
-  }
-  if (Array.isArray(c.lunchBreaks))
-    out.lunchBreaks = c.lunchBreaks.map(timeWindow)
-  if (Array.isArray(c.blacklistedTimeslots))
-    out.blacklistedTimeslots = c.blacklistedTimeslots.map(timeWindow)
-  if (Array.isArray(c.preferredFreeDays)) {
-    out.preferredFreeDays = c.preferredFreeDays.filter(
-      (d): d is number => Number.isInteger(d) && d >= 1 && d <= 7
-    )
-  }
-  if (Array.isArray(c.skippableTypes)) {
-    out.skippableTypes = c.skippableTypes.filter((t): t is IndexType =>
-      ["LEC", "TUT", "LAB", "SEM", "DES", "PRJ"].includes(t as string)
-    )
-  }
-  if (Array.isArray(c.avoidBackToBackTypes)) {
-    out.avoidBackToBackTypes = c.avoidBackToBackTypes.filter(
-      (p): p is [IndexType, IndexType] => Array.isArray(p) && p.length === 2
-    )
-  }
-  return out
 }
 
 // ─── handlers ───────────────────────────────────────────────────────────────
@@ -503,6 +373,18 @@ const PAGES = [
     "/tools/fgo-optimiser",
     "Pick modules for the Flexible Grading Option from a transcript PDF."
   ],
+  [
+    "/tools/degree-audit",
+    "Track completed and remaining AUs across Core, ICC and BDE buckets from a Degree Audit or transcript PDF."
+  ],
+  [
+    "/tools/au-requirements",
+    "Check Core, Major PE, ICC, BDE and total AU requirements for NTU degree programmes."
+  ],
+  [
+    "/tools/compare-programmes",
+    "Compare AU requirements for up to three NTU degree programmes side by side."
+  ],
   ["/articles", "Guides on STARS, planning, honours and FGO."],
   ["/links", "Student portals: STARS, NTULearn, degree audit and more."],
   ["/faq", "Frequently asked questions."],
@@ -516,7 +398,7 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
       name: "NTUMods",
       description:
         "Free, independent timetable planner, module browser and exam schedule for NTU Singapore students. Not affiliated with NTU. No account needed; plans are stored in the browser.",
-      currentSemester: LATEST_SEMESTER_LABEL,
+      currentSemester: CURRENT_SEMESTER_LABEL,
       modulesThisSemester: modules.filter((m) => m.isCurrentSemester).length,
       limits: [
         `Index vacancies (get_vacancies) come from NTU's public vacancy page. ${VACANCY_CADENCE_SHORT} They can lag STARS. No registration: students still register on STARS.`,
@@ -558,16 +440,20 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
     return { navigating: true, path }
   },
 
-  list_semesters: () => ({
-    current: `${latestYear};${latestSemester}`,
-    semesters: SEMESTERS.map((s) => ({ code: s.code, name: s.name }))
-  }),
+  list_semesters: listSemestersResult,
 
   search_modules: async (args) => {
-    const query = String(args.query ?? "")
-      .trim()
-      .slice(0, 200)
-    const topic = topicOf(args.topic)
+    const query = queryOf(args.query)
+    const {
+      category,
+      level,
+      school,
+      au,
+      noExam,
+      noPrerequisites,
+      passFail,
+      topic
+    } = searchFilters(args)
     const wantsDescriptions =
       topic !== undefined || (query !== "" && !CODE_QUERY_RE.test(query))
     const [modules, descriptions] = await Promise.all([
@@ -578,16 +464,20 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
       modules,
       {
         query,
-        category: String(args.category ?? "all"),
-        school: args.school ? String(args.school).toUpperCase() : "all",
-        level: String(args.level ?? "all"),
-        au: args.au === undefined ? undefined : Number(args.au),
-        noExam: flagOf(args.noExam, "noExam"),
-        noPrerequisites: flagOf(args.noPrerequisites, "noPrerequisites"),
-        passFail: flagOf(args.passFail, "passFail"),
+        category,
+        school,
+        level,
+        au,
+        noExam,
+        noPrerequisites,
+        passFail,
         topic,
         currentOnly: args.currentSemesterOnly !== false,
-        limit: limitOf(args.limit, 25, 100)
+        limit: limitOf(
+          args.limit,
+          MCP_SEARCH_DEFAULT_LIMIT,
+          MCP_SEARCH_MAX_LIMIT
+        )
       },
       "",
       descriptions
@@ -605,37 +495,19 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
   get_module_indexes: async (args) => {
     const code = moduleCode(args)
     const { year, semester } = semesterOf(args)
-    const all = await fetchSeasonIndexes(year, semester)
-    const moduleIndexes = all[code]
-    if (!moduleIndexes) {
-      throw new ToolError(`${code} has no indexes in ${year};${semester}.`)
-    }
-    return {
-      code,
-      semester: `${year};${semester}`,
-      indexCount: Object.keys(moduleIndexes).length,
-      indexes: Object.entries(moduleIndexes).map(([index, slots]) => ({
-        index,
-        slots: slots.map(describeSlot)
-      }))
-    }
+    const all = await loadIndexes(year, semester)
+    return moduleIndexesResult(code, semCode(year, semester), all[code])
   },
 
   get_vacancies: async (args) => {
     const code = moduleCode(args)
-    const res = await fetch("/api/vacancies")
+    const res = await fetch(`/api/vacancies/${encodeURIComponent(code)}`)
     if (!res.ok) {
       throw new ToolError(
         "The vacancy service is unavailable. Try again shortly."
       )
     }
-    const result = vacancyResult((await res.json()) as VacancyFeed, code)
-    if (!result) {
-      throw new ToolError(
-        `${code} has no vacancy data for the current semester.`
-      )
-    }
-    return result
+    return vacancyToolResult((await res.json()) as VacancyFeed, code)
   },
 
   find_compatible_indexes: async (args) => {
@@ -683,29 +555,25 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
   get_exam: async (args) => {
     const code = moduleCode(args)
     const { year, semester } = semesterOf(args)
-    const exam = (await fetchSeasonExams(year, semester))[code]
-    if (!exam)
-      throw new ToolError(`${code} has no exam listed for ${year};${semester}.`)
-    return {
-      code,
-      semester: `${year};${semester}`,
-      ...exam,
-      venue: "not published in this data"
-    }
+    const all = await loadExams(year, semester)
+    return examResult(code, semCode(year, semester), all[code])
   },
 
   list_exams: async (args) => {
     const { year, semester } = semesterOf(args)
-    const all = Object.values(await fetchSeasonExams(year, semester))
+    const all = Object.values(await loadExams(year, semester))
     return {
-      semester: `${year};${semester}`,
+      semester: semCode(year, semester),
       ...filterExams(all, {
-        query: String(args.query ?? ""),
+        query: queryOf(args.query),
         date: String(args.date ?? ""),
-        limit: Math.min(Number(args.limit) || 50, 200)
+        limit: limitOf(args.limit, MCP_EXAMS_DEFAULT_LIMIT, MCP_EXAMS_MAX_LIMIT)
       })
     }
   },
+
+  get_programme_au: async (args) =>
+    (await import("@/lib/mcp/programme-au-tools")).programmeAuToolResult(args),
 
   get_timetable: (args) => describePlan(planOf(args)),
 
@@ -1053,56 +921,27 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
     return { code, favourite: wanted }
   },
 
-  calculate_cgpa_targets: (args) => {
-    const { cgpa, done, remaining } = cgpaInputs(args)
-    return {
-      note: "Unofficial. Some programmes publish their own honours bands.",
-      currentClass: classFor(cgpa),
-      bands: planBands(cgpa, done, remaining).map((b) => ({
-        class: b.label,
-        minimumCgpa: b.min,
-        averageGradePointsNeeded:
-          b.status === "out of reach" ? null : Math.max(b.required, 0),
-        status: b.status,
-        lowestGradeThatWorks: b.grade
-      }))
-    }
-  },
+  // Loaded on the first call: most visits never use these.
+  calculate_cgpa_targets: async (args) =>
+    (await studentTools()).cgpaTargetsResult(args),
+  project_cgpa: async (args) => (await studentTools()).projectCgpaResult(args),
+  get_fgo_rules: async () => (await studentTools()).fgoRulesResult(),
+  check_degree_progress: async (args) =>
+    (await import("@/lib/mcp/programme-au-tools")).degreeProgressResult(args),
+  get_academic_calendar: async () =>
+    (await studentTools()).academicCalendarResult(),
+  plan_timetable: async (args) =>
+    (await studentTools()).planTimetableResult(args, {
+      loadIndexes: async (code) => (await loadIndexes())[code],
+      loadExams: () => loadExams()
+    }),
 
   optimise_fgo: async (args) => {
     const { optimiseFgo } = await import("./optimise-fgo")
     return optimiseFgo(args)
-  },
-
-  project_cgpa: (args) => {
-    const { cgpa, done, remaining } = cgpaInputs(args)
-    const points = GRADES.find(([g]) => g === args.grade)?.[1]
-    if (points === undefined)
-      throw new ToolError("grade must be a letter from A to D.")
-    const projected = projectedCgpa(cgpa, done, remaining, points)
-    return {
-      projectedCgpa: Math.round(projected * 100) / 100,
-      honoursClass: classFor(projected)
-    }
   }
 }
 
-function cgpaInputs(args: Args) {
-  const cgpa = Number(args.currentCgpa)
-  const done = Number(args.auCompleted)
-  const remaining = Number(args.auRemaining)
-  if (
-    ![cgpa, done, remaining].every(Number.isFinite) ||
-    cgpa < 0 ||
-    cgpa > 5 ||
-    done < 0 ||
-    remaining <= 0
-  ) {
-    throw new ToolError(
-      "currentCgpa must be 0-5, auCompleted >= 0 and auRemaining > 0."
-    )
-  }
-  return { cgpa, done, remaining }
-}
+const studentTools = () => import("@/lib/mcp/student-tools")
 
 export { handlers as webMcpHandlers }

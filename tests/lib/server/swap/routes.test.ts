@@ -21,7 +21,17 @@ import { runSwapJob } from "@/lib/server/swap/job"
 import { deleteStudents } from "@/lib/server/swap/release"
 import { DAY_MS } from "@/lib/swap/config"
 
-import { all, ENDED, makeDbs, ADD_DROP, one, EARLY, SEM, type Dbs } from "./d1"
+import {
+  all,
+  ENDED,
+  makeDbs,
+  ADD_DROP,
+  one,
+  EARLY,
+  SEM,
+  type Dbs,
+  ASSETS
+} from "./d1"
 
 const ORIGIN = "https://ntumods.com"
 const bindings = env as unknown as WorkerEnv
@@ -30,7 +40,7 @@ let log: string[]
 
 beforeEach(() => {
   dbs = makeDbs()
-  Object.assign(bindings, { SWAPS_DB: dbs.db, DB: dbs.data })
+  Object.assign(bindings, { SWAPS_DB: dbs.db, DB: dbs.data, ASSETS })
   vi.useFakeTimers({ now: EARLY, toFake: ["Date"] })
   log = []
   vi.spyOn(console, "log").mockImplementation((line) => log.push(String(line)))
@@ -480,7 +490,7 @@ describe("a swap from start to finish", () => {
       { cookie: b }
     )
 
-    const board = await readBoard({ db: dbs.db, data: dbs.data }, EARLY)
+    const board = await readBoard(dbs.db, EARLY)
     expect(board).toMatchObject({ semester: SEM, phase: "early" })
     expect(board.offers[0]).toMatchObject({
       code: "SC2001",
@@ -534,21 +544,18 @@ describe("a swap from start to finish", () => {
       status: "completed",
       contact: null
     })
-    const after = await readBoard({ db: dbs.db, data: dbs.data }, ADD_DROP)
+    const after = await readBoard(dbs.db, ADD_DROP)
     expect(after.recentlyTaken).toHaveLength(1)
     expect(after.offers).toEqual([])
     // Off season, a new semester with no swaps shows the last one that had any.
-    dbs.course.exec(`INSERT INTO semesters VALUES ('2027_1', 20271);
-      INSERT INTO offerings VALUES ('SC2001', '2027_1')`)
-    const offSeason = await readBoard(
-      { db: dbs.db, data: dbs.data },
-      Date.parse("2027-05-01")
-    )
-    expect(offSeason).toMatchObject({ semester: SEM, phase: "ended" })
+    dbs.swaps.exec(`UPDATE index_stats SET sem = '2026_1';
+      UPDATE taken_swaps SET sem = '2026_1'`)
+    const offSeason = await readBoard(dbs.db, Date.parse("2027-05-01"))
+    expect(offSeason).toMatchObject({ semester: "2026_1", phase: "ended" })
   })
 
   it("gives an empty board without a swap database", async () => {
-    expect(await readBoard({ data: dbs.data }, EARLY)).toMatchObject({
+    expect(await readBoard(undefined, EARLY)).toMatchObject({
       semester: null,
       phase: "early",
       offers: []

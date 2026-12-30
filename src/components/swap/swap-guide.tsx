@@ -49,7 +49,7 @@ const SwapGuide = ({
     open={open}
     onOpenChange={(next) => !next && onClose()}
     // Read to the end once: only Got it closes it.
-    dismissible={false}
+    blocking
     nested={false}
     focusPanel
     showDescription

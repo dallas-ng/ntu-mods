@@ -1,51 +1,36 @@
-import { MODULE_CODE_RE } from "@/lib/module-constants"
+import { MODULE_CODE_RE } from "@/lib/module-code"
 import { MODULE_LABELS } from "@/lib/module-labels"
 import type { DbExam, DbModule } from "@/lib/server/db/types"
 import { cn } from "@/lib/utils"
 import { cardVariants } from "@/components/ui/card"
 import { TextLink } from "@/components/ui/text-link"
 import { ModuleLabelChips } from "@/components/mods/module-label-chips"
+import { formatAu, formatExam } from "@/lib/format"
 
 interface Props {
   module: DbModule
   exam?: DbExam | null
-  /** Codes that have a module page; prerequisites outside it stay plain text. */
-  knownCodes?: string[]
+  /** By code, the courses with a page. Prerequisites outside it stay plain text. */
+  pages?: Record<string, string>
 }
 
-const FIELDS: Array<{ key: keyof DbModule; label: string }> = [
-  { key: "gradeType", label: "Grade Type" },
-  { key: "prerequisite", label: "Prerequisite" }
-]
-
-export function hasValue(value: unknown): boolean {
-  if (value === null || value === undefined) return false
-  if (Array.isArray(value)) return value.length > 0
-  return true
-}
-
-export function renderModuleValue(
-  key: keyof DbModule,
-  value: unknown,
-  knownCodes?: ReadonlySet<string>
+/** Each prerequisite code once, linked when it has a page. */
+function prerequisiteLinks(
+  prerequisite: DbModule["prerequisite"],
+  pages?: Record<string, string>
 ) {
-  if (key === "prerequisite" && Array.isArray(value)) {
-    const allCodes = (value as string[][]).flat()
-    const unique = Array.from(new Set(allCodes))
-    return unique.map((item, idx) => (
-      <span key={item}>
-        {MODULE_CODE_RE.test(item) && (!knownCodes || knownCodes.has(item)) ? (
-          <TextLink href={`/mods/${item}`}>{item}</TextLink>
-        ) : (
-          item
-        )}
-        {idx < unique.length - 1 && ", "}
-      </span>
-    ))
-  }
-  if (Array.isArray(value)) return value.join(", ")
-  if (key === "notOfferedAsBde" || key === "notOfferedAsUe") return "Yes"
-  return String(value)
+  const codes = [...new Set(prerequisite?.flat())]
+  if (codes.length === 0) return "None"
+  return codes.map((code, i) => (
+    <span key={code}>
+      {MODULE_CODE_RE.test(code) && (!pages || pages[code]) ? (
+        <TextLink href={`/mods/${code}`}>{code}</TextLink>
+      ) : (
+        code
+      )}
+      {i < codes.length - 1 && ", "}
+    </span>
+  ))
 }
 
 export const ROW_CLASS =
@@ -64,19 +49,7 @@ const moduleLabelsFor = ({ prerequisite, gradeType }: DbModule) =>
       : id === "passFail" && gradeType === "Pass/Fail"
   )
 
-// Prerendering 4,420 /mods/[module] pages passes the same knownCodes array
-// each time; cache its Set so we don't rebuild 4,420 entries per page.
-const knownCodeSets = new WeakMap<readonly string[], Set<string>>()
-function knownCodeSet(knownCodes: readonly string[]): Set<string> {
-  let set = knownCodeSets.get(knownCodes)
-  if (!set) {
-    set = new Set(knownCodes)
-    knownCodeSets.set(knownCodes, set)
-  }
-  return set
-}
-
-const ModsInfoTable = ({ module, exam, knownCodes }: Props) => {
+const ModsInfoTable = ({ module, exam, pages }: Props) => {
   const labels = moduleLabelsFor(module)
 
   return (
@@ -84,27 +57,20 @@ const ModsInfoTable = ({ module, exam, knownCodes }: Props) => {
       <dl className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
         <div className={ROW_CLASS}>
           <dt className="text-muted-foreground">AUs</dt>
-          <dd>{module.au} AUs</dd>
+          <dd>{formatAu(module.au)} AU</dd>
         </div>
 
-        {FIELDS.map(({ key, label }) => {
-          const value = module[key]
-          const has = hasValue(value)
-          return (
-            <div key={key} className={ROW_CLASS}>
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="min-w-0 break-words">
-                {has
-                  ? renderModuleValue(
-                      key,
-                      value,
-                      knownCodes && knownCodeSet(knownCodes)
-                    )
-                  : "None"}
-              </dd>
-            </div>
-          )
-        })}
+        <div className={ROW_CLASS}>
+          <dt className="text-muted-foreground">Grade Type</dt>
+          <dd className="min-w-0 break-words">{module.gradeType ?? "None"}</dd>
+        </div>
+
+        <div className={ROW_CLASS}>
+          <dt className="text-muted-foreground">Prerequisite</dt>
+          <dd className="min-w-0 break-words">
+            {prerequisiteLinks(module.prerequisite, pages)}
+          </dd>
+        </div>
 
         {labels.length > 0 && (
           <div className={ROW_CLASS}>
@@ -125,11 +91,7 @@ const ModsInfoTable = ({ module, exam, knownCodes }: Props) => {
 
         <div className={ROW_CLASS}>
           <dt className="text-muted-foreground">Exam</dt>
-          <dd>
-            {exam
-              ? `${exam.date}, ${exam.start_time} - ${exam.end_time}`
-              : "None"}
-          </dd>
+          <dd>{exam ? formatExam(exam) : "None"}</dd>
         </div>
       </dl>
 

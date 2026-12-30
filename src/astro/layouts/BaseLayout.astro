@@ -45,11 +45,6 @@ interface Props {
   noindex?: boolean
   /** Set for articles; emits og:type=article plus article:* times. */
   article?: { publishedTime: string; modifiedTime?: string }
-  /**
-   * Pages that draw ArticleThumb: preload the handwriting font so it does not
-   * swap in late.
-   */
-  handFont?: boolean
 }
 
 const defaults = siteConfig.metatags.default
@@ -65,8 +60,7 @@ const {
   outerClassName,
   noTitleSuffix = false,
   noindex = false,
-  article,
-  handFont = false
+  article
 } = Astro.props
 
 // Every page ends with a way to report a problem, except the form itself and
@@ -192,6 +186,7 @@ const onSwapPage = Astro.url.pathname.startsWith(SWAP_PATH)
     <TranslationGuard />
     <StaleChunkReload />
     <link rel="icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="ai-catalog" href="/.well-known/ai-catalog.json" />
     <link rel="ard" href="/.well-known/ard.json" />
     {
@@ -199,6 +194,7 @@ const onSwapPage = Astro.url.pathname.startsWith(SWAP_PATH)
         the page so the release notes stay out of every page's JavaScript. */
     }
     <script
+      is:inline
       type="application/json"
       id={CHANGELOG_IDS_ELEMENT_ID}
       set:html={changelogIds}
@@ -213,14 +209,6 @@ const onSwapPage = Astro.url.pathname.startsWith(SWAP_PATH)
 
     <Font cssVariable="--font-inter" />
     <FontPreload cssVariable="--font-inter" />
-    {
-      handFont && (
-        <>
-          <Font cssVariable="--font-hand" />
-          <FontPreload cssVariable="--font-hand" />
-        </>
-      )
-    }
 
     <script is:inline>
       // Runs before paint to avoid a light/dark flash — theme state lives in
@@ -233,6 +221,12 @@ const onSwapPage = Astro.url.pathname.startsWith(SWAP_PATH)
               ? window.matchMedia("(prefers-color-scheme: dark)").matches
               : t === "dark"
           if (isDark) document.documentElement.classList.add("dark")
+          // Position in THEMES (@/lib/theme), so the switcher's icon is right
+          // before it hydrates.
+          document.documentElement.style.setProperty(
+            "--theme-index",
+            String(Math.max(0, ["dark", "light", "system"].indexOf(t)))
+          )
         } catch (e) {}
       })()
     </script>
@@ -245,12 +239,14 @@ const onSwapPage = Astro.url.pathname.startsWith(SWAP_PATH)
     }
     <script>
       import "@/astro/lib/appearance"
+      import "@/astro/lib/console-message"
       import "@/astro/lib/webmcp"
     </script>
 
     <script>
       import "@/astro/lib/posthog-client-init"
       import "@/astro/lib/hover-prefetch"
+      import "@/astro/lib/festive"
     </script>
   </head>
   <body class="antialiased" data-build-env={BUILD_ENV}>
