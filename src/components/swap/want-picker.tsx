@@ -14,7 +14,6 @@ import {
   choiceLabels,
   indexTimes,
   one,
-  orList,
   searchIndex,
   wantedIndexes,
   withoutIndexes,
@@ -35,50 +34,43 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 import { Field } from "./form-parts"
-import { ClashNote, clashText, FreeNow, IndexClasses } from "./index-row"
-import { ORDINALS } from "./utils"
+import { clashText, IndexClasses } from "./index-row"
 
 const READY_NOTE = "Someone has this and wants yours."
 
 /** Fewer rows than this are quicker to read than to filter. */
 const FILTER_FROM = 7
 
-/** One choice in the ranked list: an index, or a time and its indexes. */
+/** One choice in the ranked list. The list beside it has the details. */
 const ChoiceRow = ({
-  code,
-  semester,
-  choice: { any, indexes },
   label,
-  ordinal,
+  time,
+  place,
   onUp,
   onRemove
 }: {
-  code: string
-  semester: string
-  choice: Choice
   label: string
-  ordinal: string
+  time?: string
+  place: number
   /** Left out for the first. */
   onUp?: () => void
   onRemove: () => void
 }) => (
-  <li className="flex items-start gap-2 py-2 pr-1 pl-3">
-    <span className="text-muted-foreground w-7 shrink-0 py-1 tabular-nums">
-      {ordinal}
+  <li className="flex items-start gap-1">
+    <span className="text-muted-foreground w-5 shrink-0 py-1.5 tabular-nums">
+      {place}
     </span>
-    <div className="min-w-0 flex-1 py-1">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-        <span className="font-medium tabular-nums">
-          {any && indexes.length > 1
-            ? `Any of ${indexes.length} indexes`
-            : orList(indexes)}
-        </span>
-        <IndexClasses code={code} index={indexes[0]} semester={semester} />
-      </div>
-      <div className="text-xs empty:hidden">
-        <ClashNote {...{ code, indexes, semester }} />
-        <FreeNow {...{ code, indexes, semester }} />
-      </div>
+    <div className="min-w-0 flex-1 py-1.5 tabular-nums">
+      {label}
+      {time && !label.includes(time) && (
+        <p className="text-muted-foreground flex flex-wrap gap-x-2.5 text-xs">
+          {time.split(" + ").map((part) => (
+            <span key={part} className="whitespace-nowrap">
+              {part}
+            </span>
+          ))}
+        </p>
+      )}
     </div>
     {onUp && (
       <Button
@@ -251,7 +243,10 @@ const WantPicker = ({
                 </div>
               </div>
               <p className="text-muted-foreground text-xs">
-                {byTime && (members.length > 3 ? count : members.join(", "))}
+                {/* In words, not red: most times clash with something. */}
+                {clashes}
+                {clashes && (byTime || vacancies) && " · "}
+                {byTime && count}
                 {byTime && vacancies && " · "}
                 {vacancies && (
                   <span className={VACANCY_TONE_CLASS[vacancyTone([left, 0])]}>
@@ -279,7 +274,6 @@ const WantPicker = ({
               {members.some(ready) && (
                 <p className="text-success">{READY_NOTE}</p>
               )}
-              {clashes && <p className="text-destructive">{clashes}</p>}
             </div>
           </div>
         </label>
@@ -298,10 +292,10 @@ const WantPicker = ({
   const short = indexes.length < FILTER_FROM
 
   return (
-    <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_17rem]">
       <Field
         label="What would you take instead?"
-        hint="Tick everything that works for you. You end up with one index.">
+        hint="Tick all that work for you. You end up with one.">
         <div className={cn("flex flex-col gap-2.5", short ? "h-56" : "h-80")}>
           {(both || search) && (
             <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -316,13 +310,14 @@ const WantPicker = ({
               {byDay && (
                 <ToggleGroup
                   type="single"
-                  variant="outline"
                   aria-label="Day"
                   value={day || "all"}
                   onValueChange={(next) => setDay(next === "all" ? "" : next)}>
-                  <ToggleGroupItem value="all">All</ToggleGroupItem>
+                  <ToggleGroupItem value="all" className="w-13">
+                    All
+                  </ToggleGroupItem>
                   {days.map((d) => (
-                    <ToggleGroupItem key={d} value={String(d)}>
+                    <ToggleGroupItem key={d} value={String(d)} className="w-13">
                       {shortDayName(d)}
                     </ToggleGroupItem>
                   ))}
@@ -365,16 +360,16 @@ const WantPicker = ({
       <Field label="Your order" hint="We try the first one first.">
         <ol
           className={cn(
-            "bg-muted divide-border divide-y overflow-y-auto rounded-lg text-sm",
+            "space-y-1 overflow-y-auto text-sm",
             // Under the list on phones, where the drawer scrolls instead.
             short ? "md:h-56" : "md:h-80"
           )}>
           {wants.map((choice, i) => (
             <ChoiceRow
               key={choice.indexes[0]}
-              {...{ code, semester, choice }}
               label={labels[i]}
-              ordinal={ORDINALS[i]}
+              time={times.get(choice.indexes[0])}
+              place={i + 1}
               onUp={i > 0 ? () => moveUp(i) : undefined}
               onRemove={() =>
                 onChange((last) => withoutIndexes(last, choice.indexes))
@@ -382,7 +377,7 @@ const WantPicker = ({
             />
           ))}
           {!wants.length && (
-            <li className="text-muted-foreground px-3 py-2.5">
+            <li className="text-muted-foreground">
               What you tick shows here, best first.
             </li>
           )}

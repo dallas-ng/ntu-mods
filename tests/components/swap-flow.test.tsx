@@ -685,7 +685,7 @@ describe("My swaps", () => {
       ])
       expect(text()).toContain("Same time as yours")
       await tick("Thu 1230-1420, 3 indexes")
-      expect(text()).toContain("Any of 3 indexes")
+      expect(text()).toContain("Any Thu 1230-1420")
       expect(await posts()).toEqual(any(1, ...thursday))
     })
 

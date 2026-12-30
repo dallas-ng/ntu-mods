@@ -124,7 +124,7 @@ export function clashText(
 }
 
 /** Warns when an index they would get clashes with their timetable. */
-export const ClashNote = ({
+const ClashNote = ({
   code,
   indexes: wanted,
   semester
