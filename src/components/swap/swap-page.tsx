@@ -114,7 +114,7 @@ const SwapPage = () => {
       return
     }
     if (tabOf(params) !== "browse") return
-    if (params.get("have") || params.get("want")) return
+    if (["have", "want", "offer"].some((key) => params.has(key))) return
     openGuide()
   }, []) // oxlint-disable-line react/exhaustive-deps
   // Radix has no trigger to return focus to in a controlled modal.

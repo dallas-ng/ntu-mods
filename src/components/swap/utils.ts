@@ -120,7 +120,7 @@ export const SWAP_TOAST = { id: "swap" }
 
 /** A student starting on a request, once however many dialogs it takes. */
 export const trackFormOpened = (
-  source: "new" | "swap" | "all_indexes" | "module" | "edit" | "link",
+  source: "new" | "swap" | "all_indexes" | "module" | "edit" | "link" | "share",
   code?: string
 ) => track("index_swap_form_opened", { source, module_code: code })
 

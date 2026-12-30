@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 
+import { ShareButtons } from "./share-swap"
 import { orList, sgtDay } from "./utils"
 
 export interface Posted {
@@ -35,6 +36,10 @@ const RequestPosted = ({
   onMine?: () => void
   onClose: () => void
 }) => {
+  // As the server has it: an index they added joins the ones already there.
+  const request = me?.requests.find(
+    (r) => r.have.code === code && r.status === "open"
+  )
   const early = board?.phase === "early" ? board : null
   return (
     <ResponsiveModal
@@ -77,6 +82,13 @@ const RequestPosted = ({
             )}
           </ul>
         </ModalSection>
+        {request && (
+          <ModalSection
+            title="Find a match faster"
+            hint="Share it on Telegram or Reddit. Your name and email are not shown.">
+            <ShareButtons request={request} />
+          </ModalSection>
+        )}
         <ModalFooter>
           {onMine && (
             <Button variant="outline" onClick={onMine}>

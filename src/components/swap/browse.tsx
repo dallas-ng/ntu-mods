@@ -20,6 +20,7 @@ import {
   type Group
 } from "@/lib/swap/board-view"
 import { isSwapOpen } from "@/lib/swap/phase"
+import { parseShared } from "@/lib/swap/share"
 import type { IndexRef, SwapBoard } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { useBoundState } from "@/state/bound.state"
@@ -50,7 +51,7 @@ import BrowseModule, { type ModuleContext } from "./browse-module"
 import { YoursChip } from "./index-row"
 import type { Picked } from "./swap-dialog"
 import { useNow } from "./use-now"
-import { agoLabel, isLive, students, trackFormOpened } from "./utils"
+import { agoLabel, isLive, sameIndex, students, trackFormOpened } from "./utils"
 import WatchButton, { PlannedMark } from "./watch-button"
 
 const SwapDialog = lazy(() => import("./swap-dialog"))
@@ -130,7 +131,8 @@ const Browse = ({
   onNew: () => void
 }) => {
   const [picked, setPicked] = useState<Picked | null>(null)
-  const { me } = useSwapMe(hasSignedInBefore())
+  const [known] = useState(hasSignedInBefore)
+  const { me, failed: meFailed } = useSwapMe(known)
   const [query, setQuery] = useState("")
   const params = useSearchParams()
   const filters = useMemo(
@@ -250,6 +252,34 @@ const Browse = ({
       ["level", "school"].forEach((p) => next.delete(p))
     )
   }
+
+  // Someone came from a link another student shared. Once: it leaves the address
+  // as it opens, so going back or reloading does not ask again.
+  const checking = known && !me && !meFailed
+  useEffect(() => {
+    if (!params.has("offer") || !board || checking) return
+    const shared = parseShared(params)
+    updateSearchParams((next) => {
+      next.delete("offer")
+      next.delete("for")
+    })
+    if (!shared || !isSwapOpen(board.phase)) return
+    const { have: want, wants: options } = shared
+    const theirs = me?.signedIn
+      ? me.requests.some(
+          (r) =>
+            isLive(r) && [r.have, ...r.wants].some((i) => sameIndex(i, want))
+        )
+      : false
+    if (theirs) return onMine(want.code)
+    trackFormOpened("share", want.code)
+    const have = options.includes(plan[want.code])
+      ? { code: want.code, index: plan[want.code] }
+      : null
+    // The dialog is over a list, and there is none before the first swap.
+    if (board.offers.length) setPicked({ want, have, options })
+    else onForm(have, want)
+  }, [params, board, checking]) // oxlint-disable-line react/exhaustive-deps
 
   // Without the modules, rows have no titles and some of theirs are missing.
   if (!board || modulesLoading)

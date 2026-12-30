@@ -1,0 +1,45 @@
+---
+import { env } from "cloudflare:workers"
+
+import { siteConfig } from "@/config/site"
+import { ON_DEMAND_CACHE_CONTROL } from "@/lib/edge-cache"
+import { readShared } from "@/lib/server/swap/share"
+import { SWAP_PATH } from "@/lib/swap/config"
+import { sharedHref, sharePath } from "@/lib/swap/share"
+import { orList } from "@/components/swap/utils"
+import Header from "@/components/header"
+import { buttonVariants } from "@/components/ui/button"
+import BaseLayout from "@/astro/layouts/BaseLayout.astro"
+
+// A shared swap. Link previews read its tags; people go straight on to the
+// marketplace, which is prerendered and so has one preview for everyone.
+export const prerender = false
+
+const shared = await readShared(env.DB, Astro.params)
+if (!shared) return Astro.redirect(SWAP_PATH)
+
+Astro.response.headers.set("Cache-Control", ON_DEMAND_CACHE_CONTROL)
+
+const { have, wants, title: moduleTitle } = shared
+const path = sharePath(shared)
+const href = sharedHref(shared)
+const title = `Swap ${have.code} ${have.index} for ${orList(wants)}`
+const description = `${moduleTitle}. Have ${orList(wants)}? Swap indexes with another NTU student on NTUMods.`
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={path}
+  markdownFor={SWAP_PATH}
+  ogImage={`${siteConfig.url}${path}.png`}
+  ogImageAlt={title}
+  noindex
+  size="sm"
+  containerClassName="space-y-8">
+  <script is:inline slot="head" define:vars={{ href }}>
+    location.replace(href)
+  </script>
+  <Header title={title} subtitle={moduleTitle} />
+  <a class={buttonVariants()} href={href}>Open Index Marketplace</a>
+</BaseLayout>
