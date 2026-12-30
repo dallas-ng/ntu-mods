@@ -63,7 +63,7 @@ import {
   pageCardName
 } from "@/lib/og/image-url"
 import { cardFonts, initRenderer, renderCard } from "@/lib/og/render"
-import { CURRENT_SEMESTER } from "@/lib/semester-terms"
+import { CURRENT_SEM, CURRENT_SEMESTER } from "@/lib/semester-terms"
 import { formatSemesterSlash } from "@/lib/semesters"
 import {
   getAllModuleMetadata,
@@ -261,7 +261,7 @@ const swapMarketCard: Card = {
       .find(({ indexes }) => indexes.length > 1)
     if (!swap) throw new Error("no module with two indexes")
     const [mine, theirs] = swap.indexes
-    const dates = swapWindow(`${current.year}_${current.semester}`)
+    const dates = swapWindow(CURRENT_SEM)
     return swapPageCard({
       title: "NTU Index Marketplace",
       facts: dates
