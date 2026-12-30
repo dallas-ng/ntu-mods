@@ -267,7 +267,7 @@ const MatchCard = ({
           <span
             className={cn(
               chipBase,
-              "bg-foreground text-background shrink-0 self-start text-sm font-medium"
+              "bg-primary-subtle text-primary shrink-0 self-start text-sm font-medium"
             )}>
             Swap from {sgtDay(starsOpensAt)}
           </span>
