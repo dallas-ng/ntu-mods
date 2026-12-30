@@ -1,0 +1,50 @@
+---
+import { ArrowLeftRight } from "lucide-react"
+
+import { SWAP_DATES, SWAP_PATH } from "@/lib/swap/config"
+import { swapWindow } from "@/lib/swap/phase"
+import { cn } from "@/lib/utils"
+import { sgtDay } from "@/components/swap/utils"
+import { LinkArrow } from "@/components/ui/text-link"
+
+// The launch banner for Index Marketplace: louder than the plain one, with two
+// indexes trading places. BaseLayout adds the close button and takes the whole
+// banner away once swaps close.
+const [semester] = Object.keys(SWAP_DATES).sort().reverse()
+const dates = swapWindow(semester)!
+
+const chip =
+  "flex h-7 w-14 items-center justify-center rounded-md text-sm font-semibold tabular-nums sm:w-16"
+---
+
+<a
+  href={SWAP_PATH}
+  data-nosnippet="true"
+  class="group swap-banner bg-primary text-primary-foreground focus-visible:ring-ring flex min-h-16 items-center justify-center gap-4 py-2.5 pr-11 pl-4 -outline-offset-4 sm:gap-6 sm:px-12">
+  <span aria-hidden="true" class="flex shrink-0 items-center gap-2">
+    <span class={cn(chip, "swap-banner-chip bg-background text-foreground")}
+      >00541</span
+    >
+    <ArrowLeftRight className="size-4" />
+    <span
+      class={cn(
+        chip,
+        "swap-banner-chip swap-banner-chip-back bg-yellow-400 text-black"
+      )}>00540</span
+    >
+  </span>
+  <span class="min-w-0">
+    <span class="block text-base leading-snug font-semibold"
+      ><span class="hidden sm:inline">New:</span> Index Marketplace</span
+    >
+    <span class="block text-sm leading-snug">
+      <span class="hidden lg:inline"
+        >Got the wrong class index? Swap it with another student.</span
+      >{" "}Open {sgtDay(dates.opensAt)} to {sgtDay(dates.closesAt - 1)}.
+    </span>
+  </span>
+  <span
+    class="hidden shrink-0 items-center rounded-md bg-yellow-400 px-4 py-2 text-sm font-semibold text-black sm:flex">
+    See swaps<LinkArrow className="ml-1" />
+  </span>
+</a>

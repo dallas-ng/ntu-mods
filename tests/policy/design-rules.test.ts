@@ -129,7 +129,7 @@ const ALLOWANCES: {
   },
   {
     rule: "palette-color",
-    file: /^(?:src\/components\/banner\.tsx|src\/astro\/layouts\/BaseLayout\.astro)$/,
+    file: /^(?:src\/components\/banner\.tsx|src\/astro\/layouts\/BaseLayout\.astro|src\/astro\/components\/SwapBanner\.astro)$/,
     token: /yellow-400/,
     reason:
       "Announcement banner yellow-400 with black text (docs/design.md Colour exception)"

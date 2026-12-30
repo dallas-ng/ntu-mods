@@ -601,6 +601,37 @@ table td {
   }
 }
 
+/* Two indexes trading places in SwapBanner.astro: once a visit, and on hover.
+   They pass above and below each other, then swap back. */
+@media (prefers-reduced-motion: no-preference) {
+  #announcement[data-play] .swap-banner-chip,
+  .swap-banner:hover .swap-banner-chip {
+    --over: calc(100% + 2rem);
+    --lift: -0.75rem;
+    animation: swap-places 2.4s 0.4s 2 ease-in-out;
+  }
+  #announcement .swap-banner .swap-banner-chip-back {
+    --over: calc(-100% - 2rem);
+    --lift: 0.75rem;
+  }
+}
+
+@keyframes swap-places {
+  0%,
+  10%,
+  100% {
+    transform: none;
+  }
+  25%,
+  75% {
+    transform: translate(calc(var(--over) / 2), var(--lift));
+  }
+  40%,
+  60% {
+    transform: translate(var(--over), 0);
+  }
+}
+
 /* Set by applyTheme (hooks/use-theme.ts) around a theme change so every colour
    flips in the same frame instead of fading at different speeds. */
 .theme-switching *,
