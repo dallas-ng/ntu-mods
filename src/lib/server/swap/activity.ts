@@ -17,7 +17,6 @@ type ActivityAction =
   | "request_changed"
   | "match_answered"
   | "blocked"
-  | "account_deleted"
   /** Purged after add/drop, or never set up. */
   | "account_expired"
 

@@ -1,11 +1,10 @@
 import type { APIRoute } from "astro"
 import { env } from "cloudflare:workers"
 
-import { readSession, sessionCookie } from "@/lib/server/swap/auth"
+import { readSession } from "@/lib/server/swap/auth"
 import { SwapHttpError } from "@/lib/server/swap/errors"
 import { read, reply, studentMutation } from "@/lib/server/swap/http"
 import { readMe, signedOut } from "@/lib/server/swap/me"
-import { deleteStudents } from "@/lib/server/swap/release"
 import { currentSwap } from "@/lib/server/swap/semester"
 import { CONSENT_VERSION, parseName } from "@/lib/swap/config"
 
@@ -63,17 +62,5 @@ export const POST: APIRoute = ({ request }) =>
         .bind(name, auto_accept, CONSENT_VERSION, now, student.id)
         .run()
       return { name, auto_accept, consent_version: CONSENT_VERSION }
-    }
-  )
-
-export const DELETE: APIRoute = ({ request }) =>
-  studentMutation(
-    request,
-    { anyConsent: true, anyBlocked: true, log: () => ["account_deleted"] },
-    async ({ db, student, swap, now }) => {
-      await deleteStudents(db, [student.id], now, student)
-      return reply(signedOut(env, swap), 200, {
-        "Set-Cookie": sessionCookie(request, "")
-      })
     }
   )

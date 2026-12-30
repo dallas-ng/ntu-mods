@@ -5,12 +5,13 @@ import { POST as code } from "@/astro/pages/api/swaps/auth/code"
 import { POST as verify } from "@/astro/pages/api/swaps/auth/verify"
 import * as answerApi from "@/astro/pages/api/swaps/answer"
 import { POST as matchRoute } from "@/astro/pages/api/swaps/matches/[id]"
-import { DELETE, GET, POST as saveMe } from "@/astro/pages/api/swaps/me"
+import { GET, POST as saveMe } from "@/astro/pages/api/swaps/me"
 import { POST as change } from "@/astro/pages/api/swaps/requests/[id]"
 import { POST as post } from "@/astro/pages/api/swaps/requests/index"
 import { makeAnswerToken } from "@/lib/server/swap/answer"
 import { readBoard } from "@/lib/server/swap/board"
 import { runSwapJob } from "@/lib/server/swap/job"
+import { deleteStudents } from "@/lib/server/swap/release"
 import { DAY_MS } from "@/lib/swap/config"
 
 import { all, ENDED, makeDbs, ADD_DROP, one, EARLY, SEM, type Dbs } from "./d1"
@@ -164,32 +165,6 @@ describe("sign-in", () => {
   })
 })
 
-describe("a blocked student", () => {
-  it("can delete their data without lifting the block", async () => {
-    const cookie = await signUp("abc")
-    await call(post, { have: ref("10001"), wants: [ref("10002")] }, { cookie })
-    dbs.swaps.exec("UPDATE students SET blocked_at = 1, name = 'Abc'")
-    const gone = await call(DELETE, undefined, { cookie, method: "DELETE" })
-    expect(gone.body.signedIn).toBe(false)
-    expect(all(dbs.swaps, "SELECT * FROM requests")).toEqual([])
-    expect(all(dbs.swaps, "SELECT * FROM sessions")).toEqual([])
-    expect(one(dbs.swaps, "SELECT * FROM students")).toMatchObject({
-      email: "abc@e.ntu.edu.sg",
-      name: null,
-      consent_version: null,
-      blocked_at: 1
-    })
-    // The unconsented-account purge leaves it until the usual date.
-    await runSwapJob(
-      { db: dbs.db, data: dbs.data, send: null, secret: null },
-      EARLY + 2 * 86_400_000
-    )
-    vi.setSystemTime(EARLY + 61_000)
-    const again = await requestCode("abc@e.ntu.edu.sg")
-    expect((await call(verify, again)).status).toBe(403)
-  })
-})
-
 describe("limits on one account", () => {
   const contacts = (n: number, at: number) => {
     const { id } = one<{ id: string }>(dbs.swaps, "SELECT id FROM students")
@@ -199,10 +174,11 @@ describe("limits on one account", () => {
       )
   }
 
-  it("still hold after deleting the account and signing up again", async () => {
-    const cookie = await signUp("abc")
+  it("still hold after the account is deleted and they sign up again", async () => {
+    await signUp("abc")
     contacts(5, EARLY)
-    await call(DELETE, undefined, { cookie, method: "DELETE" })
+    const { id } = one<{ id: string }>(dbs.swaps, "SELECT id FROM students")
+    await deleteStudents(dbs.db, [id], EARLY)
     vi.setSystemTime(EARLY + 61_000)
     const again = await signUp("abc")
     const me = await call(GET, undefined, { cookie: again, method: "GET" })
@@ -242,9 +218,6 @@ describe("route guards", () => {
   it("refuses cross-site, non-JSON and large bodies", async () => {
     const cross = { headers: { origin: "https://evil.example" } }
     expect((await call(post, body, cross)).status).toBe(403)
-    expect(
-      (await call(DELETE, undefined, { ...cross, method: "DELETE" })).status
-    ).toBe(403)
     const form = { headers: { "Content-Type": "text/plain" } }
     expect((await call(post, body, form)).status).toBe(415)
     expect((await call(post, { big: "x".repeat(5000) })).status).toBe(413)
@@ -275,12 +248,9 @@ describe("route guards", () => {
     bindings.INDEX_SWAP_DISABLED = "1"
     expect((await call(post, body, { cookie })).status).toBe(503)
     expect((await call(code, { email: "x@e.ntu.edu.sg" })).status).toBe(503)
-    expect(
-      (await call(DELETE, undefined, { cookie, method: "DELETE" })).status
-    ).toBe(503)
   })
 
-  it("closes posting after add/drop but still allows cancel and delete", async () => {
+  it("closes posting after add/drop but still allows cancel", async () => {
     const cookie = await signUp("abc")
     const posted = await call(post, body, { cookie })
     const id = posted.body.requests[0].id
@@ -290,10 +260,6 @@ describe("route guards", () => {
     expect((await call(post, body, { cookie })).status).toBe(409)
     const cancelled = await call(change, { action: "cancel" }, { cookie, id })
     expect(cancelled.body.requests[0].status).toBe("cancelled")
-    const gone = await call(DELETE, undefined, { cookie, method: "DELETE" })
-    expect(gone.body.signedIn).toBe(false)
-    expect(gone.headers.get("set-cookie")).toContain("Max-Age=0")
-    expect(all(dbs.swaps, "SELECT * FROM students")).toEqual([])
   })
 })
 

@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { POST as logout } from "@/astro/pages/api/swaps/auth/logout"
-import { DELETE as deleteMe, GET } from "@/astro/pages/api/swaps/me"
+import { GET } from "@/astro/pages/api/swaps/me"
 import { POST as post } from "@/astro/pages/api/swaps/requests/index"
 import { POST as finish } from "@/astro/pages/api/swaps/telegram/finish"
 import {
@@ -11,6 +11,7 @@ import {
 } from "@/astro/pages/api/swaps/telegram/index"
 import { signIn } from "@/lib/server/swap/auth"
 import { runSwapJob } from "@/lib/server/swap/job"
+import { deleteStudents } from "@/lib/server/swap/release"
 import { CONSENT_VERSION } from "@/lib/swap/config"
 
 import { ADD_DROP, all, makeDbs, one, PURGE_AT, type Dbs } from "./d1"
@@ -212,7 +213,7 @@ describe("connecting Telegram", () => {
 })
 
 describe("activity log", () => {
-  it("keeps what a student did, without who they are, after they delete", async () => {
+  it("keeps what a student did, without who they are, after the account is deleted", async () => {
     const cookie = await signUp("aaa")
     await connect(cookie)
     await call(post, cookie, {
@@ -221,7 +222,8 @@ describe("activity log", () => {
     })
     const again = await signUp("aaa")
     await call(logout, again)
-    await call(deleteMe, cookie, undefined, "DELETE")
+    const { id } = one<{ id: string }>(dbs.swaps, "SELECT id FROM students")
+    await deleteStudents(dbs.db, [id], ADD_DROP)
     const rows = all<{ student_id: string; action: string; detail: string }>(
       dbs.swaps,
       "SELECT * FROM activity_log ORDER BY id"
@@ -234,7 +236,7 @@ describe("activity log", () => {
       // The clock has not moved since they registered.
       "registered",
       "signed_out",
-      "account_deleted"
+      "account_expired"
     ])
     expect(new Set(rows.map((row) => row.student_id)).size).toBe(1)
     expect(JSON.parse(rows[3].detail)).toEqual({

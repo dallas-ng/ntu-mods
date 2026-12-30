@@ -169,9 +169,6 @@ export const disconnectTelegram = () =>
     track("index_swap_settings_changed", { telegram: false })
   )
 
-export const deleteAccount = () =>
-  change("me", "DELETE", undefined, () => track("index_swap_account_deleted"))
-
 export function postRequest(
   have: IndexRef,
   wants: IndexRef[],

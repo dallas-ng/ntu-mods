@@ -46,8 +46,6 @@ interface RouteOptions {
   open?: boolean | ((body: Body) => boolean)
   /** Allowed before the student has opted in. */
   anyConsent?: boolean
-  /** Allowed for a blocked student: only deleting their own data. */
-  anyBlocked?: boolean
 }
 
 interface StudentOptions extends RouteOptions {
@@ -132,8 +130,7 @@ export const studentMutation = (
   mutation(request, options, async (context) => {
     const student = await readSession(context.db, request, context.now)
     if (!student) throw new SwapHttpError(401, "Sign in again.")
-    if (student.blocked_at !== null && !options.anyBlocked)
-      throw new BlockedError()
+    if (student.blocked_at !== null) throw new BlockedError()
     if (!options.anyConsent && student.consent_version !== CONSENT_VERSION)
       throw new SwapHttpError(403, "Agree to the terms first.")
     const { db, body, swap, now } = context

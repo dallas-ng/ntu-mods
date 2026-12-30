@@ -42,7 +42,6 @@ export const ANALYTICS_EVENTS = [
   "fgo_upload_failed",
   "generation_result_navigated",
   "index_picker_toggled",
-  "index_swap_account_deleted",
   "index_swap_browse_filtered",
   "index_swap_code_requested",
   "index_swap_job_ran",

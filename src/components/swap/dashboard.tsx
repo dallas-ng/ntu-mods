@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react"
 import {
   answerMatch,
   changeRequest,
-  deleteAccount,
   saveProfile,
   signOut
 } from "@/hooks/use-swap-me"
@@ -215,7 +214,6 @@ const ProfileSettings = ({ me }: { me: SignedIn }) => {
 
 const Settings = ({ me }: { me: SignedIn }) => {
   const [open, setOpen] = useState(false)
-  const [deleting, setDeleting] = useState(false)
   const leave = useAction()
   const buttonRef = useRef<HTMLButtonElement>(null)
 
@@ -234,7 +232,7 @@ const Settings = ({ me }: { me: SignedIn }) => {
         onOpenChange={setOpen}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          if (!deleting) buttonRef.current?.focus()
+          buttonRef.current?.focus()
         }}
         nested={false}
         title="Swap settings">
@@ -245,7 +243,15 @@ const Settings = ({ me }: { me: SignedIn }) => {
             <TelegramField />
             <ModalOption
               title="Signed in"
-              hint={me.email}
+              hint={
+                <>
+                  {me.email}
+                  <span className="block">
+                    Your account is deleted automatically on{" "}
+                    {sgtDay(me.expiresAt)}.
+                  </span>
+                </>
+              }
               className={SETTING_ROW}>
               <Button
                 variant="outline"
@@ -256,35 +262,10 @@ const Settings = ({ me }: { me: SignedIn }) => {
                 Sign out
               </Button>
             </ModalOption>
-            <ModalOption
-              title="Delete account"
-              hint={`Happens by itself on ${sgtDay(me.expiresAt)}.`}
-              className={SETTING_ROW}>
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-destructive hover:text-destructive w-24"
-                disabled={leave.busy}
-                onClick={() => {
-                  setDeleting(true)
-                  setOpen(false)
-                }}>
-                Delete
-              </Button>
-            </ModalOption>
           </div>
           <FieldError error={leave.error} />
         </div>
       </ResponsiveModal>
-      <ConfirmDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        title="Delete your account?"
-        description="Your account, requests and matches are deleted now. This cannot be undone. Our log of what you did stays, without your email, name or Telegram username."
-        confirmLabel="Delete account"
-        destructive
-        onConfirm={() => leave.run(deleteAccount, "Account deleted")}
-      />
     </div>
   )
 }
@@ -472,7 +453,7 @@ const Dashboard = ({
               {!open
                 ? `New requests are not open right now. ${closedNote}`
                 : !waiting.length
-                  ? "You have no requests yet. Browse to find an index you want, or start a new swap request."
+                  ? "You have no requests yet. Post the index you have and the ones you want, and we email you when there is a match."
                   : me.contactLimit
                     ? `You have been matched with as many students as we allow${me.contactLimit.until === null ? " this semester, so we are not looking for more." : ` in a day. We look for more from ${sgtDayTime(me.contactLimit.until)}.`}`
                     : waiting.some(({ status }) => status === "open") &&
