@@ -35,11 +35,11 @@ interface D1Database {
 /** The private R2 bucket that holds the weekly vacancy history backups. */
 interface BackupBucket {
   list(options: { prefix: string }): Promise<{
-    objects: { key: string; uploaded: Date }[]
+    objects: { key: string }[]
   }>
   get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>
   head(key: string): Promise<{ key: string } | null>
-  put(key: string, value: Uint8Array): Promise<{ uploaded: Date }>
+  put(key: string, value: Uint8Array): Promise<unknown>
   delete(key: string): Promise<void>
 }
 

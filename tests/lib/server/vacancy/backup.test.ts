@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { gzipSync } from "node:zlib"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { backUpHistory } from "@/lib/server/vacancy/backup"
-import { pack, unpack } from "@/lib/vacancy/backup-file"
+import { COLUMNS, packer, unpack } from "@/lib/vacancy/backup-file"
 
 import { toSql } from "../../../../scripts/vacancy-restore.mts"
 import { d1 } from "../../../fixtures/d1"
@@ -26,8 +27,7 @@ const open = () => {
 }
 
 let sqlite: DatabaseSync
-let backups: Map<string, { file: Uint8Array; uploaded: Date }>
-let clock: number
+let backups: Map<string, Uint8Array>
 let gets: number
 let bucket: BackupBucket
 
@@ -36,25 +36,18 @@ function fakeBucket(): BackupBucket {
     list: async ({ prefix }) => ({
       objects: [...backups]
         .filter(([key]) => key.startsWith(prefix))
-        .map(([key, saved]) => ({ key, uploaded: saved.uploaded }))
+        .map(([key]) => ({ key }))
     }),
     get: async (key) => {
       gets++
-      const saved = backups.get(key)
-      if (!saved) return null
-      return {
-        arrayBuffer: async () =>
-          saved.file.buffer.slice(
-            saved.file.byteOffset,
-            saved.file.byteOffset + saved.file.byteLength
-          ) as ArrayBuffer
-      }
+      const file = backups.get(key)
+      return file
+        ? { arrayBuffer: async () => new Uint8Array(file).buffer }
+        : null
     },
     head: async (key) => (backups.has(key) ? { key } : null),
     put: async (key, value) => {
-      const uploaded = new Date(clock)
-      backups.set(key, { file: value, uploaded })
-      return { uploaded }
+      backups.set(key, value)
     },
     delete: async (key) => {
       backups.delete(key)
@@ -64,7 +57,6 @@ function fakeBucket(): BackupBucket {
 
 beforeEach(() => {
   backups = new Map()
-  clock = NOW
   gets = 0
   sqlite = open()
   // More than two pages, split in the middle of an index.
@@ -79,10 +71,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const save = (now = NOW, due = now) => {
-  clock = now
-  return backUpHistory(d1(sqlite), bucket, due, now)
-}
+const save = (now = NOW, due = now) =>
+  backUpHistory(d1(sqlite), bucket, due, now)
 const saved = () => [...backups.keys()].sort()
 
 describe("the vacancy history backup", () => {
@@ -90,16 +80,16 @@ describe("the vacancy history backup", () => {
     await save()
     const [name] = saved()
     expect(name).toBe("vacancy-history-2030-12-08T1523Z.csv.gz")
-    const file = backups.get(name)!.file
+    const file = backups.get(name)!
 
     const restored = open()
     // A row still there keeps its numbers.
-    const [first] = unpack(file)
+    const [first] = [...unpack(file)]
     const [sem, code, index, at] = first.split(",")
     restored
       .prepare("INSERT INTO vacancy_history VALUES (?, ?, ?, ?, 99, 99)")
       .run(sem, code, index, Number(at))
-    restored.exec(toSql(unpack(file)))
+    restored.exec(toSql([...unpack(file)]))
     const [kept, ...rest] = restored.prepare(ALL).all()
     expect(kept).toMatchObject({ vacancies: 99, waitlist: 99 })
     expect(rest).toEqual(sqlite.prepare(ALL).all().slice(1))
@@ -147,10 +137,7 @@ describe("the vacancy history backup", () => {
   it("accepts a drop once when told to, then removes the marker", async () => {
     await save()
     sqlite.exec("DELETE FROM vacancy_history WHERE code = 'SC1003'")
-    backups.set("accept-drop", {
-      file: new Uint8Array(),
-      uploaded: new Date(NOW)
-    })
+    backups.set("accept-drop", new Uint8Array())
     expect(await save(NOW + WEEK)).toBe(NOW + WEEK)
     expect(backups.has("accept-drop")).toBe(false)
     expect(saved()).toHaveLength(2)
@@ -169,7 +156,6 @@ describe("the vacancy history backup", () => {
   it("throws when the last backup cannot be read", async () => {
     await save()
     const broken: BackupBucket = { ...bucket, get: async () => null }
-    clock = NOW + WEEK
     await expect(
       backUpHistory(d1(sqlite), broken, NOW + WEEK, NOW + WEEK)
     ).rejects.toThrow(/could not be read/)
@@ -190,6 +176,66 @@ describe("the vacancy history backup", () => {
     )
     await expect(save()).rejects.toThrow("Unexpected row")
     expect(saved()).toHaveLength(0)
-    expect(() => unpack(pack([row]))).toThrow("Not a vacancy history backup")
+    const file = packer()
+    await file.add([row])
+    const packed = await file.finish()
+    expect(() => [...unpack(packed)]).toThrow("Not a vacancy history backup")
+  })
+
+  it("refuses a last backup without rows", async () => {
+    const name = "vacancy-history-2030-12-01T0030Z.csv.gz"
+    backups.set(name, gzipSync(`${COLUMNS}\n`))
+    await expect(save()).rejects.toThrow("it has no rows")
+    expect(saved()).toEqual([name])
+  })
+
+  it("saves new rows that sort between the old ones", async () => {
+    await save()
+    sqlite.exec(`INSERT INTO vacancy_history
+      SELECT sem, code, index_key, at + 100000, 1, 1 FROM vacancy_history WHERE at % 5 = 0`)
+    await save(NOW + WEEK)
+    const [old, latest] = saved().map((name) => [...unpack(backups.get(name)!)])
+    expect(old).toHaveLength(ROWS)
+    expect(latest).toHaveLength(ROWS + ROWS / 5)
+  })
+
+  it("leaves other files alone, and is not confused by them", async () => {
+    const other = ["vacancy-history-00.csv.gz", "vacancy-history-manual.csv.gz"]
+    for (const name of other) backups.set(name, new Uint8Array())
+    for (let week = 0; week < 10; week++) {
+      const now = NOW + week * WEEK
+      await save(now)
+      // Later checks that week save nothing more.
+      expect(await save(now + 3_600_000, now - 60_000)).toBeLessThanOrEqual(now)
+    }
+    expect(saved()).toEqual(expect.arrayContaining(other))
+    expect(saved()).toHaveLength(8 + other.length)
+  })
+
+  it("uses the accept-drop marker up even when nothing was lost", async () => {
+    await save()
+    backups.set("accept-drop", new Uint8Array())
+    await save(NOW + WEEK)
+    expect(backups.has("accept-drop")).toBe(false)
+  })
+
+  it.each(["put", "delete"] as const)(
+    "never leaves the marker behind a save when %s fails",
+    async (method) => {
+      await save()
+      sqlite.exec("DELETE FROM vacancy_history WHERE code = 'SC1003'")
+      backups.set("accept-drop", new Uint8Array())
+      vi.spyOn(bucket, method).mockRejectedValueOnce(new Error("R2 is down"))
+      await expect(save(NOW + WEEK)).rejects.toThrow("R2 is down")
+      // Nothing was saved, so either the marker is used up or still needed.
+      expect(saved().filter((name) => name !== "accept-drop")).toHaveLength(1)
+    }
+  )
+
+  it("reads every page from the primary, not from replicas", async () => {
+    const withSession = vi.fn()
+    const db = Object.assign(d1(sqlite), { withSession })
+    await backUpHistory(db, bucket, NOW, NOW)
+    expect(withSession).not.toHaveBeenCalled()
   })
 })

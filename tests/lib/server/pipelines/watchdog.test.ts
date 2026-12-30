@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { DatabaseSync } from "node:sqlite"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { lastDue, type Pipeline } from "@/lib/pipelines"
 import type { GithubGet } from "@/lib/server/pipelines/github"
@@ -161,6 +161,7 @@ let classes: Record<string, Record<string, unknown>> | null
 let backUpCalls: { due: number; now: number }[]
 let backUpError: string | null
 let backUpSavedAt: number
+let backUpStuck: boolean
 
 beforeEach(() => {
   sqlite = new DatabaseSync(":memory:")
@@ -176,6 +177,7 @@ beforeEach(() => {
   backUpCalls = []
   backUpError = null
   backUpSavedAt = NOW
+  backUpStuck = false
 })
 afterEach(() => sqlite.close())
 
@@ -202,6 +204,7 @@ const tick = (
       backUp: async (due, now) => {
         backUpCalls.push({ due, now })
         if (backUpError) throw new Error(backUpError)
+        if (backUpStuck) return new Promise(() => {})
         return backUpSavedAt
       },
       start: started
@@ -530,6 +533,20 @@ describe("the vacancy history backup", () => {
     })
     expect(emails).toHaveLength(2)
     expect(emails[1]).toContain("NTUMods fixed: Vacancy history backup")
+  })
+
+  it("does not hold up the other checks when it is stuck", async () => {
+    vi.useFakeTimers()
+    try {
+      backUpStuck = true
+      const checking = tick(github({}), NOW, [vacancyBackup, walks])
+      await vi.advanceTimersByTimeAsync(60_000)
+      const { health } = await checking
+      expect(health.map((h) => h.state)).toEqual(["failed", "ok"])
+      expect(emails[0]).toContain("It took too long.")
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("never saves while switched off", async () => {

@@ -55,6 +55,8 @@ const REMIND_MS = 7 * 24 * HOUR
 const DATA_TIMES_MS = 6 * HOUR
 /** A sweep already reading NTU's page when switched off still finishes. */
 const SWEEP_MS = 5 * 60_000
+/** A backup takes seconds. A stuck one must not hold up the other checks. */
+const BACKUP_MS = 60_000
 /** Each refresh workflow ends in a step that names why it failed. */
 const SITE_DOWN_STEP = /^Scrape failed: (.+ site) is down$/
 const REASONS: Record<string, string> = {
@@ -426,15 +428,30 @@ async function checkVacancyBackup(
   now: number
 ): Promise<Checked> {
   const { id } = pipeline
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    const lastOkAt = await backUp(lastDue(pipeline.schedule, now) ?? 0, now)
-    return { health: { id, state: "ok", lastOkAt } }
+    const lastOkAt = await Promise.race([
+      backUp(lastDue(pipeline.schedule, now) ?? 0, now),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("It took too long.")),
+          BACKUP_MS
+        )
+      })
+    ])
+    return (
+      overdue(pipeline, lastOkAt, known, now) ?? {
+        health: { id, state: "ok", lastOkAt }
+      }
+    )
   } catch (error) {
     const text = `The weekly backup was not saved. It is tried again at the next check. ${errorMessage(error)}`
     return {
       health: { id, state: "failed", lastOkAt: known.lastOkAt, detail: text },
       problem: { kind: "failed", text }
     }
+  } finally {
+    clearTimeout(timer)
   }
 }
 

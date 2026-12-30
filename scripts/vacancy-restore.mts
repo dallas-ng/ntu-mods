@@ -23,5 +23,5 @@ export function toSql(rows: string[]): string {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [file] = process.argv.slice(2)
   if (!file) throw new Error("Give the backup file to restore.")
-  process.stdout.write(toSql(unpack(fs.readFileSync(file))))
+  process.stdout.write(toSql([...unpack(fs.readFileSync(file))]))
 }
