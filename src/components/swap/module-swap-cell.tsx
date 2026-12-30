@@ -5,9 +5,9 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { TextLink, textLinkVariants } from "@/components/ui/text-link"
 import type { SwapColumn } from "@/components/mods/mods-vacancies"
 
-import { YoursChip } from "./index-row"
 import { useNow } from "./use-now"
 import { agoLabel, swapHref } from "./utils"
+import { YoursChip } from "./yours-chip"
 
 /** One index's swaps, on the module page or in the list on Browse. */
 const ModuleSwapCell = ({

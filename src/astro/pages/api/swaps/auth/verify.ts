@@ -19,7 +19,7 @@ export const POST: APIRoute = ({ request }) =>
     { limiter: "SWAP_AUTH_LIMITER" },
     async ({ db, body, swap, now }) => {
       const secret = swapSecret(env)
-      if (!signInReady(env, swap) || !secret || !swap.window)
+      if (!signInReady(env, swap, now) || !secret || !swap.window)
         throw new SwapHttpError(503, "Sign-in is not ready yet.")
       const { challengeId, code } = body
       if (

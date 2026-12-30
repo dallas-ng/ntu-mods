@@ -35,7 +35,13 @@ const remember = (me: SwapMe) => {
 const store = createPolledStore<SwapMe>({
   url: "/api/swaps/me",
   feature: "swap_me_fetch",
-  interval: (me) => (me.signedIn ? 60_000 : null),
+  // Only a request that is waiting or matched changes by itself.
+  interval: (me) =>
+    !me.signedIn
+      ? null
+      : me.requests.some(({ status }) => /^(open|matched)$/.test(status))
+        ? 60_000
+        : 10 * 60_000,
   onData: remember
 })
 
@@ -183,6 +189,8 @@ export function saveProfile(
 
 /** Tells the page behind the Telegram window that it has finished. */
 const TELEGRAM_CHANNEL = "swap-telegram"
+/** Listens for the last window opened. */
+let telegramDone: BroadcastChannel | null = null
 
 /**
  * Opens Telegram's login in a small window, so nothing filled in here is lost.
@@ -201,7 +209,8 @@ export async function connectTelegram(): Promise<string | null> {
     location.assign(data.url)
     return null
   }
-  const channel = new BroadcastChannel(TELEGRAM_CHANNEL)
+  telegramDone?.close()
+  const channel = (telegramDone = new BroadcastChannel(TELEGRAM_CHANNEL))
   channel.onmessage = () => {
     channel.close()
     void store.refresh()

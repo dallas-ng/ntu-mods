@@ -10,7 +10,7 @@ export const prerender = false
 export const POST: APIRoute = ({ request }) =>
   mutation(request, {}, async ({ db, swap, now }) => {
     await endSession(db, request, now)
-    return reply(signedOut(env, swap), 200, {
+    return reply(signedOut(env, swap, now), 200, {
       "Set-Cookie": sessionCookie(request, "")
     })
   })

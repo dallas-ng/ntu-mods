@@ -9,7 +9,6 @@ import {
   applyChoices,
   compareClasses,
   compareExams,
-  findClashes,
   findTimetableChanges,
   recordOwnEdits
 } from "@/lib/timetable-changes"
@@ -209,19 +208,6 @@ describe("applyChoices", () => {
         }
       )
     ).toEqual({ A: "1", B: "2", D: "1" })
-  })
-})
-
-describe("findClashes", () => {
-  it("needs the same time and a shared teaching week", () => {
-    const mine = [slot({ remarks: "Teaching Wk1-6" })]
-    expect(
-      findClashes(mine, {
-        SAME: [slot({ remarks: "Teaching Wk6" })],
-        OTHER_WEEKS: [slot({ remarks: "Teaching Wk7-13" })],
-        OTHER_DAY: [slot({ day: 4 })]
-      })
-    ).toEqual(["SAME"])
   })
 })
 

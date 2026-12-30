@@ -38,14 +38,17 @@ async function assertExist(code: string, refs: IndexRef[]) {
     throw new SwapHttpError(400, "That index is not offered this semester.")
 }
 
-/** Nothing new while the student owes us an answer about a match. */
+/**
+ * Nothing new while the student owes us an answer about a match. The + keeps
+ * SQLite off the status index, which would read everyone's live matches.
+ */
 async function assertAnswered(db: D1Database, studentId: string, now: number) {
   const owed = await db
     .prepare(
       `SELECT m.status FROM matches m ${SIDES}
        WHERE mine.student_id = ?1 AND (
-         (m.status = 'accepted' AND m.asked_at IS NOT NULL) OR
-         (m.status = 'proposed' AND m.expires_at > ?2 AND ${MY_ACCEPT} IS NULL))
+         (+m.status = 'accepted' AND m.asked_at IS NOT NULL) OR
+         (+m.status = 'proposed' AND m.expires_at > ?2 AND ${MY_ACCEPT} IS NULL))
        ORDER BY m.status LIMIT 1`
     )
     .bind(studentId, now)

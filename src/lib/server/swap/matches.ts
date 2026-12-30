@@ -7,7 +7,7 @@ import { logStudents } from "./activity"
 import { orConflict, SwapHttpError } from "./errors"
 import { logContacts, queueMatch, touchStats } from "./outbox"
 import { releasePartners } from "./release"
-import { LIVE_REQUEST, MY_ACCEPT, requestsOf, SIDES } from "./sql"
+import { LIVE_REQUEST, MY_ACCEPT, requestsOf, SIDES, THEIR_ACCEPT } from "./sql"
 
 /**
  * What a student does with a match. Every change is one batch whose conditions
@@ -27,6 +27,7 @@ interface Mine {
   is_a: number
   their_id: string
   my_accept: number | null
+  their_accept: number | null
   expires_at: number
   closed_at: number | null
   assumed: number
@@ -220,6 +221,7 @@ async function readMine(db: D1Database, studentId: string, matchId: string) {
     .prepare(
       `SELECT m.status, mine.id AS request_id, mine.id = m.a_request AS is_a,
          theirs.student_id AS their_id, ${MY_ACCEPT} AS my_accept,
+         ${THEIR_ACCEPT} AS their_accept,
          m.expires_at, m.closed_at, m.assumed, mine.status AS request_status
        FROM matches m ${SIDES}
        WHERE m.id = ?1 AND mine.student_id = ?2`
@@ -261,7 +263,10 @@ export async function actOnMatch(
       throw new SwapHttpError(400, "Choose a reason.")
     const recent =
       mine.closed_at !== null && mine.closed_at > now - REPORT_WINDOW_MS
-    if (mine.status !== "accepted" && !recent)
+    // Never one that was declined or ran out: nobody was given a contact, so
+    // three accounts could block anyone.
+    const released = mine.my_accept !== null && mine.their_accept !== null
+    if (!released || (mine.status !== "accepted" && !recent))
       throw new SwapHttpError(409, "This match can no longer be reported.")
     await report(db, studentId, matchId, mine, reason, now)
     return
@@ -286,6 +291,11 @@ export async function actOnMatch(
   }
 
   if (action === "waiting") {
+    if (window && now >= window.closesAt)
+      throw new SwapHttpError(
+        409,
+        "The add/drop period is over. Tell us whether you swapped."
+      )
     const { meta } = await db
       .prepare(
         `UPDATE matches SET asked_at = NULL, expires_at = ?1

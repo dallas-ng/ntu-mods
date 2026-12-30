@@ -26,7 +26,7 @@ export const POST: APIRoute = ({ request }) =>
     async ({ db, body, swap, now }) => {
       const secret = swapSecret(env)
       const send = getSender(env, "swap")
-      if (!signInReady(env, swap) || !secret || !send)
+      if (!signInReady(env, swap, now) || !secret || !send)
         throw new SwapHttpError(503, "Sign-in is not ready yet.")
       const email = parseStudentEmail(body.email)
       if (!email)

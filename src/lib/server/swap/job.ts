@@ -391,8 +391,8 @@ export async function claimMatches(
          FROM json_each(?1) j
          JOIN requests ra ON ra.id = json_extract(j.value, '$[1]') AND ra.status = 'open'
          JOIN requests rb ON rb.id = json_extract(j.value, '$[2]') AND rb.status = 'open'
-         JOIN students sa ON sa.id = ra.student_id
-         JOIN students sb ON sb.id = rb.student_id`
+         JOIN students sa ON sa.id = ra.student_id AND sa.blocked_at IS NULL
+         JOIN students sb ON sb.id = rb.student_id AND sb.blocked_at IS NULL`
       )
       .bind(
         json,
@@ -654,10 +654,7 @@ const PENDING_SQL = `
     CASE WHEN mine.id = m.a_request THEN m.b_request ELSE m.a_request END
   LEFT JOIN students them ON them.id = theirs.student_id
   WHERE o.sent_at IS NULL AND o.attempts < ${MAX_ATTEMPTS}
-    AND o.student_id IN (SELECT json_extract(value, '$[0]') FROM json_each(?1))
-    AND (o.send_after <= ?2 OR o.student_id IN
-      (SELECT json_extract(value, '$[0]') FROM json_each(?1)
-       WHERE json_extract(value, '$[1]')))
+    AND o.student_id IN ${idsIn(1)} AND o.send_after <= ?2
   ORDER BY o.id`
 
 /** One student's email, and the outbox rows in it. */
@@ -758,7 +755,8 @@ async function sendOutbox(
   const { results: students = [] } = await db
     .prepare(
       `SELECT o.student_id AS id, max(o.kind IN ${URGENT}) AS urgent
-       FROM outbox o JOIN students s ON s.id = o.student_id
+       FROM outbox o
+       JOIN students s ON s.id = o.student_id AND s.blocked_at IS NULL
        WHERE o.sent_at IS NULL AND o.attempts < ${MAX_ATTEMPTS} AND o.send_after <= ?1
          AND (o.kind IN ${URGENT} OR s.last_emailed_at IS NULL OR s.last_emailed_at <= ?2)
        GROUP BY o.student_id ORDER BY urgent DESC, min(o.send_after)
@@ -770,7 +768,7 @@ async function sendOutbox(
 
   const { results: rows = [] } = await db
     .prepare(PENDING_SQL)
-    .bind(JSON.stringify(students.map((s) => [s.id, s.urgent])), now)
+    .bind(JSON.stringify(students.map((s) => s.id)), now)
     .all<Pending>()
 
   const stale: number[] = []
@@ -847,6 +845,8 @@ async function sendOutbox(
     }
   }
   await Promise.all(Array.from({ length: SEND_CONCURRENCY }, worker))
+  // Not sent, so an outage does not use up the day.
+  if (result.emails_failed) await addEmails(db, now, -result.emails_failed)
 }
 
 async function purge(db: D1Database, now: number) {

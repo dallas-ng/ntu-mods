@@ -25,10 +25,10 @@ import {
 } from "@/lib/timetable-change-text"
 import {
   applyChoices,
-  findClashes,
   type ChangeChoice,
   type TimetableChange
 } from "@/lib/timetable-changes"
+import { findClashes } from "@/lib/clashes"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import { useAllModules } from "@/hooks/use-all-modules"

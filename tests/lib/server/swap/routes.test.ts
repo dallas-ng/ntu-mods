@@ -9,7 +9,7 @@ import { GET, POST as saveMe } from "@/astro/pages/api/swaps/me"
 import { POST as change } from "@/astro/pages/api/swaps/requests/[id]"
 import { POST as post } from "@/astro/pages/api/swaps/requests/index"
 import { makeAnswerToken } from "@/lib/server/swap/answer"
-import { UNUSED_CODES_PER_HOUR } from "@/lib/server/swap/auth"
+import { networkOf, UNUSED_CODES_PER_HOUR } from "@/lib/server/swap/auth"
 import {
   addEmails,
   emailsToday,
@@ -28,6 +28,7 @@ import {
   ADD_DROP,
   one,
   EARLY,
+  PURGE_AT,
   SEM,
   type Dbs,
   ASSETS
@@ -160,6 +161,26 @@ describe("sign-in", () => {
     expect((await ask()).status).toBe(429)
   })
 
+  it("counts used codes towards the hour, but not the minute", async () => {
+    for (let i = 0; i < 5; i++) await signUp("abc123")
+    expect((await call(code, { email: "abc123@e.ntu.edu.sg" })).status).toBe(
+      429
+    )
+  })
+
+  it("closes once accounts have been deleted", async () => {
+    vi.setSystemTime(PURGE_AT)
+    expect((await call(code, { email: "abc@e.ntu.edu.sg" })).status).toBe(503)
+  })
+
+  it("reads the same IPv6 network however it is shortened", async () => {
+    const network = (ip: string) =>
+      networkOf("s", new Request(ORIGIN, from(ip)))
+    expect(await network("2001:db8::1:0:0:0:9")).toBe(
+      await network("2001:db8:0:1::9")
+    )
+  })
+
   it("is not ready in production without email", async () => {
     vi.stubEnv("DEV", false)
     bindings.SWAP_SECRET = "s"
@@ -244,6 +265,8 @@ describe("sign-in", () => {
     expect((await call(post, { have: ref("10001") }, { cookie })).status).toBe(
       403
     )
+    const me = await call(GET, undefined, { cookie, method: "GET" })
+    expect(me.body.signedIn).toBe(false)
     vi.setSystemTime(EARLY + 61_000)
     const challenge = await requestCode("abc@e.ntu.edu.sg")
     expect((await call(verify, challenge)).status).toBe(403)
@@ -710,6 +733,8 @@ describe("outcomes", () => {
         status: "accepted",
         asking: false
       })
+    vi.setSystemTime(ENDED)
+    expect((await act(a, "waiting")).status).toBe(409)
     expect((await act(a, "failed")).status).toBe(200)
     expect((await act(b, "failed")).status).toBe(200)
     expect((await act(b, "waiting")).status).toBe(409)

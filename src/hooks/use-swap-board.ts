@@ -6,7 +6,8 @@ import type { SwapBoard } from "@/lib/swap/types"
 const board = createPolledStore<SwapBoard>({
   url: "/api/swaps/board",
   feature: "swap_board_fetch",
-  interval: () => 60_000
+  // Nothing on it changes once swaps end.
+  interval: ({ phase }) => (phase === "ended" ? null : 60_000)
 })
 
 /** The public board: one request shared by the page or module page. */

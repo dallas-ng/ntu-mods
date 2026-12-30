@@ -22,18 +22,27 @@ type ContactLimit = SignedIn["contactLimit"]
 
 /**
  * Whether a code can be sent and used. Once add/drop ends sign-in stays, so
- * students can see and delete what we hold.
+ * students can see what we hold, until it is all deleted.
  */
-export function signInReady(env: WorkerEnv, swap: CurrentSwap): boolean {
+export function signInReady(
+  env: WorkerEnv,
+  swap: CurrentSwap,
+  now: number
+): boolean {
   if (!env.SWAPS_DB || !swapSecret(env) || env.INDEX_SWAP_DISABLED) return false
   if (!isSwapOpen(swap.phase) && swap.phase !== "ended") return false
+  if (swap.window && now >= swap.window.purgeAt) return false
   if (import.meta.env.DEV) return true
   return !!(env.EMAIL && env.TURNSTILE_SECRET_KEY && env.TURNSTILE_SITE_KEY)
 }
 
-export const signedOut = (env: WorkerEnv, swap: CurrentSwap): SwapMe => ({
+export const signedOut = (
+  env: WorkerEnv,
+  swap: CurrentSwap,
+  now: number
+): SwapMe => ({
   signedIn: false,
-  signInReady: signInReady(env, swap),
+  signInReady: signInReady(env, swap, now),
   turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null
 })
 

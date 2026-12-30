@@ -8,7 +8,8 @@ import { siteConfig } from "@/config/site"
 import { CHANGELOG_IDS_ELEMENT_ID } from "@/lib/changelog-unseen"
 import { BUILD_ENV, IS_PROD } from "@/lib/constants"
 import { markdownPath } from "@/lib/markdown/metadata"
-import { INDEX_SWAP_LIVE, SWAP_DATES, SWAP_PATH } from "@/lib/swap/config"
+import { CURRENT_SEM } from "@/lib/semester-terms"
+import { INDEX_SWAP_LIVE, SWAP_PATH } from "@/lib/swap/config"
 import { swapWindow } from "@/lib/swap/phase"
 import { cn } from "@/lib/utils"
 import FeedbackSection from "@/components/feedback-section"
@@ -112,8 +113,7 @@ const containerClassNameValue = containerClassName
   : DEFAULT_CONTAINER_CLASSES[size]
 // Until its swaps close, Index Marketplace takes the place of the announcement.
 // Dev shows it before launch, as the page itself does.
-const swapSemester = Object.keys(SWAP_DATES).sort().at(-1)!
-const swapClosesAt = swapWindow(swapSemester)!.closesAt
+const swapClosesAt = swapWindow(CURRENT_SEM)?.closesAt ?? 0
 const showSwapBanner =
   (INDEX_SWAP_LIVE || import.meta.env.DEV) && Date.now() < swapClosesAt
 ---

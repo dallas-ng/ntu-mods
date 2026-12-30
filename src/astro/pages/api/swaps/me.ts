@@ -17,9 +17,10 @@ export const GET: APIRoute = ({ request }) =>
     const swap = currentSwap(now)
     const student = db && (await readSession(db, request, now))
     return reply(
-      db && student
+      // Signed out for a blocked student, whose contacts this would show.
+      db && student && student.blocked_at === null
         ? await readMe(db, student, swap, now)
-        : signedOut(env, swap)
+        : signedOut(env, swap, now)
     )
   })
 

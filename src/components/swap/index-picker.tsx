@@ -9,7 +9,7 @@ import { useCourseVacancies } from "@/hooks/use-vacancies"
 import { commonLectures, mergeVenues } from "@/lib/common-lectures"
 import { dayName } from "@/lib/format"
 import { heldWant } from "@/lib/swap/board-view"
-import { clashesWith } from "@/lib/swap/clashes"
+import { clashesWith } from "@/lib/clashes"
 import {
   Command,
   CommandEmpty,

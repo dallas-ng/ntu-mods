@@ -74,8 +74,9 @@ function ipv6Prefix(ip: string): string {
   const [head, tail] = ip.toLowerCase().split("::")
   const groups = head ? head.split(":") : []
   if (tail !== undefined) {
-    const after = tail ? tail.split(":").length : 0
-    while (groups.length + after < 8) groups.push("0")
+    const after = tail ? tail.split(":") : []
+    while (groups.length + after.length < 8) groups.push("0")
+    groups.push(...after)
   }
   return groups
     .slice(0, 4)
@@ -121,7 +122,8 @@ export async function createChallenge(
     .prepare(
       `INSERT INTO login_codes (id, email, code_hash, created_at, expires_at, network)
        SELECT ?1, ?2, ?3, ?4, ?5, ?8
-       WHERE NOT EXISTS (SELECT 1 FROM login_codes WHERE email = ?2 AND created_at > ?6)
+       WHERE NOT EXISTS (SELECT 1 FROM login_codes WHERE email = ?2 AND created_at > ?6
+           AND expires_at > created_at)
          AND (SELECT COUNT(*) FROM login_codes WHERE email = ?2 AND created_at > ?7)
            < ${CODES_PER_HOUR}`
     )
@@ -176,15 +178,21 @@ export async function redeemChallenge(
       400,
       "That code is not right. Check it and try again."
     )
-  // Two right answers at once: only the one that deletes the row signs in.
-  const [deleted] = await db.batch([
-    db.prepare("DELETE FROM login_codes WHERE id = ?1").bind(id),
+  // Two right answers at once: only the one that spends the code signs in. The
+  // row stays, expired from the start, so it still counts towards the hour.
+  const [used] = await db.batch([
+    db
+      .prepare(
+        `UPDATE login_codes SET expires_at = created_at
+         WHERE id = ?1 AND expires_at > created_at`
+      )
+      .bind(id),
     // Their resent codes were not wasted, so they do not count either.
     db
       .prepare("UPDATE login_codes SET network = NULL WHERE email = ?1")
       .bind(row.email)
   ])
-  if (!deleted?.meta?.changes) throw spent
+  if (!used?.meta?.changes) throw spent
   return row.email
 }
 
@@ -202,7 +210,7 @@ export async function signIn(
        VALUES (?1, ?2, ?3, ?4, ?3)
        ON CONFLICT (email) DO UPDATE
        SET expires_at = max(students.expires_at, excluded.expires_at),
-         active_at = excluded.active_at
+         active_at = excluded.active_at, auto_hold = 0
        RETURNING *`
     )
     // The same id if they delete the account and come back, so limits hold.

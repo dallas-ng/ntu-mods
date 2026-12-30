@@ -165,7 +165,10 @@ export const useSwapDoneToast = (match: Pick<MyMatch, "give" | "get">) => {
     )
 }
 
-/** A match that has closed, which can still be reported for a week. */
+/**
+ * A match that has closed, which can be reported for a week if contacts went
+ * out.
+ */
 export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
   const { busy, error, run } = useAction()
   const [reporting, setReporting] = useState(false)
@@ -200,13 +203,16 @@ export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
               It did not happen
             </button>
           )}
-          <button
-            type="button"
-            className={textLinkVariants({ variant: "muted" })}
-            disabled={busy}
-            onClick={() => setReporting(true)}>
-            Report
-          </button>
+          {/* Declined or run out, neither was given a contact. */}
+          {match.iAccepted && match.theyAccepted && (
+            <button
+              type="button"
+              className={textLinkVariants({ variant: "muted" })}
+              disabled={busy}
+              onClick={() => setReporting(true)}>
+              Report
+            </button>
+          )}
         </span>
       </div>
       <FieldError error={error} />

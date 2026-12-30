@@ -44,7 +44,7 @@ An address is only ever shown to someone who proved an NTU inbox and was accepte
 - **5 students' contacts in 24 hours, 15 in 30 days.** The matcher enforces it (`pickMatches`, `left`): a student with no room is skipped, so nobody is matched with them for nothing. Matches still waiting for an answer count too, and giving up on a match makes no room. My swaps says when matching resumes (`contactLimit`).
 - **20 new requests in 24 hours**, cancelled and replaced ones included.
 - **The same two students are never matched twice on the same two indexes**, even with new requests, **and never again at all** once one has reported the other.
-- **Three different reporters block an account.**
+- **Three different reporters block an account.** Only a match both accepted can be reported, or accounts could block someone who never gave them a contact.
 
 Contacts and reports are counted in `contact_log`, which has no foreign keys so that deleting an account does not reset them. A student's id is an HMAC of the address (`signIn`), so it is the same when they come back, and rotating `SWAP_SECRET` gives new accounts new ids. Rows go after 30 days.
 

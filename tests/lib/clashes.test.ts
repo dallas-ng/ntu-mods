@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { clashesWith } from "@/lib/swap/clashes"
+import { clashesWith, findClashes } from "@/lib/clashes"
 
 const slot = (overrides: Partial<Index> = {}): Index => ({
   key: "1",
@@ -73,5 +73,18 @@ describe("clashesWith", () => {
         "SC2002"
       )
     ).toEqual([])
+  })
+})
+
+describe("findClashes", () => {
+  it("needs the same time and a shared teaching week", () => {
+    const mine = [slot({ remarks: "Teaching Wk1-6" })]
+    expect(
+      findClashes(mine, {
+        SAME: [slot({ remarks: "Teaching Wk6" })],
+        OTHER_WEEKS: [slot({ remarks: "Teaching Wk7-13" })],
+        OTHER_DAY: [slot({ day: 4 })]
+      })
+    ).toEqual(["SAME"])
   })
 })

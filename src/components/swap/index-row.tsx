@@ -9,10 +9,10 @@ import { useStarsOpensAt } from "@/hooks/use-swap-board"
 import { useCourseVacancies } from "@/hooks/use-vacancies"
 import { sgtDay, sgtDayTime } from "@/lib/singapore-time"
 import { ownSessions } from "@/lib/own-sessions"
-import { clashesWith } from "@/lib/swap/clashes"
+import { clashesWith } from "@/lib/clashes"
 import type { IndexRef } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
-import { chipBase, controlOnCard } from "@/components/ui/card"
+import { controlOnCard } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ClassSlots } from "@/components/mods/class-slots"
@@ -30,17 +30,6 @@ export const ON_CARD = cn(controlOnCard, "dark:bg-accent dark:hover:bg-input")
 
 /** One width for the short `sm` buttons on cards, less where three do not fit. */
 export const BUTTON_WIDTH = "w-22 shrink"
-
-/** Says how a row concerns the student. A label only: the button is beside it. */
-export const YoursChip = ({ children }: { children: React.ReactNode }) => (
-  <span
-    className={cn(
-      chipBase,
-      "bg-foreground text-background text-xs font-medium whitespace-nowrap"
-    )}>
-    {children}
-  </span>
-)
 
 /** A label and its indexes, which wrap beside it and not under it. */
 export const IndexChips = ({

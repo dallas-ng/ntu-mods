@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { EmailMessage } from "@/lib/server/email/send"
 import { recordChange } from "@/lib/server/swap/activity"
-import { emailCountKey } from "@/lib/server/swap/cap"
+import { emailCountKey, emailsToday } from "@/lib/server/swap/cap"
 import { pickMatches, runSwapJob } from "@/lib/server/swap/job"
 import { actOnMatch } from "@/lib/server/swap/matches"
 import { deleteStudents } from "@/lib/server/swap/release"
@@ -226,6 +226,14 @@ describe("match actions", () => {
     expect(statuses()).toEqual(
       match().status === "accepted" ? ["matched", "matched"] : ["open", "open"]
     )
+  })
+
+  it("takes a report only once contacts went out", async () => {
+    const report = () => act("a", "report", ADD_DROP, "abuse")
+    await expect(report()).rejects.toThrow("no longer be reported")
+    await act("b", "decline")
+    await expect(report()).rejects.toThrow("no longer be reported")
+    expect(count("contact_log")).toBe(0)
   })
 
   it("answers 404 to a student who is not in the match", async () => {
@@ -687,6 +695,27 @@ describe("outbox", () => {
     await run(ADD_DROP + 6 * MIN, { send: fail })
     await run(ADD_DROP + 12 * MIN, { send: fail })
     expect((await run(ADD_DROP + 20 * MIN)).emails_sent).toBe(0)
+  })
+
+  it("does not count what was not sent, or retry it early", async () => {
+    const fail = vi.fn(async () => {
+      throw new Error("down")
+    })
+    await run(ADD_DROP, { send: fail })
+    expect(await emailsToday(dbs.db, ADD_DROP)).toBe(0)
+    // Something new and urgent for them does not bring the failed one along.
+    addRequest(dbs.swaps, "ra2", "a", "10003", ["10004"], EARLY, "SC2002")
+    addRequest(dbs.swaps, "rb2", "b", "10004", ["10003"], EARLY, "SC2002")
+    expect((await run(ADD_DROP + MIN)).emails_sent).toBe(2)
+    expect(sent[0].text.match(/We found a student/g)).toHaveLength(1)
+    expect(await emailsToday(dbs.db, ADD_DROP)).toBe(2)
+  })
+
+  it("sends nothing to a blocked student", async () => {
+    await run(ADD_DROP, { send: null })
+    dbs.swaps.exec("UPDATE students SET blocked_at = 1 WHERE id = 'a'")
+    expect((await run(ADD_DROP + MIN)).emails_sent).toBe(1)
+    expect(sent[0].to).toBe("b@e.ntu.edu.sg")
   })
 
   it("leaves items unsent with no sender", async () => {
