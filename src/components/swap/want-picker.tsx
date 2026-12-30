@@ -51,7 +51,10 @@ const READY_NOTE = "Someone has this and wants yours."
 /** Always shown. One without classes is disabled. */
 const WEEKDAYS = [1, 2, 3, 4, 5]
 
-/** One row in every view: a tick or a place, the index, then its classes. */
+/**
+ * One row in every view: a tick or a place, the index, then its classes. On
+ * phones the classes go under the index, on the same line spacing.
+ */
 const Row = ({
   lead,
   code,
@@ -64,6 +67,7 @@ const Row = ({
   code: string
   semester: string
   members: string[]
+  /** At the right end of the first line. */
   aside?: React.ReactNode
   /** Notes, under the classes. */
   children?: React.ReactNode
@@ -72,18 +76,19 @@ const Row = ({
     <span className="flex h-6 w-4 shrink-0 items-center tabular-nums">
       {lead}
     </span>
-    {/* The classes drop under the index where both do not fit. */}
-    <div className="flex min-w-0 flex-1 flex-wrap gap-x-2 sm:gap-x-3">
+    <div className="flex min-w-0 flex-1 gap-x-3 gap-y-1 max-sm:flex-wrap">
       <span className="w-18 shrink-0 leading-6 font-medium tabular-nums">
         {members.length > 1 ? `${members.length} indexes` : members[0]}
       </span>
-      <div className="min-w-43 flex-1 space-y-0.5">
-        <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-4 gap-y-0.5">
-          {/* The whole row is one tick, so its classes are not buttons. */}
-          <div inert>
-            <IndexClasses code={code} index={members[0]} semester={semester} />
-          </div>
+      {aside && (
+        <div className="ml-auto flex h-6 shrink-0 items-center sm:order-last">
           {aside}
+        </div>
+      )}
+      <div className="min-w-0 flex-1 space-y-1 max-sm:basis-full">
+        {/* The whole row is one tick, so its classes are not buttons. */}
+        <div inert>
+          <IndexClasses code={code} index={members[0]} semester={semester} />
         </div>
         <div className="text-muted-foreground text-xs empty:hidden">
           {children}
@@ -309,109 +314,131 @@ const WantPicker = ({
           </>
         )
       }>
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          {!ordering && (
-            <>
-              <Tabs
-                value={mode}
-                onValueChange={setMode}
-                className="max-sm:flex-1">
-                <TabsList aria-label="Pick by" className="max-sm:w-full">
-                  <TabsTrigger value="time" disabled={waiting}>
-                    By time
-                  </TabsTrigger>
-                  <TabsTrigger value="index" disabled={waiting}>
-                    By index
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
-              {byTime && (
-                <div className="flex flex-wrap gap-2 max-sm:order-last max-sm:w-full">
-                  <Select
-                    value={type || "all"}
-                    onValueChange={(next) =>
-                      setType(next === "all" ? "" : next)
-                    }
-                    disabled={types.length < 2}>
-                    <SelectTrigger
-                      aria-label="Class"
-                      className="w-28 px-2.5 max-sm:min-w-28 max-sm:flex-1">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Any class</SelectItem>
-                      {types.map((t) => (
-                        <SelectItem key={t} value={t}>
-                          {indexTypeName(t)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <ToggleGroup
-                    type="single"
-                    variant="outline"
-                    aria-label="Day"
-                    className="max-sm:grow"
-                    disabled={waiting}
-                    value={day || "all"}
-                    onValueChange={(next) =>
-                      setDay(next === "all" ? "" : next)
-                    }>
-                    <ToggleGroupItem
-                      value="all"
-                      className="w-8 min-w-8 px-0 max-sm:flex-1">
-                      All
-                    </ToggleGroupItem>
-                    {[...new Set([...WEEKDAYS, ...days])].map((d) => (
-                      <ToggleGroupItem
-                        key={d}
-                        value={String(d)}
-                        disabled={!days.includes(d)}
-                        aria-label={shortDayName(d)}
-                        title={shortDayName(d)}
-                        className="w-8 min-w-8 px-0 max-sm:flex-1">
-                        {shortDayName(d)[0]}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
-                </div>
-              )}
-              {!byTime && (
-                <SearchField
-                  wrapperClassName="min-w-48 flex-1 max-sm:order-last max-sm:basis-full"
-                  aria-label="Search indexes"
-                  placeholder="Search index, day or time"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  // Not the form's submit.
-                  onKeyDown={(event) =>
-                    event.key === "Enter" && event.preventDefault()
-                  }
-                />
-              )}
-            </>
+          <Tabs
+            value={ordering ? "" : mode}
+            onValueChange={(next) => {
+              setMode(next)
+              setOrdering(false)
+            }}
+            className="max-sm:flex-1">
+            <TabsList aria-label="Pick by" className="max-sm:w-full">
+              <TabsTrigger value="time" disabled={waiting}>
+                By time
+              </TabsTrigger>
+              <TabsTrigger value="index" disabled={waiting}>
+                By index
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          {!ordering && byTime && (
+            <div className="flex flex-wrap gap-2 max-sm:order-last max-sm:w-full">
+              <Select
+                value={type || "all"}
+                onValueChange={(next) => setType(next === "all" ? "" : next)}
+                disabled={types.length < 2}>
+                <SelectTrigger
+                  aria-label="Class"
+                  className="w-28 px-2.5 max-sm:min-w-22 max-sm:flex-1">
+                  <SelectValue>
+                    {type ? indexTypeName(type) : "Class"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Any class</SelectItem>
+                  {types.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {indexTypeName(t)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                aria-label="Day"
+                className="max-sm:grow"
+                disabled={waiting}
+                value={day || "all"}
+                onValueChange={(next) => setDay(next === "all" ? "" : next)}>
+                <ToggleGroupItem
+                  value="all"
+                  className="w-7 min-w-7 px-0 max-sm:flex-1 sm:w-8">
+                  All
+                </ToggleGroupItem>
+                {[...new Set([...WEEKDAYS, ...days])].map((d) => (
+                  <ToggleGroupItem
+                    key={d}
+                    value={String(d)}
+                    disabled={!days.includes(d)}
+                    aria-label={shortDayName(d)}
+                    title={shortDayName(d)}
+                    className="w-7 min-w-7 px-0 max-sm:flex-1 sm:w-8">
+                    {shortDayName(d)[0]}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </div>
+          )}
+          {!ordering && !byTime && (
+            <SearchField
+              wrapperClassName="min-w-48 flex-1 max-sm:order-last max-sm:basis-full"
+              aria-label="Search indexes"
+              placeholder="Search index, day or time"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              // Not the form's submit.
+              onKeyDown={(event) =>
+                event.key === "Enter" && event.preventDefault()
+              }
+            />
           )}
           <Button
             type="button"
             variant="outline"
-            className="ml-auto px-3"
+            aria-pressed={ordering}
+            className="aria-pressed:bg-accent ml-auto px-3"
             disabled={waiting}
             onClick={() => setOrdering(!ordering)}>
-            {ordering
-              ? "Back to indexes"
-              : `Order${wants.length ? ` (${wants.length})` : ""}`}
+            Order{wants.length > 0 && ` (${wants.length})`}
           </Button>
         </div>
         {ordering ? (
-          // On phones it takes the room of the second line of filters.
+          // On phones it takes the room of the line of filters.
           <ol className={cn(list, "max-sm:h-79")}>
             {wants.map((choice, i) => (
               <li key={choice.indexes[0]} className={ROW}>
                 <Row
                   {...{ code, semester }}
                   members={choice.indexes}
-                  lead={<span className="text-muted-foreground">{i + 1}</span>}>
+                  lead={<span className="text-muted-foreground">{i + 1}</span>}
+                  aside={
+                    <div className="text-muted-foreground -mr-2 flex">
+                      {i > 0 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Move ${labels[i]} up`}
+                          onClick={() => moveUp(i)}>
+                          <ArrowUp />
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Remove ${labels[i]}`}
+                        onClick={() =>
+                          onChange((last) =>
+                            withoutIndexes(last, choice.indexes)
+                          )
+                        }>
+                        <X />
+                      </Button>
+                    </div>
+                  }>
                   {!choice.any && choice.indexes.length > 1 && (
                     <p>{orList(choice.indexes)}</p>
                   )}
@@ -419,29 +446,6 @@ const WantPicker = ({
                     <p>{clashNote(choice.indexes)}</p>
                   )}
                 </Row>
-                {/* No taller than the row, which is as high as in the list. */}
-                <div className="text-muted-foreground -my-1 -mr-2 flex shrink-0 items-start max-sm:flex-col-reverse max-sm:justify-end">
-                  {i > 0 && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Move ${labels[i]} up`}
-                      onClick={() => moveUp(i)}>
-                      <ArrowUp />
-                    </Button>
-                  )}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Remove ${labels[i]}`}
-                    onClick={() =>
-                      onChange((last) => withoutIndexes(last, choice.indexes))
-                    }>
-                    <X />
-                  </Button>
-                </div>
               </li>
             ))}
             {!wants.length && (

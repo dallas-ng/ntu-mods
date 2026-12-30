@@ -564,7 +564,7 @@ describe("My swaps", () => {
     await click("Order (1)")
     expect(find("[role=dialog] form").textContent).toContain("10235")
     // And back to where more can be ticked.
-    await click("Back to indexes")
+    await click("[aria-pressed=true]")
     expect(text()).toContain("What would you take instead?")
   })
 
@@ -690,7 +690,7 @@ describe("My swaps", () => {
         ...document.querySelectorAll<HTMLButtonElement>("form button:disabled")
       ].map((b) => b.textContent)
       expect(off).toEqual(
-        "By time,By index,Any class,All,M,T,W,T,F,Order".split(",")
+        "By time,By index,Class,All,M,T,W,T,F,Order".split(",")
       )
       expect(boxes()).toEqual([])
       expect(text()).toContain("Choose the index you have to see the others.")
@@ -702,7 +702,7 @@ describe("My swaps", () => {
         ...document.querySelectorAll<HTMLButtonElement>("form button:disabled")
       ].map((b) => b.textContent)
       // With tutorials only, there is no class to choose either.
-      expect(off).toEqual(["Any class", "M", "W"])
+      expect(off).toEqual(["Class", "M", "W"])
     })
 
     it("tells a lab on a day from a tutorial on it", async () => {

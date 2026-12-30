@@ -36,7 +36,7 @@ export const ClassSlots = ({
               surface on hover. */}
           <TooltipTrigger
             type="button"
-            className="hover:bg-accent focus-visible:ring-ring/50 -mx-1 inline-grid grid-cols-[2.75rem_2rem_5.25rem] items-center gap-1.5 rounded-md px-1 py-0.5 text-left whitespace-nowrap tabular-nums transition-colors outline-none focus-visible:ring-[3px] sm:grid-cols-[2.75rem_2rem_5.75rem]">
+            className="hover:bg-accent focus-visible:ring-ring/50 -mx-1 inline-grid grid-cols-[2.75rem_2rem_5.75rem] items-center gap-1.5 rounded-md px-1 py-0.5 text-left whitespace-nowrap tabular-nums transition-colors outline-none focus-visible:ring-[3px]">
             <span
               className={cn(
                 "pointer-events-none rounded-full py-0.5 text-center text-xs font-medium",
