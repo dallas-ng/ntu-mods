@@ -53,14 +53,15 @@ export const MatchContact = ({
         <div className="ml-auto flex flex-wrap justify-end gap-2">
           <CopyButton
             label
-            size="default"
+            size="sm"
             value={shown}
             variant="outline"
             onCopied={() => trackUse("copy")}
           />
           <a
             className={buttonVariants({
-              variant: primary ? "default" : "outline"
+              variant: primary ? "default" : "outline",
+              size: "sm"
             })}
             onClick={() => trackUse(telegram ? "telegram" : "email")}
             {...(telegram

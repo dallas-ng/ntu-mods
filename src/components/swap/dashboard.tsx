@@ -119,13 +119,18 @@ const RequestRow = ({
       {/* Last on phones, where the title needs the whole width. */}
       <div className="flex justify-end gap-2 sm:col-start-2 sm:row-start-1 sm:self-center">
         {status === "stale" && open && (
-          <Button className={BUTTON_WIDTH} disabled={busy} onClick={reopen}>
+          <Button
+            size="sm"
+            className={BUTTON_WIDTH}
+            disabled={busy}
+            onClick={reopen}>
             Reopen
           </Button>
         )}
         {open && isWaiting(request) && (
           <Button
             variant="outline"
+            size="sm"
             className={cn(ON_CARD, BUTTON_WIDTH)}
             disabled={busy}
             aria-label="Edit request"
@@ -135,6 +140,7 @@ const RequestRow = ({
         )}
         <Button
           variant="outline"
+          size="sm"
           className={cn(ON_CARD, BUTTON_WIDTH)}
           disabled={busy}
           aria-label="Cancel request"
@@ -227,6 +233,7 @@ const Settings = ({ me }: { me: SignedIn }) => {
       <Button
         ref={buttonRef}
         variant="outline"
+        size="sm"
         className={BUTTON_WIDTH}
         onClick={() => setOpen(true)}>
         Settings
@@ -409,6 +416,7 @@ const Dashboard = ({
               for a day or a match said you never replied.
             </p>
             <Button
+              size="sm"
               disabled={pause.busy}
               onClick={() =>
                 pause.run(

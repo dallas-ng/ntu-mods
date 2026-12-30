@@ -30,7 +30,7 @@ import {
   AccordionTrigger
 } from "@/components/ui/accordion"
 import { Button } from "@/components/ui/button"
-import { cardVariants, chipBase } from "@/components/ui/card"
+import { cardVariants } from "@/components/ui/card"
 import { SearchField } from "@/components/ui/search-field"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TextLink, textLinkVariants } from "@/components/ui/text-link"
@@ -47,6 +47,7 @@ import ShowMore from "@/components/mods/show-more"
 import BrowseFilters from "./browse-filters"
 import { LoadError } from "./form-parts"
 import BrowseModule, { type ModuleContext } from "./browse-module"
+import { YoursChip } from "./index-row"
 import type { Picked } from "./swap-dialog"
 import { useNow } from "./use-now"
 import { agoLabel, isLive, students, trackFormOpened } from "./utils"
@@ -341,13 +342,7 @@ const Browse = ({
                 <span className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-xs font-normal tabular-nums">
                   {/* Open, its rows say so themselves. */}
                   {group.wanted && !open.includes(group.code) && (
-                    <span
-                      className={cn(
-                        chipBase,
-                        "bg-primary-subtle text-primary font-medium"
-                      )}>
-                      Someone wants your {group.wanted}
-                    </span>
+                    <YoursChip>Someone wants your {group.wanted}</YoursChip>
                   )}
                   <span>
                     {group.requests

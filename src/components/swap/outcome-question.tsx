@@ -92,6 +92,7 @@ const OutcomeQuestion = ({
         <Button
           key={action}
           variant={action === primary ? "default" : "outline"}
+          size={inModal ? "default" : "sm"}
           className={action === primary || inModal ? undefined : ON_CARD}
           disabled={busy}
           onClick={() => onAnswer(action)}>

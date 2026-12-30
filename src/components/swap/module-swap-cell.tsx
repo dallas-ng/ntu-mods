@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { TextLink, textLinkVariants } from "@/components/ui/text-link"
 import type { SwapColumn } from "@/components/mods/mods-vacancies"
 
+import { YoursChip } from "./index-row"
 import { useNow } from "./use-now"
 import { agoLabel, swapHref } from "./utils"
 
@@ -54,7 +55,7 @@ const ModuleSwapCell = ({
         {onSwap === undefined ? (
           <TextLink href={swapHref({ want: { code, index } })}>Swap</TextLink>
         ) : requested?.has(`${code} ${index}`) ? (
-          <span className="text-muted-foreground">You want this</span>
+          <YoursChip>You want this</YoursChip>
         ) : (
           onSwap &&
           mine !== index && (

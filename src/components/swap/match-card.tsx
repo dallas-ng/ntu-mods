@@ -267,7 +267,7 @@ const MatchCard = ({
           <span
             className={cn(
               chipBase,
-              "bg-primary-subtle text-primary shrink-0 self-start text-sm font-medium"
+              "bg-foreground text-background shrink-0 self-start text-sm font-medium"
             )}>
             Swap from {sgtDay(starsOpensAt)}
           </span>
@@ -309,12 +309,14 @@ const MatchCard = ({
             <>
               <Button
                 variant="outline"
+                size="sm"
                 className={ON_CARD}
                 disabled={busy}
                 onClick={() => setReporting(true)}>
                 Something went wrong
               </Button>
               <Button
+                size="sm"
                 disabled={busy || starsOpensAt !== null}
                 onClick={() => setConfirm("completed")}>
                 Swap done
@@ -324,6 +326,7 @@ const MatchCard = ({
             <>
               <Button
                 variant="outline"
+                size="sm"
                 className={cn(ON_CARD, BUTTON_WIDTH)}
                 disabled={busy}
                 onClick={() => setConfirm("decline")}>
@@ -331,6 +334,7 @@ const MatchCard = ({
               </Button>
               {!match.iAccepted && (
                 <Button
+                  size="sm"
                   className={BUTTON_WIDTH}
                   disabled={busy}
                   onClick={() =>

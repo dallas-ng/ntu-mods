@@ -10,7 +10,7 @@ import { textLinkVariants } from "@/components/ui/text-link"
 import ShowMore from "@/components/mods/show-more"
 
 import IndexPeek from "./index-peek"
-import { IndexChips } from "./index-row"
+import { BUTTON_WIDTH, IndexChips, ON_CARD, YoursChip } from "./index-row"
 import { IndexVacancy } from "./index-vacancy"
 import type { Picked } from "./swap-dialog"
 import { agoLabel, students } from "./utils"
@@ -26,7 +26,7 @@ const LINES = "divide-border border-border mx-5 divide-y border-t"
 
 /** Shared by the column headings and the rows, so they line up. */
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 md:gap-x-4 md:grid-cols-[12rem_minmax(0,1fr)_5.5rem_6rem]"
+  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 md:gap-x-4 md:grid-cols-[14rem_minmax(0,1fr)_5.5rem_5.5rem]"
 
 export interface ModuleContext {
   semester: string
@@ -99,26 +99,26 @@ const Wants = ({
 const SwapButton = ({
   offer,
   plan,
-  posted,
-  requested,
+  asked,
   onSwap,
   onMine
 }: {
   offer: BoardOffer
+  /** They posted it or asked for it, so it opens their request instead. */
+  asked: boolean
   onSwap: NonNullable<ModuleContext["onSwap"]>
-} & Pick<ModuleContext, "plan" | "posted" | "requested" | "onMine">) => {
+} & Pick<ModuleContext, "plan" | "onMine">) => {
   const want = { code: offer.code, index: offer.index }
   if (!offer.wants.length) return null
-  const yours = posted.get(offer.code) === offer.index
-  const asked = yours || requested.has(`${offer.code} ${offer.index}`)
   return (
     <Button
-      // One width, so they line up. Theirs or asked for is a status, not a choice.
-      variant={asked ? "ghost" : "default"}
-      className={cn("w-24", asked && "text-muted-foreground justify-end px-0")}
+      // One width, so they line up.
+      variant={asked ? "secondary" : "default"}
+      size="sm"
+      className={cn(BUTTON_WIDTH, asked && ON_CARD)}
       aria-label={
         asked
-          ? `${yours ? "Your post for" : "You want this:"} ${offer.code} ${offer.index}: see My swaps`
+          ? `My swaps: your request for ${offer.code} ${offer.index}`
           : `Swap for ${offer.code} ${offer.index}`
       }
       onClick={() =>
@@ -130,7 +130,7 @@ const SwapButton = ({
               options: offer.wants.map(([, index]) => index)
             })
       }>
-      {yours ? "Your post" : asked ? "You want this" : "Swap"}
+      {asked ? "My swaps" : "Swap"}
     </Button>
   )
 }
@@ -147,6 +147,7 @@ const OfferRow = ({
   const has = { code: offer.code, index: offer.index }
   // Others can give the same index, and then the row is not only theirs.
   const yours = posted.get(offer.code) === offer.index
+  const asked = requested.has(`${offer.code} ${offer.index}`)
   const others = yours ? offer.count - 1 : 0
   const who = yours && !others ? "You" : "They"
 
@@ -157,6 +158,9 @@ const OfferRow = ({
           <IndexPeek {...has} semester={semester} mine={plan[offer.code]} />
         </span>
         <IndexVacancy {...has} semester={semester} />
+        {(yours || asked) && (
+          <YoursChip>{yours ? "Your post" : "You want this"}</YoursChip>
+        )}
       </IndexChips>
       <div className="min-w-0 max-md:order-1 max-md:col-span-2">
         <Wants
@@ -176,7 +180,10 @@ const OfferRow = ({
       </p>
       <div className="flex justify-end">
         {onSwap && (
-          <SwapButton {...{ offer, plan, posted, requested, onSwap, onMine }} />
+          <SwapButton
+            {...{ offer, plan, onSwap, onMine }}
+            asked={yours || asked}
+          />
         )}
       </div>
     </li>
@@ -240,12 +247,14 @@ const BrowseModule = ({
           {mine ? (
             <Button
               variant="secondary"
+              size="sm"
+              className={ON_CARD}
               onClick={() => context.onMine(group.code)}>
               My swaps
             </Button>
           ) : (
             context.onSwap && (
-              <Button onClick={() => context.onStart(group.code)}>
+              <Button size="sm" onClick={() => context.onStart(group.code)}>
                 New swap request
               </Button>
             )
