@@ -135,7 +135,9 @@ export function choiceLabel(
   elsewhere: string[] = []
 ): string {
   const time = times.get(indexes[0])
-  if (!any || time === undefined) return orList(indexes)
+  // Several classes make a long time, so a few numbers say it better.
+  const long = time?.includes(" + ") && indexes.length <= 3
+  if (!any || time === undefined || long) return orList(indexes)
   const other = sameTime(times, indexes[0]).some(
     (index) => !indexes.includes(index) && elsewhere.includes(index)
   )
