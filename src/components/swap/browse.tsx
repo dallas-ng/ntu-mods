@@ -456,7 +456,9 @@ const Browse = ({
             </Button>
           )}
         </div>
-        {forYou("Your modules", everything)}
+        {/* With no swaps there is nothing to browse, until they post one: it
+            shows here before the cached board has it. */}
+        {posted.size > 0 && forYou("Your modules", everything)}
       </div>
     )
 

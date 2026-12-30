@@ -1080,8 +1080,7 @@ describe("Browse", () => {
     expect(onNew).toHaveBeenCalledOnce()
   })
 
-  it("lists my modules when the board is empty and a filter is set", async () => {
-    window.history.replaceState(null, "", "/?tab=browse&level=3")
+  it("leaves my modules out while there are no swaps", async () => {
     await browse(BOARD, [
       {
         code: "SC2002",
@@ -1090,14 +1089,14 @@ describe("Browse", () => {
         isCurrentSemester: true
       }
     ])
-    expect(text()).toContain("Your modules")
-    expect(rows()).toHaveLength(1)
-    expect(rows()[0].textContent).toContain("SC2002")
+    expect(text()).toContain("Be the first to post a swap")
+    expect(text()).not.toContain("Your modules")
+    expect(rows()).toHaveLength(0)
     expect(document.querySelector("input")).toBeNull()
   })
 
   it("leaves out a one-index module in my timetable", async () => {
-    await browse(BOARD, [
+    await browse({ ...BOARD, offers: [offer("SC1001")] }, [
       {
         code: "SC2002",
         title: "Programming",
@@ -1106,9 +1105,9 @@ describe("Browse", () => {
         oneIndex: true
       }
     ])
-    expect(rows()).toHaveLength(0)
+    expect(rows()).toHaveLength(1)
     expect(text()).not.toContain("SC2002")
-    expect(text()).not.toContain("Your modules")
+    expect(text()).not.toContain("Swaps for you")
     expect(
       document.querySelector('[aria-label="Timetable modules"]')
     ).toBeNull()
