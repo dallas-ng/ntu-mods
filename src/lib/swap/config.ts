@@ -8,7 +8,7 @@
  * page itself always exists, unlinked. Flip it once email sending is set up
  * (see "Going live" in docs/index-swap.md).
  */
-export const INDEX_SWAP_LIVE: boolean = false
+export const INDEX_SWAP_LIVE: boolean = true
 
 export const SWAP_PATH = "/index-swap"
 
