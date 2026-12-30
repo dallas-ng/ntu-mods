@@ -712,7 +712,10 @@ describe("My swaps", () => {
       expect(text()).toContain("Same time as yours")
       await tick("Thu 1230-1420, 3 indexes")
       await click("Your order (1)")
-      expect(text()).toContain("Any Thu 1230-1420")
+      expect(text()).toContain("3 indexes")
+      expect(
+        document.querySelector('[aria-label="Remove Any Thu 1230-1420"]')
+      ).not.toBeNull()
       expect(await posts()).toEqual(any(1, ...thursday))
     })
 

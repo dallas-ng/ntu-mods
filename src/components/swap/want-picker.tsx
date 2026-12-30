@@ -11,7 +11,6 @@ import { shortDayName } from "@/lib/format"
 import { ownSessions } from "@/lib/own-sessions"
 import { heldWant } from "@/lib/swap/board-view"
 import {
-  choiceLabel,
   choiceLabels,
   indexTimes,
   one,
@@ -44,59 +43,46 @@ const READY_NOTE = "Someone has this and wants yours."
 /** Always shown. One without classes is disabled. */
 const WEEKDAYS = [1, 2, 3, 4, 5]
 
-/** One choice in the ranked list. */
-const ChoiceRow = ({
-  label,
-  time,
-  place,
-  onUp,
-  onRemove
+/** One row in every view: a tick or a place, the index, then its classes. */
+const Row = ({
+  lead,
+  code,
+  semester,
+  members,
+  aside,
+  children
 }: {
-  label: string
-  time?: string
-  place: number
-  /** Left out for the first. */
-  onUp?: () => void
-  onRemove: () => void
+  lead: React.ReactNode
+  code: string
+  semester: string
+  members: string[]
+  aside?: React.ReactNode
+  /** Notes, under the classes. */
+  children?: React.ReactNode
 }) => (
-  <li className="flex items-start gap-1 py-1.75 pr-1 pl-3">
-    <span className="text-muted-foreground w-5 shrink-0 py-1.5 tabular-nums">
-      {place}
+  <>
+    <span className="flex h-6 w-4 shrink-0 items-center tabular-nums">
+      {lead}
     </span>
-    <p className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 py-1.5 tabular-nums">
-      {label}
-      {time && !label.includes(time) && (
-        <span className="text-muted-foreground flex flex-wrap gap-x-3 text-xs">
-          {time.split(" + ").map((part) => (
-            <span key={part} className="whitespace-nowrap">
-              {part}
-            </span>
-          ))}
-        </span>
-      )}
-    </p>
-    {onUp && (
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className="text-muted-foreground"
-        aria-label={`Move ${label} up`}
-        onClick={onUp}>
-        <ArrowUp />
-      </Button>
-    )}
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-sm"
-      className="text-muted-foreground"
-      aria-label={`Remove ${label}`}
-      onClick={onRemove}>
-      <X />
-    </Button>
-  </li>
+    <span className="w-18 shrink-0 leading-6 font-medium tabular-nums">
+      {members.length > 1 ? `${members.length} indexes` : members[0]}
+    </span>
+    <div className="min-w-0 flex-1 space-y-0.5">
+      <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-4 gap-y-0.5">
+        {/* The whole row is one tick, so its classes are not buttons. */}
+        <div inert>
+          <IndexClasses code={code} index={members[0]} semester={semester} />
+        </div>
+        {aside}
+      </div>
+      <div className="text-muted-foreground text-xs empty:hidden">
+        {children}
+      </div>
+    </div>
+  </>
 )
+
+const ROW = "flex gap-3 px-3 py-2.5"
 
 /** What an empty list says, in the middle of it. */
 const EmptyRow = ({ children }: { children: React.ReactNode }) => (
@@ -192,6 +178,11 @@ const WantPicker = ({
   const wanted = wantedIndexes(wants)
   const room = wants.length < MAX_CHOICES ? MAX_WANTS - wanted.length : 0
 
+  const clashNote = (members: string[]) =>
+    clashText(members, (index) =>
+      clashesWith(all[index], plan, seasonIndexes, code)
+    )
+
   const row = (members: string[]) => {
     const [first] = members
     const picked = members.filter((index) => wanted.includes(index))
@@ -201,9 +192,7 @@ const WantPicker = ({
       (sum, index) => sum + (vacancies?.[index]?.[0] ?? 0),
       0
     )
-    const clashes = clashText(members, (index) =>
-      clashesWith(all[index], plan, seasonIndexes, code)
-    )
+    const clashes = clashNote(members)
     const count = `${members.length} ${members.length === 1 ? "index" : "indexes"}`
     // What tells apart indexes at the same time.
     const classGroups = new Set(
@@ -214,84 +203,60 @@ const WantPicker = ({
       <li key={first}>
         <label
           className={cn(
-            "flex gap-3 px-3 py-2.5 transition-colors",
+            ROW,
+            "transition-colors",
             checked || rest.length <= room
               ? "hover:bg-accent cursor-pointer"
               : "opacity-50"
           )}>
-          <Checkbox
-            className="mt-1"
-            checked={checked}
-            disabled={!checked && rest.length > room}
-            aria-label={
-              byTime
-                ? `${times.get(first) || "No classes listed"}, ${count}`
-                : [first, times.get(first)].filter(Boolean).join(", ")
+          <Row
+            {...{ code, semester, members }}
+            lead={
+              <Checkbox
+                checked={checked}
+                disabled={!checked && rest.length > room}
+                aria-label={
+                  byTime
+                    ? `${times.get(first) || "No classes listed"}, ${count}`
+                    : [first, times.get(first)].filter(Boolean).join(", ")
+                }
+                onCheckedChange={() =>
+                  onChange((last) =>
+                    checked
+                      ? withoutIndexes(last, members, !byTime)
+                      : [
+                          ...last,
+                          rest.length > 1
+                            ? { any: true, indexes: rest }
+                            : one(rest[0])
+                        ]
+                  )
+                }
+              />
             }
-            onCheckedChange={() =>
-              onChange((last) =>
-                checked
-                  ? withoutIndexes(last, members, !byTime)
-                  : [
-                      ...last,
-                      rest.length > 1
-                        ? { any: true, indexes: rest }
-                        : one(rest[0])
-                    ]
+            aside={
+              vacancies && (
+                <p
+                  className={cn(
+                    "text-xs",
+                    VACANCY_TONE_CLASS[vacancyTone([left, 0])]
+                  )}>
+                  {vacancyLabel([left, 0])}
+                </p>
               )
-            }
-          />
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5">
-              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
-                {!byTime && (
-                  <span className="font-medium tabular-nums">{first}</span>
-                )}
-                {/* The whole row is one tick, so its classes are not buttons. */}
-                <div inert>
-                  <IndexClasses code={code} index={first} semester={semester} />
-                </div>
-              </div>
-              <p className="text-muted-foreground text-xs">
-                {/* In words, not red: most times clash with something. */}
-                {clashes}
-                {clashes && (byTime || vacancies) && " · "}
-                {/* The numbers, where the order goes by them and not the time. */}
-                {byTime &&
-                  (members.length === 1 ||
-                  choiceLabel({ any: true, indexes: members }, times) ===
-                    orList(members)
-                    ? members.join(", ")
-                    : count)}
-                {byTime && vacancies && " · "}
-                {vacancies && (
-                  <span className={VACANCY_TONE_CLASS[vacancyTone([left, 0])]}>
-                    {byTime
-                      ? vacancyLabel([left, 0]).toLowerCase()
-                      : vacancyLabel([left, 0])}
-                  </span>
-                )}
-              </p>
-            </div>
-            <div className="text-xs empty:hidden">
-              {shared && !byTime && classGroups.size > 0 && (
-                <p className="text-muted-foreground">
-                  Group {[...classGroups].join(", ")}
-                </p>
-              )}
-              {isMine(first) && (
-                <p className="text-muted-foreground">Same time as yours</p>
-              )}
-              {picked.length > 0 && !checked && (
-                <p className="text-muted-foreground">
-                  You picked {picked.join(", ")}. Tick to add the rest.
-                </p>
-              )}
-              {members.some(ready) && (
-                <p className="text-success">{READY_NOTE}</p>
-              )}
-            </div>
-          </div>
+            }>
+            {shared && !byTime && classGroups.size > 0 && (
+              <p>Group {[...classGroups].join(", ")}</p>
+            )}
+            {isMine(first) && <p>Same time as yours</p>}
+            {picked.length > 0 && !checked && (
+              <p>You picked {picked.join(", ")}. Tick to add the rest.</p>
+            )}
+            {members.some(ready) && (
+              <p className="text-success">{READY_NOTE}</p>
+            )}
+            {clashes && <p>{clashes}</p>}
+          </Row>
         </label>
       </li>
     )
@@ -392,16 +357,42 @@ const WantPicker = ({
         {ordering ? (
           <ol className={list}>
             {wants.map((choice, i) => (
-              <ChoiceRow
-                key={choice.indexes[0]}
-                label={labels[i]}
-                time={times.get(choice.indexes[0])}
-                place={i + 1}
-                onUp={i > 0 ? () => moveUp(i) : undefined}
-                onRemove={() =>
-                  onChange((last) => withoutIndexes(last, choice.indexes))
-                }
-              />
+              <li key={choice.indexes[0]} className={ROW}>
+                <Row
+                  {...{ code, semester }}
+                  members={choice.indexes}
+                  lead={<span className="text-muted-foreground">{i + 1}</span>}>
+                  {!choice.any && choice.indexes.length > 1 && (
+                    <p>{orList(choice.indexes)}</p>
+                  )}
+                  {clashNote(choice.indexes) && (
+                    <p>{clashNote(choice.indexes)}</p>
+                  )}
+                </Row>
+                {/* No taller than the row, which is as high as in the list. */}
+                <div className="text-muted-foreground -my-1 -mr-2 flex shrink-0 items-start max-sm:flex-col-reverse max-sm:justify-end">
+                  {i > 0 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Move ${labels[i]} up`}
+                      onClick={() => moveUp(i)}>
+                      <ArrowUp />
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Remove ${labels[i]}`}
+                    onClick={() =>
+                      onChange((last) => withoutIndexes(last, choice.indexes))
+                    }>
+                    <X />
+                  </Button>
+                </div>
+              </li>
             ))}
             {!wants.length && (
               <EmptyRow>What you tick shows here, best first.</EmptyRow>
