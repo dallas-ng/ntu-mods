@@ -86,7 +86,7 @@ const RequestPosted = ({
         {request && (
           <ModalSection
             title="Find a match faster"
-            hint="Post the link on Telegram or Reddit. Your name and email are not shown.">
+            hint="Share the link with other people. Your name and email are not shown.">
             <ShareButton request={request} label="Copy link" />
           </ModalSection>
         )}
