@@ -1,7 +1,7 @@
 "use client"
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
-import { Calendar, CalendarOff } from "lucide-react"
+import { ArrowLeftRight, Calendar, CalendarOff } from "lucide-react"
 
 import { useAllModules } from "@/hooks/use-all-modules"
 import { useCurrentPlan } from "@/hooks/use-current-plan"
@@ -432,34 +432,45 @@ const Browse = ({
       </section>
     )
 
-  if (empty)
+  if (empty && !isSwapOpen(board.phase))
+    return (
+      <p className={cn(cardVariants(), "text-muted-foreground p-5 text-sm")}>
+        No swap requests yet.
+      </p>
+    )
+
+  // They posted it and the cached board does not have it yet.
+  if (empty && posted.size > 0)
     return (
       <div className="space-y-6">
-        <div
-          className={cn(
-            cardVariants(),
-            "flex flex-col gap-4 p-5 sm:flex-row sm:items-center"
-          )}>
-          <div className="min-w-0 flex-1 space-y-1">
-            {isSwapOpen(board.phase) && (
-              <SectionHeading>Be the first to post a swap</SectionHeading>
-            )}
-            <p className="text-muted-foreground text-sm">
-              {isSwapOpen(board.phase)
-                ? "Post the index you have and the ones you want. We email you when there is a match."
-                : "No swap requests yet."}
-            </p>
-          </div>
-          {isSwapOpen(board.phase) && (
-            <Button className="w-full sm:w-auto" onClick={onNew}>
-              New swap request
-            </Button>
-          )}
-        </div>
-        {/* With no swaps there is nothing to browse, until they post one: it
-            shows here before the cached board has it. */}
-        {posted.size > 0 && forYou("Your modules", everything)}
+        <p className={cn(cardVariants(), "text-muted-foreground p-5 text-sm")}>
+          Your request is posted. It shows here within a minute.
+        </p>
+        {forYou("Your modules", everything)}
       </div>
+    )
+
+  if (empty)
+    return (
+      <section
+        className={cn(
+          cardVariants(),
+          "flex flex-col items-center gap-5 px-5 py-12 text-center sm:py-16"
+        )}>
+        <span className="bg-primary text-primary-foreground grid size-12 place-items-center rounded-full">
+          <ArrowLeftRight aria-hidden="true" className="size-5" />
+        </span>
+        <div className="space-y-2">
+          <SectionHeading>Be the first to post a swap</SectionHeading>
+          <p className="text-muted-foreground mx-auto max-w-md text-balance">
+            Post the index you have and the ones you want. We email you when
+            there is a match.
+          </p>
+        </div>
+        <Button size="lg" className="max-sm:w-full" onClick={onNew}>
+          New swap request
+        </Button>
+      </section>
     )
 
   return (
