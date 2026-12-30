@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { ArrowUp, X } from "lucide-react"
 
 import { useCurrentPlan } from "@/hooks/use-current-plan"
 import { useSwapBoard } from "@/hooks/use-swap-board"
@@ -10,8 +11,10 @@ import { shortDayName } from "@/lib/format"
 import { ownSessions } from "@/lib/own-sessions"
 import { heldWant } from "@/lib/swap/board-view"
 import {
+  choiceLabels,
   indexTimes,
   one,
+  orList,
   searchIndex,
   wantedIndexes,
   withoutIndexes,
@@ -25,21 +28,85 @@ import {
   vacancyTone
 } from "@/lib/vacancy/format"
 import type { SeasonIndexes } from "@/types/data"
+import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { SearchField } from "@/components/ui/search-field"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
-import { clashText, IndexClasses } from "./index-row"
+import { Field } from "./form-parts"
+import { ClashNote, clashText, FreeNow, IndexClasses } from "./index-row"
+import { ORDINALS } from "./utils"
 
 const READY_NOTE = "Someone has this and wants yours."
 
 /** Fewer rows than this are quicker to read than to filter. */
 const FILTER_FROM = 7
 
+/** One choice in the ranked list: an index, or a time and its indexes. */
+const ChoiceRow = ({
+  code,
+  semester,
+  choice: { any, indexes },
+  label,
+  ordinal,
+  onUp,
+  onRemove
+}: {
+  code: string
+  semester: string
+  choice: Choice
+  label: string
+  ordinal: string
+  /** Left out for the first. */
+  onUp?: () => void
+  onRemove: () => void
+}) => (
+  <li className="flex items-start gap-2 py-2 pr-1 pl-3">
+    <span className="text-muted-foreground w-7 shrink-0 py-1 tabular-nums">
+      {ordinal}
+    </span>
+    <div className="min-w-0 flex-1 py-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+        <span className="font-medium tabular-nums">
+          {any && indexes.length > 1
+            ? `Any of ${indexes.length} indexes`
+            : orList(indexes)}
+        </span>
+        <IndexClasses code={code} index={indexes[0]} semester={semester} />
+      </div>
+      <div className="text-xs empty:hidden">
+        <ClashNote {...{ code, indexes, semester }} />
+        <FreeNow {...{ code, indexes, semester }} />
+      </div>
+    </div>
+    {onUp && (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="text-muted-foreground"
+        aria-label={`Move ${label} up`}
+        onClick={onUp}>
+        <ArrowUp />
+      </Button>
+    )}
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      className="text-muted-foreground"
+      aria-label={`Remove ${label}`}
+      onClick={onRemove}>
+      <X />
+    </Button>
+  </li>
+)
+
 /**
  * Every other index of a module to tick, by time or one by one. Both ways fill
- * the same ranked list, so a request can mix them.
+ * the same ranked list beside it. Both keep one height, so the dialog does not
+ * grow with each tick.
  */
 const WantPicker = ({
   code,
@@ -220,61 +287,107 @@ const WantPicker = ({
     )
   }
 
+  const labels = choiceLabels(wants, times, held)
+  const moveUp = (i: number) =>
+    onChange((last) => {
+      const next = [...last]
+      next.splice(i - 1, 0, ...next.splice(i, 1))
+      return next
+    })
+
+  const short = indexes.length < FILTER_FROM
+
   return (
-    <div className="space-y-2.5">
-      {(both || search) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {both && (
-            <Tabs value={mode} onValueChange={setMode}>
-              <TabsList aria-label="Pick by">
-                <TabsTrigger value="time">By time</TabsTrigger>
-                <TabsTrigger value="index">By index</TabsTrigger>
-              </TabsList>
-            </Tabs>
+    <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_20rem]">
+      <Field
+        label="What would you take instead?"
+        hint="Tick everything that works for you. You end up with one index.">
+        <div className={cn("flex flex-col gap-2.5", short ? "h-56" : "h-80")}>
+          {(both || search) && (
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {both && (
+                <Tabs value={mode} onValueChange={setMode}>
+                  <TabsList aria-label="Pick by">
+                    <TabsTrigger value="time">By time</TabsTrigger>
+                    <TabsTrigger value="index">By index</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              )}
+              {byDay && (
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  aria-label="Day"
+                  value={day || "all"}
+                  onValueChange={(next) => setDay(next === "all" ? "" : next)}>
+                  <ToggleGroupItem value="all">All</ToggleGroupItem>
+                  {days.map((d) => (
+                    <ToggleGroupItem key={d} value={String(d)}>
+                      {shortDayName(d)}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              )}
+              {search && (
+                <SearchField
+                  wrapperClassName="min-w-48 flex-1"
+                  aria-label="Search indexes"
+                  placeholder="Search index, day or time"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  // Not the form's submit.
+                  onKeyDown={(event) =>
+                    event.key === "Enter" && event.preventDefault()
+                  }
+                />
+              )}
+            </div>
           )}
-          {byDay && (
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              aria-label="Day"
-              value={day || "all"}
-              onValueChange={(next) => setDay(next === "all" ? "" : next)}>
-              <ToggleGroupItem value="all">All</ToggleGroupItem>
-              {days.map((d) => (
-                <ToggleGroupItem key={d} value={String(d)}>
-                  {shortDayName(d)}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          )}
-          {search && (
-            <SearchField
-              wrapperClassName="min-w-48 flex-1"
-              aria-label="Search indexes"
-              placeholder="Search index, day or time"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              // Not the form's submit.
-              onKeyDown={(event) =>
-                event.key === "Enter" && event.preventDefault()
-              }
-            />
+          <ul
+            // Each way starts at its top. `relative` keeps the hidden checkbox
+            // inputs in the list, or they make the dialog scroll.
+            key={mode}
+            className="divide-border relative min-h-0 flex-1 divide-y overflow-y-auto rounded-lg border text-sm">
+            {rows.map(row)}
+            {!rows.length && (
+              <li className="text-muted-foreground px-3 py-2.5">
+                No indexes found
+              </li>
+            )}
+          </ul>
+          {room === 0 && (
+            <p className="text-muted-foreground shrink-0 text-xs">
+              That is the most one request can hold. Untick one to add another.
+            </p>
           )}
         </div>
-      )}
-      <ul className="divide-border max-h-72 divide-y overflow-y-auto rounded-lg border text-sm">
-        {rows.map(row)}
-        {!rows.length && (
-          <li className="text-muted-foreground px-3 py-2.5">
-            No indexes found
-          </li>
-        )}
-      </ul>
-      {room === 0 && (
-        <p className="text-muted-foreground text-xs">
-          That is the most one request can hold. Untick one to add another.
-        </p>
-      )}
+      </Field>
+      <Field label="Your order" hint="We try the first one first.">
+        <ol
+          className={cn(
+            "bg-muted divide-border divide-y overflow-y-auto rounded-lg text-sm",
+            // Under the list on phones, where the drawer scrolls instead.
+            short ? "md:h-56" : "md:h-80"
+          )}>
+          {wants.map((choice, i) => (
+            <ChoiceRow
+              key={choice.indexes[0]}
+              {...{ code, semester, choice }}
+              label={labels[i]}
+              ordinal={ORDINALS[i]}
+              onUp={i > 0 ? () => moveUp(i) : undefined}
+              onRemove={() =>
+                onChange((last) => withoutIndexes(last, choice.indexes))
+              }
+            />
+          ))}
+          {!wants.length && (
+            <li className="text-muted-foreground px-3 py-2.5">
+              What you tick shows here, best first.
+            </li>
+          )}
+        </ol>
+      </Field>
     </div>
   )
 }

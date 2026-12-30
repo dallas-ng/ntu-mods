@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { cardVariants } from "@/components/ui/card"
+import { ModalSection } from "@/components/ui/modal-parts"
 import { ResponsivePopover } from "@/components/ui/responsive-popover"
 import { TextLink } from "@/components/ui/text-link"
 
@@ -50,6 +51,23 @@ export const FieldError = ({
       {error}
     </p>
   ) : null
+
+/** A labelled part of a form in a dialog. */
+export const Field = ({
+  label,
+  hint,
+  children
+}: {
+  label: string
+  hint?: string
+  children: React.ReactNode
+}) => (
+  <div role="group" aria-label={label}>
+    <ModalSection title={label} hint={hint}>
+      {children}
+    </ModalSection>
+  </div>
+)
 
 /** A `ModalOption` without a box of its own, for a list of settings. */
 export const SETTING_ROW = "gap-6 rounded-none bg-transparent p-0"

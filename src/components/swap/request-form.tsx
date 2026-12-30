@@ -1,14 +1,12 @@
 "use client"
 
 import { useState } from "react"
-import { ArrowUp, X } from "lucide-react"
 
 import { useSemIndexes } from "@/hooks/use-season-indexes"
 import { addWants, postRequest } from "@/hooks/use-swap-me"
 import {
   choiceLabels,
   choicesOf,
-  orList,
   sameChoices,
   wantedIndexes,
   wantsOf,
@@ -19,35 +17,19 @@ import { MAX_CHOICES, MAX_LIVE_REQUESTS, MAX_WANTS } from "@/lib/swap/config"
 import type { MyRequest } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
+import { ModalFooter } from "@/components/ui/modal-parts"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import { useIndexTimes } from "./choice-chips"
-import { FieldError, useAction } from "./form-parts"
+import { Field, FieldError, useAction } from "./form-parts"
 import IndexPicker from "./index-picker"
-import { FreeNow, IndexClasses, ModuleTitle } from "./index-row"
+import { IndexClasses, ModuleTitle } from "./index-row"
 import ModulePicker from "./module-picker"
 import WantPicker from "./want-picker"
 import type { Posted } from "./request-posted"
-import { ORDINALS, type Prefill } from "./utils"
+import type { Prefill } from "./utils"
 
 /** One question and its answer. */
-const Field = ({
-  label,
-  hint,
-  children
-}: {
-  label: string
-  hint?: string
-  children: React.ReactNode
-}) => (
-  <div role="group" aria-label={label}>
-    <ModalSection title={label} hint={hint}>
-      {children}
-    </ModalSection>
-  </div>
-)
-
 /** What is filled in so far. The dialog keeps it, so closing loses nothing. */
 export interface Draft {
   code: string
@@ -64,65 +46,6 @@ export const draftOf = ({ code, have, wants }: Prefill): Draft => ({
     MAX_CHOICES
   )
 })
-
-/** One choice in the ranked list: an index, or a time and its indexes. */
-const ChoiceRow = ({
-  code,
-  semester,
-  choice: { any, indexes },
-  label,
-  ordinal,
-  onUp,
-  onRemove
-}: {
-  code: string
-  semester: string
-  choice: Choice
-  label: string
-  ordinal: string
-  /** Left out for the first. */
-  onUp?: () => void
-  onRemove: () => void
-}) => (
-  <li className="flex items-start gap-2 py-2 pr-1 pl-3">
-    <span className="text-muted-foreground w-7 shrink-0 py-1 tabular-nums">
-      {ordinal}
-    </span>
-    <div className="min-w-0 flex-1 py-1">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-        <span className="font-medium tabular-nums">
-          {any && indexes.length > 1
-            ? `Any of ${indexes.length} indexes`
-            : orList(indexes)}
-        </span>
-        <IndexClasses code={code} index={indexes[0]} semester={semester} />
-      </div>
-      <div className="text-xs empty:hidden">
-        <FreeNow {...{ code, indexes, semester }} />
-      </div>
-    </div>
-    {onUp && (
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className="text-muted-foreground"
-        aria-label={`Move ${label} up`}
-        onClick={onUp}>
-        <ArrowUp />
-      </Button>
-    )}
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-sm"
-      className="text-muted-foreground"
-      aria-label={`Remove ${label}`}
-      onClick={onRemove}>
-      <X />
-    </Button>
-  </li>
-)
 
 const RequestForm = ({
   semester,
@@ -309,56 +232,19 @@ const RequestForm = ({
               </div>
             )}
           </div>
-          {code && canAdd && (
-            <Field
-              label="What would you take instead?"
-              hint="Tick everything that works for you. You end up with one index.">
-              <WantPicker
-                key={code}
-                {...picker}
-                held={held}
-                wants={wants}
-                onChange={editWants}
-              />
-            </Field>
+          {code && (canAdd || wants.length > 0) && (
+            <WantPicker
+              key={code}
+              {...picker}
+              held={held}
+              wants={wants}
+              onChange={editWants}
+            />
           )}
-          {!canAdd && (
+          {!canAdd && !wants.length && (
             <p className="text-muted-foreground text-sm">
               {code} has no other index to swap for.
             </p>
-          )}
-          {wants.length > 0 && (
-            <Field
-              label="Your order"
-              hint={
-                wants.length > 1
-                  ? "We try the first one first. Use the arrows to change the order."
-                  : undefined
-              }>
-              <ol className="bg-muted divide-border divide-y rounded-lg text-sm">
-                {wants.map((choice, i) => (
-                  <ChoiceRow
-                    key={choice.indexes[0]}
-                    {...{ code, semester, choice }}
-                    label={labels[i]}
-                    ordinal={ORDINALS[i]}
-                    onUp={
-                      i > 0
-                        ? () =>
-                            editWants((all) => {
-                              const next = [...all]
-                              next.splice(i - 1, 0, ...next.splice(i, 1))
-                              return next
-                            })
-                        : undefined
-                    }
-                    onRemove={() =>
-                      editWants((all) => withoutIndexes(all, choice.indexes))
-                    }
-                  />
-                ))}
-              </ol>
-            </Field>
           )}
           <FieldError error={error} />
           <ModalFooter>
