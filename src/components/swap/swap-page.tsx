@@ -113,10 +113,12 @@ const SwapPage = () => {
     } catch {
       return
     }
-    if (tabOf(params) !== "browse") return
-    if (["have", "want", "offer"].some((key) => params.has(key))) return
+    // `params` is still empty on the first render.
+    const query = new URLSearchParams(window.location.search)
+    if (tabOf(query) !== "browse") return
+    if (["have", "want", "offer"].some((key) => query.has(key))) return
     openGuide()
-  }, []) // oxlint-disable-line react/exhaustive-deps
+  }, [])
   // Radix has no trigger to return focus to in a controlled modal.
   useEffect(() => {
     if (guideOpen || !returnToHelp.current) return

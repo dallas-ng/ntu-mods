@@ -465,6 +465,21 @@ describe("My swaps", () => {
     expect(find("[role=dialog]")).toBeNull()
   })
 
+  it("opens a shared swap from the other side, without the guide on top", async () => {
+    localStorage.removeItem("swap-guide-seen")
+    routes["GET /api/swaps/me"] = () => reply(SIGNED_OUT)
+    const { find, settle } = await swapPage("?offer=SC2001:10001&for=10002")
+    await vi.waitFor(async () => {
+      await settle()
+      expect(find("[role=dialog]")).not.toBeNull()
+    })
+    expect(document.querySelectorAll("[role=dialog]")).toHaveLength(1)
+    const text = find("[role=dialog]").textContent
+    expect(text).toContain("10001")
+    expect(text).not.toContain("How Index Marketplace works")
+    expect(location.search).toBe("")
+  })
+
   it("opens the guide from How it works", async () => {
     routes["GET /api/swaps/me"] = () => reply(SIGNED_OUT)
     const { click, find, settle } = await swapPage("")
