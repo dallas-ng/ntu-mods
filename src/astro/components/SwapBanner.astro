@@ -32,9 +32,9 @@ const here = Astro.url.pathname.startsWith(SWAP_PATH)
       </span>
     </span>
     {
-      /* It leads to the page they are on. */
+      /* It leads to the page they are on. No taller than the text, so the banner keeps its height without it. */
       !here && (
-        <span class="inline-flex shrink-0 items-center gap-1 rounded-md bg-black px-2.5 py-1 text-sm font-medium text-white sm:px-3 sm:py-1.5">
+        <span class="inline-flex shrink-0 items-center gap-1 rounded-md bg-black px-2.5 py-1 text-sm font-medium text-white sm:py-0.5">
           Try it out
           <LinkArrow />
         </span>
