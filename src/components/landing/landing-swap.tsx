@@ -18,7 +18,7 @@ const LandingSwap = () => (
         <a href={SWAP_PATH}>Find a swap</a>
       </Button>
     </div>
-    <SwapVideo loop className="bg-background rounded-2xl" />
+    <SwapVideo className="bg-background rounded-2xl" />
   </section>
 )
 

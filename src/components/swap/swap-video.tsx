@@ -4,15 +4,10 @@ import { useTheme } from "@/hooks/use-theme"
 
 /**
  * What an index swap is and why to want one, for someone new to it. Silent,
- * with its text in the picture. Only downloaded once this hydrates.
+ * with its text in the picture. Its last frame runs into its first. Only
+ * downloaded once this hydrates.
  */
-const SwapVideo = ({
-  loop,
-  className
-}: {
-  loop?: boolean
-  className?: string
-}) => {
+const SwapVideo = ({ className }: { className?: string }) => {
   const hydrated = useHydrated()
   const { resolvedTheme } = useTheme()
   const src = hydrated
@@ -29,12 +24,12 @@ const SwapVideo = ({
       )}
       src={src && `${src}.mp4`}
       poster={src && `${src}.webp`}
-      aria-label="A student swaps an 8.30am class for one in the afternoon, in 23 seconds without sound"
+      aria-label="A student swaps an 8.30am class for one in the afternoon, in 25 seconds without sound"
       autoPlay={
         hydrated &&
         !window.matchMedia("(prefers-reduced-motion: reduce)").matches
       }
-      loop={loop}
+      loop
       muted
       playsInline
       controls
