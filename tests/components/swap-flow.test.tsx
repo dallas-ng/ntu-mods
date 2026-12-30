@@ -180,7 +180,7 @@ const newRequest = async (prefill: Prefill = { have: null, wants: [] }) => {
 }
 
 const swapPage = async (query: string) => {
-  window.history.replaceState(null, "", `/index-swap${query}`)
+  window.history.replaceState(null, "", `/index-marketplace${query}`)
   routes["GET /api/swaps/board"] = () => reply(BOARD)
   routes["GET /data/api/modules.json"] = () => reply({ modules: [] })
   const tools = await load()
@@ -211,12 +211,23 @@ beforeAll(async () => {
   await import("@/components/swap/swap-page")
   await import("@/components/swap/swap-dialog")
   await import("@/components/swap/indexes-dialog")
+  // jsdom has none. The guide asks it whether to play its video.
+  window.matchMedia ??= (query) =>
+    Object.assign(new EventTarget(), {
+      matches: query.includes("reduced-motion")
+    }) as MediaQueryList
 }, 60_000)
+
+let run = 0
 
 beforeEach(() => {
   ;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
+  const mine = ++run
   vi.doMock("@/lib/analytics", () => ({
-    track,
+    // Watching is tracked a moment later, which can be in the next test.
+    track: (...args: unknown[]) => {
+      if (mine === run) track(...args)
+    },
     reportError: vi.fn(),
     setPageViewProperties: vi.fn()
   }))
@@ -350,7 +361,7 @@ describe("My swaps", () => {
     await click("Post request")
     expect(sent("POST /api/swaps/requests")[0].body).toEqual({ have, wants })
     expect(text()).toContain("Request posted")
-    expect(text()).toContain("SC2002 10234 for 10235")
+    expect(text()).toMatch(/SC2002.*You have10234You want10235/)
     await click("Done")
     expect(onClose).toHaveBeenCalledWith(true)
     expect(events()).toEqual(["index_swap_request_posted"])
@@ -477,7 +488,7 @@ describe("My swaps", () => {
       )
     })
     expect(find("[role=dialog]").textContent).toContain(
-      "Sign in with your NTU email. Pick your index and up to 5 you want in the same module."
+      "Pick yours and up to 5 you want."
     )
     // Only Got it closes it, and only that counts as having seen it.
     expect(document.querySelector("[data-slot=dialog-close]")).toBeNull()
@@ -492,7 +503,12 @@ describe("My swaps", () => {
     })
     expect(find("[role=dialog]")).not.toBeNull()
     expect(localStorage.getItem("swap-guide-seen")).toBeNull()
+    await click('[href="/articles/ntu-swap-index"]')
+    expect(track).not.toHaveBeenCalled()
     await click("Got it")
+    expect(track.mock.calls).toEqual([
+      ["index_swap_guide_finished", { read_article: true }]
+    ])
     expect(localStorage.getItem("swap-guide-seen")).toBe("1")
     expect(find("[role=dialog]")).toBeNull()
     await unmount()
@@ -529,6 +545,7 @@ describe("My swaps", () => {
     await click("Got it")
     expect(find("[role=dialog]")).toBeNull()
     expect(document.activeElement).toBe(find('[aria-label="How it works"]'))
+    expect(track).not.toHaveBeenCalled()
   })
 
   it("opens a linked swap on Browse and clears the link after", async () => {
@@ -558,7 +575,7 @@ describe("My swaps", () => {
     expect(find("[role=dialog]")).toBeNull()
     expect(writeText).toHaveBeenCalledTimes(2)
     expect(writeText).toHaveBeenCalledWith(
-      `${BASE_URL}/index-swap/SC2002/10234/10235`
+      `${BASE_URL}/index-marketplace/SC2002/10234/10235`
     )
     expect(
       track.mock.calls.filter(([name]) => name === "index_swap_shared")

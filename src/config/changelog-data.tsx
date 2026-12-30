@@ -81,6 +81,27 @@ export const getReleaseSlug = ({ title, date }: ChangelogRelease) => {
 
 const CHANGELOG_BASE: Omit<ChangelogRelease, "id">[] = [
   {
+    title: "Swap indexes with other students",
+    date: "30 Dec 2026",
+    covers: [535],
+    items: [
+      {
+        category: "New Feature",
+        content: (
+          <>
+            Post the index you have and the ones you want on{" "}
+            <ChangelogLink href="/index-marketplace">
+              Index Marketplace
+            </ChangelogLink>
+            . We email you when another student matches, and you see each
+            other&apos;s contact once you both accept. Agree a swap now, then
+            swap when the add/drop period starts on 11 Jan.
+          </>
+        )
+      }
+    ]
+  },
+  {
     title: "See what NTU changed in your timetable",
     date: "24 Dec 2026",
     items: [

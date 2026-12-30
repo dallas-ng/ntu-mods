@@ -8,6 +8,7 @@ import { semToCode } from "@/lib/semester-terms"
 
 import {
   HOUR_MS,
+  SWAP_BANNER_LIVE,
   SWAP_DATES,
   SWAP_DEFAULT_DAYS,
   SWAP_TIMING,
@@ -65,6 +66,15 @@ export function swapWindow(sem: string): SwapWindow | null {
     closesAt: sgt(dates.closes, 1),
     purgeAt: sgt(dates.closes, 1 + SWAP_TIMING.retentionDays)
   }
+}
+
+/**
+ * When the site stops pointing students to the marketplace (the banner and the
+ * landing page), or null if it does not now.
+ */
+export function swapPromoClosesAt(sem: string, now: number): number | null {
+  const closesAt = swapWindow(sem)?.closesAt ?? 0
+  return SWAP_BANNER_LIVE && now < closesAt ? closesAt : null
 }
 
 export function swapPhase(window: SwapWindow | null, now: number): SwapPhase {

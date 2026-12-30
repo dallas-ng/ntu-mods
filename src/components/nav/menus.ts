@@ -90,7 +90,7 @@ export interface CardMenu extends MenuBase {
 export type Menu = ListMenu | CardMenu
 
 const TOOL_DETAILS: Record<string, { icon: LucideIcon; desc: string }> = {
-  "/index-swap": {
+  "/index-marketplace": {
     icon: ArrowLeftRight,
     desc: "Swap class indexes with other students"
   },

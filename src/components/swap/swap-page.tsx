@@ -10,7 +10,8 @@ import {
 } from "@/hooks/use-search-params"
 import { useSwapBoard } from "@/hooks/use-swap-board"
 import { hasSignedInBefore, useSwapMe } from "@/hooks/use-swap-me"
-import { setPageViewProperties } from "@/lib/analytics"
+import { setPageViewProperties, track } from "@/lib/analytics"
+import { isGuideDue, markGuideSeen } from "@/lib/swap/guide"
 import { isSwapOpen } from "@/lib/swap/phase"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -33,8 +34,6 @@ const RequestDialog = lazy(() => import("./request-dialog"))
 const SwapGuide = lazy(() => import("./swap-guide"))
 
 const EMPTY: Prefill = { have: null, wants: [] }
-
-const GUIDE_KEY = "swap-guide-seen"
 
 type Tab = "browse" | "mine"
 
@@ -98,26 +97,15 @@ const SwapPage = () => {
     setGuideMounted(true)
     setGuideOpen(true)
   }
-  const closeGuide = () => {
+  const closeGuide = (readArticle: boolean) => {
     setGuideOpen(false)
-    try {
-      localStorage.setItem(GUIDE_KEY, "1")
-    } catch {
-      // Only a reload would show it again.
-    }
+    // Against swap_guide_shown on the page view: who left at the guide.
+    if (!returnToHelp.current)
+      track("index_swap_guide_finished", { read_article: readArticle })
+    markGuideSeen()
   }
-  // On Browse until they press Got it once, unless they came from a swap link.
   useEffect(() => {
-    try {
-      if (localStorage.getItem(GUIDE_KEY) !== null) return
-    } catch {
-      return
-    }
-    // `params` is still empty on the first render.
-    const query = new URLSearchParams(window.location.search)
-    if (tabOf(query) !== "browse") return
-    if (["have", "want", "offer"].some((key) => query.has(key))) return
-    openGuide()
+    if (isGuideDue()) openGuide()
   }, [])
   // Radix has no trigger to return focus to in a controlled modal.
   useEffect(() => {

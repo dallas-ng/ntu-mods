@@ -1,6 +1,7 @@
 ---
 import { siteConfig } from "@/config/site"
 import { webPageJsonLd } from "@/lib/json-ld"
+import { pageImageUrl } from "@/lib/og/image-url"
 import { INDEX_SWAP_LIVE, SWAP_PATH } from "@/lib/swap/config"
 import Header, { SectionHeading } from "@/components/header"
 import SwapPage from "@/components/swap/swap-page"
@@ -22,6 +23,8 @@ const NOTES = [
   description={desc}
   canonical={SWAP_PATH}
   noindex={!INDEX_SWAP_LIVE}
+  ogImage={pageImageUrl(SWAP_PATH)}
+  ogImageAlt="Two NTU students who each have the class index the other wants"
   size="md"
   containerClassName="space-y-8">
   <Fragment slot="head">

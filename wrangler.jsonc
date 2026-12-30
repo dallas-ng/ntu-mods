@@ -42,7 +42,7 @@
   // hours in step with NTU_VACANCY_HOURS in src/lib/vacancy/schedule.ts.
   // Once at 8:30am, when the refreshes in pipelines/registry.json are due.
   // The last entry covers the other hours, so the index swap job
-  // (docs/index-swap.md) runs every minute of the day. src/worker.ts matches
+  // (src/lib/server/swap/job.ts) runs every minute of the day. src/worker.ts matches
   // the daily and the last string: keep them in step.
   "triggers": {
     "crons": ["* 1-13 * * *", "30 0 * * *", "* 0,14-23 * * *"]
@@ -88,7 +88,7 @@
       "migrations_dir": "db/migrations",
       "remote": true
     },
-    // Index swap (docs/index-swap.md). A database of its own because it holds
+    // Index swap (docs/deployment.md). A database of its own because it holds
     // personal data: `pnpm db:pull`, the data publish and preview deployments
     // must never see it, so it is not in "previews".
     {

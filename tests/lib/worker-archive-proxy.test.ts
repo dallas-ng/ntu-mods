@@ -222,7 +222,33 @@ describe("worker default.fetch archive proxy", () => {
     expect(astro.fetch).toHaveBeenCalledTimes(2)
   })
 
-  it("returns a short-cached 404 when the archive misses /_astro/*", async () => {
+  it.each([
+    ["/index-swap?tab=mine", "/index-marketplace?tab=mine"],
+    ["/index-swap.md", "/index-marketplace.md"],
+    ["/index-swap/answer", "/index-marketplace/answer"],
+    [
+      "/index-swap/SC2002/10234/10235-10236",
+      "/index-marketplace/SC2002/10234/10235-10236"
+    ],
+    [
+      "/og/index-swap/SC2002/10234/10235.png",
+      "/og/index-marketplace/SC2002/10234/10235.png"
+    ]
+  ])("sends the marketplace's old address %s to %s", async (from, to) => {
+    const res = await worker.fetch(makeRequest(from), {} as WorkerEnv, ctx)
+    expect(res.status).toBe(301)
+    expect(res.headers.get("Location")).toBe(to)
+  })
+
+  it("leaves Telegram's return address alone", async () => {
+    vi.mocked(astro.fetch).mockReset()
+    vi.mocked(astro.fetch).mockResolvedValue(new Response("ok"))
+    const path = "/index-swap/telegram?code=x&state=y"
+    const res = await worker.fetch(makeRequest(path), {} as WorkerEnv, ctx)
+    expect(res.status).toBe(200)
+  })
+
+  it("returns an uncached 404 when the archive misses /_astro/*", async () => {
     const env = setupArchive(async () =>
       Promise.resolve(new Response("missing", { status: 404 }))
     )
@@ -236,7 +262,7 @@ describe("worker default.fetch archive proxy", () => {
     expect(res.headers.get("Content-Type")).toBe("text/plain; charset=utf-8")
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff")
     expect(res.headers.get("X-Robots-Tag")).toBe("noindex")
-    expect(res.headers.get("Cache-Control")).toBe("public, max-age=60")
+    expect(res.headers.get("Cache-Control")).toBe("no-store")
     expect(astro.fetch).not.toHaveBeenCalled()
     expect(env.ARCHIVE?.fetch).toHaveBeenCalledOnce()
   })

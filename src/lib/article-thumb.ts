@@ -105,6 +105,8 @@ const ICONS = {
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   minus: '<path d="M5 12h14"/>',
   arrowRight: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  arrowLeftRight:
+    '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
   arrowUpRight: '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',
   zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
   building2:
@@ -300,6 +302,13 @@ const transfer: Picture = () =>
     tile(20, "cus", tileText("MOOC")),
     tile(180, "primary", tileText("BDE")),
     arrow
+  )
+
+const swapIndexes: Picture = () =>
+  pair(
+    tile(20, "primary", tileText("8.30")),
+    tile(180, "good", tileText("2.30")),
+    tone("ink", icon("arrowLeftRight", CX, CY, 26))
   )
 
 const passGrade: Picture = () =>
@@ -540,6 +549,7 @@ const walkBetween: Picture = () =>
 
 // The first match wins. An article that matches nothing gets its category's.
 const PICTURES: [RegExp, Picture][] = [
+  [/swap/, swapIndexes],
   [/campus-map/, campusMap],
   [/calendar/, calendar],
   [/seating/, seating],

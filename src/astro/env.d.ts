@@ -93,7 +93,7 @@ interface WorkerEnv {
   ADMIN_LOGIN_LIMITER?: RateLimiter
   SWAP_AUTH_LIMITER?: RateLimiter
   SWAP_LIMITER?: RateLimiter
-  // Index swap (docs/index-swap.md). Its own database because it holds
+  // Index swap (docs/deployment.md). Its own database because it holds
   // personal data. Absent until created, and in previews.
   SWAPS_DB?: D1Database
   // Signs sign-in codes. Sign-in is off without it.

@@ -14,7 +14,7 @@ export function ToolSteps({
 }) {
   if (compact)
     return (
-      <ol className="space-y-4">
+      <ol className="space-y-3 md:space-y-4">
         {steps.map((step, i) => (
           <li key={step.title} className="flex gap-3 text-sm">
             <span className="bg-muted text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">

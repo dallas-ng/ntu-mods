@@ -5,7 +5,7 @@ import {
   sha256,
   utf8
 } from "@/lib/server/crypto"
-import { HOUR_MS, SWAP_PATH } from "@/lib/swap/config"
+import { HOUR_MS, TELEGRAM_RETURN_PATH } from "@/lib/swap/config"
 import type { MatchContact } from "@/lib/swap/types"
 
 import { orConflict, SwapHttpError } from "./errors"
@@ -18,7 +18,6 @@ import { orConflict, SwapHttpError } from "./errors"
 
 const ISSUER = "https://oauth.telegram.org"
 /** Where Telegram sends them back. Registered with @BotFather. */
-const RETURN_PATH = `${SWAP_PATH}/telegram`
 const USERNAME = /^[A-Za-z][A-Za-z0-9_]{3,31}$/
 
 const configured = (env: WorkerEnv) =>
@@ -29,7 +28,7 @@ export const telegramReady = (env: WorkerEnv) =>
   configured(env) || import.meta.env.DEV
 
 const returnUrl = (request: Request) =>
-  new URL(RETURN_PATH, request.url).toString()
+  new URL(TELEGRAM_RETURN_PATH, request.url).toString()
 
 /** Only good for this student, and only until it runs out. */
 const signState = async (secret: string, studentId: string, until: number) =>

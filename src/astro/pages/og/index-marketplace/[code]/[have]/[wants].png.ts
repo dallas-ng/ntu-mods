@@ -66,7 +66,7 @@ export const GET: APIRoute = async ({ params, url, request }) => {
         })
     )
   } catch (error) {
-    console.error("[og/index-swap] card failed", error)
+    console.error("[og/index-marketplace] card failed", error)
     return jsonError("Temporarily unavailable", 503, { "Retry-After": "30" })
   }
 }

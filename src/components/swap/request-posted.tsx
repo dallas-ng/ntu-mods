@@ -1,5 +1,6 @@
 "use client"
 
+import { CURRENT_SEM } from "@/lib/semester-terms"
 import { sgtDay } from "@/lib/singapore-time"
 import { SWAP_TIMING } from "@/lib/swap/config"
 import type { SignedIn, SwapBoard } from "@/lib/swap/types"
@@ -7,6 +8,8 @@ import { Button } from "@/components/ui/button"
 import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 
+import IndexPeek from "./index-peek"
+import { IndexChips, ModuleTitle } from "./index-row"
 import { ShareButton } from "./share-swap"
 import { orList } from "./utils"
 
@@ -41,12 +44,14 @@ const RequestPosted = ({
   const request = me?.requests.find(
     (r) => r.have.code === code && r.status === "open"
   )
+  const semester = board?.semester ?? CURRENT_SEM
   const early = board?.phase === "early" ? board : null
   return (
     <ResponsiveModal
       open
       onOpenChange={(open) => !open && onClose()}
       nested={false}
+      focusPanel
       title={
         edited
           ? "Request updated"
@@ -54,10 +59,29 @@ const RequestPosted = ({
             ? "Added to your request"
             : "Request posted"
       }
-      description={`${code} ${have} for ${orList(wants)}. ${matched ? "We try this next." : "Nothing more to do for now."}`}
+      description={
+        matched ? "We try this next." : "Nothing more to do for now."
+      }
       showDescription
       className="sm:max-w-md">
       <div className="space-y-4">
+        <div className="bg-muted space-y-3 rounded-lg p-3 text-sm">
+          <h3 className="font-semibold">
+            {code} <ModuleTitle code={code} />
+          </h3>
+          <IndexChips label="You have">
+            <IndexPeek {...{ code, semester }} index={have} />
+          </IndexChips>
+          <IndexChips label="You want">
+            {wants.map((index) => (
+              <IndexPeek
+                key={index}
+                {...{ code, index, semester }}
+                mine={have}
+              />
+            ))}
+          </IndexChips>
+        </div>
         <ModalSection title="What happens next">
           <ul className="list-disc space-y-1 pl-5 text-sm">
             {matched ? (
@@ -86,7 +110,7 @@ const RequestPosted = ({
         {request && (
           <ModalSection
             title="Find a match faster"
-            hint="Post the link on Telegram or Reddit. Your name and email are not shown.">
+            hint="Share the link with other people. Your name and email are not shown.">
             <ShareButton request={request} label="Copy link" />
           </ModalSection>
         )}

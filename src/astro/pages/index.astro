@@ -16,14 +16,17 @@ import LandingFeatures from "@/components/landing/landing-features"
 import LandingShowcase from "@/components/landing/landing-showcase"
 import LandingStats from "@/components/landing/landing-stats"
 import { getSemesterStats } from "@/components/landing/landing-stats-data"
+import LandingSwap from "@/components/landing/landing-swap"
 import LandingTools from "@/components/landing/landing-tools"
 import JsonLd from "@/astro/components/JsonLd.astro"
 import BaseLayout from "@/astro/layouts/BaseLayout.astro"
-import { CURRENT_SEMESTER } from "@/lib/semester-terms"
+import { CURRENT_SEM, CURRENT_SEMESTER } from "@/lib/semester-terms"
+import { swapPromoClosesAt } from "@/lib/swap/phase"
 
 export const prerender = true
 
 const { year, semester } = CURRENT_SEMESTER
+const swapClosesAt = swapPromoClosesAt(CURRENT_SEM, Date.now())
 const stats = await getSemesterStats(year, semester)
 ---
 
@@ -35,9 +38,35 @@ const stats = await getSemesterStats(year, semester)
   <div
     data-content-edge
     class="mx-auto grid max-w-7xl gap-10 px-4 pt-8 pb-8 md:pt-10 xl:grid-cols-[5fr_6fr] xl:items-center xl:gap-12 [&>*]:min-w-0">
-    <LandingCTA semesterLabel={CURRENT_SEMESTER_LABEL} />
-    <LandingShowcase client:idle />
+    <LandingCTA
+      semesterLabel={CURRENT_SEMESTER_LABEL}
+      swapOpen={swapClosesAt !== null}
+    />
+    {
+      swapClosesAt ? (
+        <>
+          <div data-swap-open>
+            <LandingSwap client:visible />
+          </div>
+          {/* Not loaded while hidden. */}
+          <div data-swap-closed hidden>
+            <LandingShowcase client:visible />
+          </div>
+        </>
+      ) : (
+        <LandingShowcase client:idle />
+      )
+    }
   </div>
+  <script is:inline define:vars={{ swapClosesAt }}>
+    // Before first paint, on a page built before swaps closed.
+    if (swapClosesAt && Date.now() >= swapClosesAt) {
+      for (const el of document.querySelectorAll("[data-swap-open]"))
+        el.remove()
+      for (const el of document.querySelectorAll("[data-swap-closed]"))
+        el.hidden = false
+    }
+  </script>
 
   <div class="mt-6 md:mt-10">
     <LandingStats semesterLabel={CURRENT_SEMESTER_LABEL} stats={stats} />

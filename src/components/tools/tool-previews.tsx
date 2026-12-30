@@ -418,7 +418,7 @@ export const TOOL_PREVIEWS: Record<
   string,
   (props: ToolPreviewProps) => React.JSX.Element
 > = {
-  "/index-swap": SwapPreview,
+  "/index-marketplace": SwapPreview,
   "/tools/fgo-optimiser": FgoPreview,
   "/tools/cgpa-planner": CgpaPreview,
   "/tools/degree-audit": DegreeAuditPreview,

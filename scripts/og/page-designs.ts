@@ -71,12 +71,12 @@ const lanes = (blocks: TimetableBlock[], width: number, height: number) => {
   ])
 }
 
-/**
- * A shared link. Every link has this card, so its classes are left unnamed: a
- * friend must not take an example for the sender's own week.
- */
-export const shareCard = (input: Header & { blocks: TimetableBlock[] }) => {
-  const plan = (title: string, mine: boolean) =>
+/** Two outlined halves, yours in blue, and an icon between. */
+const pair = (
+  sides: { title: string; mine: boolean; body: CardNode[] }[],
+  paths: string[]
+) => {
+  const [left, right] = sides.map(({ title, mine, body }) =>
     column(
       {
         width: 480,
@@ -85,27 +85,86 @@ export const shareCard = (input: Header & { blocks: TimetableBlock[] }) => {
         border: `3px solid ${mine ? BLUE : LINE}`,
         borderRadius: 28
       },
+      [bold(title, { marginBottom: 14, marginLeft: 4, fontSize: 28 }), ...body]
+    )
+  )
+  return el({ alignItems: "center", justifyContent: "space-between" }, [
+    left,
+    el(
+      {
+        width: 72,
+        height: 72,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: BLUE,
+        borderRadius: 36
+      },
+      [glyph(paths, 40, PAPER, 2.5)]
+    ),
+    right
+  ])
+}
+
+/**
+ * A shared link. Every link has this card, so its classes are left unnamed: a
+ * friend must not take an example for the sender's own week.
+ */
+export const shareCard = (input: Header & { blocks: TimetableBlock[] }) => {
+  const body = [lanes(input.blocks, 434, 306)]
+  return card(input, [
+    pair(
       [
-        bold(title, { marginBottom: 14, marginLeft: 4, fontSize: 28 }),
-        lanes(input.blocks, 434, 306)
+        { title: "Their plan", mine: false, body },
+        { title: "Your copy", mine: true, body }
+      ],
+      ["M5 12h14", "m12 5 7 7-7 7"]
+    )
+  ])
+}
+
+/** The Index Marketplace: two students who each hold what the other wants. */
+export const swapPageCard = (
+  input: Header & { code: string; indexes: [string, string] }
+) => {
+  const [mine, theirs] = input.indexes
+  const row = (label: string, index: string) =>
+    panel(
+      {
+        height: 146,
+        padding: "0 28px",
+        justifyContent: "center",
+        borderRadius: 20
+      },
+      [
+        el({ fontSize: 24, color: MUTED }, label),
+        el({ alignItems: "baseline", marginTop: 4 }, [
+          bold(index, { fontSize: 56 }),
+          el({ marginLeft: 18, fontSize: 28, color: MUTED }, input.code)
+        ])
       ]
     )
-  return card(input, [
-    el({ alignItems: "center", justifyContent: "space-between" }, [
-      plan("Their plan", false),
-      el(
-        {
-          width: 72,
-          height: 72,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: BLUE,
-          borderRadius: 36
-        },
-        [glyph(["M5 12h14", "m12 5 7 7-7 7"], 40, PAPER, 2.5)]
-      ),
-      plan("Your copy", true)
+  const body = (labels: [string, string], have: string, want: string) => [
+    column({ height: 306, justifyContent: "space-between" }, [
+      row(labels[0], have),
+      row(labels[1], want)
     ])
+  ]
+  return card(input, [
+    pair(
+      [
+        {
+          title: "You",
+          mine: true,
+          body: body(["Have", "Want"], mine, theirs)
+        },
+        {
+          title: "Another student",
+          mine: false,
+          body: body(["Has", "Wants"], theirs, mine)
+        }
+      ],
+      ["M8 3 4 7l4 4", "M4 7h16", "m16 21 4-4-4-4", "M20 17H4"]
+    )
   ])
 }
 

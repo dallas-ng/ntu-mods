@@ -1,4 +1,4 @@
--- Index swap (docs/index-swap.md). A separate database from ntu-mods because it
+-- Index swap (docs/deployment.md). A separate database from ntu-mods because it
 -- holds personal data: `pnpm db:pull` and preview deployments must never see it.
 -- Times are epoch milliseconds. Every row about a person hangs off students, so
 -- deleting the student deletes it, apart from contact_log and activity_log, which

@@ -1,5 +1,5 @@
 ---
-import { SWAP_PATH } from "@/lib/swap/config"
+import { TELEGRAM_RETURN_PATH } from "@/lib/swap/config"
 import Header from "@/components/header"
 import TelegramReturn from "@/components/swap/telegram-return"
 import BaseLayout from "@/astro/layouts/BaseLayout.astro"
@@ -10,7 +10,7 @@ export const prerender = true
 <BaseLayout
   title="Connect Telegram"
   description="Finish connecting Telegram to Index Marketplace."
-  canonical={`${SWAP_PATH}/telegram`}
+  canonical={TELEGRAM_RETURN_PATH}
   noindex
   size="sm"
   containerClassName="space-y-8">

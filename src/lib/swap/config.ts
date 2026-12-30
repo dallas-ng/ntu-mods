@@ -1,22 +1,25 @@
 /**
- * Index swap settings used by both the browser and the Worker.
- * docs/index-swap.md
+ * Index swap settings used by both the browser and the Worker. Secrets, the off
+ * switch and queries are in docs/deployment.md.
  */
 
 /**
  * Turns on the nav link, sitemap entry, module page column and indexing. The
- * page itself always exists, unlinked. Flip it once email sending is set up
- * (see "Going live" in docs/index-swap.md).
+ * page itself always exists, unlinked.
  */
 export const INDEX_SWAP_LIVE: boolean = true
 
 /**
- * Puts the marketplace's banner on every page in place of the announcement,
- * until swaps close. Turn it on once everything works on the live site.
+ * Puts the marketplace's banner on every page in place of the announcement, and
+ * its video at the top of the landing page, until swaps close.
  */
-export const SWAP_BANNER_LIVE: boolean = false
+export const SWAP_BANNER_LIVE: boolean = true
 
-export const SWAP_PATH = "/index-swap"
+export const SWAP_PATH = "/index-marketplace"
+/** Its first address, still in sent emails and shared links. */
+export const OLD_SWAP_PATH = "/index-swap"
+/** Where Telegram returns. Registered with @BotFather, so it did not move. */
+export const TELEGRAM_RETURN_PATH = `${OLD_SWAP_PATH}/telegram`
 
 /** The hours the vacancy schedule leaves out: the swap job runs on both. */
 export const SWAP_CRON = "* 0,14-23 * * *"

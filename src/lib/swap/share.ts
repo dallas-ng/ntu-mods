@@ -32,8 +32,8 @@ const parse = (
 }
 
 /**
- * The link to post elsewhere: /index-swap/SC2002/10234/10235-10236. It has a
- * preview of its own, then sends people on to `sharedHref`.
+ * The link to post elsewhere: /index-marketplace/SC2002/10234/10235-10236. It
+ * has a preview of its own, then sends people on to `sharedHref`.
  */
 export const sharePath = ({ have, wants }: SharedSwap) =>
   `${SWAP_PATH}/${have.code}/${have.index}/${wants.join("-")}`

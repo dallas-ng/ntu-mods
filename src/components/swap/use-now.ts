@@ -11,6 +11,9 @@ const listeners = new Set<() => void>()
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
+  // After hydration nothing has read it yet, and once the timer runs, `read`
+  // leaves it alone.
+  read()
   timer ??= setInterval(() => {
     now = Date.now()
     for (const notify of listeners) notify()
