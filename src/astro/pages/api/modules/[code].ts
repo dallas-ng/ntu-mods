@@ -1,6 +1,11 @@
 import type { APIRoute } from "astro"
 
-import { ON_DEMAND_CACHE_CONTROL } from "@/lib/edge-cache"
+import {
+  CACHE_TAGS,
+  moduleCacheTag,
+  ON_DEMAND_CACHE_HEADERS,
+  withCacheTags
+} from "@/lib/edge-cache"
 import { latestOffering } from "@/lib/course-file"
 import { toModuleJson } from "@/lib/module-json"
 import { readCourse } from "@/lib/server/edge/built-file"
@@ -46,7 +51,11 @@ async function serve(raw: string, url: URL, request: Request) {
   if (limited) return limited
 
   if (!MODULE_CODE_INPUT.test(code)) {
-    return jsonError("Invalid module code", 400, PUBLIC_MISS_HEADERS)
+    return jsonError(
+      "Invalid module code",
+      400,
+      withCacheTags(PUBLIC_MISS_HEADERS, CACHE_TAGS.routeModuleApi)
+    )
   }
 
   if (url.search || raw !== code) {
@@ -55,6 +64,7 @@ async function serve(raw: string, url: URL, request: Request) {
       headers: {
         Location: `/api/modules/${encodeURIComponent(code)}`,
         "Cache-Control": "public, max-age=86400",
+        "Cache-Tag": CACHE_TAGS.routeModuleApi,
         ...PUBLIC_API_HEADERS
       }
     })
@@ -72,11 +82,26 @@ async function serve(raw: string, url: URL, request: Request) {
   }
 
   if (!course) {
-    return jsonError(`No module ${code}`, 404, PUBLIC_MISS_HEADERS)
+    return jsonError(
+      `No module ${code}`,
+      404,
+      withCacheTags(
+        PUBLIC_MISS_HEADERS,
+        CACHE_TAGS.courseData,
+        moduleCacheTag(code),
+        CACHE_TAGS.routeModuleApi
+      )
+    )
   }
 
-  return json(toModuleJson(latestOffering(course)), 200, {
-    ...PUBLIC_API_HEADERS,
-    "Cache-Control": ON_DEMAND_CACHE_CONTROL
-  })
+  return json(
+    toModuleJson(latestOffering(course)),
+    200,
+    withCacheTags(
+      { ...PUBLIC_API_HEADERS, ...ON_DEMAND_CACHE_HEADERS },
+      CACHE_TAGS.courseData,
+      moduleCacheTag(code),
+      CACHE_TAGS.routeModuleApi
+    )
+  )
 }

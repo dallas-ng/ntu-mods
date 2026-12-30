@@ -1,6 +1,12 @@
-import { ON_DEMAND_CACHE_CONTROL } from "@/lib/edge-cache"
+import {
+  CACHE_TAGS,
+  moduleCacheTag,
+  ON_DEMAND_CACHE_HEADERS,
+  VERSIONED_CARD_CACHE_HEADERS,
+  withCacheTags
+} from "@/lib/edge-cache"
 import { moduleCard } from "@/lib/og/cards"
-import { cardVersion, type ModuleCardData } from "@/lib/og/image-url"
+import { cardVersion, type ModuleCardData } from "@/lib/og/module-card-data"
 import type { CourseFile } from "@/types/data"
 import { drawCard } from "@/lib/server/edge/draw-card"
 import { readCourse } from "@/lib/server/edge/built-file"
@@ -9,8 +15,6 @@ import { jsonError, PUBLIC_MISS_HEADERS } from "@/lib/server/json"
 import { MODULE_CODE_INPUT } from "@/lib/module-code"
 
 const VERSION = /^\?v=[a-z0-9]{1,7}$/
-const VERSIONED_CARD_CACHE_CONTROL =
-  "public, max-age=31536000, s-maxage=31536000, immutable"
 
 /**
  * A module's social card, drawn on the first request and then kept at the edge.
@@ -28,14 +32,19 @@ export async function moduleCardResponse(
   if (limited) return limited
 
   if (!MODULE_CODE_INPUT.test(code)) {
-    return jsonError("Invalid module code", 400, PUBLIC_MISS_HEADERS)
+    return jsonError(
+      "Invalid module code",
+      400,
+      withCacheTags(PUBLIC_MISS_HEADERS, CACHE_TAGS.routeOg)
+    )
   }
   if (url.search && !VERSION.test(url.search)) {
     return new Response(null, {
       status: 308,
       headers: {
         Location: url.pathname,
-        "Cache-Control": "public, max-age=86400"
+        "Cache-Control": "public, max-age=86400",
+        "Cache-Tag": CACHE_TAGS.routeOg
       }
     })
   }
@@ -43,7 +52,17 @@ export async function moduleCardResponse(
   try {
     const course = await readCourse(code)
     const data = course && toCard(course)
-    if (!data) return jsonError("No such card", 404, PUBLIC_MISS_HEADERS)
+    if (!data)
+      return jsonError(
+        "No such card",
+        404,
+        withCacheTags(
+          PUBLIC_MISS_HEADERS,
+          CACHE_TAGS.courseData,
+          moduleCacheTag(code),
+          CACHE_TAGS.routeOg
+        )
+      )
     const expected = cardVersion(data)
     if (url.search && url.search !== `?v=${expected}`) {
       // Redirect mismatched/arbitrary ?v= values to the real content hash so
@@ -53,15 +72,21 @@ export async function moduleCardResponse(
         status: 308,
         headers: {
           Location: `${url.pathname}?v=${expected}`,
-          "Cache-Control": "public, max-age=60"
+          "Cache-Control": "public, max-age=60",
+          "Cache-Tag": `${CACHE_TAGS.courseData},${moduleCacheTag(code)},${CACHE_TAGS.routeOg}`
         }
       })
     }
-    const cacheControl =
+    const cacheHeaders =
       url.search === `?v=${expected}`
-        ? VERSIONED_CARD_CACHE_CONTROL
-        : ON_DEMAND_CACHE_CONTROL
-    return await drawCard(url.origin, cacheControl, (logo) =>
+        ? VERSIONED_CARD_CACHE_HEADERS
+        : withCacheTags(
+            ON_DEMAND_CACHE_HEADERS,
+            CACHE_TAGS.courseData,
+            moduleCacheTag(code),
+            CACHE_TAGS.routeOg
+          )
+    return await drawCard(url.origin, cacheHeaders, (logo) =>
       moduleCard({ ...data, logo })
     )
   } catch (error) {

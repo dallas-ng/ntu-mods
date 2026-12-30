@@ -4,13 +4,15 @@ import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 
 // Build variables set on the ntu-mods Workers Builds project (production).
-const REQUIRED = ["CLOUDFLARE_ACCOUNT_ID", "PUBLIC_POSTHOG_TOKEN"]
+const REQUIRED = [
+  "CLOUDFLARE_ACCOUNT_ID",
+  "PUBLIC_POSTHOG_TOKEN",
+  "CACHE_PURGE_TOKEN"
+]
 const OPTIONAL = {
   SKIP_DEPENDENCY_INSTALL: "dependencies are installed twice",
   POSTHOG_CLI_API_KEY: "source maps are not uploaded",
-  POSTHOG_CLI_PROJECT_ID: "source maps are not uploaded",
-  CLOUDFLARE_ZONE_ID: "the cache is not purged when data changes",
-  CLOUDFLARE_PURGE_TOKEN: "the cache is not purged when data changes"
+  POSTHOG_CLI_PROJECT_ID: "source maps are not uploaded"
 }
 
 export function missingVariables(env) {

@@ -2,11 +2,18 @@
   X-Content-Type-Options: nosniff
   Content-Signal: search=yes, ai-input=yes, ai-train=no
   Link: </.well-known/ard.json>; rel="ard", </.well-known/ai-catalog.json>; rel="ai-catalog"
-  Cache-Control: public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800
+  Cache-Control: public, max-age=3600
+  Cloudflare-CDN-Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  Cache-Tag: static-site
 
+# Workers Static Assets evaluates _headers blocks in UTF-8 byte order, so `/`
+# (0x2F) runs before `/*` (0x2F 0x2A). Keep only the extra Link relations here
+# (`/*` appends ard.json and ai-catalog.json afterwards). Note that `/` ends up
+# with `Cache-Tag: static-home, static-site`, so a `static-site` purge also
+# clears `/` (harmless 1-URL overlap).
 /
-  ! Link
-  Link: </.well-known/api-catalog>; rel="api-catalog", </developers/openapi.json>; rel="service-desc"; type="application/json", </developers/api>; rel="service-doc", </.well-known/ard.json>; rel="ard", </.well-known/ai-catalog.json>; rel="ai-catalog"
+  Link: </.well-known/api-catalog>; rel="api-catalog", </developers/openapi.json>; rel="service-desc"; type="application/json", </developers/api>; rel="service-doc"
+  Cache-Tag: static-home
 
 /.well-known/api-catalog
   Content-Type: application/linkset+json
@@ -19,17 +26,181 @@
 /.well-known/agent-skills/ntu-module-lookup/SKILL.md
   Access-Control-Allow-Origin: *
 
-# Rules that match more than one block are joined with commas, so a later
-# Cache-Control must detach the one from /* first or both end up in the
-# response (e.g. "max-age=3600, ..., no-cache").
+# Rules that match more than one block are joined with commas, so any later
+# caching rule must detach Cache-Control, Cloudflare-CDN-Cache-Control and
+# Cache-Tag from /* first, or both values end up in the response (and a leftover
+# edge directive would override no-cache).
 
-# Build output is content-hashed, so a changed file gets a new URL.
+# Build output is content-hashed, so a changed file gets a new URL. Never purged.
 /_astro/*
   ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
   Cache-Control: public, max-age=31536000, immutable
+
+# Prerendered module index and module HTML/Markdown pages. Separate index tag
+# so purging /mods never prefix-matches all 4,400 /mods/* pages.
+/mods
+  ! Cache-Tag
+  Cache-Tag: static-mods-index
+
+/mods/*
+  ! Cache-Tag
+  Cache-Tag: static-mods
+
+# Prerendered articles index and article pages. Separate index tag so purging
+# /articles never prefix-matches every /articles/* guide.
+/articles
+  ! Cache-Tag
+  Cache-Tag: static-articles-index
+
+/articles/*
+  ! Cache-Tag
+  Cache-Tag: static-articles
+
+# Exact index tags for parent pages that share a prefix with child routes or
+# sibling files (/calendar.ics, /sitemap-*.xml, /developers/*, etc.).
+/bde
+  ! Cache-Tag
+  Cache-Tag: static-bde-index
+
+/calendar
+  ! Cache-Tag
+  Cache-Tag: static-calendar-index
+
+/developers
+  ! Cache-Tag
+  Cache-Tag: static-developers-index
+
+/developers/api
+  ! Cache-Tag
+  Cache-Tag: static-developers-api-index
+
+/developers/github
+  ! Cache-Tag
+  Cache-Tag: static-developers-github-index
+
+/developers/mcp
+  ! Cache-Tag
+  Cache-Tag: static-developers-mcp-index
+
+/developers/mcp/tools
+  ! Cache-Tag
+  Cache-Tag: static-developers-mcp-tools-index
+
+/developers/webmcp
+  ! Cache-Tag
+  Cache-Tag: static-developers-webmcp-index
+
+/developers/webmcp/tools
+  ! Cache-Tag
+  Cache-Tag: static-developers-webmcp-tools-index
+
+/sitemap
+  ! Cache-Tag
+  Cache-Tag: static-sitemap-index
+
+/tools
+  ! Cache-Tag
+  Cache-Tag: static-tools-index
+
+/topics
+  ! Cache-Tag
+  Cache-Tag: static-topics-index
+
+# Static icons, logos, illustrations and OG fonts rarely change.
+/favicon.ico
+  ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
+  Cache-Control: public, max-age=86400
+  Cloudflare-CDN-Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+  Cache-Tag: static-media
+
+/logo.png
+  ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
+  Cache-Control: public, max-age=86400
+  Cloudflare-CDN-Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+  Cache-Tag: static-media
+
+/logo.webp
+  ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
+  Cache-Control: public, max-age=86400
+  Cloudflare-CDN-Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+  Cache-Tag: static-media
+
+/logo-lg.webp
+  ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
+  Cache-Control: public, max-age=86400
+  Cloudflare-CDN-Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+  Cache-Tag: static-media
+
+/apple-touch-icon.png
+  ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
+  Cache-Control: public, max-age=86400
+  Cloudflare-CDN-Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+  Cache-Tag: static-media
+
+/apple-touch-icon-precomposed.png
+  ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
+  Cache-Control: public, max-age=86400
+  Cloudflare-CDN-Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+  Cache-Tag: static-media
+
+/not-found.svg
+  ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
+  Cache-Control: public, max-age=86400
+  Cloudflare-CDN-Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+  Cache-Tag: static-media
+
+/appearance/*
+  ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
+  Cache-Control: public, max-age=86400
+  Cloudflare-CDN-Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+  Cache-Tag: static-media
+
+/landing/*
+  ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
+  Cache-Control: public, max-age=86400
+  Cloudflare-CDN-Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+  Cache-Tag: static-media
+
+/logos/*
+  ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
+  Cache-Control: public, max-age=86400
+  Cloudflare-CDN-Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+  Cache-Tag: static-media
+
+/og/fonts/*
+  ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
+  Cache-Control: public, max-age=604800
+  Cloudflare-CDN-Cache-Control: public, max-age=2592000, stale-while-revalidate=31536000
+  Cache-Tag: static-fonts
 
 /_agent-search/*
   ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
   Cache-Control: no-cache
   X-Robots-Tag: noindex
 
@@ -40,31 +211,61 @@
 
 /data/api/*
   ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
   Cache-Control: public, max-age=300, stale-while-revalidate=604800
+  Cloudflare-CDN-Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  Cache-Tag: static-data
   Access-Control-Allow-Origin: *
   Access-Control-Expose-Headers: X-Data-Version
   X-Robots-Tag: noindex
 
-# What data this build holds, for the live site check.
+/data/api/courses/*
+  ! Cache-Tag
+  Cache-Tag: static-courses
+
+# What data this build holds, for the live site check and deploy diffs.
 /data-version.json
   ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
   Cache-Control: no-cache
   X-Robots-Tag: noindex
 
 /semester-versions.json
   ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex
+
+/cache-manifest.json
+  ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex
+
+/indexnow-manifest.json
+  ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
   Cache-Control: no-cache
   X-Robots-Tag: noindex
 
 # The academic calendar feed. Apps poll it, and it changes about once a year.
 /calendar.ics
   ! Cache-Control
-  Cache-Control: public, max-age=3600, s-maxage=86400
+  ! Cloudflare-CDN-Cache-Control
+  Cache-Control: public, max-age=3600
+  Cloudflare-CDN-Cache-Control: public, max-age=86400, stale-while-revalidate=604800
   Content-Type: text/calendar; charset=utf-8
   Access-Control-Allow-Origin: *
 
 /debug
   ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
+  ! Cache-Tag
   Cache-Control: no-cache
 
 # Internal prerendered 404 shell served by src/worker.ts with status 404.
@@ -74,6 +275,7 @@
 # Machine-readable discovery files: any agent or crawler may read them.
 /mcp/server-card
   ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
   Cache-Control: public, max-age=3600
   Content-Type: application/mcp-server-card+json
   Access-Control-Allow-Origin: *
@@ -83,6 +285,7 @@
 
 /.well-known/mcp.json
   ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
   Cache-Control: public, max-age=3600
   Content-Type: application/mcp-server-card+json
   Access-Control-Allow-Origin: *
@@ -92,45 +295,57 @@
 
 /.well-known/ard.json
   ! Cache-Control
-  Cache-Control: public, max-age=3600, s-maxage=86400
+  ! Cloudflare-CDN-Cache-Control
+  Cache-Control: public, max-age=3600
+  Cloudflare-CDN-Cache-Control: public, max-age=86400, stale-while-revalidate=604800
   Content-Type: application/json; charset=utf-8
   Access-Control-Allow-Origin: *
   X-Robots-Tag: noindex
 
 /.well-known/ai-catalog.json
   ! Cache-Control
-  Cache-Control: public, max-age=3600, s-maxage=86400
+  ! Cloudflare-CDN-Cache-Control
+  Cache-Control: public, max-age=3600
+  Cloudflare-CDN-Cache-Control: public, max-age=86400, stale-while-revalidate=604800
   Content-Type: application/ai-catalog+json; charset=utf-8
   Access-Control-Allow-Origin: *
   X-Robots-Tag: noindex
 
 /.well-known/security.txt
   ! Cache-Control
-  Cache-Control: public, max-age=3600, s-maxage=86400
+  ! Cloudflare-CDN-Cache-Control
+  Cache-Control: public, max-age=3600
+  Cloudflare-CDN-Cache-Control: public, max-age=86400, stale-while-revalidate=604800
   Content-Type: text/plain; charset=utf-8
   Access-Control-Allow-Origin: *
 
 # OpenAI Apps domain verification token. No extension, so set the type.
 /.well-known/openai-apps-challenge
   ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
   Cache-Control: public, max-age=3600
   Content-Type: text/plain; charset=utf-8
 
 # Chrome's private prefetch proxy fetches this fixed path with no extension.
 /.well-known/traffic-advice
   ! Cache-Control
+  ! Cloudflare-CDN-Cache-Control
   Cache-Control: public, max-age=3600
   Content-Type: application/trafficadvice+json
 
 /.well-known/webmcp.json
   ! Cache-Control
-  Cache-Control: public, max-age=3600, s-maxage=86400
+  ! Cloudflare-CDN-Cache-Control
+  Cache-Control: public, max-age=3600
+  Cloudflare-CDN-Cache-Control: public, max-age=86400, stale-while-revalidate=604800
   Access-Control-Allow-Origin: *
   X-Robots-Tag: noindex
 
 /.well-known/poppy.json
   ! Cache-Control
-  Cache-Control: public, max-age=3600, s-maxage=86400
+  ! Cloudflare-CDN-Cache-Control
+  Cache-Control: public, max-age=3600
+  Cloudflare-CDN-Cache-Control: public, max-age=86400, stale-while-revalidate=604800
   Content-Type: application/json; charset=utf-8
   Access-Control-Allow-Origin: *
   X-Robots-Tag: noindex

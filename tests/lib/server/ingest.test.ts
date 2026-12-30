@@ -311,6 +311,9 @@ describe("ingest proxy", () => {
     expect(String(fetchMock.mock.calls[0][0])).toBe(
       "https://us-assets.i.posthog.com/static/app.js"
     )
-    expect(res.headers.get("cache-control")).toMatch(/^public\b/)
+    expect(res.headers.get("cache-control")).toBe("public, max-age=300")
+    expect(res.headers.get("cloudflare-cdn-cache-control")).toBe(
+      "public, max-age=3600, stale-while-revalidate=86400, stale-if-error=86400"
+    )
   })
 })

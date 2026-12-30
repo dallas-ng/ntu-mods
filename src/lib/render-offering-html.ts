@@ -19,7 +19,7 @@ import {
 } from "@/lib/module-constants"
 import { shownCategories } from "@/lib/module-labels"
 import { getModuleUrl, getModuleVersionUrl } from "@/lib/module-url"
-import { moduleImageAlt, offeringImageUrl } from "@/lib/og/image-url"
+import { moduleImageAlt, offeringImageUrl } from "@/lib/og/module-card-data"
 import { formatAcademicYear, termNameLong } from "@/lib/semesters"
 import { formatRemarks } from "@/lib/teaching-weeks"
 import { cn } from "@/lib/utils"

@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro"
 
 import { moduleOffering } from "@/lib/course-file"
-import { offeringCardData } from "@/lib/og/image-url"
+import { offeringCardData } from "@/lib/og/module-card-data"
 import { moduleCardResponse } from "@/lib/server/edge/module-card"
 
 export const prerender = false

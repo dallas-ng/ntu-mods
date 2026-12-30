@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from "astro"
 
+import { CACHE_TAGS } from "@/lib/edge-cache"
 import { trailingSlashRedirect } from "@/lib/trailing-slash"
 
 // Module pages are prerendered under their canonical uppercase code only, so a
@@ -25,10 +26,15 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
     context.url.search
   )
   if (slashless) {
-    return context.redirect(
-      slashless,
-      context.request.method === "GET" ? 301 : 308
-    )
+    return new Response(null, {
+      status: context.request.method === "GET" ? 301 : 308,
+      headers: {
+        Location: slashless,
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "public, max-age=86400",
+        "Cache-Tag": CACHE_TAGS.redirects
+      }
+    })
   }
 
   const match = MODULE_PATH.exec(context.url.pathname)
@@ -36,10 +42,15 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
   if (match) {
     const [, code, rest] = match
     if (code !== code.toUpperCase()) {
-      return context.redirect(
-        `/mods/${code.toUpperCase()}${rest}${context.url.search}`,
-        301
-      )
+      return new Response(null, {
+        status: 301,
+        headers: {
+          Location: `/mods/${code.toUpperCase()}${rest}${context.url.search}`,
+          "X-Content-Type-Options": "nosniff",
+          "Cache-Control": "public, max-age=86400",
+          "Cache-Tag": CACHE_TAGS.redirects
+        }
+      })
     }
   }
 

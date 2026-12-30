@@ -54,7 +54,7 @@ type Binding = { binding: string; migrations_dir?: string }
 type WranglerConfig = {
   workers_dev?: boolean
   preview_urls?: boolean
-  cache?: { enabled?: boolean }
+  cache?: { enabled?: boolean; cross_version_cache?: boolean }
   compatibility_flags?: string[]
   analytics_engine_datasets?: Binding[]
   services?: Binding[]
@@ -100,6 +100,7 @@ describe("config parity", () => {
     expect(wrangler.workers_dev).toBe(false)
     expect(wrangler.preview_urls).toBe(true)
     expect(wrangler.cache?.enabled).toBe(true)
+    expect(wrangler.cache?.cross_version_cache).toBe(true)
     expect(wrangler.compatibility_flags).toContain("disable_nodejs_process_v2")
   })
 

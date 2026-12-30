@@ -1,8 +1,23 @@
+import { MISS_CACHE_HEADERS } from "@/lib/edge-cache"
 import { MODULE_PAGE_PATH } from "@/lib/module-url"
 import { DAILY } from "@/lib/pipelines"
-import { CURRENT_SEM, TERM_PATTERN } from "@/lib/semester-terms"
+import { CURRENT_SEM } from "@/lib/semester-terms"
 import { readBuiltFile } from "@/lib/server/edge/built-file"
-import { trailingSlashRedirect } from "@/lib/trailing-slash"
+import {
+  ARCHIVE_OFFERING_PATH,
+  proxyArchiveRequest,
+  shouldProxyToArchive
+} from "@/lib/server/edge/worker-archive"
+import {
+  hasCourseAsset,
+  isDynamicAstroPath,
+  isJunkPath,
+  notFoundResponse,
+  staticNotFoundResponse
+} from "@/lib/server/edge/worker-not-found"
+import { matchWorkerRedirect } from "@/lib/server/edge/worker-redirects"
+
+export { isJunkPath, shouldProxyToArchive }
 
 /**
  * The Worker entry (`main` in wrangler.jsonc). High-frequency lightweight
@@ -13,20 +28,10 @@ import { trailingSlashRedirect } from "@/lib/trailing-slash"
  * Astro's adapter, loaded lazily on first use.
  */
 
-const ARCHIVE_OFFERING_PATH = new RegExp(
-  `^/mods/[A-Z0-9]+/\\d{4}/(?:${TERM_PATTERN})(?:\\.md)?$`
-)
-const ARCHIVE_ASSET_PATH = /^\/_astro\//
-const MODULE_PATH = /^\/mods\/([A-Za-z0-9]+)((?:\/[A-Za-z0-9]+)*)$/
 const MODULE_MD_PATH = /^\/mods\/([^/]+)\.md$/
 const OG_MODULE_PATH = /^\/og\/mods\/([^/]+)\.png$/
 const OG_OFFERING_PATH = /^\/og\/mods\/([^/]+)\/([^/]+)\/([^/]+)\.png$/
 const INGEST_METHODS = new Set(["GET", "POST", "HEAD", "OPTIONS"])
-
-const JUNK_PREFIXES = ["/wp-admin", "/wp-content", "/wp-includes", "/wp-json"]
-const PHP_SUFFIX = /\.php(?:\.(?:bak|old|save|swp|txt)|~)?$/i
-const JUNK_NOT_FOUND_CACHE = "public, max-age=300, s-maxage=3600"
-const ASSET_NOT_FOUND_CACHE = "public, max-age=60"
 
 let astroEntry:
   | Promise<{
@@ -51,122 +56,6 @@ function withNosniff(response: Response): Response {
     statusText: response.statusText,
     headers
   })
-}
-
-function redirectResponse(location: string, status: number): Response {
-  return new Response(null, {
-    status,
-    headers: {
-      Location: location,
-      "X-Content-Type-Options": "nosniff"
-    }
-  })
-}
-
-// Paths this site can never serve: answer them without an archive or Astro
-// lookup, which would only add a second 404 span.
-export function isJunkPath(pathname: string): boolean {
-  if (pathname.startsWith("/_next/")) return true
-  if (PHP_SUFFIX.test(pathname)) return true
-  if (
-    JUNK_PREFIXES.some(
-      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-    )
-  ) {
-    return true
-  }
-  if (pathname === "/.well-known" || pathname.startsWith("/.well-known/")) {
-    return false
-  }
-  return pathname.split("/").some((segment) => segment.startsWith("."))
-}
-
-const DYNAMIC_ASTRO_PREFIXES = [
-  "/api/",
-  "/og/",
-  "/.well-known/",
-  "/_server-islands/"
-]
-
-function isDynamicAstroPath(pathname: string): boolean {
-  if (
-    pathname === "/cmd" ||
-    pathname === "/404" ||
-    pathname === "/_image" ||
-    (pathname.startsWith("/mods/") && pathname.endsWith(".md"))
-  ) {
-    return true
-  }
-  return DYNAMIC_ASTRO_PREFIXES.some((prefix) => pathname.startsWith(prefix))
-}
-
-async function staticNotFoundResponse(
-  method: string,
-  assets: WorkerEnv["ASSETS"]
-): Promise<Response | null> {
-  if (!assets) return null
-  try {
-    const res = await assets.fetch(
-      new Request("https://assets/not-found", {
-        method: method === "HEAD" ? "HEAD" : "GET"
-      })
-    )
-    if (!res.ok) {
-      void res.body?.cancel?.()
-      return null
-    }
-    return new Response(method === "HEAD" ? null : res.body, {
-      status: 404,
-      headers: {
-        "Content-Type": "text/html; charset=utf-8",
-        "X-Content-Type-Options": "nosniff",
-        "X-Robots-Tag": "noindex",
-        "Cache-Control": JUNK_NOT_FOUND_CACHE
-      }
-    })
-  } catch {
-    return null
-  }
-}
-
-async function hasCourseAsset(
-  code: string,
-  assets: WorkerEnv["ASSETS"]
-): Promise<boolean> {
-  if (!assets) return true
-  try {
-    const res = await assets.fetch(
-      new Request(`https://assets/data/api/courses/${code}.json`, {
-        method: "HEAD"
-      })
-    )
-    void res.body?.cancel?.()
-    return res.ok
-  } catch {
-    return true
-  }
-}
-
-function notFoundResponse(method: string, cacheControl: string): Response {
-  return new Response(method === "HEAD" ? null : "Not found", {
-    status: 404,
-    headers: {
-      "Content-Type": "text/plain; charset=utf-8",
-      "X-Content-Type-Options": "nosniff",
-      "X-Robots-Tag": "noindex",
-      "Cache-Control": cacheControl
-    }
-  })
-}
-
-export function shouldProxyToArchive(
-  method: string,
-  pathname: string
-): boolean {
-  if (method !== "GET" && method !== "HEAD") return false
-  return (
-    ARCHIVE_OFFERING_PATH.test(pathname) || ARCHIVE_ASSET_PATH.test(pathname)
-  )
 }
 
 /** When the refreshes are due, then twice an hour while the page is open. */
@@ -288,6 +177,7 @@ interface ScheduledController {
 
 interface ExecutionContext {
   waitUntil(promise: Promise<unknown>): void
+  cache?: WorkersCache
 }
 
 async function runDirect(
@@ -320,11 +210,18 @@ export default {
       const { handleMcpRequest } = await import("@/lib/server/mcp/runtime")
       return handleMcpRequest(request, url.origin)
     }
+    if (pathname === "/api/cache-purge" && request.method === "POST") {
+      return runDirect(async () => {
+        const { handleCachePurge } =
+          await import("@/astro/pages/api/cache-purge")
+        return handleCachePurge(request, ctx.cache)
+      })
+    }
     if (
       (request.method === "GET" || request.method === "HEAD") &&
       isJunkPath(pathname)
     ) {
-      return notFoundResponse(request.method, JUNK_NOT_FOUND_CACHE)
+      return notFoundResponse(request.method, MISS_CACHE_HEADERS)
     }
     if (pathname.startsWith("/ingest/") && INGEST_METHODS.has(request.method)) {
       return runDirect(async () => {
@@ -336,20 +233,8 @@ export default {
         } as unknown as Parameters<typeof GET>[0])
       })
     }
-    const slashless = trailingSlashRedirect(pathname, url.search)
-    if (slashless) {
-      return redirectResponse(slashless, request.method === "GET" ? 301 : 308)
-    }
-    const moduleMatch = MODULE_PATH.exec(pathname)
-    if (moduleMatch) {
-      const [, code, rest] = moduleMatch
-      if (code !== code.toUpperCase()) {
-        return redirectResponse(
-          `/mods/${code.toUpperCase()}${rest}${url.search}`,
-          301
-        )
-      }
-    }
+    const redirected = matchWorkerRedirect(request.method, pathname, url.search)
+    if (redirected) return redirected
     if (pathname === "/api/article-views") {
       if (request.method === "GET") {
         return runDirect(async () => {
@@ -460,41 +345,9 @@ export default {
     const isOfferingPath = ARCHIVE_OFFERING_PATH.test(pathname)
     let archiveFallback = false
     if (env.ARCHIVE && shouldProxyToArchive(request.method, pathname)) {
-      let res: Response | undefined
-      let err: unknown
-      try {
-        res = await env.ARCHIVE.fetch(request)
-        if (res.ok || res.status === 304) {
-          const headers = new Headers(res.headers)
-          headers.set("X-Archive-Hit", "1")
-          return new Response(res.status === 304 ? null : res.body, {
-            status: res.status,
-            statusText: res.statusText,
-            headers
-          })
-        }
-      } catch (error) {
-        err = error
-      }
-      void res?.body?.cancel?.()
-      // Static assets are served before the Worker, so a missing /_astro/*
-      // file is final; do not repeat the lookup inside Astro.
-      if (res?.status === 404 && ARCHIVE_ASSET_PATH.test(pathname)) {
-        return notFoundResponse(request.method, ASSET_NOT_FOUND_CACHE)
-      }
-      archiveFallback = true
-      if (isOfferingPath) {
-        const log =
-          err || (res && res.status >= 500) ? console.error : console.warn
-        log(
-          JSON.stringify({
-            archiveFallback: true,
-            pathname,
-            status: res?.status ?? "error",
-            error: err ? String(err) : undefined
-          })
-        )
-      }
+      const proxied = await proxyArchiveRequest(request, pathname, env.ARCHIVE)
+      if (proxied.response) return proxied.response
+      archiveFallback = proxied.fallback
       // Fall through to Astro below.
     }
     // Serve the prerendered /not-found shell directly from ASSETS for unknown
@@ -510,7 +363,11 @@ export default {
         ? await hasCourseAsset(modPage[1], env.ASSETS)
         : false
       if (!needsAstro) {
-        const html404 = await staticNotFoundResponse(request.method, env.ASSETS)
+        const html404 = await staticNotFoundResponse(
+          request.method,
+          env.ASSETS,
+          modPage?.[1]
+        )
         if (html404) return html404
       }
     }

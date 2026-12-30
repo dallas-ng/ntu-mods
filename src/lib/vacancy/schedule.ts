@@ -3,8 +3,11 @@ import {
   type SemesterCalendar
 } from "@/lib/academic-calendar"
 import { addIsoDays } from "@/lib/academic-calendar-events"
+import { hashCode } from "@/lib/hash-code"
 import { ADD_DROP_WEEKS } from "@/lib/semesters"
 import { semToCode } from "@/lib/semester-terms"
+
+export { hashCode }
 
 /**
  * How often the sweep reads NTU's vacancy page, by where we are in the
@@ -81,15 +84,6 @@ export const vacancyMode = (now: number, sem: string): VacancyMode =>
   vacancyModeFor(now, getSemesterCalendar(semToCode(sem)))
 
 /** FNV-1a: a stable, well-spread number for a course code. */
-export function hashCode(code: string): number {
-  let h = 0x811c9dc5
-  for (let i = 0; i < code.length; i++) {
-    h ^= code.charCodeAt(i)
-    h = Math.imul(h, 0x01000193)
-  }
-  return h >>> 0
-}
-
 /**
  * The cron runs every minute and reads one slice of the courses, so a full pass
  * takes `interval` minutes and NTU sees a steady trickle instead of a burst.

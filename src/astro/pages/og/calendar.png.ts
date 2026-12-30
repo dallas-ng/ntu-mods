@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro"
 
 import { getAllAcademicYearCalendars } from "@/lib/academic-calendar"
+import { CACHE_TAGS, edgeCacheHeaders, withCacheTags } from "@/lib/edge-cache"
 import { calendarCardData } from "@/lib/og/calendar"
 import { calendarCard } from "@/lib/og/cards"
 import { drawCard } from "@/lib/server/edge/draw-card"
@@ -25,7 +26,8 @@ export const GET: APIRoute = async ({ url, request }) => {
       status: 308,
       headers: {
         Location: url.pathname,
-        "Cache-Control": "public, max-age=86400"
+        "Cache-Control": "public, max-age=86400",
+        "Cache-Tag": CACHE_TAGS.ogCalendar
       }
     })
   }
@@ -34,7 +36,13 @@ export const GET: APIRoute = async ({ url, request }) => {
   try {
     return await drawCard(
       url.origin,
-      `public, max-age=${Math.min(left, 3600)}, s-maxage=${left}`,
+      withCacheTags(
+        edgeCacheHeaders(Math.min(left, 3600), left, {
+          swr: 300,
+          staleIfError: 3600
+        }),
+        CACHE_TAGS.ogCalendar
+      ),
       (logo) =>
         calendarCard({
           ...calendarCardData(

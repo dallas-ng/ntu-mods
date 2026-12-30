@@ -11,7 +11,7 @@
     "db:migrate": "CI=1 wrangler d1 migrations apply DB --local",
     "db:seed-walks": "npx tsx scripts/db/seed-walks.mts",
     "deploy": "node scripts/deploy.mjs",
-    "deploy:archive": "wrangler deploy --config archive/wrangler.jsonc",
+    "deploy:archive": "node scripts/deploy-archive.mjs",
     "deploy:preview": "npx wrangler preview --config dist/server/wrangler.json",
     "dev": "pnpm data && pnpm db:migrate && astro dev --port ${PORT:-4321}",
     "format:check": "prettier --check \"**/*.{ts,tsx,mdx,astro}\" package.json --cache",

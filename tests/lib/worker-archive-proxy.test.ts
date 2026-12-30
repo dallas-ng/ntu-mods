@@ -98,6 +98,11 @@ describe("worker default.fetch archive proxy", () => {
     expect(res.status).toBe(200)
     expect(res.headers.get("X-Archive-Hit")).toBe("1")
     expect(res.headers.get("X-Archive-Fallback")).toBeNull()
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=3600")
+    expect(res.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
+      "public, max-age=2592000, stale-while-revalidate=31536000, stale-if-error=31536000"
+    )
+    expect(res.headers.get("Cache-Tag")).toBe("archive")
     expect(astro.fetch).not.toHaveBeenCalled()
   })
 
@@ -168,9 +173,11 @@ describe("worker default.fetch archive proxy", () => {
     expect(res.headers.get("Content-Type")).toBe("text/plain; charset=utf-8")
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff")
     expect(res.headers.get("X-Robots-Tag")).toBe("noindex")
-    expect(res.headers.get("Cache-Control")).toBe(
-      "public, max-age=300, s-maxage=3600"
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=300")
+    expect(res.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
+      "public, max-age=3600"
     )
+    expect(res.headers.get("Cache-Tag")).toBe("not-found")
     expect(astro.fetch).not.toHaveBeenCalled()
     expect(env.ARCHIVE?.fetch).not.toHaveBeenCalled()
   })
@@ -322,6 +329,9 @@ describe("worker default.fetch archive proxy", () => {
     const badModRes = await worker.fetch(makeRequest("/mods/ZZ9999"), env, ctx)
     expect(badModRes.status).toBe(404)
     expect(await badModRes.text()).toBe("<html>Not found</html>")
+    expect(badModRes.headers.get("Cache-Tag")).toBe(
+      "course-data,mod-ZZ9999,route-module-html,not-found"
+    )
     expect(astro.fetch).not.toHaveBeenCalled()
 
     // A real course whose page missed static assets still falls through to Astro.

@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro"
 import { env } from "cloudflare:workers"
 
+import { CACHE_TAGS } from "@/lib/edge-cache"
 import { rateLimit } from "@/lib/server/guard"
 import { jsonError, NOINDEX_HEADER } from "@/lib/server/json"
 import { type MetricContext, withApiMetric } from "@/lib/server/metrics"
@@ -29,10 +30,21 @@ async function serve(
   request: Request,
   metric: MetricContext
 ) {
-  // One cache key per course, whatever the case or query string.
+  // One canonical Workers Cache key per course: uppercase code, no query string.
   const code = raw.toUpperCase()
   if (!MODULE_CODE_INPUT.test(code))
     return jsonError("Invalid module code", 400, NOINDEX_HEADER)
+  if (url.search || raw !== code) {
+    return new Response(null, {
+      status: 308,
+      headers: {
+        Location: `/api/vacancies/${encodeURIComponent(code)}`,
+        "Cache-Control": "public, max-age=86400",
+        "Cache-Tag": CACHE_TAGS.vacancies,
+        ...NOINDEX_HEADER
+      }
+    })
+  }
 
   const hit = await cachedCourseVacancies(url.origin, code)
   metric.detail = hit ? "hit" : "miss"

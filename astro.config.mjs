@@ -8,6 +8,7 @@ import react from "@astrojs/react"
 import tailwindcss from "@tailwindcss/vite"
 import { defineConfig, fontProviders, sessionDrivers } from "astro/config"
 
+import { computeVacancyCacheVersion } from "./scripts/cache-manifest.mjs"
 import { hashDir } from "./scripts/hash-dir.mjs"
 
 import { fontVariants } from "./src/config/fonts.mjs"
@@ -95,6 +96,13 @@ const DATA_VERSION = await hashDir(
   // The samples are reshuffled on every build, and no browser reads the rest, so
   // none of them may tell a browser its stored files are old.
   ["random-samples.json", "courses/", "vacancy-codes.json"]
+).catch(() => "")
+
+// Hash of the full runtime dependency graph and edge cache headers for
+// `/api/vacancies/[code]` so `caches.default` (shared with POST /mcp) never
+// serves a pre-deploy Response after a deploy purges the `vacancies` tag.
+const VACANCY_CACHE_VERSION = await computeVacancyCacheVersion(
+  fileURLToPath(new URL(".", import.meta.url))
 ).catch(() => "")
 
 // Tags each data file with the version it belongs to, so the browser trusts a
@@ -358,7 +366,10 @@ export default defineConfig({
     },
     define: {
       "import.meta.env.PUBLIC_BUILD_ENV": JSON.stringify(BUILD_ENV),
-      "import.meta.env.PUBLIC_DATA_VERSION": JSON.stringify(DATA_VERSION)
+      "import.meta.env.PUBLIC_DATA_VERSION": JSON.stringify(DATA_VERSION),
+      "import.meta.env.VACANCY_CACHE_VERSION": JSON.stringify(
+        VACANCY_CACHE_VERSION
+      )
     },
     plugins: [tailwindcss(), revalidateDevDeps(), prerenderingFlag()],
     resolve: {

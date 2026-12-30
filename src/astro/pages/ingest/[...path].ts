@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro"
 
+import { POSTHOG_ASSET_CACHE_HEADERS } from "@/lib/edge-cache"
 import { bodyTooLarge, isCrossSite, readBodyLimited } from "@/lib/server/guard"
 
 // PostHog reverse-proxy — replaces the Vercel-only rewrite rules previously
@@ -160,10 +161,15 @@ const handler: APIRoute = async ({ params, request, url }) => {
     proxied.ok &&
     isCacheableAsset(target.pathname)
   ) {
-    responseHeaders.set(
-      "Cache-Control",
-      "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
-    )
+    for (const [name, value] of Object.entries(POSTHOG_ASSET_CACHE_HEADERS)) {
+      responseHeaders.set(name, value)
+    }
+  } else if (request.method === "GET" || request.method === "HEAD") {
+    // Prevent RFC 9111 heuristic freshness or upstream CDN directives from
+    // caching non-asset PostHog API or error responses in Workers Cache.
+    responseHeaders.delete("cloudflare-cdn-cache-control")
+    responseHeaders.delete("cdn-cache-control")
+    responseHeaders.set("Cache-Control", "no-store")
   }
 
   return new Response(proxied.body, {
