@@ -7,6 +7,7 @@ import {
   describe,
   expect,
   it,
+  onTestFinished,
   vi
 } from "vitest"
 
@@ -703,6 +704,23 @@ describe("My swaps", () => {
       ].map((b) => b.textContent)
       // With tutorials only, there is no class to choose either.
       expect(off).toEqual(["Class", "M", "W"])
+    })
+
+    it("picks in a drawer on phones, with the order in the form", async () => {
+      const phone = vi.spyOn(window, "matchMedia").mockImplementation(
+        (query) =>
+          Object.assign(new EventTarget(), {
+            matches: query.includes("max-width")
+          }) as MediaQueryList
+      )
+      onTestFinished(() => phone.mockRestore())
+      const { boxes, click, find, tick } = await pickTimes()
+      expect(boxes()).toEqual([])
+      await click("Choose indexes")
+      await tick(boxes()[0]!)
+      await click("Done (1)")
+      expect(find("form ol").children).toHaveLength(1)
+      expect(find("form").textContent).toContain("Change indexes")
     })
 
     it("tells a lab on a day from a tutorial on it", async () => {

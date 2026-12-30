@@ -5,6 +5,7 @@ import { ArrowUp, X } from "lucide-react"
 
 import { useCurrentPlan } from "@/hooks/use-current-plan"
 import { useSwapBoard } from "@/hooks/use-swap-board"
+import { useSettings } from "@/hooks/use-settings"
 import { useCourseVacancies } from "@/hooks/use-vacancies"
 import { clashesWith } from "@/lib/clashes"
 import { shortDayName } from "@/lib/format"
@@ -31,6 +32,7 @@ import {
 import type { SeasonIndexes } from "@/types/data"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { SearchField } from "@/components/ui/search-field"
 import {
   Select,
@@ -166,6 +168,9 @@ const WantPicker = ({
   const [prefilled] = useState(wants.length > 0)
   const waiting = !held && !prefilled
   const [ordering, setOrdering] = useState(false)
+  // On phones the list has a drawer of its own, and the form shows the order.
+  const { isMobile } = useSettings()
+  const [choosing, setChoosing] = useState(false)
   const [mode, setMode] = useState("time")
   const [pickedType, setType] = useState("")
   const [pickedDay, setDay] = useState("")
@@ -293,107 +298,209 @@ const WantPicker = ({
       return next
     })
 
-  const list =
-    "divide-border relative h-68 divide-y overflow-y-auto rounded-lg border text-sm"
+  const list = "divide-border divide-y rounded-lg border text-sm"
+  // `relative` keeps the hidden checkbox inputs inside, or they make the dialog
+  // scroll.
+  const scrolls = "relative h-68 overflow-y-auto"
+  const hint =
+    room > 0 ? (
+      "Tick all that work for you. You end up with one."
+    ) : (
+      <>
+        That is the most one request can hold. Untick one to add another.
+        <InfoTip tap title="Why is there a limit?">
+          It stops spammers and bad actors from asking for every index, so the
+          requests you see are real.
+        </InfoTip>
+      </>
+    )
+  const noIndexes = !!code && !indexes.length && !wants.length
+  const emptyText = !code
+    ? "Choose a module to see its indexes."
+    : noIndexes
+      ? `${code} has no other index to swap for.`
+      : waiting
+        ? "Choose the index you have to see the others."
+        : "No indexes found"
+
+  const tabs = (
+    <Tabs
+      value={ordering && !isMobile ? "" : mode}
+      onValueChange={(next) => {
+        setMode(next)
+        setOrdering(false)
+      }}
+      className="max-md:w-full">
+      <TabsList aria-label="Pick by" className="max-md:w-full">
+        <TabsTrigger value="time" disabled={waiting}>
+          By time
+        </TabsTrigger>
+        <TabsTrigger value="index" disabled={waiting}>
+          By index
+        </TabsTrigger>
+      </TabsList>
+    </Tabs>
+  )
+  const filters = byTime ? (
+    <div className="flex flex-wrap gap-2">
+      <Select
+        value={type || "all"}
+        onValueChange={(next) => setType(next === "all" ? "" : next)}
+        disabled={types.length < 2}>
+        <SelectTrigger
+          aria-label="Class"
+          className="w-28 px-2.5 max-md:min-w-22 max-md:flex-1">
+          <SelectValue>{type ? indexTypeName(type) : "Class"}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Any class</SelectItem>
+          {types.map((t) => (
+            <SelectItem key={t} value={t}>
+              {indexTypeName(t)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        aria-label="Day"
+        className="max-md:grow"
+        disabled={waiting}
+        value={day || "all"}
+        onValueChange={(next) => setDay(next === "all" ? "" : next)}>
+        <ToggleGroupItem
+          value="all"
+          className="w-7 min-w-7 px-0 max-md:flex-1 md:w-8">
+          All
+        </ToggleGroupItem>
+        {[...new Set([...WEEKDAYS, ...days])].map((d) => (
+          <ToggleGroupItem
+            key={d}
+            value={String(d)}
+            disabled={!days.includes(d)}
+            aria-label={shortDayName(d)}
+            title={shortDayName(d)}
+            className="w-7 min-w-7 px-0 max-md:flex-1 md:w-8">
+            {shortDayName(d)[0]}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </div>
+  ) : (
+    <SearchField
+      wrapperClassName="md:min-w-48 md:flex-1"
+      aria-label="Search indexes"
+      placeholder="Search index, day or time"
+      value={query}
+      onChange={(event) => setQuery(event.target.value)}
+      // Not the form's submit.
+      onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
+    />
+  )
+  const indexRows = (
+    <>
+      {rows.map(row)}
+      {!rows.length && <EmptyRow>{emptyText}</EmptyRow>}
+    </>
+  )
+  const orderRows = (
+    <>
+      {wants.map((choice, i) => (
+        <li key={choice.indexes[0]} className={ROW}>
+          <Row
+            {...{ code, semester }}
+            members={choice.indexes}
+            lead={<span className="text-muted-foreground">{i + 1}</span>}
+            aside={
+              <div className="text-muted-foreground -mr-2 flex">
+                {i > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Move ${labels[i]} up`}
+                    onClick={() => moveUp(i)}>
+                    <ArrowUp />
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Remove ${labels[i]}`}
+                  onClick={() =>
+                    onChange((last) => withoutIndexes(last, choice.indexes))
+                  }>
+                  <X />
+                </Button>
+              </div>
+            }>
+            {!choice.any && choice.indexes.length > 1 && (
+              <p>{orList(choice.indexes)}</p>
+            )}
+            {clashNote(choice.indexes) && <p>{clashNote(choice.indexes)}</p>}
+          </Row>
+        </li>
+      ))}
+    </>
+  )
+
+  if (isMobile)
+    return (
+      <Field
+        label="What would you take instead?"
+        hint={
+          waiting || noIndexes
+            ? emptyText
+            : wants.length
+              ? "Best first. We try the first one first."
+              : "Choose all that work for you. You end up with one."
+        }>
+        <Button
+          type="button"
+          variant="outline"
+          aria-haspopup="dialog"
+          className="w-full"
+          disabled={waiting || noIndexes}
+          onClick={() => setChoosing(true)}>
+          {wants.length ? "Change indexes" : "Choose indexes"}
+        </Button>
+        {wants.length > 0 && <ol className={list}>{orderRows}</ol>}
+        <ResponsiveModal
+          open={choosing}
+          onOpenChange={setChoosing}
+          fill
+          title="Choose indexes"
+          description={hint}
+          showDescription
+          footer={
+            <Button
+              type="button"
+              className="w-full"
+              onClick={() => setChoosing(false)}>
+              Done{wants.length > 0 && ` (${wants.length})`}
+            </Button>
+          }>
+          <div className="flex h-full flex-col gap-2 px-3 pb-3">
+            {tabs}
+            {filters}
+            <ul key={mode} className={cn(list, scrolls, "h-auto flex-1")}>
+              {indexRows}
+            </ul>
+          </div>
+        </ResponsiveModal>
+      </Field>
+    )
 
   return (
     <Field
       label={ordering ? "Your order" : "What would you take instead?"}
-      hint={
-        ordering ? (
-          "We try the first one first."
-        ) : room > 0 ? (
-          "Tick all that work for you. You end up with one."
-        ) : (
-          <>
-            That is the most one request can hold. Untick one to add another.
-            <InfoTip tap title="Why is there a limit?">
-              It stops spammers and bad actors from asking for every index, so
-              the requests you see are real.
-            </InfoTip>
-          </>
-        )
-      }>
+      hint={ordering ? "We try the first one first." : hint}>
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Tabs
-            value={ordering ? "" : mode}
-            onValueChange={(next) => {
-              setMode(next)
-              setOrdering(false)
-            }}
-            className="max-sm:flex-1">
-            <TabsList aria-label="Pick by" className="max-sm:w-full">
-              <TabsTrigger value="time" disabled={waiting}>
-                By time
-              </TabsTrigger>
-              <TabsTrigger value="index" disabled={waiting}>
-                By index
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-          {!ordering && byTime && (
-            <div className="flex flex-wrap gap-2 max-sm:order-last max-sm:w-full">
-              <Select
-                value={type || "all"}
-                onValueChange={(next) => setType(next === "all" ? "" : next)}
-                disabled={types.length < 2}>
-                <SelectTrigger
-                  aria-label="Class"
-                  className="w-28 px-2.5 max-sm:min-w-22 max-sm:flex-1">
-                  <SelectValue>
-                    {type ? indexTypeName(type) : "Class"}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Any class</SelectItem>
-                  {types.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {indexTypeName(t)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <ToggleGroup
-                type="single"
-                variant="outline"
-                aria-label="Day"
-                className="max-sm:grow"
-                disabled={waiting}
-                value={day || "all"}
-                onValueChange={(next) => setDay(next === "all" ? "" : next)}>
-                <ToggleGroupItem
-                  value="all"
-                  className="w-7 min-w-7 px-0 max-sm:flex-1 sm:w-8">
-                  All
-                </ToggleGroupItem>
-                {[...new Set([...WEEKDAYS, ...days])].map((d) => (
-                  <ToggleGroupItem
-                    key={d}
-                    value={String(d)}
-                    disabled={!days.includes(d)}
-                    aria-label={shortDayName(d)}
-                    title={shortDayName(d)}
-                    className="w-7 min-w-7 px-0 max-sm:flex-1 sm:w-8">
-                    {shortDayName(d)[0]}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </div>
-          )}
-          {!ordering && !byTime && (
-            <SearchField
-              wrapperClassName="min-w-48 flex-1 max-sm:order-last max-sm:basis-full"
-              aria-label="Search indexes"
-              placeholder="Search index, day or time"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              // Not the form's submit.
-              onKeyDown={(event) =>
-                event.key === "Enter" && event.preventDefault()
-              }
-            />
-          )}
+          {tabs}
+          {!ordering && filters}
           <Button
             type="button"
             variant="outline"
@@ -405,71 +512,16 @@ const WantPicker = ({
           </Button>
         </div>
         {ordering ? (
-          // On phones it takes the room of the line of filters.
-          <ol className={cn(list, "max-sm:h-79")}>
-            {wants.map((choice, i) => (
-              <li key={choice.indexes[0]} className={ROW}>
-                <Row
-                  {...{ code, semester }}
-                  members={choice.indexes}
-                  lead={<span className="text-muted-foreground">{i + 1}</span>}
-                  aside={
-                    <div className="text-muted-foreground -mr-2 flex">
-                      {i > 0 && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Move ${labels[i]} up`}
-                          onClick={() => moveUp(i)}>
-                          <ArrowUp />
-                        </Button>
-                      )}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Remove ${labels[i]}`}
-                        onClick={() =>
-                          onChange((last) =>
-                            withoutIndexes(last, choice.indexes)
-                          )
-                        }>
-                        <X />
-                      </Button>
-                    </div>
-                  }>
-                  {!choice.any && choice.indexes.length > 1 && (
-                    <p>{orList(choice.indexes)}</p>
-                  )}
-                  {clashNote(choice.indexes) && (
-                    <p>{clashNote(choice.indexes)}</p>
-                  )}
-                </Row>
-              </li>
-            ))}
+          <ol className={cn(list, scrolls)}>
+            {orderRows}
             {!wants.length && (
               <EmptyRow>What you tick shows here, best first.</EmptyRow>
             )}
           </ol>
         ) : (
-          <ul
-            // Each way starts at its top. `relative` in `list` keeps the hidden
-            // checkbox inputs inside, or they make the dialog scroll.
-            key={mode}
-            className={list}>
-            {rows.map(row)}
-            {!rows.length && (
-              <EmptyRow>
-                {!code
-                  ? "Choose a module to see its indexes."
-                  : indexes.length || wants.length
-                    ? waiting
-                      ? "Choose the index you have to see the others."
-                      : "No indexes found"
-                    : `${code} has no other index to swap for.`}
-              </EmptyRow>
-            )}
+          // Each way starts at its top.
+          <ul key={mode} className={cn(list, scrolls)}>
+            {indexRows}
           </ul>
         )}
       </div>

@@ -190,7 +190,7 @@ const RequestForm = ({
         </div>
       ) : isLoading ? (
         <div aria-label="Loading indexes">
-          <Skeleton className="h-136 w-full" />
+          <Skeleton className="h-60 w-full md:h-136" />
         </div>
       ) : (
         <>
