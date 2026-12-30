@@ -1,4 +1,4 @@
-import { alreadyRan, PIPELINES, type Pipeline } from "@/lib/pipelines"
+import { alreadyRan, lastDue, PIPELINES, type Pipeline } from "@/lib/pipelines"
 import { ntuVacancyPageOpen, vacancyMode } from "@/lib/vacancy/schedule"
 import {
   didNothing,
@@ -147,6 +147,8 @@ export interface WatchdogDeps extends StartDeps {
   }>
   /** Throws when MazeMap does not answer a known route. */
   checkRouter: () => Promise<void>
+  /** Saves the vacancy history backup when due; returns when it was saved. */
+  backUp: (due: number, now: number) => Promise<number>
   pipelines?: Pipeline[]
 }
 
@@ -340,6 +342,8 @@ async function checkOff(
     }
     return off("Not confirmed yet. The next run will show it.")
   }
+  if (id === "vacancy-backup")
+    return off("No backups are made while it is off.")
   if (id !== "vacancies") return off("Only saved routes are served.")
   const reading = await latestReading(db)
   last = reading
@@ -415,6 +419,25 @@ async function checkWalks(
   }
 }
 
+async function checkVacancyBackup(
+  pipeline: Pipeline,
+  { backUp }: WatchdogDeps,
+  known: Known,
+  now: number
+): Promise<Checked> {
+  const { id } = pipeline
+  try {
+    const lastOkAt = await backUp(lastDue(pipeline.schedule, now) ?? 0, now)
+    return { health: { id, state: "ok", lastOkAt } }
+  } catch (error) {
+    const text = `The weekly backup was not saved. It is tried again at the next check. ${errorMessage(error)}`
+    return {
+      health: { id, state: "failed", lastOkAt: known.lastOkAt, detail: text },
+      problem: { kind: "failed", text }
+    }
+  }
+}
+
 /** Whether new and old course pages show the same data. */
 async function checkMatch(
   { versions }: WatchdogDeps,
@@ -456,6 +479,8 @@ async function check(
     return checkWorkflow({ ...pipeline, workflow }, deps, known, now)
   if (id === "vacancies") return checkVacancies(pipeline, deps, known, now)
   if (id === "walks") return checkWalks(pipeline, deps, known, now)
+  if (id === "vacancy-backup")
+    return checkVacancyBackup(pipeline, deps, known, now)
   return {
     health: {
       id,

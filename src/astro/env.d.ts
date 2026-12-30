@@ -32,6 +32,17 @@ interface D1Database {
   batch(statements: D1PreparedStatement[]): Promise<D1Result<unknown>[]>
 }
 
+/** The private R2 bucket that holds the weekly vacancy history backups. */
+interface BackupBucket {
+  list(options: { prefix: string }): Promise<{
+    objects: { key: string; uploaded: Date }[]
+  }>
+  get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>
+  head(key: string): Promise<{ key: string } | null>
+  put(key: string, value: Uint8Array): Promise<{ uploaded: Date }>
+  delete(key: string): Promise<void>
+}
+
 interface RateLimiter {
   limit(options: { key: string }): Promise<{ success: boolean }>
 }
@@ -96,6 +107,9 @@ interface WorkerEnv {
   // Index swap (docs/deployment.md). Its own database because it holds
   // personal data. Absent until created, and in previews.
   SWAPS_DB?: D1Database
+  // Private bucket for the weekly vacancy history backup. Never give it a
+  // public address. Absent in previews.
+  BACKUPS?: BackupBucket
   // Signs sign-in codes. Sign-in is off without it.
   SWAP_SECRET?: string
   // Not bound in wrangler.jsonc yet; index swap sign-in is not ready without it.

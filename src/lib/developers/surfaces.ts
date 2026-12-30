@@ -415,7 +415,6 @@ export const INTERNAL_API_ROUTES: Readonly<Record<string, string>> = {
     "Index Marketplace: starts connecting Telegram, or removes it.",
   "vacancies/[code].ts":
     "One course's vacancies and fill times, for module pages.",
-  "vacancies/history.ts": "Every vacancy reading, for the weekly backup.",
   "walk.ts": "First-party campus walking-route proxy."
 }
 

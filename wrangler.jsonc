@@ -73,6 +73,11 @@
   "analytics_engine_datasets": [
     { "binding": "API_METRICS", "dataset": "ntu_mods_api_metrics" }
   ],
+  // Private bucket for the weekly vacancy history backup. Never give it a
+  // public address, and keep it out of "previews".
+  "r2_buckets": [
+    { "binding": "BACKUPS", "bucket_name": "ntu-mods-backups" }
+  ],
   // What the live site records itself: vacancy readings, walking routes, article
   // views and pipeline switches. Course data is not in here; the Worker reads
   // the files built from src/data/api instead.

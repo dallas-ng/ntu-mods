@@ -56,6 +56,7 @@ afterEach(() => {
   sqlite.close()
   delete env.DB
   delete env.GITHUB_RUN_TOKEN
+  delete env.BACKUPS
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -97,6 +98,38 @@ async function works(id: string): Promise<boolean> {
       typeof getWalk
     >[0])
     return upstream.mock.calls.length > 0
+  }
+  if (id === "vacancy-backup") {
+    const list = vi.fn(async () => ({
+      objects: [
+        {
+          key: "vacancy-history-2030-12-03T0000Z.csv.gz",
+          uploaded: new Date("2030-12-03T00:00:00Z")
+        }
+      ]
+    }))
+    env.BACKUPS = {
+      list,
+      get: async () => null,
+      head: async () => null,
+      put: async () => {
+        throw new Error("not due")
+      },
+      delete: async () => {}
+    }
+    const waiting: Promise<unknown>[] = []
+    const ctx = { waitUntil: (p: Promise<unknown>) => waiting.push(p) }
+    await worker.scheduled(
+      {
+        cron: "30 0 * * *",
+        scheduledTime: Date.parse("2030-12-04T04:00:00Z")
+      } as never,
+      env as never,
+      ctx as never
+    )
+    await Promise.all(waiting)
+    delete env.BACKUPS
+    return list.mock.calls.length > 0
   }
   throw new Error(`No way to start "${id}" here. Add one.`)
 }
