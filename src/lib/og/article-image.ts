@@ -1,6 +1,6 @@
 import { siteConfig } from "@/config/site"
 import { drawArticleThumb } from "@/lib/article-thumb"
-import { pageCardName } from "@/lib/og/image-url"
+import { pageCardName } from "@/lib/og/module-card-data"
 import { hashCode } from "@/lib/vacancy/schedule"
 
 /**

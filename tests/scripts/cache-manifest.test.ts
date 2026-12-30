@@ -7,6 +7,8 @@ import {
   batchPurgeOps,
   buildCacheManifest,
   diffCacheManifest,
+  EXACT_INDEX_TAGS,
+  extractImportSpecifiers,
   parseCacheManifest,
   TAG_SPECS,
   traceImportGraph
@@ -31,23 +33,99 @@ const BASE_TAGS = {
   "archive-headers": "eeeeeeeeeeeeeeee"
 }
 
+const BASE_HEADER_GROUPS = {
+  "static-site": "1000000000000001",
+  "static-home": "1000000000000002",
+  "static-mods": "1000000000000003",
+  "static-mods-index": "1000000000000004",
+  "static-articles": "1000000000000005",
+  "static-articles-index": "1000000000000006",
+  "static-data": "1000000000000007",
+  "static-courses": "1000000000000008",
+  "static-media": "1000000000000009",
+  "static-fonts": "100000000000000a"
+}
+
 const sampleManifest = ({
   courses = {},
   staticFiles = {},
+  headerGroups = BASE_HEADER_GROUPS,
   tags = BASE_TAGS
 }: {
   courses?: Record<string, string>
   staticFiles?: Record<string, string>
+  headerGroups?: Record<string, string>
   tags?: Record<string, string>
 } = {}) => ({
-  version: 2,
+  version: 3,
   courses,
   staticFiles,
+  headerGroups,
   tags
 })
 
-describe("traceImportGraph", () => {
-  it("automatically traces critical transitive dependencies and skips edge-cache.ts", async () => {
+describe("extractImportSpecifiers & traceImportGraph", () => {
+  it("captures side-effect CSS imports and skips type-only imports", () => {
+    const src = `
+      import "@/styles/globals.css"
+      import type { WeekKind } from "@/lib/academic-calendar-days"
+      import { type Foo, type Bar } from "@/lib/type-only"
+      import { value, type Mixed } from "@/lib/runtime"
+      export type { Baz } from "@/lib/export-type"
+      export { real } from "@/lib/re-export"
+    `
+    expect(extractImportSpecifiers(src).sort()).toEqual([
+      "@/lib/re-export",
+      "@/lib/runtime",
+      "@/styles/globals.css"
+    ])
+  })
+
+  it("keeps daily-refresh data out of og-versioned, route-og, article-views, not-found and walk", async () => {
+    const traceTag = (name: keyof typeof TAG_SPECS) => {
+      const spec = TAG_SPECS[name]
+      return traceImportGraph(ROOT, spec.entries, {
+        skipFiles: "skipFiles" in spec ? spec.skipFiles : undefined
+      })
+    }
+
+    const ogVersioned = await traceTag("og-versioned")
+    expect(ogVersioned).not.toContain("src/data/data-updates.json")
+    expect(ogVersioned).not.toContain("src/data/api/programme-au/cohorts.json")
+    expect(ogVersioned).not.toContain("src/data/api/calendar.json")
+    expect(ogVersioned).not.toContain("src/data/api/current-semester.json")
+    expect(ogVersioned).toContain("src/lib/og/cards.ts")
+    expect(ogVersioned).toContain("src/lib/og/render.ts")
+
+    const routeOg = await traceTag("route-og")
+    expect(routeOg).not.toContain("src/data/data-updates.json")
+    expect(routeOg).not.toContain("src/data/api/calendar.json")
+    expect(routeOg).toContain("src/data/api/current-semester.json")
+
+    const articleViews = await traceTag("article-views")
+    expect(articleViews).not.toContain("src/data/data-updates.json")
+    expect(articleViews).not.toContain("src/astro/lib/articles.ts")
+
+    const notFound = await traceTag("not-found")
+    expect(notFound).not.toContain("src/data/data-updates.json")
+    expect(notFound).toContain("src/lib/server/edge/worker-not-found.ts")
+    expect(notFound).toContain("src/styles/globals.css")
+
+    const walk = await traceTag("walk")
+    expect(walk).toContain("src/lib/server/walks.ts")
+    expect(walk).toContain("src/data/venues/routes.json")
+    expect(walk).not.toContain("src/lib/venue-map.ts")
+    expect(walk).not.toContain("src/data/venues/venues.json")
+    expect(walk).not.toContain("pipelines/registry.json")
+
+    const redirects = await traceTag("redirects")
+    expect(redirects).toContain("src/lib/server/edge/worker-redirects.ts")
+
+    const archive = await traceTag("archive-headers")
+    expect(archive).toContain("src/lib/server/edge/worker-archive.ts")
+  })
+
+  it("traces critical transitive runtime dependencies and skips edge-cache.ts", async () => {
     const apiFiles = await traceImportGraph(
       ROOT,
       TAG_SPECS["route-module-api"].entries
@@ -70,21 +148,20 @@ describe("traceImportGraph", () => {
     )
     expect(htmlFiles).toContain("src/lib/render-offering-html.ts")
     expect(htmlFiles).toContain("src/astro/layouts/BaseLayout.astro")
+    expect(htmlFiles).toContain("src/styles/globals.css")
+    expect(htmlFiles).toContain("src/styles/article-thumb.css")
+    expect(htmlFiles).not.toContain("src/data/data-updates.json")
 
     const auFiles = await traceImportGraph(
       ROOT,
       TAG_SPECS["route-programme-au"].entries
     )
     expect(auFiles).toContain("src/lib/programme-au-buckets.ts")
-
-    const walkFiles = await traceImportGraph(ROOT, TAG_SPECS.walk.entries)
-    expect(walkFiles).toContain("src/lib/server/walks.ts")
-    expect(walkFiles).toContain("src/data/venues/routes.json")
   })
 })
 
 describe("buildCacheManifest", () => {
-  it("tracks static assets, course data+page pairs, and skips _astro and manifests", async () => {
+  it("tracks static assets, course pairs, headerGroups, island chunk refs, and skips _astro", async () => {
     const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "cache-manifest-"))
     try {
       await fs.mkdir(path.join(tmp, "_astro"), { recursive: true })
@@ -102,7 +179,10 @@ describe("buildCacheManifest", () => {
         path.join(tmp, "articles/guide.html"),
         "<html>g</html>"
       )
-      await fs.writeFile(path.join(tmp, "mods/SC1003.html"), "<html>sc</html>")
+      await fs.writeFile(
+        path.join(tmp, "mods/SC1003.html"),
+        '<html><script src="/_astro/react.aaa111.js"></script></html>'
+      )
       await fs.writeFile(path.join(tmp, "mods/SC1003.md"), "# SC1003")
       await fs.writeFile(
         path.join(tmp, "mods/SC1003/2026/2.html"),
@@ -117,13 +197,13 @@ describe("buildCacheManifest", () => {
         '{"modules":[]}'
       )
       await fs.writeFile(
-        path.join(tmp, "_astro/app.123456.js"),
+        path.join(tmp, "_astro/react.aaa111.js"),
         "console.log(1)"
       )
       await fs.writeFile(path.join(tmp, "cache-manifest.json"), "{}")
 
-      const manifest = await buildCacheManifest({ root: ROOT, clientDir: tmp })
-      const parsed = parseCacheManifest(JSON.stringify(manifest))
+      const first = await buildCacheManifest({ root: ROOT, clientDir: tmp })
+      const parsed = parseCacheManifest(JSON.stringify(first))
 
       expect(Object.keys(parsed.courses)).toEqual(["SC1003"])
       expect(parsed.courses.SC1003).toMatch(/^[a-f0-9]{16}:[a-f0-9]{16}$/)
@@ -136,6 +216,18 @@ describe("buildCacheManifest", () => {
       ])
       expect(Object.keys(parsed.tags).sort()).toEqual(
         Object.keys(TAG_SPECS).sort()
+      )
+      expect(Object.keys(parsed.headerGroups)).toContain("static-data")
+      expect(Object.keys(parsed.headerGroups)).toContain("static-site")
+
+      // Rotating an island chunk hash in built module HTML changes `route-module-html`.
+      await fs.writeFile(
+        path.join(tmp, "mods/SC1003.html"),
+        '<html><script src="/_astro/react.bbb222.js"></script></html>'
+      )
+      const second = await buildCacheManifest({ root: ROOT, clientDir: tmp })
+      expect(second.tags["route-module-html"]).not.toBe(
+        first.tags["route-module-html"]
       )
     } finally {
       await fs.rm(tmp, { recursive: true, force: true })
@@ -178,41 +270,69 @@ describe("diffCacheManifest", () => {
     expect(diff.pathPrefixes).toEqual(["/articles/a"])
   })
 
-  it("purges exact index tags for /, /mods and /articles instead of dangerous prefix matches", () => {
-    const prev = sampleManifest({
-      staticFiles: {
-        "/": "1111111111111111",
-        "/mods": "2222222222222222",
-        "/articles": "3333333333333333"
-      }
-    })
-    const next = sampleManifest({
-      staticFiles: {
-        "/": "aaaaaaaaaaaaaaaa",
-        "/mods": "bbbbbbbbbbbbbbbb",
-        "/articles": "cccccccccccccccc"
-      }
-    })
-    const diff = diffCacheManifest(prev, next)
-    expect(diff.tags).toEqual([
-      "static-articles-index",
-      "static-home",
-      "static-mods-index"
-    ])
+  it("purges exact index tags for all parent index pages instead of prefix matches", () => {
+    const prevStatic: Record<string, string> = {}
+    const nextStatic: Record<string, string> = {}
+    for (const p of Object.keys(EXACT_INDEX_TAGS)) {
+      prevStatic[p] = "1111111111111111"
+      nextStatic[p] = "aaaaaaaaaaaaaaaa"
+    }
+    const diff = diffCacheManifest(
+      sampleManifest({ staticFiles: prevStatic }),
+      sampleManifest({ staticFiles: nextStatic })
+    )
+    expect(diff.tags).toEqual(Object.values(EXACT_INDEX_TAGS).sort())
     expect(diff.pathPrefixes).toEqual([])
   })
 
-  it("purges not-found when a brand-new static route is added", () => {
-    const prev = sampleManifest({ staticFiles: { "/": "1111111111111111" } })
-    const next = sampleManifest({
+  it("purges not-found when a brand-new static route or bulk new course is added", () => {
+    const prevStatic = sampleManifest({
+      staticFiles: { "/": "1111111111111111" }
+    })
+    const nextStatic = sampleManifest({
       staticFiles: {
         "/": "1111111111111111",
         "/articles/new-guide": "2222222222222222"
       }
     })
+    expect(diffCacheManifest(prevStatic, nextStatic)).toMatchObject({
+      tags: ["not-found"],
+      pathPrefixes: ["/articles/new-guide"]
+    })
+
+    // Bulk rollover adding >100 new courses must still purge `not-found`.
+    const nextCourses: Record<string, string> = {}
+    for (let i = 0; i < 120; i++) {
+      nextCourses[`NW${1000 + i}`] = "1111111111111111:2222222222222222"
+    }
+    const bulkDiff = diffCacheManifest(
+      sampleManifest({ courses: {} }),
+      sampleManifest({ courses: nextCourses })
+    )
+    expect(bulkDiff.tags).toEqual([
+      "course-data",
+      "not-found",
+      "static-courses",
+      "static-mods"
+    ])
+  })
+
+  it("purges only affected header groups when public/_headers changes", () => {
+    const prev = sampleManifest()
+    const next = sampleManifest({
+      headerGroups: { ...BASE_HEADER_GROUPS, "static-data": "ffffffffffffffff" }
+    })
     const diff = diffCacheManifest(prev, next)
-    expect(diff.tags).toEqual(["not-found"])
-    expect(diff.pathPrefixes).toEqual(["/articles/new-guide"])
+    expect(diff.tags).toEqual(["static-data"])
+    expect(diff.pathPrefixes).toEqual([])
+  })
+
+  it("includes og-versioned and archive in noBaseline fallback purge", () => {
+    const diff = diffCacheManifest(null, sampleManifest())
+    expect(diff.noBaseline).toBe(true)
+    expect(diff.tags).toContain("og-versioned")
+    expect(diff.tags).toContain("archive")
+    expect(diff.tags).toContain("static-site")
   })
 
   it("purges only static-mods on a UI/chunk deploy where course data did not change", () => {
@@ -255,27 +375,6 @@ describe("diffCacheManifest", () => {
       "/data/api/courses/CZ2001.json",
       "/data/api/modules.json",
       "/mods/CZ2001"
-    ])
-  })
-
-  it("purges course-data and route tags when all 4 course renderers change (e.g. semester rollover)", () => {
-    const prev = sampleManifest()
-    const next = sampleManifest({
-      tags: {
-        ...BASE_TAGS,
-        "route-module-api": "0000000000000001",
-        "route-module-md": "0000000000000002",
-        "route-module-html": "0000000000000003",
-        "route-og": "0000000000000004"
-      }
-    })
-    const diff = diffCacheManifest(prev, next)
-    expect(diff.tags).toEqual([
-      "course-data",
-      "route-module-api",
-      "route-module-html",
-      "route-module-md",
-      "route-og"
     ])
   })
 

@@ -6,7 +6,7 @@ import {
   withCacheTags
 } from "@/lib/edge-cache"
 import { moduleCard } from "@/lib/og/cards"
-import { cardVersion, type ModuleCardData } from "@/lib/og/image-url"
+import { cardVersion, type ModuleCardData } from "@/lib/og/module-card-data"
 import type { CourseFile } from "@/types/data"
 import { drawCard } from "@/lib/server/edge/draw-card"
 import { readCourse } from "@/lib/server/edge/built-file"
@@ -32,7 +32,11 @@ export async function moduleCardResponse(
   if (limited) return limited
 
   if (!MODULE_CODE_INPUT.test(code)) {
-    return jsonError("Invalid module code", 400, PUBLIC_MISS_HEADERS)
+    return jsonError(
+      "Invalid module code",
+      400,
+      withCacheTags(PUBLIC_MISS_HEADERS, CACHE_TAGS.routeOg)
+    )
   }
   if (url.search && !VERSION.test(url.search)) {
     return new Response(null, {

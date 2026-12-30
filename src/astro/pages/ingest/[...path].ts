@@ -165,8 +165,10 @@ const handler: APIRoute = async ({ params, request, url }) => {
       responseHeaders.set(name, value)
     }
   } else if (request.method === "GET" || request.method === "HEAD") {
-    // Prevent RFC 9111 heuristic freshness from caching non-asset PostHog API
-    // or error responses in Workers Cache.
+    // Prevent RFC 9111 heuristic freshness or upstream CDN directives from
+    // caching non-asset PostHog API or error responses in Workers Cache.
+    responseHeaders.delete("cloudflare-cdn-cache-control")
+    responseHeaders.delete("cdn-cache-control")
     responseHeaders.set("Cache-Control", "no-store")
   }
 

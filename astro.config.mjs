@@ -1,3 +1,4 @@
+import crypto from "node:crypto"
 import { execSync } from "node:child_process"
 import { readFile, writeFile } from "node:fs/promises"
 import { availableParallelism } from "node:os"
@@ -96,6 +97,23 @@ const DATA_VERSION = await hashDir(
   // none of them may tell a browser its stored files are old.
   ["random-samples.json", "courses/", "vacancy-codes.json"]
 ).catch(() => "")
+
+// Hash of the course-vacancy response code so `caches.default` (shared between
+// /api/vacancies/[code] and POST /mcp) never serves a pre-deploy Response after
+// a deploy purges the `vacancies` tag in Workers Cache.
+const VACANCY_CACHE_VERSION = await Promise.all(
+  [
+    "./src/lib/server/vacancy/feed.ts",
+    "./src/astro/pages/api/vacancies/[code].ts",
+    "./src/lib/edge-cache.ts"
+  ].map((rel) => readFile(fileURLToPath(new URL(rel, import.meta.url))))
+)
+  .then((chunks) => {
+    const h = crypto.createHash("sha256")
+    for (const chunk of chunks) h.update(chunk)
+    return h.digest("hex").slice(0, 12)
+  })
+  .catch(() => "")
 
 // Tags each data file with the version it belongs to, so the browser trusts a
 // copy only when the data itself (not just the page) is this build's. Old
@@ -358,7 +376,10 @@ export default defineConfig({
     },
     define: {
       "import.meta.env.PUBLIC_BUILD_ENV": JSON.stringify(BUILD_ENV),
-      "import.meta.env.PUBLIC_DATA_VERSION": JSON.stringify(DATA_VERSION)
+      "import.meta.env.PUBLIC_DATA_VERSION": JSON.stringify(DATA_VERSION),
+      "import.meta.env.VACANCY_CACHE_VERSION": JSON.stringify(
+        VACANCY_CACHE_VERSION
+      )
     },
     plugins: [tailwindcss(), revalidateDevDeps(), prerenderingFlag()],
     resolve: {

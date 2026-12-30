@@ -5,6 +5,7 @@ import path from "node:path"
 import {
   ARCHIVE_CACHE_HEADERS,
   ARTICLE_VIEWS_CACHE_HEADERS,
+  edgeCacheHeaders,
   MISS_CACHE_HEADERS,
   ON_DEMAND_CACHE_HEADERS,
   POSTHOG_ASSET_CACHE_HEADERS,
@@ -41,11 +42,31 @@ const STATIC_MEDIA_EXACT = new Set([
 
 const STATIC_MEDIA_PREFIXES = ["/appearance/", "/landing/", "/logos/"]
 
-const EXACT_INDEX_TAGS = {
+export const EXACT_INDEX_TAGS = {
   "/": "static-home",
   "/mods": "static-mods-index",
-  "/articles": "static-articles-index"
+  "/articles": "static-articles-index",
+  "/bde": "static-bde-index",
+  "/calendar": "static-calendar-index",
+  "/developers": "static-developers-index",
+  "/developers/api": "static-developers-api-index",
+  "/developers/mcp": "static-developers-mcp-index",
+  "/developers/webmcp": "static-developers-webmcp-index",
+  "/sitemap": "static-sitemap-index",
+  "/tools": "static-tools-index",
+  "/topics": "static-topics-index"
 }
+
+const ALL_STATIC_GROUPS = [
+  "static-site",
+  "static-mods",
+  "static-articles",
+  "static-data",
+  "static-courses",
+  "static-media",
+  "static-fonts",
+  ...Object.values(EXACT_INDEX_TAGS)
+]
 
 const SKIP_CLIENT_FILES = new Set([
   "_headers",
@@ -68,10 +89,10 @@ const OG_PACKAGE_DEPS = ["satori", "@resvg/resvg-wasm"]
 
 /**
  * Each Worker cache tag is traced automatically from its route entrypoints
- * through the static import graph, plus any non-JS inputs (fonts, logos,
- * package versions, and its own cache headers). `src/lib/edge-cache.ts` is
- * excluded from raw file hashing so editing one route's TTL never invalidates
- * unrelated routes.
+ * through the runtime import graph (ignoring `import type` / `export type`),
+ * plus non-JS inputs (fonts, logos, package versions, and its own cache
+ * headers). `src/lib/edge-cache.ts` is excluded from raw file hashing so
+ * editing one route's TTL never invalidates unrelated routes.
  */
 export const TAG_SPECS = {
   "route-programme-au": {
@@ -94,6 +115,7 @@ export const TAG_SPECS = {
     entries: ["src/astro/pages/404.astro", "src/astro/pages/not-found.astro"],
     extraPaths: ["content/articles"],
     includeBuiltNotFound: true,
+    includeModuleAstroRefs: true,
     headers: [ON_DEMAND_CACHE_HEADERS, MISS_CACHE_HEADERS]
   },
   "route-og": {
@@ -110,6 +132,9 @@ export const TAG_SPECS = {
       "src/astro/pages/og/mods/[code].png.ts",
       "src/astro/pages/og/mods/[code]/[year]/[semester].png.ts"
     ],
+    // `?v=cardVersion(data)` already changes URL when semester status changes,
+    // so only renderer/font/logo/dependency edits should purge `og-versioned`.
+    skipFiles: ["src/data/api/current-semester.json"],
     extraPaths: OG_EXTRA_PATHS,
     pkgDeps: OG_PACKAGE_DEPS,
     headers: [VERSIONED_CARD_CACHE_HEADERS]
@@ -118,10 +143,12 @@ export const TAG_SPECS = {
     entries: ["src/astro/pages/og/calendar.png.ts"],
     extraPaths: OG_EXTRA_PATHS,
     pkgDeps: OG_PACKAGE_DEPS,
-    headers: []
+    headers: [edgeCacheHeaders(3600, 86400, { swr: 300, staleIfError: 3600 })]
   },
   walk: {
     entries: ["src/astro/pages/api/walk.ts"],
+    // `isPipelineOn(db, "walks")` only checks the `"walks"` switch key in D1.
+    skipFiles: ["pipelines/registry.json"],
     headers: [WALK_CACHE_HEADERS]
   },
   vacancies: {
@@ -133,6 +160,8 @@ export const TAG_SPECS = {
   },
   "article-views": {
     entries: ["src/astro/pages/api/article-views.ts"],
+    // Dev-only fallback `if (import.meta.env.DEV) import("@/astro/lib/articles")`.
+    skipFiles: ["src/astro/lib/articles.ts"],
     headers: [ARTICLE_VIEWS_CACHE_HEADERS]
   },
   "posthog-assets": {
@@ -140,16 +169,24 @@ export const TAG_SPECS = {
     headers: [POSTHOG_ASSET_CACHE_HEADERS]
   },
   "not-found": {
-    entries: ["src/astro/pages/not-found.astro", "src/astro/pages/404.astro"],
+    entries: [
+      "src/astro/pages/not-found.astro",
+      "src/lib/server/edge/worker-not-found.ts"
+    ],
     includeBuiltNotFound: true,
     headers: [MISS_CACHE_HEADERS]
   },
   redirects: {
-    entries: ["src/lib/trailing-slash.ts", "src/astro/middleware.ts"],
+    entries: [
+      "src/lib/server/edge/worker-redirects.ts",
+      "src/astro/middleware.ts"
+    ],
     headers: []
   },
   "archive-headers": {
-    entries: [],
+    entries: ["src/lib/server/edge/worker-archive.ts"],
+    // `TERM_PATTERN` comes from `src/config/semester-terms.json`, not `current-semester.json`.
+    skipFiles: ["src/data/api/current-semester.json"],
     headers: [ARCHIVE_CACHE_HEADERS]
   }
 }
@@ -184,25 +221,69 @@ const TRACEABLE_TEXT_EXT = new Set([
 const shortHash = (bytes) =>
   crypto.createHash("sha256").update(bytes).digest("hex").slice(0, 16)
 
-function extractImportSpecifiers(source) {
-  // Strip block comments and line comments (without stripping http:// / https://).
+function isAllTypeNamedClause(clause) {
+  const inner = /^\{\s*([\s\S]*?)\s*\}$/.exec(clause.trim())
+  if (!inner) return false
+  const items = inner[1]
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+  return items.length > 0 && items.every((item) => /^type\s+/.test(item))
+}
+
+/**
+ * Extracts runtime local module specifiers from JS/TS/Astro/CSS source.
+ * Ignores `import type` / `export type` and all-type `{ type Foo }` clauses so
+ * type-only references never create false-positive cache invalidations, while
+ * matching bare side-effect imports (e.g. `import "@/styles/globals.css"`).
+ */
+export function extractImportSpecifiers(source) {
+  // Strip block comments and line comments (preserving http:// and https://).
   const cleaned = source
     .replace(/\/\*[\s\S]*?\*\//g, " ")
     .replace(/(^|[^:\\])\/\/[^\n]*/g, "$1")
   const specs = new Set()
-  const patterns = [
-    /\b(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']/g,
-    /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
-    /@import\s+(?:url\(\s*)?["']([^"']+)["']\s*\)?/g
-  ]
-  for (const re of patterns) {
-    for (const match of cleaned.matchAll(re)) {
-      const spec = match[1].replace(/\?.*$/, "")
-      if (spec.startsWith("@/") || spec.startsWith("./") || spec.startsWith("../")) {
-        specs.add(spec)
-      }
+  const add = (raw) => {
+    const spec = raw.replace(/\?.*$/, "")
+    if (
+      spec.startsWith("@/") ||
+      spec.startsWith("./") ||
+      spec.startsWith("../")
+    ) {
+      specs.add(spec)
     }
   }
+
+  // 1. Bare side-effect imports: `import "@/styles/globals.css"`
+  for (const match of cleaned.matchAll(
+    /(?:^|[;\n])\s*import\s+["']([^"']+)["']/g
+  )) {
+    add(match[1])
+  }
+
+  // 2. Runtime `import ... from "..."` and `export ... from "..."` (excluding
+  //    `import type` / `export type` and all-type named imports).
+  for (const match of cleaned.matchAll(
+    /\b(?:import|export)\s+(?!type\b)(\*\s*(?:as\s+[\w$]+\s+)?|[\w$]+(?:\s*,\s*(?:\{[^}]*\}|\*\s+as\s+[\w$]+))?|\{[^}]*\})\s+from\s+["']([^"']+)["']/g
+  )) {
+    const [, clause, spec] = match
+    if (!isAllTypeNamedClause(clause)) add(spec)
+  }
+
+  // 3. Dynamic `import("...")`
+  for (const match of cleaned.matchAll(
+    /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g
+  )) {
+    add(match[1])
+  }
+
+  // 4. CSS `@import "..."` or `@import url("...")`
+  for (const match of cleaned.matchAll(
+    /@import\s+(?:url\(\s*)?["']([^"']+)["']\s*\)?/g
+  )) {
+    add(match[1])
+  }
+
   return [...specs]
 }
 
@@ -227,19 +308,25 @@ async function resolveLocalImport(root, fromFile, spec, statCache) {
 }
 
 /**
- * Recursively traces static and dynamic local imports from `entryRelPaths`.
+ * Recursively traces runtime local imports from `entryRelPaths`.
  * Returns sorted project-relative paths (POSIX separators).
  */
 export async function traceImportGraph(root, entryRelPaths, shared = {}) {
   const statCache = shared.statCache ?? new Map()
   const textCache = shared.textCache ?? new Map()
+  const extraSkip = new Set(shared.skipFiles ?? [])
   const visited = new Set()
   const queue = entryRelPaths.map((rel) => path.resolve(root, rel))
 
   while (queue.length > 0) {
     const abs = queue.pop()
     const rel = path.relative(root, abs).split(path.sep).join("/")
-    if (rel.startsWith("..") || visited.has(rel) || TRACE_SKIP_FILES.has(rel)) {
+    if (
+      rel.startsWith("..") ||
+      visited.has(rel) ||
+      TRACE_SKIP_FILES.has(rel) ||
+      extraSkip.has(rel)
+    ) {
       continue
     }
     let isFile = statCache.get(abs)
@@ -268,9 +355,28 @@ export async function traceImportGraph(root, entryRelPaths, shared = {}) {
   return [...visited].sort()
 }
 
+async function readModuleAstroRefs(clientDir) {
+  if (!clientDir) return []
+  const modsDir = path.join(clientDir, "mods")
+  const entries = await fs.readdir(modsDir).catch(() => [])
+  const sampleHtml = entries
+    .filter((name) => /^[A-Z0-9]+\.html$/i.test(name))
+    .sort()[0]
+  if (!sampleHtml) return []
+  const html = await fs.readFile(path.join(modsDir, sampleHtml), "utf8")
+  const refs = new Set()
+  for (const match of html.matchAll(/\/_astro\/[A-Za-z0-9._-]+/g)) {
+    refs.add(match[0])
+  }
+  return [...refs].sort()
+}
+
 async function hashTagSpec(root, clientDir, pkgDepsMap, spec, shared) {
   const hash = crypto.createHash("sha256")
-  const traced = await traceImportGraph(root, spec.entries, shared)
+  const traced = await traceImportGraph(root, spec.entries, {
+    ...shared,
+    skipFiles: spec.skipFiles
+  })
   const paths = [...new Set([...traced, ...(spec.extraPaths ?? [])])].sort()
 
   for (const rel of paths) {
@@ -298,6 +404,13 @@ async function hashTagSpec(root, clientDir, pkgDepsMap, spec, shared) {
     }
   }
 
+  if (spec.includeModuleAstroRefs && clientDir) {
+    const refs = await readModuleAstroRefs(clientDir)
+    if (refs.length > 0) {
+      hash.update(`module-astro-refs:${refs.join(",")}`)
+    }
+  }
+
   for (const dep of spec.pkgDeps ?? []) {
     hash.update(`pkg:${dep}=${pkgDepsMap[dep] ?? ""}`)
   }
@@ -307,6 +420,82 @@ async function hashTagSpec(root, clientDir, pkgDepsMap, spec, shared) {
   }
 
   return hash.digest("hex").slice(0, 16)
+}
+
+/**
+ * Parses `public/_headers` and hashes the effective source rules for each
+ * static asset group (ignoring build-time `X-Data-Version` injection so daily
+ * refreshes never falsely purge every static data file).
+ */
+export async function hashPublicHeadersByGroup(root) {
+  const raw = await fs
+    .readFile(path.join(root, "public/_headers"), "utf8")
+    .catch(() => "")
+  const blocks = raw
+    .split(/\n{2,}/)
+    .map((block) =>
+      block
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith("#"))
+    )
+    .filter((lines) => lines.length > 0)
+
+  const byGroup = new Map(ALL_STATIC_GROUPS.map((g) => [g, []]))
+  const addTo = (groups, blockText) => {
+    for (const g of groups) byGroup.get(g)?.push(blockText)
+  }
+
+  for (const [pattern, ...rules] of blocks) {
+    if (
+      pattern === "/_astro/*" ||
+      pattern === "/_agent-search/*" ||
+      rules.includes("Cache-Control: no-cache")
+    ) {
+      continue
+    }
+    const blockText = `${pattern}\n${rules.join("\n")}`
+    if (pattern === "/*" || pattern === "/*.md") {
+      addTo(ALL_STATIC_GROUPS, blockText)
+    } else if (pattern === "/data/api/*") {
+      addTo(["static-data", "static-courses"], blockText)
+    } else if (pattern === "/data/api/courses/*") {
+      addTo(["static-courses"], blockText)
+    } else if (pattern === "/mods/*") {
+      addTo(["static-mods"], blockText)
+    } else if (pattern === "/articles/*") {
+      addTo(["static-articles"], blockText)
+    } else if (pattern === "/og/fonts/*") {
+      addTo(["static-fonts"], blockText)
+    } else {
+      const sample = pattern.endsWith("/*")
+        ? `${pattern.slice(0, -1)}x`
+        : pattern
+      addTo([staticGroupForPath(sample)], blockText)
+    }
+  }
+
+  const out = {}
+  for (const group of [...byGroup.keys()].sort()) {
+    out[group] = shortHash(byGroup.get(group).join("\n---\n"))
+  }
+  return out
+}
+
+async function readPublicRedirects(root) {
+  const raw = await fs
+    .readFile(path.join(root, "public/_redirects"), "utf8")
+    .catch(() => "")
+  const entries = {}
+  for (const line of raw.split("\n")) {
+    const trimmed = line.trim()
+    if (!trimmed || trimmed.startsWith("#")) continue
+    const [from] = trimmed.split(/\s+/)
+    if (from && from.startsWith("/")) {
+      entries[from] = shortHash(trimmed)
+    }
+  }
+  return entries
 }
 
 async function listClientFiles(dir, prefix = "") {
@@ -352,10 +541,10 @@ export function staticGroupForPath(urlPath) {
 const COURSE_JSON_REL = /^data\/api\/courses\/([A-Z0-9]+)\.json$/i
 const COURSE_PAGE_REL = /^mods\/([A-Z0-9]+)(?:\.(?:html|md)|\/.+)$/i
 
-async function scanClientAssets({ clientDir, coursesDir }) {
+async function scanClientAssets({ root, clientDir, coursesDir }) {
   const courseDataHashes = new Map()
   const coursePageFiles = new Map()
-  const staticFiles = {}
+  const staticFiles = await readPublicRedirects(root)
 
   if (clientDir) {
     const exists = await fs
@@ -441,7 +630,8 @@ async function scanClientAssets({ clientDir, coursesDir }) {
 /**
  * Builds the complete cache manifest written to `dist/client/cache-manifest.json`
  * on each deploy: auto-traced Worker route hashes, per-course data+page hashes,
- * and per-file static asset hashes.
+ * per-file static asset hashes (including `public/_redirects`), and per-group
+ * `public/_headers` hashes.
  */
 export async function buildCacheManifest({
   root,
@@ -458,20 +648,24 @@ export async function buildCacheManifest({
     bytesCache: new Map()
   }
 
-  const [{ courses, staticFiles }, tagEntries] = await Promise.all([
-    scanClientAssets({ clientDir, coursesDir }),
-    Promise.all(
-      Object.entries(TAG_SPECS).map(async ([tag, spec]) => [
-        tag,
-        await hashTagSpec(root, clientDir, pkgDepsMap, spec, shared)
-      ])
-    )
-  ])
+  const [{ courses, staticFiles }, headerGroups, tagEntries] = await Promise.all(
+    [
+      scanClientAssets({ root, clientDir, coursesDir }),
+      hashPublicHeadersByGroup(root),
+      Promise.all(
+        Object.entries(TAG_SPECS).map(async ([tag, spec]) => [
+          tag,
+          await hashTagSpec(root, clientDir, pkgDepsMap, spec, shared)
+        ])
+      )
+    ]
+  )
 
   return {
-    version: 2,
+    version: 3,
     courses,
     staticFiles,
+    headerGroups,
     tags: Object.fromEntries(tagEntries)
   }
 }
@@ -484,10 +678,10 @@ const VALID_PATH = /^\/[^\s?#]{0,512}$/
 
 export function parseCacheManifest(raw) {
   const parsed = JSON.parse(raw)
-  if (!parsed || typeof parsed !== "object" || parsed.version !== 2) {
+  if (!parsed || typeof parsed !== "object" || parsed.version !== 3) {
     throw new Error("Invalid cache manifest version")
   }
-  const { courses, staticFiles, tags } = parsed
+  const { courses, staticFiles, headerGroups, tags } = parsed
   if (!courses || typeof courses !== "object" || Array.isArray(courses)) {
     throw new Error("Invalid cache manifest courses")
   }
@@ -497,6 +691,13 @@ export function parseCacheManifest(raw) {
     Array.isArray(staticFiles)
   ) {
     throw new Error("Invalid cache manifest staticFiles")
+  }
+  if (
+    !headerGroups ||
+    typeof headerGroups !== "object" ||
+    Array.isArray(headerGroups)
+  ) {
+    throw new Error("Invalid cache manifest headerGroups")
   }
   if (!tags || typeof tags !== "object" || Array.isArray(tags)) {
     throw new Error("Invalid cache manifest tags")
@@ -519,6 +720,15 @@ export function parseCacheManifest(raw) {
       throw new Error(`Invalid static file entry in cache manifest: ${urlPath}`)
     }
   }
+  for (const [group, hash] of Object.entries(headerGroups)) {
+    if (
+      !VALID_TAG.test(group) ||
+      typeof hash !== "string" ||
+      !SHORT_HEX.test(hash)
+    ) {
+      throw new Error(`Invalid header group in cache manifest: ${group}`)
+    }
+  }
   for (const [tag, hash] of Object.entries(tags)) {
     if (
       !VALID_TAG.test(tag) ||
@@ -528,7 +738,7 @@ export function parseCacheManifest(raw) {
       throw new Error(`Invalid tag entry in cache manifest: ${tag}`)
     }
   }
-  return { version: 2, courses, staticFiles, tags }
+  return { version: 3, courses, staticFiles, headerGroups, tags }
 }
 
 const splitCoursePair = (pair) => (pair ? pair.split(":") : ["-", "-"])
@@ -538,7 +748,7 @@ const splitCoursePair = (pair) => (pair ? pair.split(":") : ["-", "-"])
  * manifest and the newly deployed manifest.
  *
  * Unchanged courses, unchanged static assets, immutable `/_astro/*` chunks,
- * `archive` responses (unless `archive-headers` changed), and unchanged
+ * `archive` responses (unless archive code/headers changed), and unchanged
  * `og-versioned` PNGs are never purged.
  */
 export function diffCacheManifest(
@@ -552,18 +762,9 @@ export function diffCacheManifest(
   if (!previous) {
     const initialTags = new Set([
       "course-data",
-      "static-site",
-      "static-home",
-      "static-mods",
-      "static-mods-index",
-      "static-articles",
-      "static-articles-index",
-      "static-data",
-      "static-courses",
-      "static-media",
-      "static-fonts",
-      ...Object.keys(current.tags).filter(
-        (t) => t !== "archive-headers" && t !== "og-versioned"
+      ...ALL_STATIC_GROUPS,
+      ...Object.keys(current.tags).map((t) =>
+        t === "archive-headers" ? "archive" : t
       )
     ])
     return {
@@ -576,7 +777,7 @@ export function diffCacheManifest(
   const tags = new Set()
   const pathPrefixes = new Set()
 
-  // 1. Worker route tags (auto-traced import graphs + own headers/assets).
+  // 1. Worker route tags (auto-traced runtime import graphs + own headers/assets).
   const allTagKeys = new Set([
     ...Object.keys(previous.tags),
     ...Object.keys(current.tags)
@@ -596,9 +797,21 @@ export function diffCacheManifest(
     tags.add("course-data")
   }
 
-  // 2. Per-course JSON data and prerendered `/mods/<CODE>*` pages.
+  // 2. `public/_headers` per-group rule changes.
+  const allHeaderGroups = new Set([
+    ...Object.keys(previous.headerGroups),
+    ...Object.keys(current.headerGroups)
+  ])
+  for (const group of allHeaderGroups) {
+    if (previous.headerGroups[group] !== current.headerGroups[group]) {
+      tags.add(group)
+    }
+  }
+
+  // 3. Per-course JSON data and prerendered `/mods/<CODE>*` pages.
   const dataChanged = []
   const pageChanged = []
+  let addedAnyNewCourse = false
   const allCourseCodes = new Set([
     ...Object.keys(previous.courses),
     ...Object.keys(current.courses)
@@ -606,8 +819,20 @@ export function diffCacheManifest(
   for (const code of allCourseCodes) {
     const [prevData, prevPage] = splitCoursePair(previous.courses[code])
     const [nextData, nextPage] = splitCoursePair(current.courses[code])
-    if (prevData !== nextData) dataChanged.push(code)
-    if (prevPage !== nextPage) pageChanged.push(code)
+    if (prevData !== nextData) {
+      dataChanged.push(code)
+      if (prevData === "-" && nextData !== "-") addedAnyNewCourse = true
+    }
+    if (prevPage !== nextPage) {
+      pageChanged.push(code)
+      if (prevPage === "-" && nextPage !== "-") addedAnyNewCourse = true
+    }
+  }
+
+  if (addedAnyNewCourse) {
+    // Newly added courses may have pre-cached 404s on `/data/api/courses/<CODE>.json`
+    // (tagged `not-found`), even when bulk changes collapse to `static-courses`.
+    tags.add("not-found")
   }
 
   if (dataChanged.length > maxCoursePurges) {
@@ -628,7 +853,7 @@ export function diffCacheManifest(
     }
   }
 
-  // 3. Non-course static files (HTML, `/data/api/*.json`, `/articles/*`, media, fonts).
+  // 4. Non-course static files (HTML, `/data/api/*.json`, `/articles/*`, media, fonts, `_redirects`).
   const changedByGroup = new Map()
   let addedAnyStaticRoute = false
   const allStaticPaths = new Set([

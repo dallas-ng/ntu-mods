@@ -87,26 +87,14 @@ export interface BuildingChunk {
   floors: Record<string, BuildingFloor>
 }
 
-export interface WalkResult {
-  metres: number
-  seconds: number
-  /** One piece of the path per level; `pts` is flat [lon,lat,lon,lat,...]. */
-  segments: { z: number; pts: number[] }[]
-  /** Stairs/lift hops between consecutive segments. */
-  changes: {
-    lon: number
-    lat: number
-    from: number
-    to: number
-    stairs: boolean
-  }[]
-}
+import {
+  pointWalk,
+  reverseWalk,
+  type Place,
+  type WalkResult
+} from "./walk-route"
 
-export interface Place {
-  lon: number
-  lat: number
-  z: number
-}
+export { pointWalk, reverseWalk, type Place, type WalkResult }
 
 export const CATEGORIES: Record<
   LandmarkCat,
@@ -215,28 +203,6 @@ export const loadChunk = (id: number) => {
 }
 
 // --- walking ------------------------------------------------------------
-
-/** The same walk the other way round: same time and distance, path reversed. */
-export const reverseWalk = (w: WalkResult): WalkResult => ({
-  ...w,
-  segments: w.segments
-    .map((s) => {
-      const pts: number[] = []
-      for (let i = s.pts.length - 2; i >= 0; i -= 2)
-        pts.push(s.pts[i], s.pts[i + 1])
-      return { z: s.z, pts }
-    })
-    .reverse(),
-  changes: w.changes.map((c) => ({ ...c, from: c.to, to: c.from })).reverse()
-})
-
-/** A walk from a point to itself: two venues can share one map point. */
-export const pointWalk = (p: Place): WalkResult => ({
-  metres: 0,
-  seconds: 0,
-  segments: [{ z: p.z, pts: [p.lon, p.lat, p.lon, p.lat] }],
-  changes: []
-})
 
 const walkCache = new Map<string, Promise<WalkResult | null>>()
 const walkKey = (p: Place) => `${p.lon},${p.lat},${p.z}`

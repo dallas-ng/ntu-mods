@@ -6,6 +6,14 @@ const MAX_ATTEMPTS = 4
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+const token = process.env.CACHE_PURGE_TOKEN
+if (!token) {
+  console.error(
+    "[Archive Cache] CACHE_PURGE_TOKEN is missing; aborting deploy so `archive` cache cannot go stale on ntumods.com"
+  )
+  process.exit(1)
+}
+
 const deploy = spawnSync(
   "pnpm",
   ["exec", "wrangler", "deploy", "--config", "archive/wrangler.jsonc"],
@@ -13,14 +21,6 @@ const deploy = spawnSync(
 )
 if (deploy.error) throw deploy.error
 if (deploy.status !== 0) process.exit(deploy.status ?? 1)
-
-const token = process.env.CACHE_PURGE_TOKEN
-if (!token) {
-  console.error(
-    "[Archive Cache] CACHE_PURGE_TOKEN is missing; cannot purge `archive` entries on ntumods.com"
-  )
-  process.exit(1)
-}
 
 await sleep(SETTLE_MS)
 
@@ -44,7 +44,10 @@ for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     lastError = new Error(
       `Purge HTTP ${response.status}: ${JSON.stringify(body)}`
     )
-    const retryable = response.status === 429 || response.status >= 500
+    const retryable =
+      response.status === 429 ||
+      response.status === 404 ||
+      response.status >= 500
     if (!retryable) break
   } catch (error) {
     lastError = error

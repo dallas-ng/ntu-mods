@@ -54,6 +54,44 @@
   ! Cache-Tag
   Cache-Tag: static-articles
 
+# Exact index tags for parent pages that share a prefix with child routes or
+# sibling files (/calendar.ics, /sitemap-*.xml, /developers/*, etc.).
+/bde
+  ! Cache-Tag
+  Cache-Tag: static-bde-index
+
+/calendar
+  ! Cache-Tag
+  Cache-Tag: static-calendar-index
+
+/developers
+  ! Cache-Tag
+  Cache-Tag: static-developers-index
+
+/developers/api
+  ! Cache-Tag
+  Cache-Tag: static-developers-api-index
+
+/developers/mcp
+  ! Cache-Tag
+  Cache-Tag: static-developers-mcp-index
+
+/developers/webmcp
+  ! Cache-Tag
+  Cache-Tag: static-developers-webmcp-index
+
+/sitemap
+  ! Cache-Tag
+  Cache-Tag: static-sitemap-index
+
+/tools
+  ! Cache-Tag
+  Cache-Tag: static-tools-index
+
+/topics
+  ! Cache-Tag
+  Cache-Tag: static-topics-index
+
 # Static icons, logos, illustrations and OG fonts rarely change.
 /favicon.ico
   ! Cache-Control

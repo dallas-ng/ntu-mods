@@ -73,7 +73,10 @@ const RULES: Rule[] = [
       "src/components/module-card.tsx": "passes on the flag from modules.json",
       "src/components/mods/mods-view-tracker.tsx": "a name in our analytics",
       "src/lib/mcp/student-tools.ts": "picks the calendar of the current year",
-      "scripts/og/sample-timetable.ts": "draws a semester whose classes are out"
+      "scripts/og/sample-timetable.ts":
+        "draws a semester whose classes are out",
+      "scripts/cache-manifest.mjs":
+        "skips current-semester.json when tracing og-versioned and archive-headers"
     },
     catches: [
       "const latest = json.semestersWithOfferings()[0]",

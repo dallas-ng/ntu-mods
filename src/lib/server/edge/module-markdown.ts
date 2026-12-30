@@ -34,7 +34,7 @@ function markdownResponse(
           moduleCacheTag(code),
           CACHE_TAGS.routeModuleMd
         )
-      : baseCache
+      : withCacheTags(baseCache, CACHE_TAGS.routeModuleMd)
   return new Response(
     `${markdownFrontmatter(metadata)}\n\n${markdown.trimEnd()}\n\n---\n\n${MARKDOWN_FOOTER}\n`,
     {

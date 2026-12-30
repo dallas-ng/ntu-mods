@@ -159,10 +159,18 @@ export async function readCourseVacancies(
   return feed
 }
 
-// One key per course, whoever asks: the module page and the MCP tool share it,
-// so a location reads D1 at most once a minute for a course.
-const courseKey = (origin: string, code: string) =>
-  new Request(`${origin}/api/vacancies/${code}`)
+// One key per course and code revision, whoever asks: the module page and the
+// MCP tool share it so a location reads D1 at most once a minute for a course,
+// while code deploys immediately move to a fresh key so caches.default never
+// re-poisons Workers Cache after a `vacancies` purge.
+const courseKey = (origin: string, code: string) => {
+  const version = import.meta.env.VACANCY_CACHE_VERSION
+  return new Request(
+    version
+      ? `${origin}/api/vacancies/${code}?v=${version}`
+      : `${origin}/api/vacancies/${code}`
+  )
+}
 
 /** This location's copy of a course's feed. `code` is in capitals. */
 export const cachedCourseVacancies = (origin: string, code: string) =>

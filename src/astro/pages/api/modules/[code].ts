@@ -51,7 +51,11 @@ async function serve(raw: string, url: URL, request: Request) {
   if (limited) return limited
 
   if (!MODULE_CODE_INPUT.test(code)) {
-    return jsonError("Invalid module code", 400, PUBLIC_MISS_HEADERS)
+    return jsonError(
+      "Invalid module code",
+      400,
+      withCacheTags(PUBLIC_MISS_HEADERS, CACHE_TAGS.routeModuleApi)
+    )
   }
 
   if (url.search || raw !== code) {

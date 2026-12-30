@@ -7,12 +7,14 @@ import { json, jsonError, NOINDEX_HEADER } from "@/lib/server/json"
 import { type MetricContext, withApiMetric } from "@/lib/server/metrics"
 import { isPipelineOn } from "@/lib/server/pipelines/switches"
 import { fetchWalk } from "@/lib/server/walks"
-import { pointWalk, reverseWalk, type WalkResult } from "@/lib/venue-map"
 import {
   parsePoint,
   pointKey,
+  pointWalk,
+  reverseWalk,
   ROUTE_CACHE_VERSION,
-  sortPair
+  sortPair,
+  type WalkResult
 } from "@/lib/walk-route"
 
 export const prerender = false
