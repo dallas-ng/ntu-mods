@@ -75,7 +75,11 @@ const SENDERS = {
 
 type EmailSender = keyof typeof SENDERS
 
-/** Null when not set up. In dev, email is then printed in the server log. */
+/**
+ * Null when not set up. Dev never sends through Cloudflare: the binding is
+ * simulated, and logs the subject and a file holding the text. With no
+ * transport at all, dev prints the email in the server log.
+ */
 export function getSender(
   env: WorkerEnv,
   sender: EmailSender

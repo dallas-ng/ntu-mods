@@ -112,6 +112,9 @@
       }
     ]
   },
+  // Index Marketplace mail (src/lib/server/email/send.ts). Not in "previews",
+  // so a preview can never email a student.
+  "send_email": [{ "name": "EMAIL" }],
   // Per-IP caps for the public routes (see src/lib/server/guard.ts). Cached
   // responses are served before the worker runs, so these only count real
   // work. Local to each Cloudflare location, so they blunt abuse rather than

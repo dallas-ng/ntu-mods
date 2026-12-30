@@ -88,7 +88,7 @@ A student is emailed only when they have to act, get their partner's contact or 
 - A network (coded IP address, or IPv6 /64) that leaves 60 codes unused in an hour gets no more until some age out. Signing in clears every code sent to that address, so students on campus Wi-Fi who finish do not count.
 - A failed send is retried after 5 minutes, 3 attempts in all.
 
-In dev, codes and emails are printed in the server log and no Turnstile is needed. Requests and matching are open in dev before the real opening date. `pnpm db:seed-swaps` fills the local board with fake requests that accept any match. Sign in once, then add `--mine` to clear your own account and give it a match to answer, a request we emailed about and a past match; `--mine --all` adds an accepted match, a paused request and a declined match. To run the job at a chosen time (epoch milliseconds):
+In dev no email is sent: the server log gives each subject and a file holding the text, sign-in code included. No Turnstile is needed. Requests and matching are open in dev before the real opening date. `pnpm db:seed-swaps` fills the local board with fake requests that accept any match. Sign in once, then add `--mine` to clear your own account and give it a match to answer, a request we emailed about and a past match; `--mine --all` adds an accepted match, a paused request and a declined match. To run the job at a chosen time (epoch milliseconds):
 
 ```bash
 curl "http://localhost:4321/cdn-cgi/handler/scheduled?cron=*+0,14-23+*+*+*&time=1799632800000"
@@ -106,10 +106,10 @@ The `INDEX_SWAP_DISABLED` secret (any value): the job does nothing and every cha
 
 1. `npx wrangler d1 create ntu-mods-swaps` and put the `database_id` in `wrangler.jsonc`. Do this before the first deploy with the binding: without an id, `wrangler deploy` tries to create a database of that name itself.
 2. `npx wrangler d1 migrations apply SWAPS_DB --remote`.
-3. Create a Turnstile widget for ntumods.com. Set the secrets `SWAP_SECRET` (`openssl rand -base64 32`), `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`.
+3. Done 30 Dec 2026: the Turnstile widget for ntumods.com, and the secrets `SWAP_SECRET`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Do not replace `SWAP_SECRET`: accounts would get new ids.
 4. For Telegram, create a bot with [@BotFather](https://t.me/BotFather), open its Login Widget settings, allow `https://ntumods.com/index-swap/telegram`, and set the secrets `TELEGRAM_CLIENT_ID` and `TELEGRAM_CLIENT_SECRET`. Connect a real account before launch: this has only been tested against a stand-in.
-5. Enable Cloudflare Email Sending for ntumods.com (`swap@`), and check SPF, DKIM and DMARC still pass alongside Resend's records.
-6. Add `"send_email": [{ "name": "EMAIL" }]` to `wrangler.jsonc`, deploy, and send a code to a real NTU inbox (check spam).
+5. Done 30 Dec 2026: Cloudflare Email Sending for ntumods.com (`swap@`). Its records sit on `cf-bounce.ntumods.com`, apart from Resend's.
+6. Deploy, send a code to a real NTU inbox (check spam), and check SPF, DKIM and DMARC pass in its headers.
 7. Set `INDEX_SWAP_LIVE`, which also switches on its banner on every page, and add a changelog entry.
 
 Until then the deployed site has an empty board and sign-in "not ready".
