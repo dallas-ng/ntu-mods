@@ -30,6 +30,8 @@ export type DigestItem =
     }
   | { kind: "vacancy_open"; code: string; index: string; vacancies: number }
 
+type VacancyItem = Extract<DigestItem, { kind: "vacancy_open" }>
+
 const PAGE_URL = `https://ntumods.com${SWAP_PATH}`
 const MINE_URL = `${PAGE_URL}?tab=mine`
 const FOOTER = [
@@ -208,13 +210,61 @@ const template = (item: DigestItem) =>
     blocks: (item: DigestItem, starsOpensAt: number | null) => EmailLine[][]
   }
 
+const vacancySubject = (items: VacancyItem[]) => {
+  if (items.length === 1) return TEMPLATES.vacancy_open.subject(items[0])
+  const codes = new Set(items.map(({ code }) => code))
+  const [code] = codes
+  return codes.size === 1
+    ? `${items.length} ${code} indexes you want have vacancies`
+    : `${items.length} indexes you want have vacancies`
+}
+
+const vacancyBlocks = (
+  items: VacancyItem[],
+  starsOpensAt: number | null
+): EmailLine[][] => {
+  if (items.length === 1)
+    return TEMPLATES.vacancy_open.blocks(items[0], starsOpensAt)
+  const byCode = new Map<string, VacancyItem[]>()
+  for (const item of items) {
+    const list = byCode.get(item.code) ?? []
+    list.push(item)
+    byCode.set(item.code, list)
+  }
+  return [
+    [
+      `These indexes you want have vacancies, so you can take one${when(starsOpensAt) || " now"}, no swap needed. We cannot hold them for you, so they may go quickly.`,
+      ...[...byCode].map(
+        ([code, list]) =>
+          `${code}: ${list
+            .map(
+              ({ index, vacancies }) =>
+                `${index} (${vacancies} ${vacancies === 1 ? "vacancy" : "vacancies"})`
+            )
+            .join(", ")}`
+      )
+    ],
+    ...TEMPLATES.vacancy_open.blocks(items[0], starsOpensAt).slice(1)
+  ]
+}
+
 /** Everything due for one student, as one email. */
 export function renderDigest(items: DigestItem[], starsOpensAt: number | null) {
   const sorted = [...items].sort(
     (a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)
   )
-  return renderEmail(template(sorted[0]).subject(sorted[0]), [
-    ...sorted.flatMap((item) => template(item).blocks(item, starsOpensAt)),
+  const vacancies = sorted.filter(
+    (item): item is VacancyItem => item.kind === "vacancy_open"
+  )
+  const others = sorted.filter((item) => item.kind !== "vacancy_open")
+  const first = sorted[0]
+  const subject =
+    first.kind === "vacancy_open"
+      ? vacancySubject(vacancies)
+      : template(first).subject(first)
+  return renderEmail(subject, [
+    ...others.flatMap((item) => template(item).blocks(item, starsOpensAt)),
+    ...(vacancies.length ? vacancyBlocks(vacancies, starsOpensAt) : []),
     [{ label: "Open Index Marketplace", url: PAGE_URL }],
     FOOTER
   ])

@@ -38,6 +38,7 @@ import {
   type CurrentSwap
 } from "./semester"
 import {
+  CHOICE,
   idsIn,
   LIVE_REQUEST,
   MY_ACCEPT,
@@ -228,8 +229,8 @@ interface Candidate {
   student: string
   /** "SC2001 10001". */
   have: string
-  /** Favourite first. */
-  wants: string[]
+  /** Choices, favourite first; each lists the indexes wanted equally. */
+  wants: string[][]
   createdAt: number
 }
 
@@ -249,7 +250,7 @@ interface MatchRules {
 }
 
 /**
- * Greedy over every mutual pair, best first: lowest rank sum, then the older
+ * Greedy over every mutual pair, best first: lowest choice sum, then the older
  * request, then ids. Each request is used once, and `rules` says who is never
  * paired and who has had enough. Walked from the requests rather than built as
  * a list of pairs: two popular indexes make a pair of every holder with every
@@ -262,16 +263,18 @@ export function pickMatches(
   const order = [...requests].sort(
     (x, y) => x.createdAt - y.createdAt || (x.id < y.id ? -1 : 1)
   )
-  // "<have>|<want>|<rank>" -> requests holding `have`, oldest first.
+  // "<have>|<want>|<choice>" -> requests holding `have`, oldest first.
   const buckets = new Map<string, { list: Candidate[]; head: number }>()
-  let ranks = 0
+  let choices = 0
   for (const request of order) {
-    ranks = Math.max(ranks, request.wants.length)
-    request.wants.forEach((want, i) => {
-      const key = `${request.have}|${want}|${i}`
-      const bucket = buckets.get(key) ?? { list: [], head: 0 }
-      bucket.list.push(request)
-      buckets.set(key, bucket)
+    choices = Math.max(choices, request.wants.length)
+    request.wants.forEach((choice, i) => {
+      for (const want of choice) {
+        const key = `${request.have}|${want}|${i}`
+        const bucket = buckets.get(key) ?? { list: [], head: 0 }
+        bucket.list.push(request)
+        buckets.set(key, bucket)
+      }
     })
   }
 
@@ -300,20 +303,22 @@ export function pickMatches(
         return other
     }
   }
-  // Ranks are 0-based here; `sum` is the two sides' ranks added together.
-  for (let sum = 0; sum <= 2 * (ranks - 1); sum++) {
+  // Choices are 0-based here; `sum` is the two sides' choices added together.
+  for (let sum = 0; sum <= 2 * (choices - 1); sum++) {
     for (const mine of order) {
       if (used.has(mine.id) || !hasRoom(mine)) continue
       let best: Candidate | undefined
       for (let i = 0; i < mine.wants.length && i <= sum; i++) {
-        const found = partner(`${mine.wants[i]}|${mine.have}|${sum - i}`, mine)
-        if (
-          found &&
-          (!best ||
-            found.createdAt < best.createdAt ||
-            (found.createdAt === best.createdAt && found.id < best.id))
-        )
-          best = found
+        for (const want of mine.wants[i]) {
+          const found = partner(`${want}|${mine.have}|${sum - i}`, mine)
+          if (
+            found &&
+            (!best ||
+              found.createdAt < best.createdAt ||
+              (found.createdAt === best.createdAt && found.id < best.id))
+          )
+            best = found
+        }
       }
       if (!best) continue
       used.add(mine.id).add(best.id)
@@ -329,7 +334,8 @@ export function pickMatches(
 // an answer are read once, not looked up for each request.
 const CANDIDATES_SQL = `
   SELECT r.id, r.student_id AS student, r.have_code || ' ' || r.have_index AS have,
-    r.created_at AS createdAt, w.code || ' ' || w.index_key AS want
+    r.created_at AS createdAt, w.code || ' ' || w.index_key AS want,
+    ${CHOICE} AS choice
   FROM requests r
   JOIN students s ON s.id = r.student_id
     AND s.blocked_at IS NULL AND s.consent_version = ?2
@@ -451,12 +457,17 @@ async function match(
     db.prepare(CONTACTS_SQL).bind(now - DAY_MS)
   ])
   const requests = new Map<string, Candidate>()
-  for (const { want, ...rest } of rowsOf<
-    Omit<Candidate, "wants"> & { want: string }
+  let last: { id: string; choice: number } | null = null
+  for (const { want, choice, ...rest } of rowsOf<
+    Omit<Candidate, "wants"> & { want: string; choice: number }
   >(candidates)) {
     const request = requests.get(rest.id) ?? { ...rest, wants: [] }
-    request.wants.push(want)
+    // Rows are ordered by rank, so each choice's wants come together.
+    if (!last || last.id !== rest.id || last.choice !== choice)
+      request.wants.push([])
+    request.wants.at(-1)!.push(want)
     requests.set(rest.id, request)
+    last = { id: rest.id, choice }
   }
   const pairs = (result: { results?: unknown[] }) =>
     new Set(
@@ -499,6 +510,7 @@ interface WantedIndex {
   index_key: string
   last_vacancies: number | null
   notified_at: number | null
+  choice: number
 }
 
 /**
@@ -546,16 +558,34 @@ async function vacancyAlerts(
   const { results: wants = [] } = await db
     .prepare(
       `SELECT w.request_id, w.rank, r.student_id, r.status, w.code, w.index_key,
-         w.last_vacancies, w.notified_at
+         w.last_vacancies, w.notified_at, ${CHOICE} AS choice
        FROM requests r JOIN request_wants w ON w.request_id = r.id
        WHERE r.sem = ?1 AND r.${LIVE_REQUEST}
-         AND r.have_code IN ${idsIn(2)}`
+         AND r.have_code IN ${idsIn(2)}
+       ORDER BY w.request_id, w.rank`
     )
     .bind(sem, JSON.stringify([...readings.keys()]))
     .all<WantedIndex>()
 
+  // Before this run: a choice of 2+ indexes sends at most one email an hour.
+  const choices = new Map<
+    string,
+    { count: number; notifiedAt: number | null }
+  >()
+  for (const want of wants) {
+    const key = `${want.request_id}:${want.choice}`
+    const group = choices.get(key) ?? { count: 0, notifiedAt: null }
+    group.count++
+    if (
+      want.notified_at !== null &&
+      (group.notifiedAt === null || want.notified_at > group.notifiedAt)
+    )
+      group.notifiedAt = want.notified_at
+    choices.set(key, group)
+  }
+
   const seen: [string, number, number, number | null][] = []
-  const alerts: [string, string, string, number, number][] = []
+  const alerts: [string, string, string, number, number, number][] = []
   for (const want of wants) {
     const reading = readings.get(want.code)
     const vacancies = reading?.indexes[want.index_key]?.[0]
@@ -565,14 +595,21 @@ async function vacancyAlerts(
       want.last_vacancies === 0 &&
       vacancies > 0 &&
       (want.notified_at ?? 0) <= now - VACANCY_REPEAT_MS
-    if (alert)
+    if (alert) {
+      const group = choices.get(`${want.request_id}:${want.choice}`)
+      const sendAfter =
+        group && group.count > 1 && group.notifiedAt !== null
+          ? Math.max(now, group.notifiedAt + HOUR_MS)
+          : now
       alerts.push([
         want.student_id,
         want.code,
         want.index_key,
         vacancies,
-        reading.at
+        reading.at,
+        sendAfter
       ])
+    }
     if (vacancies !== want.last_vacancies)
       seen.push([want.request_id, want.rank, vacancies, alert ? now : null])
   }
@@ -594,7 +631,7 @@ async function vacancyAlerts(
          SELECT ${field(0)}, 'vacancy_open',
            'vacancy:' || ${field(0)} || ':' || ${field(1)} || ':' || ${field(2)} || ':' || ${field(4)},
            json_object('code', ${field(1)}, 'index', ${field(2)},
-             'vacancies', ${field(3)}, 'queuedAt', ?2), ?2
+             'vacancies', ${field(3)}, 'queuedAt', ?2), ${field(5)}
          FROM json_each(?1) AS j
          JOIN students s ON s.id = ${field(0)} AND s.blocked_at IS NULL`
       )
@@ -644,7 +681,8 @@ const PENDING_SQL = `
     EXISTS (SELECT 1 FROM requests r JOIN request_wants w ON w.request_id = r.id
       WHERE r.student_id = o.student_id AND r.status = 'open'
       AND w.code = json_extract(o.payload, '$.code')
-      AND w.index_key = json_extract(o.payload, '$.index')) AS still_wanted
+      AND w.index_key = json_extract(o.payload, '$.index')
+      AND (o.kind <> 'vacancy_open' OR coalesce(w.last_vacancies, 1) > 0)) AS still_wanted
   FROM outbox o
   JOIN students s ON s.id = o.student_id
   LEFT JOIN matches m ON m.id = json_extract(o.payload, '$.matchId')
