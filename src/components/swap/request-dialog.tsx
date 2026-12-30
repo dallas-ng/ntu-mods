@@ -144,7 +144,7 @@ const RequestDialog = ({
       showDescription={!!ready && !closed}
       className={cn(
         "max-h-[calc(100dvh-4rem)] overflow-y-auto",
-        ready && !closed && "sm:max-w-2xl md:max-w-4xl"
+        ready && !closed && "sm:max-w-2xl"
       )}>
       {step()}
     </ResponsiveModal>

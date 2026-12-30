@@ -441,6 +441,7 @@ describe("My swaps", () => {
     await click("[role=checkbox]")
     await click("Continue")
     await shows(settle, "Post request")
+    await click("Your order (1)")
     expect(text()).toContain("10235")
   })
 
@@ -553,7 +554,7 @@ describe("My swaps", () => {
     const { click, find, settle } = await swapPage("?want=SC2002:10235")
     await until(async () => {
       await settle()
-      expect(find("[role=dialog] form").textContent).toContain("10235")
+      expect(find("[role=dialog] form").textContent).toContain("Your order (1)")
     })
     await click("Cancel")
     expect(window.location.search).toBe("")
@@ -562,7 +563,11 @@ describe("My swaps", () => {
     ])
     // What was filled in is still there.
     await click("New swap request")
+    await click("Your order (1)")
     expect(find("[role=dialog] form").textContent).toContain("10235")
+    // And back to where more can be ticked.
+    await click("Back to indexes")
+    expect(text()).toContain("What would you take instead?")
   })
 
   it("copies the share link of a request, counted once", async () => {
@@ -677,7 +682,7 @@ describe("My swaps", () => {
     }
 
     it("ticks a whole time, with the time they have last", async () => {
-      const { boxes, tick, posts } = await pickTimes()
+      const { boxes, click, tick, posts } = await pickTimes()
       expect(boxes()).toEqual([
         "Thu 1230-1420, 3 indexes",
         "Fri 1030-1220, 1 index",
@@ -685,6 +690,7 @@ describe("My swaps", () => {
       ])
       expect(text()).toContain("Same time as yours")
       await tick("Thu 1230-1420, 3 indexes")
+      await click("Your order (1)")
       expect(text()).toContain("Any Thu 1230-1420")
       expect(await posts()).toEqual(any(1, ...thursday))
     })
@@ -694,6 +700,7 @@ describe("My swaps", () => {
       await tick("Thu 1230-1420, 3 indexes")
       await show("By index")
       await tick("10238, Fri 1030-1220")
+      await click("Your order (2)")
       await click('[aria-label="Move 10238 up"]')
       expect(await posts()).toEqual([
         { code: "SC2002", index: "10238", choice: 1, any: false },
@@ -702,9 +709,10 @@ describe("My swaps", () => {
     })
 
     it("keeps the others when one index of a time is unticked", async () => {
-      const { tick, show, posts } = await pickTimes(any(1, ...thursday))
+      const { click, tick, show, posts } = await pickTimes(any(1, ...thursday))
       await show("By index")
       await tick("10235, Thu 1230-1420")
+      await click("Your order (1)")
       expect(text()).toContain("10236 or 10237")
       expect(await posts()).toEqual(
         any(1, "10236", "10237").map((want) => ({ ...want, any: false }))
@@ -776,6 +784,7 @@ describe("My swaps", () => {
     expect(text()).toContain("Edit request")
     expect(document.querySelector('button[aria-label="Module"]')).toBeNull()
 
+    await click("Your order (2)")
     await click('[aria-label="Move 10236 up"]')
     await click("Save changes")
     expect(sent("POST /api/swaps/requests")[0].body).toEqual({

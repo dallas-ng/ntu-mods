@@ -36,7 +36,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import InfoTip from "@/components/timetable/info-tip"
 
-import { Field, PICKER_COLUMNS } from "./form-parts"
+import { Field } from "./form-parts"
 import { clashText, IndexClasses } from "./index-row"
 
 const READY_NOTE = "Someone has this and wants yours."
@@ -44,15 +44,7 @@ const READY_NOTE = "Someone has this and wants yours."
 /** Fewer rows than this are quicker to read than to filter. */
 const FILTER_FROM = 7
 
-/** One class in full, or only the days of several, to fit on one line. */
-const shortTime = (time: string) => {
-  const classes = time.split(" + ")
-  return classes.length === 1
-    ? time
-    : [...new Set(classes.map((part) => part.split(" ")[0]))].join(", ")
-}
-
-/** One choice in the ranked list. The list beside it has the details. */
+/** One choice in the ranked list. */
 const ChoiceRow = ({
   label,
   time,
@@ -71,11 +63,15 @@ const ChoiceRow = ({
     <span className="text-muted-foreground w-5 shrink-0 py-1.5 tabular-nums">
       {place}
     </span>
-    <p className="flex min-w-0 flex-1 items-baseline gap-2 py-1.5 whitespace-nowrap tabular-nums">
+    <p className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 py-1.5 tabular-nums">
       {label}
       {time && !label.includes(time) && (
-        <span className="text-muted-foreground truncate text-xs">
-          {shortTime(time)}
+        <span className="text-muted-foreground flex flex-wrap gap-x-3 text-xs">
+          {time.split(" + ").map((part) => (
+            <span key={part} className="whitespace-nowrap">
+              {part}
+            </span>
+          ))}
         </span>
       )}
     </p>
@@ -110,8 +106,8 @@ const EmptyRow = ({ children }: { children: React.ReactNode }) => (
 )
 
 /**
- * Every other index of a module to tick, by time or one by one. Both ways fill
- * the same ranked list beside it. Both keep one height, so the dialog does not
+ * Every other index of a module to tick, by time or one by one, and the ranked
+ * list that fills. One shows at a time, at one height, so the dialog does not
  * grow with each tick, or when a module is picked.
  */
 const WantPicker = ({
@@ -165,6 +161,7 @@ const WantPicker = ({
   // With one index at each time, both ways are the same list.
   const both = groups.length < indexes.length
 
+  const [ordering, setOrdering] = useState(false)
   const [mode, setMode] = useState("time")
   const [day, setDay] = useState("")
   const [query, setQuery] = useState("")
@@ -308,32 +305,31 @@ const WantPicker = ({
       return next
     })
 
-  // The two lists look like one: same box, same height.
-  const box = "divide-border divide-y overflow-y-auto rounded-lg border text-sm"
-  // With no filters above, the lists take their room: the dialog never moves.
-  const filters = both || search
-  const height = filters ? "md:h-68" : "md:h-79.5"
+  const list =
+    "divide-border relative h-68 divide-y overflow-y-auto rounded-lg border text-sm"
 
   return (
-    <div className={cn("grid gap-x-4 gap-y-5", PICKER_COLUMNS)}>
-      <Field
-        label="What would you take instead?"
-        hint={
-          room > 0 ? (
-            "Tick all that work for you. You end up with one."
-          ) : (
+    <Field
+      label={ordering ? "Your order" : "What would you take instead?"}
+      hint={
+        ordering ? (
+          "We try the first one first."
+        ) : room > 0 ? (
+          "Tick all that work for you. You end up with one."
+        ) : (
+          <>
+            That is the most one request can hold. Untick one to add another.
+            <InfoTip tap title="Why is there a limit?">
+              It stops spammers and bad actors from asking for every index, so
+              the requests you see are real.
+            </InfoTip>
+          </>
+        )
+      }>
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          {!ordering && (
             <>
-              That is the most one request can hold. Untick one to add another.
-              <InfoTip tap title="Why is there a limit?">
-                It stops spammers and bad actors from asking for every index, so
-                the requests you see are real.
-              </InfoTip>
-            </>
-          )
-        }>
-        <div className="space-y-2.5">
-          {filters && (
-            <div className="flex flex-wrap items-center gap-2">
               {both && (
                 <Tabs value={mode} onValueChange={setMode}>
                   <TabsList aria-label="Pick by">
@@ -347,6 +343,7 @@ const WantPicker = ({
                   type="single"
                   variant="outline"
                   aria-label="Day"
+                  className="max-sm:order-last"
                   value={day || "all"}
                   onValueChange={(next) => setDay(next === "all" ? "" : next)}>
                   <ToggleGroupItem value="all" className="w-13">
@@ -361,7 +358,7 @@ const WantPicker = ({
               )}
               {search && (
                 <SearchField
-                  wrapperClassName="min-w-48 flex-1"
+                  wrapperClassName="min-w-48 flex-1 max-sm:order-last max-sm:basis-full"
                   aria-label="Search indexes"
                   placeholder="Search index, day or time"
                   value={query}
@@ -372,13 +369,42 @@ const WantPicker = ({
                   }
                 />
               )}
-            </div>
+            </>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            className="ml-auto"
+            onClick={() => setOrdering(!ordering)}>
+            {ordering
+              ? "Back to indexes"
+              : `Your order${wants.length ? ` (${wants.length})` : ""}`}
+          </Button>
+        </div>
+        {ordering ? (
+          <ol className={list}>
+            {wants.map((choice, i) => (
+              <ChoiceRow
+                key={choice.indexes[0]}
+                label={labels[i]}
+                time={times.get(choice.indexes[0])}
+                place={i + 1}
+                onUp={i > 0 ? () => moveUp(i) : undefined}
+                onRemove={() =>
+                  onChange((last) => withoutIndexes(last, choice.indexes))
+                }
+              />
+            ))}
+            {!wants.length && (
+              <EmptyRow>What you tick shows here, best first.</EmptyRow>
+            )}
+          </ol>
+        ) : (
           <ul
-            // Each way starts at its top. `relative` keeps the hidden checkbox
-            // inputs in the list, or they make the dialog scroll.
+            // Each way starts at its top. `relative` in `list` keeps the hidden
+            // checkbox inputs inside, or they make the dialog scroll.
             key={mode}
-            className={cn("relative h-68", box, height)}>
+            className={list}>
             {rows.map(row)}
             {!rows.length && (
               <EmptyRow>
@@ -390,34 +416,9 @@ const WantPicker = ({
               </EmptyRow>
             )}
           </ul>
-        </div>
-      </Field>
-      <Field
-        label="Your order"
-        hint="We try the first one first."
-        // Its list lines up with the one beside it, under the filters.
-        className="md:self-end">
-        <ol
-          // Its own height on phones, where the drawer scrolls instead.
-          className={cn(box, height)}>
-          {wants.map((choice, i) => (
-            <ChoiceRow
-              key={choice.indexes[0]}
-              label={labels[i]}
-              time={times.get(choice.indexes[0])}
-              place={i + 1}
-              onUp={i > 0 ? () => moveUp(i) : undefined}
-              onRemove={() =>
-                onChange((last) => withoutIndexes(last, choice.indexes))
-              }
-            />
-          ))}
-          {!wants.length && (
-            <EmptyRow>What you tick shows here, best first.</EmptyRow>
-          )}
-        </ol>
-      </Field>
-    </div>
+        )}
+      </div>
+    </Field>
   )
 }
 
