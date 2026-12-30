@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react"
 
 import { requestCode, verifyCode } from "@/hooks/use-swap-me"
-import { parseStudentEmail } from "@/lib/swap/config"
+import { parseStudentEmail, STUDENT_EMAIL_SUFFIX } from "@/lib/swap/config"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,6 +18,14 @@ import Turnstile from "./turnstile"
 export const SIGN_IN_TITLE = "Sign in with your NTU email"
 
 const RESEND_SECONDS = 60
+
+/** A whole address, as autofill and paste give, without the part we add. */
+const withoutSuffix = (value: string) => {
+  const typed = value.trim()
+  return typed.toLowerCase().endsWith(STUDENT_EMAIL_SUFFIX)
+    ? typed.slice(0, -STUDENT_EMAIL_SUFFIX.length)
+    : typed
+}
 
 /** The field with its button beside it, or under it on a phone. */
 const FIELD_ROW = "flex gap-2 max-sm:flex-col"
@@ -53,7 +61,8 @@ const SignIn = ({
     pending = next
     keepChallenge(next)
   }
-  const [email, setEmail] = useState("")
+  /** The part before the suffix. */
+  const [username, setUsername] = useState("")
   const [code, setCode] = useState("")
   const [token, setToken] = useState<string | null>(null)
   const [resetKey, setResetKey] = useState(0)
@@ -136,6 +145,11 @@ const SignIn = ({
   // On the page, what this is sits beside the field, to fill the card.
   const layout = cn("grid gap-5", !bare && "md:grid-cols-2 md:gap-8")
 
+  // Said as they type it, not after they send.
+  const emailError = username.includes("@")
+    ? `Leave out the @ part. We add ${STUDENT_EMAIL_SUFFIX} for you.`
+    : error
+
   if (!challenge)
     return (
       <form
@@ -143,9 +157,11 @@ const SignIn = ({
         className={layout}
         onSubmit={(event) => {
           event.preventDefault()
-          const address = parseStudentEmail(email)
+          const address = parseStudentEmail(username + STUDENT_EMAIL_SUFFIX)
           if (!address) {
-            setError("Use your NTU student address, ending in @e.ntu.edu.sg.")
+            setError(
+              `Enter the part of your NTU email before ${STUDENT_EMAIL_SUFFIX}.`
+            )
             emailRef.current?.focus()
             return
           }
@@ -160,23 +176,37 @@ const SignIn = ({
         <div className="space-y-2">
           <Label htmlFor={`${uid}-email`}>NTU email</Label>
           <div className={FIELD_ROW}>
-            <Input
-              ref={emailRef}
-              id={`${uid}-email`}
-              type="email"
-              autoComplete="email"
-              placeholder="name@e.ntu.edu.sg"
-              className="bg-background"
-              value={email}
-              aria-invalid={error !== null}
-              aria-describedby={error ? `${uid}-email-error` : undefined}
-              onChange={(e) => setEmail(e.target.value)}
-            />
+            <div className="relative min-w-0 flex-1">
+              <Input
+                ref={emailRef}
+                id={`${uid}-email`}
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                className="bg-background pr-34 md:pr-30"
+                value={username}
+                aria-invalid={emailError !== null}
+                aria-describedby={cn(
+                  `${uid}-email-suffix`,
+                  emailError && `${uid}-email-error`
+                )}
+                onChange={(e) => {
+                  setError(null)
+                  setUsername(withoutSuffix(e.target.value))
+                }}
+              />
+              <span
+                id={`${uid}-email-suffix`}
+                className="text-muted-foreground pointer-events-none absolute inset-y-0 right-3 flex items-center text-base md:text-sm">
+                {STUDENT_EMAIL_SUFFIX}
+              </span>
+            </div>
             <Button type="submit" className="sm:w-36" disabled={busy}>
               {busy ? "Sending" : "Email me a code"}
             </Button>
           </div>
-          <FieldError id={`${uid}-email-error`} error={error} />
+          <FieldError id={`${uid}-email-error`} error={emailError} />
           {bot}
         </div>
       </form>
@@ -206,7 +236,7 @@ const SignIn = ({
           className={cn("mt-2", !bare && ON_CARD)}
           onClick={() => {
             setError(null)
-            setEmail(challenge.email)
+            setUsername(withoutSuffix(challenge.email))
             setChallenge(null)
           }}>
           Change email

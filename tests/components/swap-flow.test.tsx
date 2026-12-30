@@ -246,12 +246,17 @@ describe("My swaps", () => {
     routes["POST /api/swaps/me"] = () => reply(signedIn())
     const { find, click, type, settle } = await mySwaps()
 
-    await type("[type=email]", "someone@gmail.com")
+    await type("[autocomplete=email]", "someone@gmail.com")
     await click("Email me a code")
-    expect(text()).toContain("ending in @e.ntu.edu.sg")
+    expect(text()).toContain("Leave out the @ part")
     expect(sent("POST /api/swaps/auth/code")).toHaveLength(0)
 
-    await type("[type=email]", "Me@E.NTU.EDU.SG")
+    await type("[autocomplete=email]", "me")
+    expect(text()).not.toContain("Leave out the @ part")
+
+    // Autofill and paste give the whole address.
+    await type("[autocomplete=email]", "Me@E.NTU.EDU.SG")
+    expect(find<HTMLInputElement>("[autocomplete=email]").value).toBe("Me")
     await click("Email me a code")
     expect(sent("POST /api/swaps/auth/code")[0].body).toEqual({
       email: "me@e.ntu.edu.sg",
@@ -293,7 +298,7 @@ describe("My swaps", () => {
       reply({ ...SIGNED_OUT, signInReady: false })
     await mySwaps()
     expect(text()).toContain("Sign-in is not open yet.")
-    expect(document.querySelector("[type=email]")).toBeNull()
+    expect(document.querySelector("[autocomplete=email]")).toBeNull()
   })
 
   it("posts a prefilled request", async () => {
@@ -363,7 +368,7 @@ describe("My swaps", () => {
       wants: [{ code: "SC2002", index: "10235" }]
     })
     expect(text()).toContain("post your request for SC2002 10235")
-    await type("[type=email]", "me@e.ntu.edu.sg")
+    await type("[autocomplete=email]", "me@e.ntu.edu.sg")
     await click("Email me a code")
     expect(text()).toContain("Sending")
     await shows(settle, "Change email")
@@ -401,7 +406,7 @@ describe("My swaps", () => {
   it("keeps the sign-in card behind the new request dialog", async () => {
     routes["GET /api/swaps/me"] = () => reply(SIGNED_OUT)
     const { click, settle } = await swapPage("?tab=mine")
-    const emails = () => [...document.querySelectorAll("[type=email]")]
+    const emails = () => [...document.querySelectorAll("[autocomplete=email]")]
     await click("New swap request")
     await vi.waitFor(async () => {
       await settle()
@@ -1166,7 +1171,7 @@ describe("Browse", () => {
     expect(text()).toContain("You give 10235")
     // Someone new signs in and sets up here, then is back at this swap.
     await click("Sign in to post")
-    await type("[type=email]", "me@e.ntu.edu.sg")
+    await type("[autocomplete=email]", "me@e.ntu.edu.sg")
     await click("Email me a code")
     await shows(settle, "Change email")
     await type("[autocomplete=one-time-code]", "111111")
@@ -1186,7 +1191,7 @@ describe("Browse", () => {
     await click(rows()[0])
     await click("Swap")
     await click("Sign in to post")
-    await type("[type=email]", "me@e.ntu.edu.sg")
+    await type("[autocomplete=email]", "me@e.ntu.edu.sg")
     await click("Email me a code")
     await shows(settle, "Change email")
     await type("[autocomplete=one-time-code]", "111111")

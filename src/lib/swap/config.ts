@@ -89,6 +89,9 @@ export const SWAP_TIMING = {
 export const HOUR_MS = 3_600_000
 export const DAY_MS = 24 * HOUR_MS
 
+/** What every student address ends in. Sign-in adds it for them. */
+export const STUDENT_EMAIL_SUFFIX = "@e.ntu.edu.sg"
+
 /** Student addresses only. No "+", so one inbox is one account. */
 const EMAIL = /^[a-z0-9][a-z0-9._-]{0,63}@e\.ntu\.edu\.sg$/
 
