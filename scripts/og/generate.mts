@@ -38,7 +38,7 @@ import {
 } from "@/lib/ai-instructions"
 import { sgtDay } from "@/lib/singapore-time"
 import { SWAP_PATH } from "@/lib/swap/config"
-import { swapWindow } from "@/lib/swap/phase"
+import { isSwapOpen, swapPhase, swapWindow } from "@/lib/swap/phase"
 import { getAllAcademicYearCalendars } from "@/lib/academic-calendar"
 import { formatCount } from "@/lib/format"
 import { calendarCardData } from "@/lib/og/calendar"
@@ -264,11 +264,11 @@ const swapMarketCard: Card = {
     const dates = swapWindow(CURRENT_SEM)
     return swapPageCard({
       title: "NTU Index Marketplace",
-      facts: dates
+      facts: isSwapOpen(swapPhase(dates, Date.now()))
         ? [
-            `Find a swap from ${sgtDay(dates.opensAt)}`,
+            "Swap class indexes",
             // It closes at the midnight after its last day.
-            `Swap ${sgtDay(dates.addDropAt)} to ${sgtDay(dates.closesAt - 1)}`
+            `Active now till ${sgtDay(dates!.closesAt - 1)}`
           ]
         : ["Swap class indexes with other students"],
       code: swap.code,
