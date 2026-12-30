@@ -199,6 +199,8 @@ beforeEach(() => {
   )
   calls = []
   routes = {}
+  // A visitor who has already seen the guide, unless a test says otherwise.
+  localStorage.setItem("swap-guide-seen", "1")
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     const key = `${init?.method ?? "GET"} ${url}`
     calls.push({ key, body: init?.body && JSON.parse(init.body as string) })
@@ -388,6 +390,43 @@ describe("My swaps", () => {
       expect(emails()).toHaveLength(2)
     })
     expect(new Set(emails().map((input) => input.id)).size).toBe(2)
+  })
+
+  it("shows the guide once to someone new on Browse", async () => {
+    localStorage.removeItem("swap-guide-seen")
+    routes["GET /api/swaps/me"] = () => reply(SIGNED_OUT)
+    const { click, find, settle } = await swapPage("")
+    await vi.waitFor(async () => {
+      await settle()
+      expect(find("[role=dialog]").textContent).toContain(
+        "How Index Marketplace works"
+      )
+    })
+    expect(find("[role=dialog]").textContent).toContain(
+      "Sign in with your NTU email, then pick your index and up to 5 you want in the same module."
+    )
+    expect(localStorage.getItem("swap-guide-seen")).toBe("1")
+    await click("Got it")
+    expect(find("[role=dialog]")).toBeNull()
+    await unmount()
+    await swapPage("")
+    expect(find("[role=dialog]")).toBeNull()
+  })
+
+  it("opens the guide from How it works", async () => {
+    routes["GET /api/swaps/me"] = () => reply(SIGNED_OUT)
+    const { click, find, settle } = await swapPage("")
+    expect(find("[role=dialog]")).toBeNull()
+    await click('[aria-label="How it works"]')
+    await vi.waitFor(async () => {
+      await settle()
+      expect(find("[role=dialog]").textContent).toContain(
+        "How Index Marketplace works"
+      )
+    })
+    await click("Got it")
+    expect(find("[role=dialog]")).toBeNull()
+    expect(document.activeElement).toBe(find('[aria-label="How it works"]'))
   })
 
   it("opens a linked swap on Browse and clears the link after", async () => {

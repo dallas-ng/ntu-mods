@@ -13,13 +13,10 @@ import { phaseText } from "./utils"
 /** When swaps are open, as the coloured top of the card that explains them. */
 const SwapStatus = ({
   board,
-  failed,
-  children
+  failed
 }: {
   board: SwapBoard | null
   failed: boolean
-  /** How it works, for someone new. */
-  children?: React.ReactNode
 }) => {
   const text = board && phaseText(board)
   const open = !!board && isSwapOpen(board.phase)
@@ -62,7 +59,6 @@ const SwapStatus = ({
           )}
         </div>
       )}
-      {children}
     </section>
   )
 }

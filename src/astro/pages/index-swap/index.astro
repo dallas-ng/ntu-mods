@@ -33,16 +33,13 @@ const NOTES = [
       crossorigin="anonymous"
     />
     {
-      /* What SwapPage only learns once it runs: the tab in the address, and
-        whether they have signed in before. Marked now, so nothing jumps. */
+      /* What SwapPage only learns once it runs: the tab in the address. Marked
+        now, so nothing jumps. */
     }
     <script is:inline>
       ;(function () {
         var marks = document.documentElement.dataset
         if (/[?&]tab=mine(&|$)/.test(location.search)) marks.swapTab = "mine"
-        try {
-          if (localStorage.getItem("swap-signed-in")) marks.swapReturning = ""
-        } catch (e) {}
       })()
     </script>
   </Fragment>

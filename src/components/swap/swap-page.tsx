@@ -1,6 +1,7 @@
 "use client"
 
 import { lazy, Suspense, useEffect, useRef, useState } from "react"
+import { CircleHelp } from "lucide-react"
 
 import {
   pushSearchParams,
@@ -8,11 +9,11 @@ import {
   useSearchParams
 } from "@/hooks/use-search-params"
 import { useSwapBoard } from "@/hooks/use-swap-board"
+import { hasSignedInBefore } from "@/hooks/use-swap-me"
 import { setPageViewProperties } from "@/lib/analytics"
 import { isSwapOpen } from "@/lib/swap/phase"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ToolSteps } from "@/components/tools/tool-steps"
 
 import Browse from "./browse"
 import { MySwapsSkeleton } from "./my-swaps-skeleton"
@@ -22,23 +23,11 @@ import { parsePrefill, type Prefill } from "./utils"
 // Most visitors only browse.
 const MySwaps = lazy(() => import("./my-swaps"))
 const RequestDialog = lazy(() => import("./request-dialog"))
+const SwapGuide = lazy(() => import("./swap-guide"))
 
 const EMPTY: Prefill = { have: null, wants: [] }
 
-const STEPS = [
-  {
-    title: "Say what you have and want",
-    body: "Sign in with your NTU email and pick your indexes."
-  },
-  {
-    title: "We find your match",
-    body: "Someone who has what you want and wants what you have."
-  },
-  {
-    title: "Swap in STARS",
-    body: "You both accept, get each other's contact and swap in STARS."
-  }
-]
+const GUIDE_KEY = "swap-guide-seen"
 
 type Tab = "browse" | "mine"
 
@@ -85,6 +74,40 @@ const SwapPage = () => {
     })
   }
 
+  // Mounted the first time it opens, then kept.
+  const [guideMounted, setGuideMounted] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
+  const helpRef = useRef<HTMLButtonElement>(null)
+  const returnToHelp = useRef(false)
+  const openGuide = (fromHelp = false) => {
+    returnToHelp.current = fromHelp
+    try {
+      localStorage.setItem(GUIDE_KEY, "1")
+    } catch {
+      // Still opens; only a reload would show it again.
+    }
+    setGuideMounted(true)
+    setGuideOpen(true)
+  }
+  // Once for someone new on Browse, unless they came from a swap link.
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(GUIDE_KEY) !== null) return
+    } catch {
+      return
+    }
+    if (hasSignedInBefore()) return
+    if (tabOf(params) !== "browse") return
+    if (params.get("have") || params.get("want")) return
+    openGuide()
+  }, []) // oxlint-disable-line react/exhaustive-deps
+  // Radix has no trigger to return focus to in a controlled modal.
+  useEffect(() => {
+    if (guideOpen || !returnToHelp.current) return
+    returnToHelp.current = false
+    helpRef.current?.focus()
+  }, [guideOpen])
+
   useEffect(() => {
     if (board) setPageViewProperties({ swap_tab: tab, swap_phase: board.phase })
   }, [tab, board])
@@ -121,24 +144,28 @@ const SwapPage = () => {
         </TabsList>
         {/* Always here, so its row does not push the page down on a phone. The
             bar below says when requests open. */}
-        <Button
-          className="max-sm:w-full"
-          disabled={!board || !isSwapOpen(board.phase)}
-          onClick={() => openForm()}>
-          New swap request
-        </Button>
+        <div className="flex gap-2 max-sm:w-full">
+          <Button
+            ref={helpRef}
+            variant="outline"
+            size="icon"
+            aria-label="How it works"
+            onClick={() => openGuide(true)}>
+            <CircleHelp />
+          </Button>
+          <Button
+            className="max-sm:flex-1"
+            disabled={!board || !isSwapOpen(board.phase)}
+            onClick={() => openForm()}>
+            New swap request
+          </Button>
+        </div>
       </div>
       <TabsContent
         value="browse"
         forceMount
         className="space-y-6 data-[state=inactive]:hidden [[data-swap-tab=mine]_&]:hidden">
-        <SwapStatus board={board} failed={failed}>
-          {/* Someone who has signed in knows; index.astro marks them before
-              the first paint, so nothing jumps. */}
-          <div className="[[data-swap-returning]_&]:hidden">
-            <ToolSteps steps={STEPS} compact />
-          </div>
-        </SwapStatus>
+        <SwapStatus board={board} failed={failed} />
         <Browse
           board={board}
           failed={failed}
@@ -168,6 +195,15 @@ const SwapPage = () => {
           <MySwapsSkeleton />
         )}
       </TabsContent>
+      {guideMounted && (
+        <Suspense fallback={null}>
+          <SwapGuide
+            board={board}
+            open={guideOpen}
+            onClose={() => setGuideOpen(false)}
+          />
+        </Suspense>
+      )}
       {form && (
         <Suspense fallback={null}>
           <RequestDialog
