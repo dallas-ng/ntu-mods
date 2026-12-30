@@ -216,17 +216,31 @@ describe("a GitHub pipeline", () => {
     expect(emails).toEqual([])
   })
 
-  it("emails once when blocked and once when fixed", async () => {
+  it("leaves a failed run to GitHub's own email", async () => {
     const blocked = github({
       success: iso(29),
       failure: iso(5),
       step: "Scrape failed: new data was blocked"
     })
-    await tick(blocked)
-    await tick(blocked, NOW + HOUR / 2)
+    const { health, problems } = await tick(blocked)
+    expect(health[0].state).toBe("failed")
+    expect(problems[0].text).toContain("The site keeps the last good data")
+    expect(problems[0].url).toBe("https://run")
+    await tick(blocked, NOW + 8 * 24 * HOUR)
+    await tick(github({ success: iso(-200) }), NOW + 201 * HOUR)
+    expect(emails).toEqual([])
+  })
+
+  it("emails once when stopped and once when fixed", async () => {
+    const stopped = github({
+      success: iso(29),
+      failure: iso(5),
+      ending: "cancelled"
+    })
+    await tick(stopped)
+    await tick(stopped, NOW + HOUR / 2)
     expect(emails).toHaveLength(1)
     expect(emails[0]).toContain("NTUMods problem: Courses")
-    expect(emails[0]).toContain("The site keeps the last good data")
     expect(emails[0]).toContain("https://run")
     await tick(github({ success: iso(0), failure: iso(5) }), NOW + HOUR)
     expect(emails).toHaveLength(2)
@@ -237,17 +251,21 @@ describe("a GitHub pipeline", () => {
     const step = "Scrape failed: NTU's site is down"
     const { health } = await tick(github({ failure: iso(1), step }))
     expect(health[0].state).toBe("ntu-down")
-    expect(emails[0]).toContain("NTU's site was down")
-    // Down, then blocked: a second problem, not a recovery.
-    await tick(github({ failure: iso(0), step: "Checkout" }), NOW + HOUR)
-    expect(emails[1]).toContain('The last run failed at "Checkout"')
-    expect(emails[1]).not.toContain("working again")
+    expect(health[0].detail).toContain("NTU's site was down")
+    expect(emails).toEqual([])
+  })
+
+  it("does not call a stopped run fixed when the next one fails", async () => {
+    await tick(github({ failure: iso(1), ending: "cancelled" }))
+    const step = "Scrape failed: NTU's site is down"
+    await tick(github({ failure: iso(0), step }), NOW + HOUR)
+    expect(emails).toHaveLength(1)
   })
 
   it("tells a site that could not be read from blocked data", async () => {
     const step = "Nothing ran: the live site could not be read"
-    await tick(github({ failure: iso(1), step }))
-    expect(emails[0]).toContain("The live site could not say")
+    const { health } = await tick(github({ failure: iso(1), step }))
+    expect(health[0].detail).toContain("The live site could not say")
   })
 
   it.each([
@@ -277,8 +295,7 @@ describe("a GitHub pipeline", () => {
   })
 
   it("keeps the last known state while GitHub cannot be read", async () => {
-    const step = "Checkout"
-    await tick(github({ failure: iso(1), step }))
+    await tick(github({ failure: iso(1), ending: "cancelled" }))
     const state = await tick(down, NOW + HOUR)
     expect(state.health[0].state).toBe("unknown")
     expect(state.problems.map((p) => p.key)).toEqual(["courses:failed"])
@@ -509,7 +526,7 @@ it("reports walking routes after two failed checks in a row", async () => {
 
 it("sends the alert again when the email did not go out", async () => {
   mailWorks = false
-  const broken = github({ failure: iso(1), step: "Checkout" })
+  const broken = github({ failure: iso(1), ending: "cancelled" })
   expect((await tick(broken)).emailError).toBe("Resend 403")
   mailWorks = true
   expect((await tick(broken, NOW + HOUR)).emailError).toBeNull()
@@ -518,7 +535,7 @@ it("sends the alert again when the email did not go out", async () => {
 
 it("proves that emails work again when the problem is gone by then", async () => {
   mailWorks = false
-  await tick(github({ failure: iso(1), step: "Checkout" }))
+  await tick(github({ failure: iso(1), ending: "cancelled" }))
   const fine = github({ success: iso(-1) })
   expect((await tick(fine, NOW + HOUR)).emailError).toBe("Resend 403")
   mailWorks = true
@@ -653,7 +670,7 @@ describe("starting pipelines on time", () => {
 })
 
 describe("a problem that stays", () => {
-  const broken = github({ failure: iso(1), step: "Checkout" })
+  const broken = github({ failure: iso(1), ending: "cancelled" })
   const DAY = 24 * HOUR
 
   it("is sent again each week until it is fixed", async () => {
@@ -663,7 +680,7 @@ describe("a problem that stays", () => {
     await tick(broken, NOW + 7 * DAY)
     expect(emails).toHaveLength(2)
     expect(emails[1]).toContain("NTUMods still needs you: Courses")
-    expect(emails[1]).toContain('failed at "Checkout"')
+    expect(emails[1]).toContain("stopped before it finished")
     expect(emails[1]).toContain("Open for 7 days.")
     await tick(broken, NOW + 13 * DAY)
     expect(emails).toHaveLength(2)
@@ -673,6 +690,7 @@ describe("a problem that stays", () => {
 
   it("is listed in an email about something else", async () => {
     await tick(broken)
+    expect(emails).toHaveLength(1)
     routerError = "MazeMap 503"
     const both = [pipeline({}), walks]
     await tick(broken, NOW + HOUR, both)
