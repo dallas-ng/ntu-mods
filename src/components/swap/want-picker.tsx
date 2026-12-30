@@ -11,9 +11,11 @@ import { shortDayName } from "@/lib/format"
 import { ownSessions } from "@/lib/own-sessions"
 import { heldWant } from "@/lib/swap/board-view"
 import {
+  choiceLabel,
   choiceLabels,
   indexTimes,
   one,
+  orList,
   searchIndex,
   wantedIndexes,
   withoutIndexes,
@@ -42,6 +44,14 @@ const READY_NOTE = "Someone has this and wants yours."
 /** Fewer rows than this are quicker to read than to filter. */
 const FILTER_FROM = 7
 
+/** One class in full, or only the days of several, to fit on one line. */
+const shortTime = (time: string) => {
+  const classes = time.split(" + ")
+  return classes.length === 1
+    ? time
+    : [...new Set(classes.map((part) => part.split(" ")[0]))].join(", ")
+}
+
 /** One choice in the ranked list. The list beside it has the details. */
 const ChoiceRow = ({
   label,
@@ -61,18 +71,14 @@ const ChoiceRow = ({
     <span className="text-muted-foreground w-5 shrink-0 py-1.5 tabular-nums">
       {place}
     </span>
-    <div className="min-w-0 flex-1 py-1.5 tabular-nums">
+    <p className="flex min-w-0 flex-1 items-baseline gap-2 py-1.5 whitespace-nowrap tabular-nums">
       {label}
       {time && !label.includes(time) && (
-        <p className="text-muted-foreground flex flex-wrap gap-x-2.5 text-xs">
-          {time.split(" + ").map((part) => (
-            <span key={part} className="whitespace-nowrap">
-              {part}
-            </span>
-          ))}
-        </p>
+        <span className="text-muted-foreground truncate text-xs">
+          {shortTime(time)}
+        </span>
       )}
-    </div>
+    </p>
     {onUp && (
       <Button
         type="button"
@@ -247,7 +253,12 @@ const WantPicker = ({
                 {/* In words, not red: most times clash with something. */}
                 {clashes}
                 {clashes && (byTime || vacancies) && " · "}
-                {byTime && count}
+                {/* The numbers, where the order goes by them and not the time. */}
+                {byTime &&
+                  (choiceLabel({ any: true, indexes: members }, times) ===
+                  orList(members)
+                    ? members.join(", ")
+                    : count)}
                 {byTime && vacancies && " · "}
                 {vacancies && (
                   <span className={VACANCY_TONE_CLASS[vacancyTone([left, 0])]}>
