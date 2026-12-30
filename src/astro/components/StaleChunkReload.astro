@@ -1,59 +1,144 @@
 ---
-// After a deploy, a tab opened before it still references the old build's
-// chunk names. Those files are gone, so the next dynamic import (an island
-// hydrating, the AI or generator panel loading) fails with "Failed to fetch
-// dynamically imported module". Reloading picks up the new build.
+// After a deploy, a tab opened before it (or served stale HTML from edge cache
+// during the post-deploy purge window) still references the old build's chunk
+// names. Those files are gone, so the next module/stylesheet load or dynamic
+// import fails. Reloading picks up the new build.
 //
 // A failed import isn't always a stale build: an ad blocker blocking the
 // PostHog chunk, or a flaky connection, fail the same way. So on a failure
 // this re-fetches the current page and reloads only if it references
-// /_astro/ files this page doesn't, i.e. a newer build is live. It reloads
-// at most once per new build, so a chunk that is really broken can't loop.
+// /_astro/ files this page doesn't, i.e. a newer build is live.
 //
-// Astro catches a failed island import itself and fires
-// astro:hydration-error on the island. Imports that go through Vite's preload
-// helper fire vite:preloadError; other import() calls (React.lazy) surface as
-// an unhandled rejection or an error event. All four are watched. The error
-// is never swallowed: callers see it as usual, and the reload follows if
-// needed.
+// Recovery uses two-stage escalation against stale edge/browser caches:
+// 1. If the normal URL already serves the new build, call location.reload()
+//    and record `<build>:reload`.
+// 2. If the normal URL still serves the old HTML (cross_version_cache before
+//    purge finishes), or if location.reload() still landed back on the old
+//    build, probe with a `_cb` query param and navigate via location.replace()
+//    so the reload bypasses the stale edge entry, recording `<build>:bust`.
+//    `_cb` is stripped from the address bar on load via history.replaceState.
+// 3. If `<build>:bust` was already attempted, stop so a genuinely broken chunk
+//    cannot loop. When sessionStorage is blocked, allow one `_cb` navigation
+//    guarded by whether `_cb` was already present on this load.
+//
+// For page-breaking island/asset failures (astro:hydration-error or a 404
+// /_astro/ <script>/<link>), if the first check sees the same build (e.g. a
+// PoP mid-rollout), retry once after 3s. If an error fires while the document
+// is still parsing, wait for DOMContentLoaded before snapshotting outerHTML so
+// unparsed <body> islands never trigger a false diff.
+//
+// The error is never swallowed: callers see it as usual, and the reload
+// follows if needed.
 ---
 
 <script is:inline>
   ;(function () {
     var KEY = "ntumods-stale-chunk-reload"
+    var BUST = "_cb"
+    var RETRY_DELAY_MS = 3000
     var STALE =
-      /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i
+      /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Load failed|ChunkLoadError/i
     var ASSET = /\/_astro\/[^"'\s)]+\.(?:js|css)/g
+    var ASSET_URL = /\/_astro\/[^"'\s)]+\.(?:js|css)/
     var checking = false
+    var retryTimer = 0
+    var pendingCritical = false
+    var waitingDom = false
+    var hadBust = false
+
+    try {
+      var clean = new URL(location.href)
+      if (clean.searchParams.has(BUST)) {
+        hadBust = true
+        clean.searchParams.delete(BUST)
+        if (typeof history !== "undefined" && history.replaceState) {
+          history.replaceState(history.state, "", clean.href)
+        }
+      }
+    } catch (e) {}
 
     function assetsIn(text) {
       return text.match(ASSET) || []
     }
 
-    function checkForNewBuild() {
-      if (checking) return
-      checking = true
-      var current = new Set(assetsIn(document.documentElement.outerHTML))
-      fetch(location.href, { cache: "no-store" })
+    function bustUrl(href) {
+      var u = new URL(href)
+      u.searchParams.set(BUST, String(Date.now()))
+      return u.href
+    }
+
+    function fetchAssets(url) {
+      return fetch(url, { cache: "no-store" })
         .then(function (res) {
           return res.ok ? res.text() : ""
         })
-        .then(function (html) {
-          var fresh = assetsIn(html)
-          var changed = fresh.some(function (a) {
-            return !current.has(a)
-          })
-          if (!changed) return
-          // Identify the new build by its asset list, so a later deploy in
-          // the same session can still trigger one reload of its own.
-          var build = fresh.sort().join(",")
-          try {
-            if (sessionStorage.getItem(KEY) === build) return
-            sessionStorage.setItem(KEY, build)
-          } catch (e) {
-            return
+        .then(assetsIn)
+    }
+
+    function reloadFor(fresh, edgeFresh) {
+      // Identify the new build by its asset list, so a later deploy in
+      // the same session can still trigger its own recovery.
+      var build = fresh.slice().sort().join(",")
+      var reloadKey = build + ":reload"
+      var bustKey = build + ":bust"
+      var prev = null
+      var hasStorage = true
+      try {
+        prev = sessionStorage.getItem(KEY)
+      } catch (e) {
+        hasStorage = false
+      }
+      if (!hasStorage) {
+        if (hadBust) return
+        location.replace(bustUrl(location.href))
+        return
+      }
+      if (prev === bustKey) return
+      var useReload = edgeFresh && prev !== reloadKey
+      try {
+        sessionStorage.setItem(KEY, useReload ? reloadKey : bustKey)
+      } catch (e) {
+        if (hadBust) return
+        location.replace(bustUrl(location.href))
+        return
+      }
+      if (useReload) {
+        location.reload()
+      } else {
+        location.replace(bustUrl(location.href))
+      }
+    }
+
+    function runCheck(critical) {
+      if (checking) return
+      checking = true
+      var current = new Set(assetsIn(document.documentElement.outerHTML))
+      var hasNew = function (list) {
+        return list.some(function (a) {
+          return !current.has(a)
+        })
+      }
+      fetchAssets(location.href)
+        .then(function (fresh) {
+          if (hasNew(fresh)) {
+            reloadFor(fresh, true)
+            return true
           }
-          location.reload()
+          return fetchAssets(bustUrl(location.href)).then(function (live) {
+            if (hasNew(live)) {
+              reloadFor(live, false)
+              return true
+            }
+            return false
+          })
+        })
+        .then(function (found) {
+          if (!found && critical && !retryTimer) {
+            retryTimer = setTimeout(function () {
+              retryTimer = 0
+              runCheck(false)
+            }, RETRY_DELAY_MS)
+          }
         })
         .catch(function () {})
         .finally(function () {
@@ -61,21 +146,56 @@
         })
     }
 
-    function onError(err) {
-      if (STALE.test(String((err && err.message) || err))) checkForNewBuild()
+    function checkForNewBuild(critical) {
+      if (document.readyState === "loading") {
+        pendingCritical = pendingCritical || Boolean(critical)
+        if (!waitingDom) {
+          waitingDom = true
+          document.addEventListener(
+            "DOMContentLoaded",
+            function () {
+              waitingDom = false
+              var crit = pendingCritical
+              pendingCritical = false
+              runCheck(crit)
+            },
+            { once: true }
+          )
+        }
+        return
+      }
+      runCheck(Boolean(critical))
+    }
+
+    function onError(err, critical) {
+      if (STALE.test(String((err && err.message) || err))) {
+        checkForNewBuild(critical)
+      }
     }
 
     window.addEventListener("astro:hydration-error", function (e) {
-      onError(e.detail && e.detail.error)
+      onError(e.detail && e.detail.error, true)
     })
     window.addEventListener("vite:preloadError", function (e) {
-      onError(e.payload)
+      onError(e.payload, false)
     })
     window.addEventListener("unhandledrejection", function (e) {
-      onError(e.reason)
+      onError(e.reason, false)
     })
-    window.addEventListener("error", function (e) {
-      onError(e.error || e.message)
-    })
+    window.addEventListener(
+      "error",
+      function (e) {
+        var t = e.target
+        if (t && t !== window) {
+          var url = t.src || t.href || ""
+          if (ASSET_URL.test(url)) {
+            checkForNewBuild(true)
+            return
+          }
+        }
+        onError(e.error || e.message, false)
+      },
+      true
+    )
   })()
 </script>
