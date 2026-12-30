@@ -92,6 +92,10 @@ let routes: Record<string, () => Response>
 let calls: { key: string; body: unknown }[]
 let unmount: () => Promise<void>
 
+/** Generous, as CI is several times slower: a pass still takes no longer. */
+const until = <T,>(check: () => T | Promise<T>) =>
+  vi.waitFor(check, { timeout: 10_000 })
+
 const load = async () => {
   vi.resetModules()
   // Real waits add up on a slow machine.
@@ -120,7 +124,7 @@ const load = async () => {
     const el =
       typeof target !== "string"
         ? target
-        : await vi.waitFor(async () => {
+        : await until(async () => {
             const found =
               Array.from(document.querySelectorAll("button")).find(
                 (b) => b.textContent === target
@@ -183,7 +187,7 @@ const swapPage = async (query: string) => {
   const { default: SwapPage } = await import("@/components/swap/swap-page")
   await tools.render(<SwapPage />)
   // Its parts load on demand.
-  await vi.waitFor(async () => {
+  await until(async () => {
     await tools.settle()
     expect(
       [...document.querySelectorAll("button")].find(
@@ -254,13 +258,10 @@ afterEach(async () => {
 
 /** Waits for a sign-up step to show. */
 const shows = (settle: () => Promise<unknown>, expected: string) =>
-  vi.waitFor(
-    async () => {
-      await settle()
-      expect(text()).toContain(expected)
-    },
-    { timeout: 3000 }
-  )
+  until(async () => {
+    await settle()
+    expect(text()).toContain(expected)
+  })
 
 describe("My swaps", () => {
   const request = requestFor("10234", ["10235"])
@@ -436,7 +437,7 @@ describe("My swaps", () => {
     routes["GET /api/swaps/me"] = () => reply(signedIn({ requests: [request] }))
     const { click, find, settle } = await swapPage("?tab=mine")
     const opened = () =>
-      vi.waitFor(async () => {
+      until(async () => {
         await settle()
         expect(find("[role=dialog] form")).not.toBeNull()
       })
@@ -458,7 +459,7 @@ describe("My swaps", () => {
     const { click, settle } = await swapPage("?tab=mine")
     const emails = () => [...document.querySelectorAll("[autocomplete=email]")]
     await click("New swap request")
-    await vi.waitFor(async () => {
+    await until(async () => {
       await settle()
       expect(emails()).toHaveLength(2)
     })
@@ -469,7 +470,7 @@ describe("My swaps", () => {
     localStorage.removeItem("swap-guide-seen")
     routes["GET /api/swaps/me"] = () => reply(SIGNED_OUT)
     const { React, click, find, settle } = await swapPage("")
-    await vi.waitFor(async () => {
+    await until(async () => {
       await settle()
       expect(find("[role=dialog]").textContent).toContain(
         "How Index Marketplace works"
@@ -503,7 +504,7 @@ describe("My swaps", () => {
     localStorage.removeItem("swap-guide-seen")
     routes["GET /api/swaps/me"] = () => reply(SIGNED_OUT)
     const { find, settle } = await swapPage("?offer=SC2001:10001&for=10002")
-    await vi.waitFor(async () => {
+    await until(async () => {
       await settle()
       expect(find("[role=dialog]")).not.toBeNull()
     })
@@ -519,7 +520,7 @@ describe("My swaps", () => {
     const { click, find, settle } = await swapPage("")
     expect(find("[role=dialog]")).toBeNull()
     await click('[aria-label="How it works"]')
-    await vi.waitFor(async () => {
+    await until(async () => {
       await settle()
       expect(find("[role=dialog]").textContent).toContain(
         "How Index Marketplace works"
@@ -533,7 +534,7 @@ describe("My swaps", () => {
   it("opens a linked swap on Browse and clears the link after", async () => {
     routes["GET /api/swaps/me"] = () => reply(signedIn())
     const { click, find, settle } = await swapPage("?want=SC2002:10235")
-    await vi.waitFor(async () => {
+    await until(async () => {
       await settle()
       expect(find("[role=dialog] form").textContent).toContain("10235")
     })
@@ -627,14 +628,14 @@ describe("My swaps", () => {
     await click('button[aria-label="Module"]')
     const popover = () => document.querySelector("[data-slot=popover-content]")
     await type("[data-slot=command-input]", "SC")
-    await vi.waitFor(async () => {
+    await until(async () => {
       await settle()
       expect(popover()?.textContent).toContain("SC2002")
     })
     expect(popover()?.textContent).not.toContain("SC1001")
 
     await type("[data-slot=command-input]", "SC1001")
-    await vi.waitFor(async () => {
+    await until(async () => {
       await settle()
       expect(popover()?.textContent).toContain(
         "No modules found. Modules with only one index can't be swapped."
@@ -971,12 +972,12 @@ describe("Outcomes", () => {
     routes["GET /data/api/indexes/2026_2.json"] = () =>
       reply({ SC2002: { "10234": [], "10235": [] } })
     const { click, find, settle } = await swapPage("?tab=mine")
-    await vi.waitFor(async () => {
+    await until(async () => {
       await settle()
       expect(find('[aria-label="Edit request"]')).not.toBeNull()
     })
     await click('[aria-label="Edit request"]')
-    await vi.waitFor(async () => {
+    await until(async () => {
       await settle()
       expect(find("[role=dialog] form")).not.toBeNull()
     })
@@ -990,7 +991,7 @@ describe("Outcomes", () => {
       )!
     )
     await click("New swap request")
-    await vi.waitFor(async () => {
+    await until(async () => {
       await settle()
       expect(find("[role=dialog] form")).not.toBeNull()
     })
@@ -1079,7 +1080,7 @@ describe("Outcomes", () => {
     routes["GET /api/swaps/me"] = () =>
       reply(signedIn({ matches: [match(null)] }))
     const { settle } = await swapPage("")
-    await vi.waitFor(async () => {
+    await until(async () => {
       await settle()
       const tab = [...document.querySelectorAll('[role="tab"]')].find((el) =>
         el.textContent?.startsWith("My swaps")
@@ -1359,7 +1360,7 @@ describe("Browse", () => {
     const { click } = await browse(many)
     await click(rows()[0])
     await click("See all indexes")
-    await vi.waitFor(() =>
+    await until(() =>
       expect(document.querySelectorAll("[role=dialog] tbody tr")).toHaveLength(
         3
       )
@@ -1609,7 +1610,7 @@ describe("Browse", () => {
       ["SC2002", "false"],
       ["SC4004", before.find(([code]) => code === "SC4004")![1]]
     ])
-    await vi.waitFor(() =>
+    await until(() =>
       expect(track).toHaveBeenCalledWith("index_swap_watch_toggled", {
         module_code: "SC4004",
         watching: true

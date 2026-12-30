@@ -12,5 +12,10 @@ export default defineConfig({
     }
   },
   // Playwright specs live in e2e/ and run via `pnpm test:e2e`.
-  test: { exclude: [...configDefaults.exclude, "e2e/**"], isolate: false }
+  test: {
+    exclude: [...configDefaults.exclude, "e2e/**"],
+    isolate: false,
+    // CI runs these beside tsc and prettier, several times slower than a laptop.
+    testTimeout: 20_000
+  }
 })
