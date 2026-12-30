@@ -1,11 +1,12 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { ChevronDown } from "lucide-react"
 
 import { toast } from "@/lib/toast"
 import { SWAP_PATH } from "@/lib/swap/config"
 import { cn } from "@/lib/utils"
+import { useSettings } from "@/hooks/use-settings"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { cardVariants } from "@/components/ui/card"
@@ -14,6 +15,7 @@ import {
   PopoverContent,
   PopoverTrigger
 } from "@/components/ui/popover"
+import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { TextLink } from "@/components/ui/text-link"
 
 /**
@@ -67,7 +69,7 @@ export const LoadError = ({
   <Alert variant="destructive">
     <AlertDescription>
       Could not load {what}.
-      <Button variant="outline" size="sm" onClick={() => void onRetry()}>
+      <Button variant="outline" onClick={() => void onRetry()}>
         Try again
       </Button>
     </AlertDescription>
@@ -91,7 +93,16 @@ export const LinkResult = ({
   </div>
 )
 
-/** A field that opens a searchable list. */
+/** In a drawer the list fills it, and the search looks like any other field. */
+const DRAWER_LIST = cn(
+  "**:data-[slot=command]:bg-transparent **:data-[slot=command]:pt-1",
+  "**:data-[slot=command-list]:max-h-none **:data-[slot=command-list]:min-h-0 **:data-[slot=command-list]:flex-1",
+  "**:data-[slot=command-input-wrapper]:mx-3 **:data-[slot=command-input-wrapper]:mb-3 **:data-[slot=command-input-wrapper]:shrink-0",
+  "**:data-[slot=command-input-wrapper]:border-input dark:**:data-[slot=command-input-wrapper]:bg-input/30 **:data-[slot=command-input-wrapper]:rounded-md **:data-[slot=command-input-wrapper]:border **:data-[slot=command-input-wrapper]:shadow-xs",
+  "**:data-[slot=command-input-wrapper]:focus-within:border-ring **:data-[slot=command-input-wrapper]:focus-within:ring-ring/50 **:data-[slot=command-input-wrapper]:focus-within:ring-[3px]"
+)
+
+/** A field in a dialog that opens a searchable list: a second drawer on phones. */
 export const Picker = ({
   label,
   value,
@@ -107,25 +118,54 @@ export const Picker = ({
   children: (close: () => void) => React.ReactNode
 }) => {
   const [open, setOpen] = useState(false)
+  const { isMobile } = useSettings()
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const list = children(() => setOpen(false))
+  const trigger = (
+    <Button
+      ref={triggerRef}
+      {...(isMobile && {
+        "aria-haspopup": "dialog",
+        "aria-expanded": open,
+        onClick: () => setOpen(true)
+      })}
+      type="button"
+      variant="outline"
+      className="w-full min-w-0 justify-between"
+      disabled={disabled}
+      aria-label={value ? `${label}: ${value}` : label}>
+      <span className="flex min-w-0 items-center gap-2">{shown}</span>
+      <ChevronDown className="text-muted-foreground" />
+    </Button>
+  )
+
+  if (isMobile)
+    return (
+      <>
+        {trigger}
+        <ResponsiveModal
+          fill
+          open={open}
+          onOpenChange={setOpen}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            triggerRef.current?.focus()
+          }}
+          title={label}>
+          <div className={cn("size-full", DRAWER_LIST)}>{list}</div>
+        </ResponsiveModal>
+      </>
+    )
+
   return (
     // Modal, so its list scrolls inside the dialog.
     <Popover modal open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full min-w-0 justify-between"
-          disabled={disabled}
-          aria-label={value ? `${label}: ${value}` : label}>
-          <span className="flex min-w-0 items-center gap-2">{shown}</span>
-          <ChevronDown className="text-muted-foreground" />
-        </Button>
-      </PopoverTrigger>
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent
         align="start"
         collisionPadding={8}
         className="w-[var(--radix-popover-trigger-width)] min-w-72 p-0 sm:min-w-96">
-        {children(() => setOpen(false))}
+        {list}
       </PopoverContent>
     </Popover>
   )

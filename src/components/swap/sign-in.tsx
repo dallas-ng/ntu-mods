@@ -232,7 +232,6 @@ const SignIn = ({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           className={cn("mt-2", !bare && ON_CARD)}
           onClick={() => {
             setError(null)

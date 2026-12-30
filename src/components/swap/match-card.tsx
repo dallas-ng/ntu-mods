@@ -21,6 +21,7 @@ import { SectionHeading } from "@/components/header"
 import { Deadline } from "./deadline"
 import { FieldError, useAction } from "./form-parts"
 import {
+  BUTTON_WIDTH,
   CARD_ROWS,
   GetNotes,
   IndexRow,
@@ -323,13 +324,14 @@ const MatchCard = ({
             <>
               <Button
                 variant="outline"
-                className={ON_CARD}
+                className={cn(ON_CARD, BUTTON_WIDTH)}
                 disabled={busy}
                 onClick={() => setConfirm("decline")}>
                 Decline
               </Button>
               {!match.iAccepted && (
                 <Button
+                  className={BUTTON_WIDTH}
                   disabled={busy}
                   onClick={() =>
                     run(() => answerMatch(match.id, "accept"), "Match accepted")

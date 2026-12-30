@@ -1,16 +1,19 @@
 "use client"
 
+import { useRef, useState } from "react"
 import { ChevronDown } from "lucide-react"
 
 import { parseFilterList } from "@/lib/filter-modules"
 import { LATEST_SEMESTER_LABEL_COMPACT } from "@/lib/semesters"
 import { cn } from "@/lib/utils"
+import { useSettings } from "@/hooks/use-settings"
 import { Button } from "@/components/ui/button"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger
 } from "@/components/ui/popover"
+import { ResponsiveModal } from "@/components/ui/responsive-modal"
 
 import {
   ACTIVE,
@@ -99,6 +102,7 @@ export const ModsFilterChips = ({
   )
 }
 
+/** A chip that opens its options: a popover, or a drawer on phones. */
 export function FilterChip({
   label,
   active,
@@ -111,20 +115,49 @@ export function FilterChip({
   wide?: boolean
   children: React.ReactNode
 }) {
+  const { isMobile } = useSettings()
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const trigger = (
+    <Button
+      ref={triggerRef}
+      {...(isMobile && {
+        "aria-haspopup": "dialog",
+        "aria-expanded": open,
+        onClick: () => setOpen(true)
+      })}
+      variant="outline"
+      size="sm"
+      className={cn(
+        "h-8 max-w-full shrink-0 gap-1.5 rounded-full px-3",
+        active && ACTIVE
+      )}>
+      <span className="truncate">{label}</span>
+      <ChevronDown className="size-4 opacity-60" />
+    </Button>
+  )
+
+  if (isMobile)
+    return (
+      <>
+        {trigger}
+        <ResponsiveModal
+          open={open}
+          onOpenChange={setOpen}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            triggerRef.current?.focus()
+          }}
+          nested={false}
+          title={label}>
+          {children}
+        </ResponsiveModal>
+      </>
+    )
+
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className={cn(
-            "h-8 max-w-full shrink-0 gap-1.5 rounded-full px-3",
-            active && ACTIVE
-          )}>
-          <span className="truncate">{label}</span>
-          <ChevronDown className="size-4 opacity-60" />
-        </Button>
-      </PopoverTrigger>
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       {/* Focus the popover itself rather than its first control, which would
           show a focus ring as soon as it opens. Tab still moves inside. */}
       <PopoverContent

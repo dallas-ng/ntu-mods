@@ -24,6 +24,7 @@ import { useAnswerFirst } from "./answer-first"
 import { FieldError, SETTING_ROW, useAction } from "./form-parts"
 import IndexPeek from "./index-peek"
 import {
+  BUTTON_WIDTH,
   CARD_ROWS,
   FreeNow,
   IndexChips,
@@ -81,7 +82,7 @@ const RequestRow = ({
       data-module={have.code}
       // Clear of the navbar, and the first with its section heading in view.
       className="grid scroll-mt-24 gap-x-4 gap-y-3 py-4 text-sm first:scroll-mt-48 sm:grid-cols-[minmax(0,1fr)_auto]">
-      <div className="min-w-0">
+      <div className="min-w-0 sm:self-center">
         <h3 tabIndex={-1} className="font-semibold outline-none">
           {have.code} <ModuleTitle code={have.code} />
         </h3>
@@ -118,15 +119,14 @@ const RequestRow = ({
       {/* Last on phones, where the title needs the whole width. */}
       <div className="flex justify-end gap-2 sm:col-start-2 sm:row-start-1 sm:self-center">
         {status === "stale" && open && (
-          <Button size="sm" disabled={busy} onClick={reopen}>
+          <Button className={BUTTON_WIDTH} disabled={busy} onClick={reopen}>
             Reopen
           </Button>
         )}
         {open && isWaiting(request) && (
           <Button
             variant="outline"
-            size="sm"
-            className={ON_CARD}
+            className={cn(ON_CARD, BUTTON_WIDTH)}
             disabled={busy}
             aria-label="Edit request"
             onClick={() => onEdit(request)}>
@@ -135,8 +135,7 @@ const RequestRow = ({
         )}
         <Button
           variant="outline"
-          size="sm"
-          className={ON_CARD}
+          className={cn(ON_CARD, BUTTON_WIDTH)}
           disabled={busy}
           aria-label="Cancel request"
           onClick={() => setConfirming(true)}>
@@ -228,7 +227,7 @@ const Settings = ({ me }: { me: SignedIn }) => {
       <Button
         ref={buttonRef}
         variant="outline"
-        size="sm"
+        className={BUTTON_WIDTH}
         onClick={() => setOpen(true)}>
         Settings
       </Button>
@@ -261,7 +260,6 @@ const Settings = ({ me }: { me: SignedIn }) => {
               className={SETTING_ROW}>
               <Button
                 variant="outline"
-                size="sm"
                 className="w-24"
                 disabled={leave.busy}
                 onClick={() => leave.run(signOut)}>
@@ -411,7 +409,6 @@ const Dashboard = ({
               for a day or a match said you never replied.
             </p>
             <Button
-              size="sm"
               disabled={pause.busy}
               onClick={() =>
                 pause.run(
@@ -454,8 +451,8 @@ const Dashboard = ({
 
       {/* Nothing to say once every request has its match above. */}
       {(waiting.length > 0 || !matches.length || !open) && (
-        <section className="space-y-3">
-          <div>
+        <section className="space-y-4">
+          <div className="space-y-2">
             <div className={HEADING_ROW}>
               <SectionHeading tabIndex={-1} className="outline-none">
                 My requests

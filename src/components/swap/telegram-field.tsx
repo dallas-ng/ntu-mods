@@ -37,7 +37,6 @@ const TelegramField = ({ onCard = false }: { onCard?: boolean }) => {
         <Button
           type="button"
           variant={me.telegram ? "outline" : "default"}
-          size="sm"
           className={cn("w-24", onCard && me.telegram && ON_CARD)}
           disabled={busy}
           onClick={() =>

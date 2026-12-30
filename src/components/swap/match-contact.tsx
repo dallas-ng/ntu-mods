@@ -40,12 +40,11 @@ export const MatchContact = ({
           {name && <span className="block font-medium">{name}</span>}
           {shown}
         </p>
-        <div className="ml-auto flex gap-2">
-          <CopyButton label value={shown} variant="outline" />
+        <div className="ml-auto flex flex-wrap justify-end gap-2">
+          <CopyButton label size="default" value={shown} variant="outline" />
           <a
             className={buttonVariants({
-              variant: primary ? "default" : "outline",
-              size: "xs"
+              variant: primary ? "default" : "outline"
             })}
             {...(telegram
               ? {

@@ -37,6 +37,8 @@ interface Props {
   nested?: boolean
   /** Off, only a button inside closes it: no mask, Escape, drag or X. */
   dismissible?: boolean
+  /** On phones, full height, for a list that scrolls itself under its search. */
+  fill?: boolean
   children: React.ReactNode
   /** Buttons pinned under the scrolling content, always in view. */
   footer?: React.ReactNode
@@ -59,6 +61,7 @@ export const ResponsiveModal = ({
   showDescription = false,
   nested = true,
   dismissible = true,
+  fill = false,
   children,
   footer,
   className
@@ -72,7 +75,10 @@ export const ResponsiveModal = ({
         <DrawerContent
           dismissible={dismissible}
           onCloseAutoFocus={onCloseAutoFocus}
-          className="border-primary overflow-clip p-2 !duration-150 focus:outline-none data-[vaul-drawer-direction=bottom]:mt-24 data-[vaul-drawer-direction=bottom]:max-h-[calc(100svh-6rem)] data-[vaul-drawer-direction=bottom]:rounded-t-3xl data-[vaul-drawer-direction=bottom]:border-4 data-[vaul-drawer-direction=bottom]:border-b-0">
+          className={cn(
+            "border-primary overflow-clip p-2 !duration-150 focus:outline-none data-[vaul-drawer-direction=bottom]:mt-24 data-[vaul-drawer-direction=bottom]:max-h-[calc(100svh-6rem)] data-[vaul-drawer-direction=bottom]:rounded-t-3xl data-[vaul-drawer-direction=bottom]:border-4 data-[vaul-drawer-direction=bottom]:border-b-0",
+            fill && "h-[calc(100svh-6rem)]"
+          )}>
           <DrawerTitle className="flex items-center px-3 text-left text-base font-semibold">
             {title}
           </DrawerTitle>
@@ -86,8 +92,9 @@ export const ResponsiveModal = ({
           </DrawerDescription>
           <div
             className={cn(
-              "mt-4 min-h-0 flex-1 overflow-y-auto px-3",
-              footer ? "pb-4" : "pb-8"
+              "mt-4 min-h-0 flex-1",
+              fill ? "overflow-hidden" : "overflow-y-auto px-3",
+              !fill && (footer ? "pb-4" : "pb-8")
             )}>
             {children}
           </div>

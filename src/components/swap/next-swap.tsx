@@ -88,13 +88,12 @@ const NextSwap = ({
       <div className="flex shrink-0 justify-end gap-2">
         <Button
           variant="outline"
-          size="sm"
           className={ON_CARD}
           disabled={busy}
           onClick={dismiss}>
           No thanks
         </Button>
-        <Button size="sm" disabled={busy} onClick={start}>
+        <Button disabled={busy} onClick={start}>
           Keep looking
         </Button>
       </div>

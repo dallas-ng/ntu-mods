@@ -113,7 +113,6 @@ const SwapButton = ({
     <Button
       // One width, so they line up. Theirs or asked for is a status, not a choice.
       variant={asked ? "ghost" : "default"}
-      size="sm"
       className={cn(
         "w-24",
         asked && "text-muted-foreground max-md:justify-end max-md:px-0"
@@ -229,13 +228,12 @@ const BrowseModule = ({
           {mine ? (
             <Button
               variant="secondary"
-              size="sm"
               onClick={() => context.onMine(group.code)}>
               My swaps
             </Button>
           ) : (
             context.onSwap && (
-              <Button size="sm" onClick={() => context.onStart(group.code)}>
+              <Button onClick={() => context.onStart(group.code)}>
                 New swap request
               </Button>
             )

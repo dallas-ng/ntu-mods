@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 
+import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import {
   addWants,
   hasSignedInBefore,
@@ -17,18 +18,12 @@ import {
   ModalSection
 } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from "@/components/ui/select"
 import { textLinkVariants } from "@/components/ui/text-link"
 
 import AnswerFirst from "./answer-first"
 import { FieldError, useAction } from "./form-parts"
 import GetStarted, { postPurpose, startTitle, useReady } from "./get-started"
+import IndexPicker from "./index-picker"
 import { FreeNow, GetNotes, IndexClasses } from "./index-row"
 import RequestPosted from "./request-posted"
 import { isLive, owesAnswer } from "./utils"
@@ -68,6 +63,9 @@ const SwapDialog = ({
   const [picked, setPicked] = useState(have?.index ?? "")
   const [posted, setPosted] = useState(false)
   const { busy, error, setError, run } = useAction()
+
+  const [year, term] = semester.split("_")
+  const { indexes: seasonIndexes } = useSeasonIndexes(year, term)
 
   const { ready, onChecked } = useReady(me)
   const checking = !me && !failed
@@ -185,30 +183,22 @@ const SwapDialog = ({
         <ModalSection
           title={have || matched ? `You give ${index}` : "You give"}>
           {!have && !matched && (
-            <Select
+            <IndexPicker
+              code={want.code}
               value={index}
-              onValueChange={(next) => {
+              semester={semester}
+              seasonIndexes={seasonIndexes}
+              label="Which index do you have?"
+              placeholder="Which index do you have?"
+              exclude={Object.keys(seasonIndexes[want.code] ?? {}).filter(
+                (i) =>
+                  i === want.index || (i !== theirs && !options.includes(i))
+              )}
+              onChange={(next) => {
                 setError(null)
                 setPicked(next)
-              }}>
-              <SelectTrigger
-                className="w-full"
-                aria-label="Which index do you have?">
-                <SelectValue placeholder="Which index do you have?" />
-              </SelectTrigger>
-              <SelectContent>
-                {[
-                  ...new Set([
-                    ...(theirs && theirs !== want.index ? [theirs] : []),
-                    ...options
-                  ])
-                ].map((option) => (
-                  <SelectItem key={option} value={option}>
-                    {option}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              }}
+            />
           )}
           {index && <IndexClasses {...give} semester={semester} />}
         </ModalSection>

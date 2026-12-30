@@ -381,7 +381,7 @@ const Browse = ({
       <section className="space-y-3">
         {/* On phones the toggle is on the heading's line, so the text below has
             the whole width. */}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 max-sm:gap-y-2">
           <SectionHeading className="self-center">{title}</SectionHeading>
           <p className="text-muted-foreground text-sm max-sm:col-span-2 sm:col-start-1">
             {onlyToggle ? (
@@ -402,7 +402,7 @@ const Browse = ({
                   {/* Not data-state, which the tooltip sets on it too. */}
                   <Button
                     variant={fromTimetable ? "secondary" : "ghost"}
-                    size="sm"
+                    size="icon"
                     aria-label="Timetable modules"
                     aria-pressed={fromTimetable}
                     className="col-start-2 row-start-1 sm:row-end-3 sm:self-end"

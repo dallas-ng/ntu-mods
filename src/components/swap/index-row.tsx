@@ -28,6 +28,9 @@ export const CARD_ROWS = "divide-border divide-y *:mx-5"
  */
 export const ON_CARD = cn(controlOnCard, "dark:bg-accent dark:hover:bg-input")
 
+/** One width for short buttons that sit together, less where three do not fit. */
+export const BUTTON_WIDTH = "w-22 shrink"
+
 /** A label and its indexes, which wrap beside it and not under it. */
 export const IndexChips = ({
   label,
