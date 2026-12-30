@@ -34,6 +34,7 @@ interface Challenge {
   email: string
   id: string
   sentAt: number
+  tried?: boolean
 }
 
 // Kept when the dialog closes, which a tap beside it does on the way back from
@@ -57,9 +58,11 @@ const SignIn = ({
   // The page and the request dialog can both show this.
   const uid = useId()
   const [challenge, keepChallenge] = useState(lastChallenge)
+  const [tried, setTried] = useState(() => !!challenge?.tried)
   const setChallenge = (next: Challenge | null) => {
     pending = next
     keepChallenge(next)
+    setTried(!!next?.tried)
   }
   /** The part before the suffix. */
   const [username, setUsername] = useState("")
@@ -121,6 +124,8 @@ const SignIn = ({
 
   const verify = async (digits: string) => {
     if (!challenge || busy) return
+    if (pending?.id === challenge.id) pending.tried = true
+    setTried(true)
     setBusy(true)
     setError(null)
     // A success replaces this component with the next step.
@@ -256,8 +261,12 @@ const SignIn = ({
             aria-describedby={error ? `${uid}-code-error` : undefined}
             onChange={(e) => {
               const digits = e.target.value.replace(/\D/g, "").slice(0, 6)
+              if (digits === code) return
+              setError(null)
               setCode(digits)
-              if (digits.length === 6 && digits !== code) void verify(digits)
+              // Auto-submit only on the first try so editing a wrong code does
+              // not burn attempts as digits are changed.
+              if (!tried && digits.length === 6) void verify(digits)
             }}
           />
           <Button type="submit" className="sm:w-24" disabled={busy}>
