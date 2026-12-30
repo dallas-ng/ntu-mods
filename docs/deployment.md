@@ -45,7 +45,45 @@ Test it with "Send test email" under System on `/cmd`. If alerts stop, the daily
 
 ## Index Marketplace
 
-It has its own database, secrets and schedule: [index-swap.md](index-swap.md#going-live).
+Its rules, dates and limits are in `src/lib/swap/config.ts`, where a new semester gets its dates; its logic is in `src/lib/server/swap/`.
+
+- It has its own database, `ntu-mods-swaps`, which holds personal data. Put a schema change in a new migration and run `npx wrangler d1 migrations apply SWAPS_DB --remote`.
+- Secrets, set with `npx wrangler secret put <NAME>`: `SWAP_SECRET`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `TELEGRAM_CLIENT_ID` and `TELEGRAM_CLIENT_SECRET`. Never replace `SWAP_SECRET`: every account would get a new id, and links in sent emails would stop working.
+- The Telegram ones come from the Login Widget settings of the bot in [@BotFather](https://t.me/BotFather), which must allow `https://ntumods.com/index-swap/telegram`.
+- Email goes out from `swap@ntumods.com` through Cloudflare Email Sending. Its records sit on `cf-bounce.ntumods.com`, apart from Resend's.
+- To switch it off, set the secret `INDEX_SWAP_DISABLED` to any value: the job stops, and sign-in and every change answer 503. The board still reads. Delete the secret to switch it back on.
+- `activity_log` is kept for good. Do not delete from it.
+- A request to delete an account before the automatic date is handled by hand.
+
+Run these with `npx wrangler d1 execute SWAPS_DB --remote --command "..."`. Addresses are personal data: keep the output to yourself.
+
+```sql
+-- What students did, per day.
+SELECT date(at / 1000, 'unixepoch', '+8 hours') AS day, action,
+  json_extract(detail, '$.action') AS what, json_extract(detail, '$.status') AS status,
+  COUNT(*) AS times, COUNT(DISTINCT student_id) AS students
+FROM activity_log GROUP BY 1, 2, 3, 4 ORDER BY day DESC, times DESC;
+
+-- Everyone who has registered. The address is there until the account goes.
+SELECT l.student_id, s.email, MIN(l.at) AS registered_at
+FROM activity_log l LEFT JOIN students s ON s.id = l.student_id
+WHERE l.action = 'registered' GROUP BY l.student_id ORDER BY registered_at;
+
+-- Who has been given the most contacts, and how many reports they have.
+SELECT s.email, SUM(l.kind = 'contact') AS contacts, SUM(l.kind <> 'contact') AS reports
+FROM contact_log l LEFT JOIN students s ON s.id = l.student_id
+GROUP BY l.student_id ORDER BY contacts DESC LIMIT 20;
+
+-- Block, and cancel what is waiting (live matches then expire on their own).
+UPDATE students SET blocked_at = unixepoch() * 1000 WHERE email = 'x@e.ntu.edu.sg';
+UPDATE requests SET status = 'cancelled' WHERE status IN ('open', 'stale')
+  AND student_id = (SELECT id FROM students WHERE email = 'x@e.ntu.edu.sg');
+
+-- Unblock. Their reports go too, or the next one blocks them again.
+DELETE FROM contact_log WHERE kind <> 'contact'
+  AND student_id = (SELECT id FROM students WHERE email = 'x@e.ntu.edu.sg');
+UPDATE students SET blocked_at = NULL WHERE email = 'x@e.ntu.edu.sg';
+```
 
 ## Cloudflare zone
 

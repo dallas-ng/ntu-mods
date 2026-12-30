@@ -50,7 +50,7 @@ import { contactOf } from "./telegram"
 
 /**
  * The index swap job, run once a minute by the cron trigger in src/worker.ts:
- * expire, match, vacancy alerts, send email, purge. docs/index-swap.md
+ * expire, match, vacancy alerts, send email, purge.
  */
 
 const LEASE_MS = 120_000

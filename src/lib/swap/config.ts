@@ -1,12 +1,11 @@
 /**
- * Index swap settings used by both the browser and the Worker.
- * docs/index-swap.md
+ * Index swap settings used by both the browser and the Worker. Secrets, the off
+ * switch and queries are in docs/deployment.md.
  */
 
 /**
  * Turns on the nav link, sitemap entry, module page column and indexing. The
- * page itself always exists, unlinked. Flip it once email sending is set up
- * (see "Going live" in docs/index-swap.md).
+ * page itself always exists, unlinked.
  */
 export const INDEX_SWAP_LIVE: boolean = true
 
