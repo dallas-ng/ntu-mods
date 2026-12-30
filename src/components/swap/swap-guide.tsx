@@ -4,34 +4,29 @@ import { sgtDay } from "@/lib/singapore-time"
 import { MAX_WANTS } from "@/lib/swap/config"
 import type { SwapBoard } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
-import { ModalFooter, ModalNote } from "@/components/ui/modal-parts"
+import { ModalFooter } from "@/components/ui/modal-parts"
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
+import { ExternalLinkIcon, TextLink } from "@/components/ui/text-link"
 import SwapVideo from "@/components/swap/swap-video"
 import { ToolSteps } from "@/components/tools/tool-steps"
 
 const steps = (board: SwapBoard | null) => [
   {
-    title: "Post what you have and want",
-    body: `Sign in with your NTU email. Pick your index and up to ${MAX_WANTS} you want in the same module.`
+    title: "Post your index",
+    body: `Pick yours and up to ${MAX_WANTS} you want.`
   },
   {
     title: "Get matched",
-    body: "We email you when a student has what you want and wants what you have, or when an index you want has a vacancy."
-  },
-  {
-    title: "Agree the swap",
-    body:
-      "Once you both accept, you see each other's contact." +
-      (board?.phase === "add_drop"
-        ? ""
-        : " You can do this before the add/drop period.")
+    body: "We email you a match or a vacancy."
   },
   {
     title: "Swap in the add/drop period",
     body:
+      "You both accept, then swap in STARS" +
       (board?.addDropAt && board.phase !== "add_drop"
-        ? `It starts on ${sgtDay(board.addDropAt)}. `
-        : "") + "Swap with each other, then press Swap done here."
+        ? ` from ${sgtDay(board.addDropAt)}`
+        : "") +
+      ". Never share your password."
   }
 ]
 
@@ -52,21 +47,28 @@ const SwapGuide = ({
     blocking
     nested={false}
     focusPanel
-    showDescription
     title="How Index Marketplace works"
-    description="Got the wrong index? Swap it with a student who wants yours."
-    className="max-h-[calc(100dvh-4rem)] sm:max-w-2xl"
+    description="Swap your index with a student who wants it."
+    className="max-h-[calc(100dvh-2rem)] sm:max-w-2xl lg:max-w-5xl"
     footer={
-      <ModalFooter>
+      <ModalFooter className="flex-row items-center justify-between sm:justify-between">
+        {/* A new tab, so the guide stays open where they left it. */}
+        <TextLink
+          href="/articles/ntu-swap-index"
+          target="_blank"
+          rel="noopener"
+          className="inline-flex items-center gap-1 text-sm">
+          Read the full guide
+          <ExternalLinkIcon className="text-current" />
+        </TextLink>
         <Button onClick={onClose}>Got it</Button>
       </ModalFooter>
     }>
-    <div className="space-y-4">
-      <SwapVideo />
+    {/* Beside the video where there is room, and on a short phone the video
+        gives way, so nothing needs scrolling. */}
+    <div className="grid gap-4 lg:grid-cols-[1.9fr_1fr] lg:items-center lg:gap-6">
+      <SwapVideo className="mx-auto max-md:max-w-[calc((100svh-30rem)*16/9)] max-md:min-w-56" />
       <ToolSteps compact steps={steps(board)} />
-      <ModalNote>
-        We do not change your index for you. Never share your NTU password.
-      </ModalNote>
     </div>
   </ResponsiveModal>
 )

@@ -488,7 +488,7 @@ describe("My swaps", () => {
       )
     })
     expect(find("[role=dialog]").textContent).toContain(
-      "Sign in with your NTU email. Pick your index and up to 5 you want in the same module."
+      "Pick yours and up to 5 you want."
     )
     // Only Got it closes it, and only that counts as having seen it.
     expect(document.querySelector("[data-slot=dialog-close]")).toBeNull()
