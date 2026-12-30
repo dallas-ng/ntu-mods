@@ -73,14 +73,14 @@
     {
       "id": "vacancy-backup",
       "name": "Vacancy history backup",
-      "source": "ntumods.com",
+      "source": "NTUMods database",
       "enabled": true,
-      "runsOn": "github",
+      "runsOn": "worker",
       "schedule": "30 0 * * 1",
       "maxAgeHours": 192,
-      "command": ["node", "scripts/vacancy-backup.mjs"],
+      "command": null,
       "approval": "none",
-      "hosts": ["ntumods.com"],
+      "hosts": [],
       "writes": [],
       "tables": []
     },

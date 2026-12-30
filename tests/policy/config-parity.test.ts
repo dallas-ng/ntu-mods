@@ -58,12 +58,14 @@ type WranglerConfig = {
   compatibility_flags?: string[]
   analytics_engine_datasets?: Binding[]
   services?: Binding[]
+  r2_buckets?: Binding[]
   d1_databases?: Binding[]
   triggers?: { crons?: string[] }
   ratelimits?: { name: string; simple?: { limit: number } }[]
   previews?: {
     analytics_engine_datasets?: unknown
     services?: unknown
+    r2_buckets?: unknown
     d1_databases?: Binding[]
   }
 }
@@ -111,6 +113,11 @@ describe("config parity", () => {
     expect(wrangler.previews?.analytics_engine_datasets).toBeUndefined()
     expect(bindingNames(wrangler.services)).toContain("ARCHIVE")
     expect(wrangler.previews?.services).toBeUndefined()
+  })
+
+  it("keeps the backup bucket out of previews", () => {
+    expect(bindingNames(wrangler.r2_buckets)).toContain("BACKUPS")
+    expect(wrangler.previews?.r2_buckets).toBeUndefined()
   })
 
   it("declares the D1 binding and migrations for production and previews", () => {

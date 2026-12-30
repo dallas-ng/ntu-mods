@@ -94,7 +94,7 @@ const UNUSED_TABLES = [
 const WRITERS = [
   "scripts/db/seed-walks.mts",
   // Only prints the SQL that puts a backup back.
-  "scripts/vacancy-backup.mjs",
+  "scripts/vacancy-restore.mts",
   "src/astro/pages/api/article-views.ts",
   "src/astro/pages/api/walk.ts",
   "src/lib/server/pipelines/switches.ts",
@@ -219,9 +219,11 @@ describe("the pipeline registry", () => {
 
   it("lists the site's own schedules", () => {
     const [, list] = /"crons": (\[[^\]]*\])/.exec(read("wrangler.jsonc")) ?? []
-    const listed = PIPELINES.filter((p) => p.runsOn === "worker").flatMap(
-      (p) => p.schedule ?? []
-    )
+    // WEEKLY runs from the DAILY cron: Cloudflare reads weekday 1 as Sunday,
+    // GitHub as Monday, so there is no weekly cron.
+    const listed = PIPELINES.filter(
+      (p) => p.runsOn === "worker" && p.schedule !== WEEKLY
+    ).flatMap((p) => p.schedule ?? [])
     // DAILY wakes the site when the refreshes are due, so they start on time.
     expect(JSON.parse(list ?? "[]")).toEqual([...listed, DAILY, SWAP_CRON])
     expect(read("archive/wrangler.jsonc")).not.toContain('"crons"')
