@@ -10,7 +10,11 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ModalFooter, ModalOption } from "@/components/ui/modal-parts"
+import {
+  ModalFooter,
+  ModalOption,
+  ModalSection
+} from "@/components/ui/modal-parts"
 import { Switch } from "@/components/ui/switch"
 import { TextLink, textLinkVariants } from "@/components/ui/text-link"
 import { SectionHeading } from "@/components/header"
@@ -92,16 +96,20 @@ export const NameField = ({
 /** What ticking the box agrees to. */
 const DATA_USE = [
   {
-    title: "Who sees your contact",
-    text: "Only a student you match with, once you both accept. They get your Telegram username, or your NTU email without one."
+    title: "Contact",
+    text: "Shown only to a student you match with, once you both accept. They get your Telegram username, or your NTU email without one."
   },
   {
-    title: "What we email you",
+    title: "Emails",
     text: "Matches, vacancies in indexes you want, and whether you swapped."
   },
   {
-    title: "What we keep",
-    text: `We delete your account ${SWAP_TIMING.retentionDays} days after add/drop, and you can delete it sooner. We always keep a log of what you did here, without your email, name or Telegram username.`
+    title: "Account",
+    text: `Deleted ${SWAP_TIMING.retentionDays} days after add/drop, or sooner if you delete it.`
+  },
+  {
+    title: "Activity log",
+    text: "What you did here. Always kept, without your email, name or Telegram username."
   }
 ]
 
@@ -155,23 +163,31 @@ const Onboarding = ({
       </div>
       <div
         className={cn(
-          "grid gap-5 border-y py-5",
+          "grid gap-6 border-y py-5",
           !bare && "lg:grid-cols-2 lg:gap-10"
         )}>
-        {/* The hints are read here, not glanced at, so they match the text
-            beside them. */}
-        <div className="space-y-5 [&_p]:text-sm">
-          <TelegramField onCard={!bare} />
-          <AutoAcceptField checked={autoAccept} onChange={setAutoAccept} />
-        </div>
-        <dl id={`${uid}-consent-list`} className="space-y-5 text-sm">
-          {DATA_USE.map(({ title, text }) => (
-            <div key={title} className="space-y-0.5">
-              <dt className="font-medium">{title}</dt>
-              <dd className="text-muted-foreground">{text}</dd>
-            </div>
-          ))}
-        </dl>
+        <ModalSection title="Your settings">
+          {/* The hints are read here, not glanced at, so they match the text
+              beside them. */}
+          <div
+            className={cn(
+              "divide-y rounded-lg px-4 *:py-4 [&_p]:text-sm",
+              bare ? "bg-muted" : "bg-background"
+            )}>
+            <TelegramField onCard={bare} />
+            <AutoAcceptField checked={autoAccept} onChange={setAutoAccept} />
+          </div>
+        </ModalSection>
+        <ModalSection title="How we use your details">
+          <dl id={`${uid}-consent-list`} className="space-y-3 text-sm">
+            {DATA_USE.map(({ title, text }) => (
+              <div key={title} className="grid grid-cols-[5.5rem_1fr] gap-x-4">
+                <dt className="text-muted-foreground">{title}</dt>
+                <dd>{text}</dd>
+              </div>
+            ))}
+          </dl>
+        </ModalSection>
       </div>
       <div
         className={cn(
