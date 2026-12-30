@@ -1,5 +1,7 @@
 "use client"
 
+import { useState } from "react"
+
 import { sgtDay } from "@/lib/singapore-time"
 import { MAX_WANTS } from "@/lib/swap/config"
 import type { SwapBoard } from "@/lib/swap/types"
@@ -34,6 +36,32 @@ const steps = (board: SwapBoard | null) => [
   }
 ]
 
+/**
+ * The steps below, shown on the page itself. Silent, with its text in the
+ * picture. Only downloaded once the guide opens.
+ */
+const GuideVideo = () => {
+  const [src] = useState(
+    () =>
+      `/landing/index-marketplace-guide-${document.documentElement.classList.contains("dark") ? "dark" : "light"}`
+  )
+  const [autoPlay] = useState(
+    () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+  return (
+    <video
+      className="bg-muted aspect-video w-full rounded-lg border"
+      src={`${src}.mp4`}
+      poster={`${src}.webp`}
+      aria-label="How to swap an index, in 20 seconds without sound"
+      autoPlay={autoPlay}
+      muted
+      playsInline
+      controls
+    />
+  )
+}
+
 /** How Index Marketplace works, for someone new or reopening it. */
 const SwapGuide = ({
   board,
@@ -53,15 +81,19 @@ const SwapGuide = ({
     focusPanel
     showDescription
     title="How Index Marketplace works"
-    description="Got the wrong index? Swap it with a student who wants yours.">
+    description="Got the wrong index? Swap it with a student who wants yours."
+    className="max-h-[calc(100dvh-4rem)] sm:max-w-2xl"
+    footer={
+      <ModalFooter>
+        <Button onClick={onClose}>Got it</Button>
+      </ModalFooter>
+    }>
     <div className="space-y-4">
+      <GuideVideo />
       <ToolSteps compact steps={steps(board)} />
       <ModalNote>
         We do not change your index for you. Never share your NTU password.
       </ModalNote>
-      <ModalFooter>
-        <Button onClick={onClose}>Got it</Button>
-      </ModalFooter>
     </div>
   </ResponsiveModal>
 )

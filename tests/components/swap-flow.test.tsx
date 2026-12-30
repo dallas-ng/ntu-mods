@@ -211,6 +211,11 @@ beforeAll(async () => {
   await import("@/components/swap/swap-page")
   await import("@/components/swap/swap-dialog")
   await import("@/components/swap/indexes-dialog")
+  // jsdom has none. The guide asks it whether to play its video.
+  window.matchMedia ??= (query) =>
+    Object.assign(new EventTarget(), {
+      matches: query.includes("reduced-motion")
+    }) as MediaQueryList
 }, 60_000)
 
 let run = 0
