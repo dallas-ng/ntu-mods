@@ -35,7 +35,7 @@ NTU never shows an old vacancy count again, so each Monday morning the whole his
 
 ## Pipeline alerts
 
-At 8:30am, then every half hour from 9am to 10pm, the site checks each pipeline in `pipelines/registry.json`, starts the refreshes that are due and emails what broke, then again each week until it is fixed. It needs three Worker secrets, set with `npx wrangler secret put <NAME>`:
+At 8:30am, then every half hour from 9am to 10pm, the site checks each pipeline in `pipelines/registry.json`, starts the refreshes that are due and emails what broke, then again each week until it is fixed. A run that fails on GitHub shows on `/cmd` without an email, because GitHub already sends one: keep Actions failure emails on in your GitHub notification settings. It needs three Worker secrets, set with `npx wrangler secret put <NAME>`:
 
 - `RESEND_KEY`: also used by the feedback form.
 - `ALERT_EMAIL`: where alerts go.

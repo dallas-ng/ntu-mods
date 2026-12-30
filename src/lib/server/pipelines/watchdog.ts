@@ -35,9 +35,9 @@ import type { Breaker } from "@/lib/server/vacancy/sweep"
 /**
  * Checks every pipeline in pipelines/registry.json, starts the ones that are
  * due (start.ts), and emails when one breaks, once a week while it stays broken
- * and when it recovers. Runs from the Worker's cron, so it does not depend on
- * GitHub Actions; the daily live site check on GitHub makes sure it is still
- * running.
+ * and when it recovers. A failed run shows on /cmd only, because GitHub already
+ * emails about it. Runs from the Worker's cron, so it does not depend on GitHub
+ * Actions; the daily live site check on GitHub makes sure it is still running.
  */
 
 const HOUR = 3_600_000
@@ -81,6 +81,8 @@ export interface Problem {
   text: string
   url?: string
   since: number
+  /** GitHub emails about this itself, so it never causes an email here. */
+  githubEmails?: boolean
 }
 
 export interface Health {
@@ -155,7 +157,7 @@ interface Reads extends WatchdogDeps {
 
 interface Checked {
   health: Health
-  problem?: { kind: string; text: string; url?: string }
+  problem?: Pick<Problem, "text" | "url" | "githubEmails"> & { kind: string }
 }
 
 /** What an earlier check and /cmd already say about a pipeline. */
@@ -278,7 +280,13 @@ async function checkWorkflow(
     const kind = siteDown ? "ntu-down" : "failed"
     return {
       health: { id, state: kind, lastOkAt, detail: text, url: bad.html_url },
-      problem: { kind, text, url: bad.html_url }
+      problem: {
+        kind,
+        text,
+        url: bad.html_url,
+        // Not for a run that was stopped or never started.
+        githubEmails: bad.conclusion === "failure"
+      }
     }
   }
   return (
@@ -519,15 +527,16 @@ export function alertEmail(
   const broken = new Set(
     current.filter((p) => !isWaiting(p)).map((p) => p.pipeline)
   )
-  const fresh = current.filter((p) => !known.has(p.key))
+  const fresh = current.filter((p) => !known.has(p.key) && !p.githubEmails)
   // Merging a pull request needs no "fixed" email, and a pipeline that went
   // from one problem to another is not fixed.
   const fixed = notified.filter(
     (p) => !open.has(p.key) && !isWaiting(p) && !broken.has(p.pipeline)
   )
-  const still = current.filter((p) => known.has(p.key))
+  const still = current.filter((p) => known.has(p.key) || p.githubEmails)
+  const unresolved = still.filter((p) => !p.githubEmails)
   const news = fresh.length + fixed.length > 0
-  if (!news && !(remind && still.length)) return null
+  if (!news && !(remind && unresolved.length)) return null
   const names = (problems: Problem[]) =>
     [...new Set(problems.map((p) => p.name))].join(", ")
   const lines = [
@@ -545,7 +554,7 @@ export function alertEmail(
   ]
   return {
     subject: !news
-      ? `NTUMods still needs you: ${names(still)}`
+      ? `NTUMods still needs you: ${names(unresolved)}`
       : !fresh.length
         ? `NTUMods fixed: ${names(fixed)}`
         : fresh.every(isWaiting)
@@ -623,8 +632,8 @@ export async function runWatchdog(
         }
         const { problem } = checked
         if (problem) {
-          const { kind, text, url } = problem
-          problems.push({ key: `${id}:${kind}`, pipeline: id, name, text, url })
+          const { kind, ...rest } = problem
+          problems.push({ key: `${id}:${kind}`, pipeline: id, name, ...rest })
         }
         return checked.health
       } catch (error) {
@@ -745,7 +754,8 @@ export async function runWatchdog(
       state.emailError = errorMessage(error)
     }
   }
-  if (!news || state.emailError === null) state.notified = state.problems
+  if (!news || state.emailError === null)
+    state.notified = state.problems.filter((p) => !p.githubEmails)
   await saveWatchdogState(deps.db, state)
   return state
 }
