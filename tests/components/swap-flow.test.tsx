@@ -716,11 +716,14 @@ describe("My swaps", () => {
       onTestFinished(() => phone.mockRestore())
       const { boxes, click, find, tick } = await pickTimes()
       expect(boxes()).toEqual([])
+      const post = () => find<HTMLButtonElement>("form [type=submit]").disabled
+      expect(post()).toBe(true)
       await click("Choose indexes")
       await tick(boxes()[0]!)
       await click("Done (1)")
       expect(find("form ol").children).toHaveLength(1)
       expect(find("form").textContent).toContain("Change indexes")
+      expect(post()).toBe(false)
     })
 
     it("tells a lab on a day from a tutorial on it", async () => {

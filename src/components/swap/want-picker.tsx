@@ -454,12 +454,13 @@ const WantPicker = ({
           waiting || noIndexes
             ? emptyText
             : wants.length
-              ? "Best first. We try the first one first."
+              ? "We try the first one first."
               : "Choose all that work for you. You end up with one."
         }>
         <Button
           type="button"
-          variant="outline"
+          // The next step until something is picked, then Post request is.
+          variant={waiting || noIndexes || wants.length ? "outline" : "default"}
           aria-haspopup="dialog"
           className="w-full"
           disabled={waiting || noIndexes}

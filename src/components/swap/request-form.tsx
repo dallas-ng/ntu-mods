@@ -3,6 +3,7 @@
 import { useState } from "react"
 
 import { useSemIndexes } from "@/hooks/use-season-indexes"
+import { useSettings } from "@/hooks/use-settings"
 import { addWants, postRequest } from "@/hooks/use-swap-me"
 import {
   choiceLabels,
@@ -67,6 +68,7 @@ const RequestForm = ({
   onCancel: () => void
 }) => {
   const { indexes: seasonIndexes, isLoading } = useSemIndexes(semester)
+  const { isMobile } = useSettings()
   const { busy, error, setError, run } = useAction()
 
   const pickHeld = (index: string) => {
@@ -238,7 +240,9 @@ const RequestForm = ({
           <FieldError error={error} />
           <ModalFooter>
             {cancel}
-            <Button type="submit" disabled={busy || (!canAdd && !wants.length)}>
+            <Button
+              type="submit"
+              disabled={busy || (!wants.length && (isMobile || !canAdd))}>
               {editing ? "Save changes" : "Post request"}
             </Button>
           </ModalFooter>
