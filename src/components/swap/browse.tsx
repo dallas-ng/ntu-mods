@@ -50,7 +50,7 @@ import BrowseModule, { type ModuleContext } from "./browse-module"
 import type { Picked } from "./swap-dialog"
 import { useNow } from "./use-now"
 import { agoLabel, isLive, students } from "./utils"
-import WatchButton, { PlannedTitle } from "./watch-button"
+import WatchButton, { PlannedMark } from "./watch-button"
 
 const SwapDialog = lazy(() => import("./swap-dialog"))
 
@@ -89,7 +89,7 @@ const BrowseSkeleton = () => (
               <div className="flex h-5 items-center sm:hidden">
                 <Skeleton className="h-4 w-16" />
               </div>
-              <div className="flex h-5 items-center max-sm:my-1">
+              <div className="flex h-5 items-center max-sm:mt-0.5 max-sm:mb-1.5">
                 <Skeleton className="h-4 w-48 max-w-full" />
               </div>
               <div className="flex h-4 items-center sm:hidden">
@@ -316,18 +316,19 @@ const Browse = ({
               code's line, so the title has the whole width. */}
           <div className="hover:bg-accent relative px-5 transition-colors">
             <AccordionTrigger className="min-w-0 items-center gap-2 py-3 hover:no-underline max-sm:[&>svg]:absolute max-sm:[&>svg]:top-3 max-sm:[&>svg]:right-5 sm:[&>svg]:ml-9">
-              <span className="flex min-w-0 flex-1 flex-col gap-y-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                <span className="flex min-w-0 gap-x-4 gap-y-1 max-sm:flex-col sm:items-baseline">
+              <span className="flex min-w-0 flex-1 flex-col gap-y-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <span className="flex min-w-0 gap-x-4 gap-y-0.5 max-sm:flex-col sm:items-baseline">
                   <span className="shrink-0 font-semibold sm:w-16">
                     {group.code}
+                    {/* By the code on phones, where a title can take two lines. */}
+                    {group.code in plan && (
+                      <PlannedMark className="sm:hidden" />
+                    )}
                   </span>
-                  <span className="font-normal">
-                    {group.code in plan ? (
-                      <PlannedTitle
-                        title={context.titles.get(group.code) ?? ""}
-                      />
-                    ) : (
-                      context.titles.get(group.code)
+                  <span className="max-sm:text-muted-foreground font-normal max-sm:text-balance">
+                    {context.titles.get(group.code)}
+                    {group.code in plan && (
+                      <PlannedMark className="max-sm:hidden" />
                     )}
                   </span>
                 </span>

@@ -13,36 +13,28 @@ import {
   TooltipTrigger
 } from "@/components/ui/tooltip"
 
-/**
- * The title of a module in the timetable, marked with a calendar. The icon is
- * not a button, as the title sits in one, and stays on the last word's line.
- */
-export const PlannedTitle = ({ title }: { title: string }) => {
-  const last = title.lastIndexOf(" ") + 1
-  return (
-    <>
-      {title.slice(0, last)}
-      <span className="whitespace-nowrap">
-        {title.slice(last)}
-        <TooltipProvider delayDuration={200}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="text-primary ml-2 inline-block align-[-0.15em]">
-                <Calendar aria-hidden className="size-4" />
-                <span className="sr-only">In your timetable</span>
-              </span>
-            </TooltipTrigger>
-            <TooltipContent
-              collisionPadding={8}
-              className="max-w-56 text-center whitespace-normal">
-              This module is in your timetable.
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      </span>
-    </>
-  )
-}
+/** Marks a module in the timetable. Not a button, as it sits in one. */
+export const PlannedMark = ({ className }: { className?: string }) => (
+  <TooltipProvider delayDuration={200}>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          className={cn(
+            "text-primary ml-2 inline-block align-[-0.15em]",
+            className
+          )}>
+          <Calendar aria-hidden className="size-4" />
+          <span className="sr-only">In your timetable</span>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent
+        collisionPadding={8}
+        className="max-w-56 text-center whitespace-normal">
+        This module is in your timetable.
+      </TooltipContent>
+    </Tooltip>
+  </TooltipProvider>
+)
 
 /** Keeps a module under "Swaps for you". */
 const WatchButton = ({ code }: { code: string }) => {
