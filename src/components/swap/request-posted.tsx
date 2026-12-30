@@ -57,12 +57,15 @@ const RequestPosted = ({
                 {me?.autoAccept && !me.autoAcceptPaused
                   ? "It is accepted for you."
                   : early?.addDropAt
-                    ? `You then have ${SWAP_TIMING.earlyAcceptHours} hours to accept, or ${SWAP_TIMING.acceptHours} if we find it from ${sgtDay(early.addDropAt)}.`
+                    ? `You then have ${SWAP_TIMING.earlyAcceptHours} hours to accept, or ${SWAP_TIMING.acceptHours} for a match found from ${sgtDay(early.addDropAt)}.`
                     : `You then have ${SWAP_TIMING.acceptHours} hours to accept.`}
               </li>
             )}
             {early?.addDropAt && (
-              <li>You can swap in STARS from {sgtDay(early.addDropAt)}.</li>
+              <li>
+                You can agree a swap now, then swap when the add/drop period
+                starts on {sgtDay(early.addDropAt)}.
+              </li>
             )}
           </ul>
         </ModalSection>

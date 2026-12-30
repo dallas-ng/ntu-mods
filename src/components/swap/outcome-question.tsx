@@ -78,8 +78,8 @@ const OutcomeQuestion = ({
     )}
     {options === OUTCOMES && (
       <p className="text-muted-foreground text-sm">
-        If you swapped, we close both requests. If not, both open again and we
-        look for someone else. If neither of you answers, we assume you swapped.
+        If you swapped, both requests close. If not, both open again. If neither
+        of you answers, we assume you swapped.
       </p>
     )}
     <div

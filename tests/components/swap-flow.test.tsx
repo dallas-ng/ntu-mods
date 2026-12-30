@@ -269,7 +269,7 @@ describe("My swaps", () => {
       autoAccept: false,
       consent: true
     })
-    expect(text()).toContain("You have no requests yet.")
+    expect(text()).toContain("No requests yet.")
     expect(track.mock.calls).toEqual([
       ["index_swap_code_requested"],
       ["index_swap_signed_in", { onboarded: false }],
@@ -403,7 +403,7 @@ describe("My swaps", () => {
       )
     })
     expect(find("[role=dialog]").textContent).toContain(
-      "Sign in with your NTU email, then pick your index and up to 5 you want in the same module."
+      "Sign in with your NTU email. Pick your index and up to 5 you want in the same module."
     )
     expect(localStorage.getItem("swap-guide-seen")).toBe("1")
     await click("Got it")
@@ -536,7 +536,7 @@ describe("Outcomes", () => {
   const request = requestFor("10234", ["10235"], "matched")
   const asked = { ...match(SAM), asking: true }
 
-  it("holds Swap done back until STARS opens, and says when", async () => {
+  it("holds Swap done back until add/drop starts, and says when", async () => {
     routes["GET /api/swaps/me"] = () =>
       reply(signedIn({ matches: [match(SAM)] }))
     routes["GET /api/swaps/board"] = () =>
@@ -801,7 +801,7 @@ describe("Browse", () => {
     const { click } = await browse(BOARD)
     expect(text()).toContain("Be the first to post a swap")
     expect(text()).toContain(
-      "Post the index you have and the ones you want. We email you as soon as another student matches."
+      "Post the index you have and the ones you want. We email you when there is a match."
     )
     expect(document.querySelector("input")).toBeNull()
     await click("Post a swap request")

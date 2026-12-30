@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 
+import { useStarsOpensAt } from "@/hooks/use-swap-board"
 import { answerMatch } from "@/hooks/use-swap-me"
 import type { MatchAction, MyMatch } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
@@ -12,6 +13,7 @@ import { Deadline } from "./deadline"
 import { FieldError, useAction } from "./form-parts"
 import { IndexClasses } from "./index-row"
 import OutcomeQuestion from "./outcome-question"
+import { sgtDay } from "./utils"
 
 /**
  * The match that holds back what the student asked for, answered on the spot.
@@ -33,6 +35,8 @@ const AnswerFirst = ({
 }) => {
   const { busy, error, run } = useAction()
   const { give, get, asking, theyAccepted } = match
+  const starsOpensAt = useStarsOpensAt()
+  const swap = `then swap${starsOpensAt === null ? "" : ` when the add/drop period starts on ${sgtDay(starsOpensAt)}`}`
   const answer = (action: MatchAction, done: string) =>
     void run(() => answerMatch(match.id, action), done).then(
       (ok) => ok && onAnswered?.()
@@ -80,8 +84,8 @@ const AnswerFirst = ({
           <ul className="text-muted-foreground list-disc space-y-1 pl-5">
             <li>
               {theyAccepted
-                ? "Accept: you get each other's contact and swap in STARS."
-                : "Accept: once they accept too, you get each other's contact and swap in STARS."}
+                ? `Accept: you get each other's contact, ${swap}.`
+                : `Accept: once they accept too, you get each other's contact, ${swap}.`}
             </li>
             <li>
               Decline: both requests open again and we look for someone else.

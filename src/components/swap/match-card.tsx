@@ -44,7 +44,7 @@ const CONFIRMS = {
   completed: {
     title: "Is the swap done?",
     description:
-      "This closes both requests. Only confirm once you hold your new index in STARS.",
+      "This closes both requests. Only confirm once you have your new index.",
     label: "Swap done",
     done: "Swap marked as done"
   },
@@ -236,7 +236,7 @@ const MatchCard = ({
       <div className="space-y-3 py-4">
         <p className="text-muted-foreground text-sm">
           {accepted
-            ? `${starsOpensAt === null ? `${write} them and swap in STARS, then press Swap done.` : `Nothing more to do here until ${sgtDay(starsOpensAt)}, but ${write.toLowerCase()} them now to plan it. Then swap in STARS and press Swap done by ${sgtDayTime(tellUsBy)}.`} If neither of you tells us how it went, we assume you swapped and close both requests.`
+            ? `${starsOpensAt === null ? `${write} them, swap, then press Swap done.` : `${write} them now to plan your swap. The add/drop period starts on ${sgtDay(starsOpensAt)}: swap from then, and press Swap done by ${sgtDayTime(tellUsBy)}.`} If neither of you tells us, we assume you swapped.`
             : match.iAccepted
               ? "You accepted. If they do not in time, your request opens again."
               : `${match.theyAccepted ? "The other student has accepted. " : ""}If you do not answer in time, your request is paused.`}

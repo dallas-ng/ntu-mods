@@ -87,9 +87,9 @@ describe("labels", () => {
     // AY2026 S2 teaching week 1 starts on 11 Jan 2027, and closesAt is
     // midnight after the last day.
     expect(phaseText({ phase: "early", ...swapWindow("2026_2")! })).toEqual({
-      title: "Open from 4 Jan to 24 Jan",
+      title: "Open now until 24 Jan",
       detail:
-        "You have 48 hours to accept a match, or 24 from 11 Jan, when STARS swaps start."
+        "Agree a swap now, then swap when the add/drop period starts on 11 Jan."
     })
     expect(
       phaseText({

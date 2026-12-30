@@ -339,7 +339,7 @@ const Browse = ({
             )}
             <p className="text-muted-foreground text-sm">
               {isSwapOpen(board.phase)
-                ? "Post the index you have and the ones you want. We email you as soon as another student matches."
+                ? "Post the index you have and the ones you want. We email you when there is a match."
                 : "No swap requests yet."}
             </p>
           </div>

@@ -84,8 +84,8 @@ export const IndexClasses = ({
 }
 
 /**
- * Says when a wanted index can be had in STARS without anyone's help, and when
- * we emailed about it, so someone coming back from that email finds it here.
+ * Says when a wanted index can be had without anyone's help, and when we
+ * emailed about it, so someone coming back from that email finds it here.
  */
 export const FreeNow = ({
   code,
@@ -101,9 +101,11 @@ export const FreeNow = ({
     <>
       {free && (
         <p className="text-success">
-          {index} has a vacancy: change to it in STARS{" "}
-          {starsOpensAt === null ? "now" : `from ${sgtDay(starsOpensAt)}`}, no
-          swap needed.
+          {index} has a vacancy: you can take it{" "}
+          {starsOpensAt === null
+            ? "now"
+            : `when the add/drop period starts on ${sgtDay(starsOpensAt)}`}
+          , no swap needed.
         </p>
       )}
       {emailedAt !== null && (

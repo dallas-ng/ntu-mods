@@ -1,4 +1,4 @@
-import { SWAP_PATH, SWAP_TIMING } from "@/lib/swap/config"
+import { SWAP_PATH } from "@/lib/swap/config"
 import type { IndexRef, MyMatch, MyRequest, SwapBoard } from "@/lib/swap/types"
 import { updatedLabel } from "@/lib/vacancy/format"
 
@@ -124,26 +124,26 @@ export function phaseText({
 }: Pick<SwapBoard, "phase" | "opensAt" | "addDropAt" | "closesAt">) {
   if (opensAt === null || addDropAt === null || closesAt === null)
     return { title: "Not open yet", detail: "You can browse until then." }
-  const { acceptHours, earlyAcceptHours } = SWAP_TIMING
   const opens = sgtDay(opensAt)
   const addDrop = sgtDay(addDropAt)
   const closes = sgtDay(closesAt - 1)
   return {
     closed: {
       title: `Opens ${opens}`,
-      detail: `Get matched from ${opens}, then swap in STARS from ${addDrop} to ${closes}.`
+      detail: `Agree a swap from ${opens}, then swap when the add/drop period starts on ${addDrop}.`
     },
     early: {
-      title: `Open from ${opens} to ${closes}`,
-      detail: `You have ${earlyAcceptHours} hours to accept a match, or ${acceptHours} from ${addDrop}, when STARS swaps start.`
+      title: `Open now until ${closes}`,
+      detail: `Agree a swap now, then swap when the add/drop period starts on ${addDrop}.`
     },
     add_drop: {
-      title: `Open until ${closes}`,
-      detail: "We are matching students now."
+      title: `Open now until ${closes}`,
+      detail:
+        "The add/drop period is on, so you can swap as soon as you both agree."
     },
     ended: {
       title: `Closed on ${closes}`,
-      detail: "Add/drop is over. You can still browse."
+      detail: "The add/drop period is over. You can still browse."
     }
   }[phase]
 }

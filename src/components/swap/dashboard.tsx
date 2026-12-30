@@ -32,7 +32,7 @@ import TelegramField from "./telegram-field"
 import { betterChoices, owesAnswer, sgtDay, sgtDayTime } from "./utils"
 
 const statusText = (status: MyRequest["status"], phase: SwapPhase | null) => {
-  if (phase === "ended") return "Not matched. Add/drop is over."
+  if (phase === "ended") return "Not matched. The add/drop period is over."
   if (status === "stale")
     return "Paused, as you did not answer a match in time."
   return null
@@ -453,7 +453,7 @@ const Dashboard = ({
               {!open
                 ? `New requests are not open right now. ${closedNote}`
                 : !waiting.length
-                  ? "You have no requests yet. Post the index you have and the ones you want, and we email you when there is a match."
+                  ? "No requests yet. Post the index you have and the ones you want. We email you when there is a match."
                   : me.contactLimit
                     ? `You have been matched with as many students as we allow${me.contactLimit.until === null ? " this semester, so we are not looking for more." : ` in a day. We look for more from ${sgtDayTime(me.contactLimit.until)}.`}`
                     : waiting.some(({ status }) => status === "open") &&

@@ -32,7 +32,7 @@ export type DigestItem =
 const PAGE_URL = `https://ntumods.com${SWAP_PATH}`
 const MINE_URL = `${PAGE_URL}?tab=mine`
 const FOOTER = [
-  "Never share your STARS password. NTUMods is not affiliated with NTU.",
+  "Never share your NTU password. NTUMods is not affiliated with NTU.",
   "To stop these emails, cancel your requests in My swaps."
 ]
 
@@ -61,7 +61,9 @@ const answerLink = (
   result
 })
 
-const from = (at: number | null) => (at === null ? "" : ` from ${sgtDay(at)}`)
+/** Ends "swap" or "take it" with when they can. */
+const when = (at: number | null) =>
+  at === null ? "" : ` when the add/drop period starts on ${sgtDay(at)}`
 
 type Templates = {
   [K in DigestItem["kind"]]: {
@@ -97,7 +99,7 @@ const TEMPLATES: Templates = {
           : [
               `Email them to agree a time to swap.${item.emailHidden ? " They have your Telegram username, not your email. Emailing them shows it to them." : ""}`
             ]),
-        `Then swap in STARS together${from(starsOpensAt)}. Your index does not change until you do.`
+        `${starsOpensAt === null ? "Then swap with each other." : `Plan your swap now, then swap when the add/drop period starts on ${sgtDay(starsOpensAt)}.`} Your index does not change until you do.`
       ],
       [
         "After you swap, or if it falls through, tell us how it went:",
@@ -130,7 +132,7 @@ const TEMPLATES: Templates = {
         `${item.askAt === null ? "You" : `From ${sgtDayTime(item.askAt)}, you`} need to answer before you can post a request or get another match.`,
         {
           label: `If neither of you answers by ${sgtDayTime(item.answerBy)}`,
-          result: `we assume you swapped and close both requests. If you did not, you can reopen yours in My swaps within ${SWAP_TIMING.undoDays} days, while add/drop is open.`
+          result: `we assume you swapped and close both requests. If you did not, you can reopen yours in My swaps within ${SWAP_TIMING.undoDays} days, while the add/drop period is on.`
         }
       ]
     ]
@@ -154,8 +156,8 @@ const TEMPLATES: Templates = {
         {
           label: "If you accept",
           result: item.theyAccepted
-            ? `you get each other's contact straight away and swap in STARS together${from(starsOpensAt)}.`
-            : `once they accept too, you get each other's contact and swap in STARS together${from(starsOpensAt)}. If they do not, your request opens again by itself.`
+            ? `you get each other's contact straight away, then swap${when(starsOpensAt)}.`
+            : `once they accept too, you get each other's contact, then swap${when(starsOpensAt)}. If they do not, your request opens again by itself.`
         },
         {
           label: "If you decline",
@@ -177,7 +179,7 @@ const TEMPLATES: Templates = {
     subject: ({ code, index }) => `${code} ${index} has a vacancy`,
     blocks: (item, starsOpensAt) => [
       [
-        `${item.code} index ${item.index} has ${item.vacancies} ${item.vacancies === 1 ? "vacancy" : "vacancies"}. It is one you want, so you can change to it in STARS${from(starsOpensAt) || " now"}, no swap needed. We cannot hold it for you, so it may go quickly.`
+        `${item.code} index ${item.index} has ${item.vacancies} ${item.vacancies === 1 ? "vacancy" : "vacancies"}. It is one you want, so you can take it${when(starsOpensAt) || " now"}, no swap needed. We cannot hold it for you, so it may go quickly.`
       ],
       [
         {

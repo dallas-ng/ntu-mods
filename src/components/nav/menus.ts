@@ -90,7 +90,7 @@ export type Menu = ListMenu | CardMenu
 const TOOL_DETAILS: Record<string, { icon: LucideIcon; desc: string }> = {
   "/index-swap": {
     icon: ArrowLeftRight,
-    desc: "Swap class indexes during add/drop"
+    desc: "Swap class indexes with other students"
   },
   "/developers/mcp": {
     icon: Bot,

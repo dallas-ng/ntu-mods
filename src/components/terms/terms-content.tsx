@@ -55,7 +55,7 @@ const TermsContent = () => {
             swap.
           </li>
           <li>
-            Never share your STARS password, or ask for someone else&apos;s.
+            Never share your NTU password, or ask for someone else&apos;s.
           </li>
         </ul>
 

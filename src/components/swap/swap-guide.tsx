@@ -12,22 +12,26 @@ import { sgtDay } from "./utils"
 const steps = (board: SwapBoard | null) => [
   {
     title: "Post what you have and want",
-    body: `Sign in with your NTU email, then pick your index and up to ${MAX_WANTS} you want in the same module.`
+    body: `Sign in with your NTU email. Pick your index and up to ${MAX_WANTS} you want in the same module.`
   },
   {
-    title: "We find your match",
-    body: "We look for a student who has what you want and wants what you have, and email you when we find one. We also email you if an index you want gets a vacancy."
+    title: "Get matched",
+    body: "We email you when a student has what you want and wants what you have, or when an index you want has a vacancy."
   },
   {
-    title: "You both accept",
-    body: "You only see each other's contact once you both accept."
-  },
-  {
-    title: "Swap in STARS together",
+    title: "Agree the swap",
     body:
-      "Message each other, swap in STARS" +
-      (board?.addDropAt ? ` from ${sgtDay(board.addDropAt)}` : "") +
-      ", then press Swap done here."
+      "Once you both accept, you see each other's contact." +
+      (board?.phase === "add_drop"
+        ? ""
+        : " You can do this before the add/drop period.")
+  },
+  {
+    title: "Swap in the add/drop period",
+    body:
+      (board?.addDropAt && board.phase !== "add_drop"
+        ? `It starts on ${sgtDay(board.addDropAt)}. `
+        : "") + "Swap with each other, then press Swap done here."
   }
 ]
 
@@ -48,11 +52,11 @@ const SwapGuide = ({
     focusPanel
     showDescription
     title="How Index Marketplace works"
-    description="Got the wrong class index? Swap it with a student who wants yours.">
+    description="Got the wrong index? Swap it with a student who wants yours.">
     <div className="space-y-4">
       <ToolSteps compact steps={steps(board)} />
       <ModalNote>
-        We do not change your index for you. Never share your STARS password.
+        We do not change your index for you. Never share your NTU password.
       </ModalNote>
       <ModalFooter>
         <Button onClick={onClose}>Got it</Button>

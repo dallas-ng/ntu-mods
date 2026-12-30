@@ -86,18 +86,20 @@ describe("swap emails", () => {
       null
     )
     expect(text).toContain(
-      "has 1 vacancy. It is one you want, so you can change to it in STARS now, no swap needed"
+      "has 1 vacancy. It is one you want, so you can take it now, no swap needed"
     )
     expect(text).toContain("cancel your request in My swaps")
     expect(text).toContain("at most once a day")
   })
 
-  it("gives the date STARS opens when a vacancy comes before it", () => {
+  it("gives the date add/drop starts when a vacancy comes before it", () => {
     const { text } = renderDigest(
       [{ kind: "vacancy_open", ...get, vacancies: 1 }],
       Date.UTC(2027, 0, 10, 16)
     )
-    expect(text).toContain("change to it in STARS from 11 Jan, no swap needed")
+    expect(text).toContain(
+      "take it when the add/drop period starts on 11 Jan, no swap needed"
+    )
   })
 
   it("escapes what goes into the html", () => {

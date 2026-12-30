@@ -609,7 +609,8 @@ describe("outcomes", () => {
     expect(await act(a, "completed")).toMatchObject({
       status: 409,
       body: {
-        error: "You can swap in STARS from 11 Jan. Tell us after you have."
+        error:
+          "The add/drop period starts on 11 Jan. Swap from then, and tell us after."
       }
     })
     vi.setSystemTime(ADD_DROP)

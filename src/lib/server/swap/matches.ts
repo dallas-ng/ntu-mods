@@ -304,7 +304,7 @@ export async function actOnMatch(
     if (window && now < window.addDropAt)
       throw new SwapHttpError(
         409,
-        `You can swap in STARS from ${sgtDay(window.addDropAt)}. Tell us after you have.`
+        `The add/drop period starts on ${sgtDay(window.addDropAt)}. Swap from then, and tell us after.`
       )
     const results = await db.batch(complete(db, matchId, now))
     if (results.at(-1)?.meta?.changes) return

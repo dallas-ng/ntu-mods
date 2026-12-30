@@ -449,7 +449,9 @@ describe("matches made before add/drop", () => {
     const due = EARLY + 2 * DAY_MS
     expect(match().expires_at).toBe(due)
     expect(sent[0].text).toContain("answer by 7 Jan, 10:00 am")
-    expect(sent[0].text).toContain("swap in STARS together from 11 Jan")
+    expect(sent[0].text).toContain(
+      "swap when the add/drop period starts on 11 Jan"
+    )
     expect((await run(due - MIN)).expired).toBe(0)
     expect((await run(due)).expired).toBe(1)
   })
