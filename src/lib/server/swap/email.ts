@@ -33,7 +33,7 @@ const PAGE_URL = `https://ntumods.com${SWAP_PATH}`
 const MINE_URL = `${PAGE_URL}?tab=mine`
 const FOOTER = [
   "Never share your STARS password. NTUMods is not affiliated with NTU.",
-  "To stop these emails, cancel your requests or delete your account in My swaps."
+  "To stop these emails, cancel your requests in My swaps."
 ]
 
 export const renderCode = (code: string) =>

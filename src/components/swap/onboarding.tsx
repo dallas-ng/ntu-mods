@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react"
 
 import { saveProfile, signOut } from "@/hooks/use-swap-me"
-import { NAME_MAX, SWAP_TIMING } from "@/lib/swap/config"
+import { NAME_MAX } from "@/lib/swap/config"
 import type { SignedIn } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -21,6 +21,7 @@ import { SectionHeading } from "@/components/header"
 
 import { FieldError, SETTING_ROW, useAction } from "./form-parts"
 import TelegramField from "./telegram-field"
+import { sgtDay } from "./utils"
 
 export const SET_UP_TITLE = "Set up Index Marketplace"
 
@@ -94,7 +95,7 @@ export const NameField = ({
 }
 
 /** What ticking the box agrees to. */
-const DATA_USE = [
+const dataUse = (expiresAt: number) => [
   {
     title: "Contact",
     text: "Shown only to a student you match with, once you both accept. They get your Telegram username, or your NTU email without one."
@@ -105,7 +106,7 @@ const DATA_USE = [
   },
   {
     title: "Account",
-    text: `Deleted ${SWAP_TIMING.retentionDays} days after add/drop, or sooner if you delete it.`
+    text: `Deleted automatically on ${sgtDay(expiresAt)}.`
   },
   {
     title: "Activity log",
@@ -180,7 +181,7 @@ const Onboarding = ({
         </ModalSection>
         <ModalSection title="How we use your details">
           <dl id={`${uid}-consent-list`} className="space-y-3 text-sm">
-            {DATA_USE.map(({ title, text }) => (
+            {dataUse(me.expiresAt).map(({ title, text }) => (
               <div key={title} className="grid grid-cols-[5.5rem_1fr] gap-x-4">
                 <dt className="text-muted-foreground">{title}</dt>
                 <dd>{text}</dd>

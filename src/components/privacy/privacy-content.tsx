@@ -285,15 +285,13 @@ const PrivacyContent = () => {
           Turnstile checks for bots when you sign in. Your account and requests
           are deleted 30 days after add/drop ends, and sign-in codes within
           about a day. Anonymous counts per index, and which two indexes were
-          swapped and when, are kept with nothing that identifies you. You can
-          delete your account at any time from the Index Marketplace page, which
-          also withdraws your consent. If your account was blocked after
-          reports, we keep only your email address and the block until that
-          30-day date. To stop anyone collecting addresses, we also log each
-          time a student is given another&apos;s contact or is reported. The log
-          holds coded account ids, not addresses or names. It stays after an
-          account is deleted, or deleting would reset the limits, and each entry
-          is removed within 30 days.
+          swapped and when, are kept with nothing that identifies you. To
+          withdraw your consent and have your account deleted sooner, contact us
+          as described under Your rights. To stop anyone collecting addresses,
+          we also log each time a student is given another&apos;s contact or is
+          reported. The log holds coded account ids, not addresses or names. It
+          stays after an account is deleted, or deleting would reset the limits,
+          and each entry is removed within 30 days.
         </p>
 
         <p>
@@ -543,8 +541,8 @@ const PrivacyContent = () => {
           the <TextLink href="/feedback">feedback page</TextLink>. Since
           timetable and settings data is stored only in your browser, you can
           delete it yourself at any time through your browser&apos;s site data
-          settings. You can delete your Index Marketplace account and everything
-          in it from the Index Marketplace page.
+          settings. Your Index Marketplace account is deleted automatically 30
+          days after add/drop ends, and you can ask us to delete it sooner.
         </p>
 
         <p>
