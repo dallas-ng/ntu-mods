@@ -439,7 +439,7 @@ describe("My swaps", () => {
     await click("[role=checkbox]")
     await click("Continue")
     await shows(settle, "Post request")
-    await click("Your order (1)")
+    await click("Order (1)")
     expect(text()).toContain("10235")
   })
 
@@ -552,7 +552,7 @@ describe("My swaps", () => {
     const { click, find, settle } = await swapPage("?want=SC2002:10235")
     await until(async () => {
       await settle()
-      expect(find("[role=dialog] form").textContent).toContain("Your order (1)")
+      expect(find("[role=dialog] form").textContent).toContain("Order (1)")
     })
     await click("Cancel")
     expect(window.location.search).toBe("")
@@ -561,7 +561,7 @@ describe("My swaps", () => {
     ])
     // What was filled in is still there.
     await click("New swap request")
-    await click("Your order (1)")
+    await click("Order (1)")
     expect(find("[role=dialog] form").textContent).toContain("10235")
     // And back to where more can be ticked.
     await click("Back to indexes")
@@ -640,7 +640,8 @@ describe("My swaps", () => {
     const thursday = ["10235", "10236", "10237"]
     const pickTimes = async (
       wants: Prefill["wants"] = [],
-      held: Prefill["have"] = have
+      held: Prefill["have"] = have,
+      labs: Record<string, ReturnType<typeof at>> = {}
     ) => {
       routes["GET /api/swaps/me"] = () => reply(signedIn())
       routes["GET /data/api/indexes/2026_2.json"] = () =>
@@ -652,7 +653,8 @@ describe("My swaps", () => {
             "10237": at(4, "1230-1420"),
             "10238": at(5, "1030-1220"),
             "10239": at(2, "0830-0920"),
-            "10240": at(2, "0830-0920")
+            "10240": at(2, "0830-0920"),
+            ...labs
           }
         })
       routes["POST /api/swaps/requests"] = () => reply(signedIn())
@@ -688,7 +690,7 @@ describe("My swaps", () => {
         ...document.querySelectorAll<HTMLButtonElement>("form button:disabled")
       ].map((b) => b.textContent)
       expect(off).toEqual(
-        "By time,By index,All,Mon,Tue,Wed,Thu,Fri,Your order".split(",")
+        "By time,By index,Any class,All,M,T,W,T,F,Order".split(",")
       )
       expect(boxes()).toEqual([])
       expect(text()).toContain("Choose the index you have to see the others.")
@@ -699,7 +701,36 @@ describe("My swaps", () => {
       const off = [
         ...document.querySelectorAll<HTMLButtonElement>("form button:disabled")
       ].map((b) => b.textContent)
-      expect(off).toEqual(["Mon", "Wed"])
+      // With tutorials only, there is no class to choose either.
+      expect(off).toEqual(["Any class", "M", "W"])
+    })
+
+    it("tells a lab on a day from a tutorial on it", async () => {
+      const lab = (day: number) => ({ ...at(day, "1430-1620")[0], type: "LAB" })
+      const { boxes, click, React, settle } = await pickTimes([], have, {
+        "10241": [...at(4, "0930-1020"), lab(1)],
+        "10242": [...at(1, "0930-1020"), lab(4)]
+      })
+      Element.prototype.scrollIntoView ??= () => {}
+      const enter = async (selector: string, label = "") => {
+        const target = [
+          ...document.querySelectorAll<HTMLElement>(selector)
+        ].find((e) => e.textContent!.includes(label))!
+        await React.act(async () => {
+          target.focus()
+          target.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+          )
+        })
+        await settle()
+      }
+      await click("[aria-label=Thu]")
+      expect(boxes()).toHaveLength(3)
+      await enter("[aria-label=Class]")
+      await enter("[role=option]", "Lab")
+      expect(boxes()).toEqual([
+        expect.stringMatching(/Mon 0930-1020.*Thu 1430-1620/)
+      ])
     })
 
     it("ticks a whole time, with the time they have last", async () => {
@@ -711,7 +742,7 @@ describe("My swaps", () => {
       ])
       expect(text()).toContain("Same time as yours")
       await tick("Thu 1230-1420, 3 indexes")
-      await click("Your order (1)")
+      await click("Order (1)")
       expect(text()).toContain("3 indexes")
       expect(
         document.querySelector('[aria-label="Remove Any Thu 1230-1420"]')
@@ -724,7 +755,7 @@ describe("My swaps", () => {
       await tick("Thu 1230-1420, 3 indexes")
       await show("By index")
       await tick("10238, Fri 1030-1220")
-      await click("Your order (2)")
+      await click("Order (2)")
       await click('[aria-label="Move 10238 up"]')
       expect(await posts()).toEqual([
         { code: "SC2002", index: "10238", choice: 1, any: false },
@@ -736,7 +767,7 @@ describe("My swaps", () => {
       const { click, tick, show, posts } = await pickTimes(any(1, ...thursday))
       await show("By index")
       await tick("10235, Thu 1230-1420")
-      await click("Your order (1)")
+      await click("Order (1)")
       expect(text()).toContain("10236 or 10237")
       expect(await posts()).toEqual(
         any(1, "10236", "10237").map((want) => ({ ...want, any: false }))
@@ -808,7 +839,7 @@ describe("My swaps", () => {
     expect(text()).toContain("Edit request")
     expect(document.querySelector('button[aria-label="Module"]')).toBeNull()
 
-    await click("Your order (2)")
+    await click("Order (2)")
     await click('[aria-label="Move 10236 up"]')
     await click("Save changes")
     expect(sent("POST /api/swaps/requests")[0].body).toEqual({

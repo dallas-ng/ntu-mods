@@ -195,7 +195,7 @@ const RequestForm = ({
       ) : (
         <>
           <div className="space-y-2.5">
-            <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-x-2 sm:gap-x-4">
               <Field label="Module">
                 {editing ? (
                   <div className="flex min-h-9 min-w-0 items-center text-sm">
