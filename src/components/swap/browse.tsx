@@ -1,7 +1,7 @@
 "use client"
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
-import { Calendar } from "lucide-react"
+import { Calendar, CalendarOff } from "lucide-react"
 
 import { useAllModules } from "@/hooks/use-all-modules"
 import { updateSearchParams, useSearchParams } from "@/hooks/use-search-params"
@@ -413,7 +413,7 @@ const Browse = ({
                       setFromTimetable(!fromTimetable)
                       trackFilter("timetable", fromTimetable ? "off" : "on")
                     }}>
-                    <Calendar />
+                    {fromTimetable ? <Calendar /> : <CalendarOff />}
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent
