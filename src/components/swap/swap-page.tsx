@@ -166,7 +166,7 @@ const SwapPage = () => {
         <div className="flex gap-2 max-sm:w-full">
           <Button
             ref={helpRef}
-            variant="ghost"
+            variant="secondary"
             size="icon"
             aria-label="How it works"
             onClick={() => openGuide(true)}>
