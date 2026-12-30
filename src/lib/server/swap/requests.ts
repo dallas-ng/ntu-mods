@@ -222,7 +222,9 @@ export async function postRequest(
         now
       )
     ]),
-    `You already have a request for ${have.code}. A module can have one at a time.`
+    body.replace
+      ? `Your ${have.code} request cannot be changed any more. It may have just been matched, so check My swaps.`
+      : `You already have a request for ${have.code}. A module can have one at a time.`
   )
   if (!results[1].meta?.changes)
     throw new SwapHttpError(

@@ -392,7 +392,9 @@ describe("requests", () => {
     // A refused post keeps the old one.
     expect((await ask("10003", ["99999"], id)).status).toBe(400)
     dbs.swaps.exec("UPDATE requests SET status = 'matched'")
-    expect((await ask("10003", ["10002"], id)).status).toBe(409)
+    const late = await ask("10003", ["10002"], id)
+    expect(late.status).toBe(409)
+    expect(late.body.error).toContain("just been matched")
     expect(statuses()).toEqual([{ have_index: "10001", status: "matched" }])
 
     dbs.swaps.exec("UPDATE requests SET status = 'stale'")
