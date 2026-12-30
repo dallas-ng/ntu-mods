@@ -9,16 +9,18 @@ import {
   useSearchParams
 } from "@/hooks/use-search-params"
 import { useSwapBoard } from "@/hooks/use-swap-board"
-import { hasSignedInBefore } from "@/hooks/use-swap-me"
+import { hasSignedInBefore, useSwapMe } from "@/hooks/use-swap-me"
 import { setPageViewProperties } from "@/lib/analytics"
 import { isSwapOpen } from "@/lib/swap/phase"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { NewBadge } from "@/components/new-dot"
 
 import Browse from "./browse"
 import { MySwapsSkeleton } from "./my-swaps-skeleton"
 import SwapStatus from "./swap-status"
-import { parsePrefill, type Prefill } from "./utils"
+import { useNow } from "./use-now"
+import { owesAnswer, parsePrefill, type Prefill } from "./utils"
 
 // Most visitors only browse.
 const MySwaps = lazy(() => import("./my-swaps"))
@@ -51,7 +53,7 @@ const SwapPage = () => {
   const [formOpen, setFormOpen] = useState(false)
   const openForm = (prefill?: Prefill) => {
     setForm((last) =>
-      last && !prefill
+      last && !prefill && !last.prefill.edit
         ? last
         : { prefill: prefill ?? EMPTY, key: (last?.key ?? 0) + 1 }
     )
@@ -121,6 +123,13 @@ const SwapPage = () => {
   const go = (next: Tab) =>
     updateSearchParams((query) => query.set("tab", next), pushSearchParams)
 
+  const now = useNow()
+  const { me } = useSwapMe(hasSignedInBefore())
+  const waiting =
+    now !== null && me?.signedIn
+      ? me.matches.filter((m) => owesAnswer(m, now)).length
+      : 0
+
   // From far down the board, My swaps would open scrolled past its start.
   const rootRef = useRef<HTMLDivElement>(null)
   // The module whose request My swaps opens at, until it has.
@@ -140,7 +149,17 @@ const SwapPage = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <TabsList className="grid w-full grid-cols-2 sm:w-64">
           <TabsTrigger value="browse">Browse</TabsTrigger>
-          <TabsTrigger value="mine">My swaps</TabsTrigger>
+          <TabsTrigger value="mine">
+            My swaps
+            {waiting > 0 && (
+              <>
+                <NewBadge className="h-4 min-w-4 px-1 tabular-nums">
+                  {waiting}
+                </NewBadge>
+                <span className="sr-only"> waiting for your answer</span>
+              </>
+            )}
+          </TabsTrigger>
         </TabsList>
         {/* Always here, so its row does not push the page down on a phone. The
             bar below says when requests open. */}
@@ -189,6 +208,16 @@ const SwapPage = () => {
               requesting={formOpen}
               target={tab === "mine" ? target : null}
               onTargetShown={() => setTarget(null)}
+              onEdit={(request) =>
+                openForm({
+                  have: request.have,
+                  wants: request.wants.map(({ code, index }) => ({
+                    code,
+                    index
+                  })),
+                  edit: request.id
+                })
+              }
             />
           </Suspense>
         ) : (

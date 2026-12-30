@@ -7,7 +7,7 @@ import { hasSignedInBefore, useSwapMe } from "@/hooks/use-swap-me"
 import { useVacanciesSettled } from "@/hooks/use-vacancies"
 import { latestSemester, latestYear } from "@/lib/semesters"
 import { isSwapOpen } from "@/lib/swap/phase"
-import type { SwapBoard } from "@/lib/swap/types"
+import type { MyRequest, SwapBoard } from "@/lib/swap/types"
 
 import Dashboard from "./dashboard"
 import { LoadError } from "./form-parts"
@@ -20,7 +20,8 @@ const MySwaps = ({
   boardFailed,
   requesting,
   target,
-  onTargetShown
+  onTargetShown,
+  onEdit = () => {}
 }: {
   board: SwapBoard | null
   boardFailed: boolean
@@ -29,6 +30,8 @@ const MySwaps = ({
   /** The module whose request to scroll to, and what to call once done. */
   target?: string | null
   onTargetShown?: () => void
+  /** Opens the dialog to change one of their requests. */
+  onEdit?: (request: MyRequest) => void
 }) => {
   const { me, failed, refresh } = useSwapMe()
   const { isLoading: modulesLoading } = useAllModules()
@@ -78,6 +81,7 @@ const MySwaps = ({
       focus={movedRef.current}
       target={target}
       onTargetShown={onTargetShown}
+      onEdit={onEdit}
     />
   )
 }

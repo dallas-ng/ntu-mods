@@ -61,7 +61,8 @@ const RequestRow = ({
   phase,
   semester,
   open,
-  owed
+  owed,
+  onEdit
 }: {
   request: MyRequest
   phase: SwapPhase | null
@@ -69,6 +70,7 @@ const RequestRow = ({
   open: boolean
   /** The match to answer before this can reopen. */
   owed: MyMatch | undefined
+  onEdit: (request: MyRequest) => void
 }) => {
   const { busy, error, run } = useAction()
   const [confirming, setConfirming] = useState(false)
@@ -99,6 +101,17 @@ const RequestRow = ({
           {status === "stale" && open && (
             <Button size="sm" disabled={busy} onClick={reopen}>
               Reopen
+            </Button>
+          )}
+          {open && isWaiting(request) && (
+            <Button
+              variant="outline"
+              size="sm"
+              className={ON_CARD}
+              disabled={busy}
+              aria-label="Edit request"
+              onClick={() => onEdit(request)}>
+              Edit
             </Button>
           )}
           <Button
@@ -298,7 +311,8 @@ const Dashboard = ({
   closedNote,
   focus,
   target,
-  onTargetShown
+  onTargetShown,
+  onEdit
 }: {
   me: SignedIn
   semester: string
@@ -311,6 +325,7 @@ const Dashboard = ({
   /** The module whose request to scroll to, and what to call once done. */
   target?: string | null
   onTargetShown?: () => void
+  onEdit: (request: MyRequest) => void
 }) => {
   const rootRef = useRef<HTMLDivElement>(null)
   const waiting = me.requests.filter(isWaiting)
@@ -470,6 +485,7 @@ const Dashboard = ({
                   semester={semester}
                   open={open}
                   owed={owed}
+                  onEdit={onEdit}
                 />
               ))}
             </ul>

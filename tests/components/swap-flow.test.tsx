@@ -691,6 +691,103 @@ describe("Outcomes", () => {
     })
     expect(text()).not.toContain("done nothing here")
   })
+
+  it("opens an edit dialog with the request filled in", async () => {
+    const openRequest = requestFor("10234", ["10235"])
+    localStorage.setItem("swap-signed-in", "1")
+    routes["GET /api/swaps/me"] = () =>
+      reply(signedIn({ requests: [openRequest] }))
+    routes["GET /data/api/indexes/2026_2.json"] = () =>
+      reply({ SC2002: { "10234": [], "10235": [] } })
+    const { click, find, settle } = await swapPage("?tab=mine")
+    await vi.waitFor(async () => {
+      await settle()
+      expect(find('[aria-label="Edit request"]')).not.toBeNull()
+    })
+    await click('[aria-label="Edit request"]')
+    await vi.waitFor(async () => {
+      await settle()
+      expect(find("[role=dialog] form")).not.toBeNull()
+    })
+    expect(find('[aria-label="Index you have: 10234"]')).not.toBeNull()
+    expect(find("[role=dialog] form").textContent).toContain("10235")
+
+    // A plain new request starts empty again.
+    await click(
+      [...find("[role=dialog]").querySelectorAll("button")].find(
+        (b) => b.textContent === "Cancel"
+      )!
+    )
+    await click("New swap request")
+    await vi.waitFor(async () => {
+      await settle()
+      expect(find("[role=dialog] form")).not.toBeNull()
+    })
+    expect(find("[role=dialog] form").textContent).not.toContain("10235")
+    expect(find('[aria-label="Index you have: 10234"]')).toBeNull()
+  })
+
+  it("updates my timetable from a completed match, then drops the shortcut", async () => {
+    const done = {
+      ...match(null),
+      status: "completed",
+      closedAt: Date.now()
+    }
+    routes["GET /api/swaps/me"] = () => reply(signedIn({ matches: [done] }))
+    const tools = await load()
+    const { useBoundState } = await import("@/state/bound.state")
+    useBoundState.setState({
+      timetables: [{ SC2002: "10234" }],
+      timetableIndex: 0,
+      planSemesters: []
+    })
+    const { default: MySwaps } = await import("@/components/swap/my-swaps")
+    await tools.render(
+      <MySwaps board={BOARD} boardFailed={false} requesting={false} />
+    )
+    const { toast } = await import("@/lib/toast")
+    await tools.click("Update my timetable")
+    expect(useBoundState.getState().timetables[0].SC2002).toBe("10235")
+    expect(toast.success).toHaveBeenCalledWith(
+      "Your timetable now has SC2002 10235"
+    )
+    expect(text()).not.toContain("Update my timetable")
+  })
+
+  it("does not offer the timetable shortcut for another semester", async () => {
+    const done = {
+      ...match(null),
+      status: "completed",
+      closedAt: Date.now()
+    }
+    routes["GET /api/swaps/me"] = () => reply(signedIn({ matches: [done] }))
+    const tools = await load()
+    const { useBoundState } = await import("@/state/bound.state")
+    useBoundState.setState({
+      timetables: [{ SC2002: "10234" }],
+      timetableIndex: 0,
+      planSemesters: ["2020;1"]
+    })
+    const { default: MySwaps } = await import("@/components/swap/my-swaps")
+    await tools.render(
+      <MySwaps board={BOARD} boardFailed={false} requesting={false} />
+    )
+    expect(text()).not.toContain("Update my timetable")
+  })
+
+  it("counts matches waiting for my answer on the My swaps tab", async () => {
+    localStorage.setItem("swap-signed-in", "1")
+    routes["GET /api/swaps/me"] = () =>
+      reply(signedIn({ matches: [match(null)] }))
+    const { settle } = await swapPage("")
+    await vi.waitFor(async () => {
+      await settle()
+      const tab = [...document.querySelectorAll('[role="tab"]')].find((el) =>
+        el.textContent?.startsWith("My swaps")
+      )
+      expect(tab?.textContent).toContain("1 waiting for your answer")
+    })
+  })
 })
 
 describe("Answer page", () => {

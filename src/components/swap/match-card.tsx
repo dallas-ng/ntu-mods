@@ -4,9 +4,12 @@ import { useState } from "react"
 
 import { answerMatch, reportMatch } from "@/hooks/use-swap-me"
 import { useStarsOpensAt } from "@/hooks/use-swap-board"
+import { toast } from "@/lib/toast"
 import { HOUR_MS, SWAP_TIMING } from "@/lib/swap/config"
 import type { MyMatch, ReportReason } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
+import { useBoundState } from "@/state/bound.state"
+import { CURRENT_SEMESTER_CODE } from "@/state/timetable.state"
 import { Button } from "@/components/ui/button"
 import { cardVariants, chipBase } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -128,6 +131,16 @@ export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
   const { busy, error, run } = useAction()
   const [reporting, setReporting] = useState(false)
   const [undoing, setUndoing] = useState(false)
+  const timetable = useBoundState((s) => s.timetables[s.timetableIndex])
+  const planSemester = useBoundState((s) => s.planSemesters[s.timetableIndex])
+  const updateItemIndex = useBoundState((s) => s.updateItemIndex)
+  // A plan built for another semester holds none of this board's indexes.
+  const plan =
+    !planSemester || planSemester === CURRENT_SEMESTER_CODE
+      ? timetable
+      : undefined
+  const canUpdate =
+    match.status === "completed" && plan?.[match.give.code] === match.give.index
   return (
     <li className="space-y-1 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -140,6 +153,19 @@ export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
           </span>
         </span>
         <span className="text-muted-foreground flex gap-4">
+          {canUpdate && (
+            <button
+              type="button"
+              className={textLinkVariants({ variant: "muted" })}
+              onClick={() => {
+                updateItemIndex(match.get.code, match.get.index)
+                toast.success(
+                  `Your timetable now has ${match.get.code} ${match.get.index}`
+                )
+              }}>
+              Update my timetable
+            </button>
+          )}
           {match.canUndo && (
             <button
               type="button"
