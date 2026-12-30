@@ -368,16 +368,11 @@ const Browse = ({
                 <TooltipTrigger asChild>
                   {/* Not data-state, which the tooltip sets on it too. */}
                   <Button
-                    variant="outline"
-                    size="icon"
+                    variant={fromTimetable ? "secondary" : "ghost"}
+                    size="sm"
                     aria-label="Timetable modules"
                     aria-pressed={fromTimetable}
-                    className={cn(
-                      "shrink-0",
-                      fromTimetable
-                        ? "border-primary bg-primary-subtle text-primary hover:bg-primary-subtle hover:text-primary/80 dark:border-primary dark:bg-primary-subtle dark:hover:bg-primary-subtle"
-                        : "text-muted-foreground"
-                    )}
+                    className="shrink-0"
                     onClick={() => {
                       setFromTimetable(!fromTimetable)
                       trackFilter("timetable", fromTimetable ? "off" : "on")
