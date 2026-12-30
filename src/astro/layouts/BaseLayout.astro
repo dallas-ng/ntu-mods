@@ -8,19 +8,19 @@ import { siteConfig } from "@/config/site"
 import { CHANGELOG_IDS_ELEMENT_ID } from "@/lib/changelog-unseen"
 import { BUILD_ENV, IS_PROD } from "@/lib/constants"
 import { markdownPath } from "@/lib/markdown/metadata"
-import { INDEX_SWAP_LIVE, SWAP_DATES, SWAP_PATH } from "@/lib/swap/config"
+import { INDEX_SWAP_LIVE, SWAP_DATES } from "@/lib/swap/config"
 import { swapWindow } from "@/lib/swap/phase"
 import { cn } from "@/lib/utils"
-import { BANNER_HREF, BANNER_ID, BANNER_TEXT } from "@/components/banner"
-import { sgtDay } from "@/components/swap/utils"
 import FeedbackSection from "@/components/feedback-section"
 import Analytics from "@/astro/components/Analytics.astro"
 import AgentSearchMetadata from "@/astro/components/AgentSearchMetadata.astro"
+import AnnouncementBanner from "@/astro/components/AnnouncementBanner.astro"
 import ConsentBanner from "@/astro/components/ConsentBanner.astro"
 import FontPreload from "@/astro/components/FontPreload.astro"
 import FooterStatic from "@/astro/components/FooterStatic.astro"
 import Navbar from "@/astro/components/Navbar.astro"
 import StaleChunkReload from "@/astro/components/StaleChunkReload.astro"
+import SwapBanner from "@/astro/components/SwapBanner.astro"
 import TranslationGuard from "@/astro/components/TranslationGuard.astro"
 
 interface Props {
@@ -114,33 +114,12 @@ const changelogIds = CHANGELOG_IDS_JSON
 const containerClassNameValue = containerClassName
   ? cn(SIZE_CLASSES[size], `${containerClassName} px-0 md:px-[initial]`)
   : DEFAULT_CONTAINER_CLASSES[size]
-// LinkArrow's base classes plus the Banner's own, in the same order as
-// src/components/ui/text-link.tsx so the rendered HTML matches.
-const bannerArrowClass =
-  "lucide lucide-arrow-right size-4 shrink-0 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none ml-1 inline align-[-3px]"
-const bannerArrowSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${bannerArrowClass}" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>`
-
-// Until its swaps close, Index Marketplace takes the banner: a yellow strip
-// with its name, what it is and until when, and a black button. Dev shows it
-// before launch, as the page itself does.
+// Until its swaps close, Index Marketplace takes the place of the announcement.
+// Dev shows it before launch, as the page itself does.
 const swapSemester = Object.keys(SWAP_DATES).sort().at(-1)!
 const swapClosesAt = swapWindow(swapSemester)!.closesAt
-const banner =
-  INDEX_SWAP_LIVE || import.meta.env.DEV
-    ? {
-        id: `index-marketplace-${swapSemester}`,
-        href: SWAP_PATH,
-        until: swapClosesAt,
-        closesOn: sgtDay(swapClosesAt - 1),
-        text: null
-      }
-    : {
-        id: BANNER_ID,
-        href: BANNER_HREF,
-        until: null,
-        closesOn: null,
-        text: BANNER_TEXT
-      }
+const showSwapBanner =
+  (INDEX_SWAP_LIVE || import.meta.env.DEV) && Date.now() < swapClosesAt
 ---
 
 <html lang="en" data-scroll-behavior="smooth">
@@ -273,87 +252,13 @@ const banner =
   <body class="antialiased" data-build-env={BUILD_ENV}>
     {/* Tints the iOS status bar; see .toolbar-edge in globals.css. */}
     <div aria-hidden="true" class="toolbar-edge"></div>
-    <div id="announcement" class="relative [&_p]:px-6">
-      <a href={banner.href} class="group">
-        <div
-          data-nosnippet="true"
-          class={cn(
-            banner.closesOn
-              ? "relative z-10 flex items-center gap-x-3 bg-yellow-400 px-3 py-2.5 pr-9 sm:justify-center sm:gap-x-4 sm:px-10"
-              : "relative z-10 flex items-center justify-center px-2 bg-yellow-400 py-1.5 md:p-1"
-          )}>
-          {
-            banner.closesOn ? (
-              <>
-                <div class="flex min-w-0 flex-1 flex-col items-start sm:flex-none sm:flex-row sm:items-baseline sm:gap-x-4">
-                  <span class="shrink-0 text-base leading-6 font-semibold text-black">
-                    Index Marketplace
-                  </span>
-                  <span class="text-xs leading-4 text-black sm:text-sm sm:leading-5">
-                    <span class="max-sm:block">
-                      Swap indexes with other students.
-                    </span>{" "}
-                    <span class="max-sm:block">
-                      Available now till{" "}
-                      {banner.closesOn.replace(" ", "\u00a0")}.
-                    </span>
-                  </span>
-                </div>
-                <span class="inline-flex shrink-0 items-center rounded-md bg-black px-3 py-1.5 text-sm font-medium text-white">
-                  Try it out
-                  <Fragment set:html={bannerArrowSvg} />
-                </span>
-              </>
-            ) : (
-              <p class="text-center text-sm leading-[1.2] font-medium text-balance text-black md:leading-5">
-                <Fragment set:html={banner.text + bannerArrowSvg} />
-              </p>
-            )
-          }
-        </div>
-      </a>
-      <button
-        type="button"
-        aria-label="Dismiss announcement"
-        class="absolute top-1/2 right-1.5 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-black transition hover:bg-black/10"
-        ><svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          class="lucide lucide-x size-4"
-          aria-hidden="true">
-          <path d="M18 6 6 18"></path>
-          <path d="m6 6 12 12"></path>
-        </svg></button
-      >
-    </div>
-    <script
-      is:inline
-      define:vars={{
-        key: `dismissed-banner:${banner.id}`,
-        until: banner.until
-      }}
-    >
-      // Inline so a dismissed banner is gone before first paint
-      var el = document.getElementById("announcement")
-      try {
-        if (localStorage.getItem(key) || (until && Date.now() >= until))
-          el.remove()
-      } catch (e) {}
-      if (el)
-        el.querySelector("button").addEventListener("click", function () {
-          el.remove()
-          try {
-            localStorage.setItem(key, "1")
-          } catch (e) {}
-        })
-    </script>
+    {
+      showSwapBanner ? (
+        <SwapBanner closesAt={swapClosesAt} />
+      ) : (
+        <AnnouncementBanner />
+      )
+    }
     <div
       class={`bg-background flex min-h-screen flex-col ${outerClassName ?? ""}`}>
       <Navbar />

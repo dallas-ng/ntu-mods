@@ -1,0 +1,41 @@
+---
+import { SWAP_PATH } from "@/lib/swap/config"
+import { LinkArrow } from "@/components/ui/text-link"
+import { sgtDay } from "@/components/swap/utils"
+
+interface Props {
+  /** Midnight after the last day. */
+  closesAt: number
+}
+
+const { closesAt } = Astro.props
+---
+
+{/* Cannot be dismissed: it goes once swaps close. */}
+<div id="announcement">
+  <a
+    href={SWAP_PATH}
+    data-nosnippet="true"
+    class="group relative z-10 flex items-center justify-between gap-4 bg-yellow-400 px-3 py-1.5 text-black sm:justify-center sm:py-2.5">
+    <span class="sm:flex sm:items-baseline sm:gap-4">
+      <span
+        class="block text-sm leading-5 font-semibold sm:text-base sm:leading-6">
+        Index Marketplace
+      </span>
+      <span class="block text-xs leading-4 sm:text-sm sm:leading-5">
+        Swap indexes
+        <span class="max-sm:hidden">with other students. Available now</span>
+        till {sgtDay(closesAt - 1)}.
+      </span>
+    </span>
+    <span
+      class="inline-flex shrink-0 items-center gap-1 rounded-md bg-black px-2.5 py-1 text-sm font-medium text-white sm:px-3 sm:py-1.5">
+      Try it out
+      <LinkArrow />
+    </span>
+  </a>
+</div>
+<script is:inline define:vars={{ closesAt }}>
+  // Inline so it is gone before first paint, on pages built before the close.
+  if (Date.now() >= closesAt) document.getElementById("announcement").remove()
+</script>
