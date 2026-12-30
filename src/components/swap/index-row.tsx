@@ -28,6 +28,28 @@ export const CARD_ROWS = "divide-border divide-y *:mx-5"
  */
 export const ON_CARD = cn(controlOnCard, "dark:bg-accent dark:hover:bg-input")
 
+/** A label and its indexes, which wrap beside it and not under it. */
+export const IndexChips = ({
+  label,
+  className,
+  labelClassName,
+  children
+}: {
+  label: string
+  className?: string
+  labelClassName?: string
+  children: React.ReactNode
+}) => (
+  <div className={cn("flex min-w-0 items-baseline gap-2 text-sm", className)}>
+    <span className={cn("text-muted-foreground w-18 shrink-0", labelClassName)}>
+      {label}
+    </span>
+    <div className="flex min-w-0 flex-wrap items-baseline gap-1.5 tabular-nums">
+      {children}
+    </div>
+  </div>
+)
+
 export const ModuleTitle = ({ code }: { code: string }) => {
   const { modules } = useAllModules()
   const title = useMemo(

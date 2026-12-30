@@ -86,7 +86,10 @@ const BrowseSkeleton = () => (
               "flex items-center gap-4 py-3 pr-14 pl-5"
             )}>
             <div className="min-w-0 flex-1">
-              <div className="flex h-5 items-center">
+              <div className="flex h-5 items-center sm:hidden">
+                <Skeleton className="h-4 w-16" />
+              </div>
+              <div className="flex h-5 items-center max-sm:my-1">
                 <Skeleton className="h-4 w-48 max-w-full" />
               </div>
               <div className="flex h-4 items-center sm:hidden">
@@ -309,11 +312,12 @@ const Browse = ({
           value={group.code}
           className={cn(cardVariants(), "overflow-hidden border-b-0")}>
           {/* The watch button sits in a gap the trigger leaves before its chevron,
-              since a button cannot hold another. */}
+              since a button cannot hold another. On phones both sit on the
+              code's line, so the title has the whole width. */}
           <div className="hover:bg-accent relative px-5 transition-colors">
-            <AccordionTrigger className="min-w-0 items-center gap-2 py-3 hover:no-underline [&>svg]:ml-9">
+            <AccordionTrigger className="min-w-0 items-center gap-2 py-3 hover:no-underline max-sm:[&>svg]:absolute max-sm:[&>svg]:top-3 max-sm:[&>svg]:right-5 sm:[&>svg]:ml-9">
               <span className="flex min-w-0 flex-1 flex-col gap-y-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                <span className="flex min-w-0 items-baseline gap-2 sm:gap-4">
+                <span className="flex min-w-0 gap-x-4 gap-y-1 max-sm:flex-col sm:items-baseline">
                   <span className="shrink-0 font-semibold sm:w-16">
                     {group.code}
                   </span>
@@ -351,7 +355,7 @@ const Browse = ({
                 </span>
               </span>
             </AccordionTrigger>
-            <div className="absolute inset-y-0 right-10 flex items-center">
+            <div className="absolute top-1 right-10 flex items-center sm:inset-y-0">
               <WatchButton code={group.code} />
             </div>
           </div>
@@ -375,23 +379,22 @@ const Browse = ({
   const forYou = (title: string, listed: Group[]) =>
     (listed.length > 0 || onlyToggle) && (
       <section className="space-y-3">
-        <div className="flex items-end justify-between gap-3">
-          <div className="min-w-0">
-            <SectionHeading>{title}</SectionHeading>
-            <p className="text-muted-foreground text-sm">
-              {onlyToggle ? (
-                "You aren't watching any modules. Select the eye on a module to keep it here."
-              ) : fromTimetable ? (
-                <>
-                  Modules in your{" "}
-                  <TextLink href="/timetable">timetable</TextLink> and the ones
-                  you watch.
-                </>
-              ) : (
-                "Modules you watch."
-              )}
-            </p>
-          </div>
+        {/* On phones the toggle is on the heading's line, so the text below has
+            the whole width. */}
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3">
+          <SectionHeading className="self-center">{title}</SectionHeading>
+          <p className="text-muted-foreground text-sm max-sm:col-span-2 sm:col-start-1">
+            {onlyToggle ? (
+              "You aren't watching any modules. Select the eye on a module to keep it here."
+            ) : fromTimetable ? (
+              <>
+                Modules in your <TextLink href="/timetable">timetable</TextLink>{" "}
+                and the ones you watch.
+              </>
+            ) : (
+              "Modules you watch."
+            )}
+          </p>
           {hasPlan && (
             <TooltipProvider delayDuration={200}>
               <Tooltip>
@@ -402,7 +405,7 @@ const Browse = ({
                     size="sm"
                     aria-label="Timetable modules"
                     aria-pressed={fromTimetable}
-                    className="shrink-0"
+                    className="col-start-2 row-start-1 sm:row-end-3 sm:self-end"
                     onClick={() => {
                       setFromTimetable(!fromTimetable)
                       trackFilter("timetable", fromTimetable ? "off" : "on")

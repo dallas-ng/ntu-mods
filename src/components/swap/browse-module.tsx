@@ -10,6 +10,7 @@ import { textLinkVariants } from "@/components/ui/text-link"
 import ShowMore from "@/components/mods/show-more"
 
 import IndexPeek from "./index-peek"
+import { IndexChips } from "./index-row"
 import { IndexVacancy } from "./index-vacancy"
 import type { Picked } from "./swap-dialog"
 import { agoLabel, students } from "./utils"
@@ -45,13 +46,6 @@ export interface ModuleContext {
   onWant: (want: IndexRef) => void
 }
 
-/** Stands in for the column heading on phones. */
-const PhoneLabel = ({ children }: { children: string }) => (
-  <span className="text-muted-foreground text-sm font-normal md:hidden">
-    {children}{" "}
-  </span>
-)
-
 const Wants = ({
   offer,
   plan,
@@ -69,8 +63,8 @@ const Wants = ({
   const hidden = all ? 0 : Math.max(0, wants.length - WANTS_SHOWN)
 
   return (
-    <p className="flex min-w-0 flex-wrap items-baseline gap-1.5 text-sm tabular-nums">
-      <PhoneLabel>They want</PhoneLabel>
+    // Its label stands in for the column heading on phones.
+    <IndexChips label="They want" labelClassName="md:hidden">
       {wants.slice(0, wants.length - hidden).map((want) => (
         <IndexPeek
           key={want[1]}
@@ -90,7 +84,13 @@ const Wants = ({
           +{hidden} more
         </button>
       )}
-    </p>
+      {/* Wraps with the indexes, so it never narrows them. One is the usual. */}
+      {offer.count > 1 && (
+        <span className="text-muted-foreground text-xs whitespace-nowrap md:hidden">
+          {students(offer.count)}
+        </span>
+      )}
+    </IndexChips>
   )
 }
 
@@ -114,7 +114,10 @@ const SwapButton = ({
       // One width, so they line up. Theirs or asked for is a status, not a choice.
       variant={asked ? "ghost" : "default"}
       size="sm"
-      className={cn("w-24", asked && "text-muted-foreground")}
+      className={cn(
+        "w-24",
+        asked && "text-muted-foreground max-md:justify-end max-md:px-0"
+      )}
       aria-label={
         asked
           ? `${yours ? "Your request for" : "Requested"} ${offer.code} ${offer.index}: see My swaps`
@@ -147,16 +150,12 @@ const OfferRow = ({
 
   return (
     <li className={cn(COLUMNS, "items-center gap-y-2 py-3")}>
-      <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm">
-        <span className="font-semibold tabular-nums">
-          <PhoneLabel>They have</PhoneLabel>
+      <IndexChips label="They have" labelClassName="md:hidden">
+        <span className="font-semibold">
           <IndexPeek {...has} semester={semester} mine={plan[offer.code]} />
         </span>
         <IndexVacancy {...has} semester={semester} />
-        <span className="text-muted-foreground text-xs md:hidden">
-          {students(offer.count)}
-        </span>
-      </p>
+      </IndexChips>
       <div className="min-w-0 max-md:order-1 max-md:col-span-2">
         <Wants offer={offer} plan={plan} semester={semester} />
       </div>

@@ -23,7 +23,13 @@ import { SectionHeading } from "@/components/header"
 import { useAnswerFirst } from "./answer-first"
 import { FieldError, SETTING_ROW, useAction } from "./form-parts"
 import IndexPeek from "./index-peek"
-import { CARD_ROWS, FreeNow, ModuleTitle, ON_CARD } from "./index-row"
+import {
+  CARD_ROWS,
+  FreeNow,
+  IndexChips,
+  ModuleTitle,
+  ON_CARD
+} from "./index-row"
 import MatchCard, { ClosedMatchRow, useSwapDoneToast } from "./match-card"
 import NextSwap from "./next-swap"
 import OutcomeQuestion from "./outcome-question"
@@ -37,20 +43,6 @@ const statusText = (status: MyRequest["status"], phase: SwapPhase | null) => {
     return "Paused, as you did not answer a match in time."
   return null
 }
-
-/** "You have" and its indexes, as the chips Browse shows them. */
-const IndexChips = ({
-  label,
-  children
-}: {
-  label: string
-  children: React.ReactNode
-}) => (
-  <div className="flex flex-wrap items-baseline gap-1.5">
-    <span className="text-muted-foreground mr-1">{label}</span>
-    {children}
-  </div>
-)
 
 /** Has a row. A matched or finished one is told by its match. */
 const isWaiting = ({ status }: MyRequest) =>
@@ -88,68 +80,69 @@ const RequestRow = ({
     <li
       data-module={have.code}
       // Clear of the navbar, and the first with its section heading in view.
-      className="scroll-mt-24 space-y-3 py-4 text-sm first:scroll-mt-48">
-      <div className="flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <h3 tabIndex={-1} className="font-semibold outline-none">
-            {have.code} <ModuleTitle code={have.code} />
-          </h3>
-          {paused && <p className="text-muted-foreground">{paused}</p>}
-          <FieldError error={error} />
+      className="grid scroll-mt-24 gap-x-4 gap-y-3 py-4 text-sm first:scroll-mt-48 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="min-w-0">
+        <h3 tabIndex={-1} className="font-semibold outline-none">
+          {have.code} <ModuleTitle code={have.code} />
+        </h3>
+        {paused && <p className="text-muted-foreground">{paused}</p>}
+        <FieldError error={error} />
+      </div>
+      <div className="space-y-3 sm:col-span-2">
+        <div className="flex flex-wrap gap-x-8 gap-y-2">
+          <IndexChips label="You have" labelClassName="sm:w-auto">
+            <IndexPeek {...have} semester={semester} />
+          </IndexChips>
+          <IndexChips label="You want" labelClassName="sm:w-auto">
+            {wants.map(({ code, index }) => (
+              <IndexPeek
+                key={index}
+                {...{ code, index, semester }}
+                mine={have.index}
+              />
+            ))}
+          </IndexChips>
         </div>
-        <div className="flex shrink-0 gap-2">
-          {status === "stale" && open && (
-            <Button size="sm" disabled={busy} onClick={reopen}>
-              Reopen
-            </Button>
-          )}
-          {open && isWaiting(request) && (
-            <Button
-              variant="outline"
-              size="sm"
-              className={ON_CARD}
-              disabled={busy}
-              aria-label="Edit request"
-              onClick={() => onEdit(request)}>
-              Edit
-            </Button>
-          )}
+        {open &&
+          status === "open" &&
+          wants.map((want) => (
+            <FreeNow
+              key={want.index}
+              code={want.code}
+              index={want.index}
+              semester={semester}
+              emailedAt={want.vacancyEmailedAt}
+            />
+          ))}
+      </div>
+      {/* Last on phones, where the title needs the whole width. */}
+      <div className="flex justify-end gap-2 sm:col-start-2 sm:row-start-1 sm:self-center">
+        {status === "stale" && open && (
+          <Button size="sm" disabled={busy} onClick={reopen}>
+            Reopen
+          </Button>
+        )}
+        {open && isWaiting(request) && (
           <Button
             variant="outline"
             size="sm"
             className={ON_CARD}
             disabled={busy}
-            aria-label="Cancel request"
-            onClick={() => setConfirming(true)}>
-            Cancel
+            aria-label="Edit request"
+            onClick={() => onEdit(request)}>
+            Edit
           </Button>
-        </div>
+        )}
+        <Button
+          variant="outline"
+          size="sm"
+          className={ON_CARD}
+          disabled={busy}
+          aria-label="Cancel request"
+          onClick={() => setConfirming(true)}>
+          Cancel
+        </Button>
       </div>
-      <div className="flex flex-wrap gap-x-8 gap-y-2">
-        <IndexChips label="You have">
-          <IndexPeek {...have} semester={semester} />
-        </IndexChips>
-        <IndexChips label="You want">
-          {wants.map(({ code, index }) => (
-            <IndexPeek
-              key={index}
-              {...{ code, index, semester }}
-              mine={have.index}
-            />
-          ))}
-        </IndexChips>
-      </div>
-      {open &&
-        status === "open" &&
-        wants.map((want) => (
-          <FreeNow
-            key={want.index}
-            code={want.code}
-            index={want.index}
-            semester={semester}
-            emailedAt={want.vacancyEmailedAt}
-          />
-        ))}
       {dialog}
       {confirming && (
         <ConfirmDialog
@@ -258,7 +251,7 @@ const Settings = ({ me }: { me: SignedIn }) => {
               title="Signed in"
               hint={
                 <>
-                  {me.email}
+                  <span className="wrap-anywhere">{me.email}</span>
                   <span className="block">
                     Your account is deleted automatically on{" "}
                     {sgtDay(me.expiresAt)}.
