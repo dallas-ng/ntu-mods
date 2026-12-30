@@ -27,6 +27,7 @@ import {
   AccordionItem,
   AccordionTrigger
 } from "@/components/ui/accordion"
+import { Button } from "@/components/ui/button"
 import { cardVariants, chipBase } from "@/components/ui/card"
 import { SearchField } from "@/components/ui/search-field"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -100,7 +101,8 @@ const Browse = ({
   onRetry,
   onForm,
   onStart,
-  onMine
+  onMine,
+  onNew
 }: {
   board: SwapBoard | null
   failed: boolean
@@ -113,6 +115,8 @@ const Browse = ({
   onStart: (code: string, have: IndexRef | null) => void
   /** Opens My swaps at their request for a module. */
   onMine: (code: string) => void
+  /** Opens the empty request form. */
+  onNew: () => void
 }) => {
   const [picked, setPicked] = useState<Picked | null>(null)
   const { me } = useSwapMe(hasSignedInBefore())
@@ -214,16 +218,7 @@ const Browse = ({
       <BrowseSkeleton />
     )
 
-  if (everything.length === 0)
-    return (
-      <p
-        className={cn(
-          cardVariants(),
-          "text-muted-foreground p-5 text-center text-sm"
-        )}>
-        No swap requests yet.
-      </p>
-    )
+  const empty = board.offers.length === 0
 
   const present = {
     moduleLevel: new Set(everything.map(({ code }) => levelOf(code))),
@@ -329,6 +324,45 @@ const Browse = ({
       ))}
     </Accordion>
   )
+
+  if (empty)
+    return (
+      <div className="space-y-6">
+        <div
+          className={cn(
+            cardVariants(),
+            "flex flex-col gap-4 p-5 sm:flex-row sm:items-center"
+          )}>
+          <div className="min-w-0 flex-1 space-y-1">
+            {isSwapOpen(board.phase) && (
+              <SectionHeading>Be the first to post a swap</SectionHeading>
+            )}
+            <p className="text-muted-foreground text-sm">
+              {isSwapOpen(board.phase)
+                ? "Post the index you have and the ones you want. We email you as soon as another student matches."
+                : "No swap requests yet."}
+            </p>
+          </div>
+          {isSwapOpen(board.phase) && (
+            <Button className="w-full sm:w-auto" onClick={onNew}>
+              Post a swap request
+            </Button>
+          )}
+        </div>
+        {everything.length > 0 && (
+          <section className="space-y-3">
+            <div>
+              <SectionHeading>Your modules</SectionHeading>
+              <p className="text-muted-foreground text-sm">
+                Modules in your <TextLink href="/timetable">timetable</TextLink>{" "}
+                and the ones you watch.
+              </p>
+            </div>
+            {list(everything)}
+          </section>
+        )}
+      </div>
+    )
 
   return (
     <div className="space-y-6">

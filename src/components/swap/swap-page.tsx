@@ -147,6 +147,7 @@ const SwapPage = () => {
           onForm={(have, want) => openForm({ have, wants: [want] })}
           onStart={(code, have) => openForm({ code, have, wants: [] })}
           onMine={goToMine}
+          onNew={() => openForm()}
         />
       </TabsContent>
       <TabsContent

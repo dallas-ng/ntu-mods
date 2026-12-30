@@ -703,9 +703,10 @@ describe("Answer page", () => {
 describe("Browse", () => {
   const onForm = vi.fn()
   const onMine = vi.fn()
+  const onNew = vi.fn()
 
-  const browse = async (board: SwapBoard = BOARD) => {
-    routes["GET /data/api/modules.json"] = () => reply({ modules: [] })
+  const browse = async (board: SwapBoard = BOARD, modules: unknown[] = []) => {
+    routes["GET /data/api/modules.json"] = () => reply({ modules })
     const tools = await load()
     const { default: Browse } = await import("@/components/swap/browse")
     const { useBoundState } = await import("@/state/bound.state")
@@ -723,6 +724,7 @@ describe("Browse", () => {
         onForm={onForm}
         onStart={() => {}}
         onMine={onMine}
+        onNew={onNew}
       />
     )
     return tools
@@ -747,9 +749,32 @@ describe("Browse", () => {
   afterEach(async () => {
     onForm.mockReset()
     onMine.mockReset()
+    onNew.mockReset()
     localStorage.removeItem("swap-signed-in")
     const { useBoundState } = await import("@/state/bound.state")
     useBoundState.setState({ timetables: [{}] })
+  })
+
+  it("invites the first swap request when the board is empty", async () => {
+    const { click } = await browse(BOARD)
+    expect(text()).toContain("Be the first to post a swap")
+    expect(text()).toContain(
+      "Post the index you have and the ones you want. We email you as soon as another student matches."
+    )
+    expect(document.querySelector("input")).toBeNull()
+    await click("Post a swap request")
+    expect(onNew).toHaveBeenCalledOnce()
+  })
+
+  it("lists my modules when the board is empty and a filter is set", async () => {
+    window.history.replaceState(null, "", "/?tab=browse&level=3")
+    await browse(BOARD, [
+      { code: "SC2002", title: "Programming", faculty: "SCSE" }
+    ])
+    expect(text()).toContain("Your modules")
+    expect(rows()).toHaveLength(1)
+    expect(rows()[0].textContent).toContain("SC2002")
+    expect(document.querySelector("input")).toBeNull()
   })
 
   it("names a module's last swap", async () => {
