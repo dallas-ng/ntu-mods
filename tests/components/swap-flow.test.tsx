@@ -855,7 +855,7 @@ describe("Browse", () => {
   it("leaves timetable modules out of my swaps when turned off", async () => {
     const { click } = await browse(many)
     expect(text()).toContain("Swaps for you")
-    await click('[role="switch"]')
+    await click('[aria-label="Timetable modules"]')
     expect(text()).toContain("You aren't watching any modules.")
     expect(text()).toContain("More swaps")
     expect(rows()).toHaveLength(4)
@@ -864,7 +864,7 @@ describe("Browse", () => {
     expect(text()).toContain("Modules you watch.")
     expect(rows()[0].textContent).toContain("SC3003")
 
-    await click('[role="switch"]')
+    await click('[aria-label="Timetable modules"]')
     expect(rows()[0].textContent).toContain("SC2002")
     expect(rows()[1].textContent).toContain("SC3003")
   })

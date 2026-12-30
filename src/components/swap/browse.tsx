@@ -1,6 +1,7 @@
 "use client"
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
+import { Calendar } from "lucide-react"
 
 import { useAllModules } from "@/hooks/use-all-modules"
 import { updateSearchParams, useSearchParams } from "@/hooks/use-search-params"
@@ -31,7 +32,6 @@ import { Button } from "@/components/ui/button"
 import { cardVariants, chipBase } from "@/components/ui/card"
 import { SearchField } from "@/components/ui/search-field"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Switch } from "@/components/ui/switch"
 import { TextLink, textLinkVariants } from "@/components/ui/text-link"
 import {
   Tooltip,
@@ -345,47 +345,56 @@ const Browse = ({
   const forYou = (title: string, listed: Group[]) =>
     (listed.length > 0 || onlyToggle) && (
       <section className="space-y-3">
-        <div>
-          <div className="flex items-center justify-between gap-3">
+        <div className="flex items-end justify-between gap-3">
+          <div className="min-w-0">
             <SectionHeading>{title}</SectionHeading>
-            {hasPlan && (
-              <TooltipProvider delayDuration={200}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm">
-                      Timetable modules
-                      <Switch
-                        checked={fromTimetable}
-                        onCheckedChange={(on) => {
-                          setFromTimetable(on)
-                          trackFilter("timetable", on ? "on" : "off")
-                        }}
-                      />
-                    </label>
-                  </TooltipTrigger>
-                  <TooltipContent
-                    collisionPadding={8}
-                    className="max-w-56 text-center">
-                    {fromTimetable
-                      ? "Turn off to see only the modules you watch here."
-                      : "Turn on to see the modules in your timetable here too."}
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            )}
+            <p className="text-muted-foreground text-sm">
+              {onlyToggle ? (
+                "You aren't watching any modules. Select the eye on a module to keep it here."
+              ) : fromTimetable ? (
+                <>
+                  Modules in your{" "}
+                  <TextLink href="/timetable">timetable</TextLink> and the ones
+                  you watch.
+                </>
+              ) : (
+                "Modules you watch."
+              )}
+            </p>
           </div>
-          <p className="text-muted-foreground text-sm">
-            {onlyToggle ? (
-              "You aren't watching any modules. Select the eye on a module to keep it here."
-            ) : fromTimetable ? (
-              <>
-                Modules in your <TextLink href="/timetable">timetable</TextLink>{" "}
-                and the ones you watch.
-              </>
-            ) : (
-              "Modules you watch."
-            )}
-          </p>
+          {hasPlan && (
+            <TooltipProvider delayDuration={200}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  {/* Not data-state, which the tooltip sets on it too. */}
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Timetable modules"
+                    aria-pressed={fromTimetable}
+                    className={cn(
+                      "shrink-0",
+                      fromTimetable
+                        ? "border-primary bg-primary-subtle text-primary hover:bg-primary-subtle hover:text-primary/80 dark:border-primary dark:bg-primary-subtle dark:hover:bg-primary-subtle"
+                        : "text-muted-foreground"
+                    )}
+                    onClick={() => {
+                      setFromTimetable(!fromTimetable)
+                      trackFilter("timetable", fromTimetable ? "off" : "on")
+                    }}>
+                    <Calendar />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent
+                  collisionPadding={8}
+                  className="max-w-56 text-center">
+                  {fromTimetable
+                    ? "Showing modules in your timetable. Select to hide them."
+                    : "Modules in your timetable are hidden. Select to show them."}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
         </div>
         {list(listed.slice(0, mineLimit))}
         {listed.length > mineLimit && (
