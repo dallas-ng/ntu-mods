@@ -289,9 +289,14 @@ const banner =
                   <span class="shrink-0 text-base leading-6 font-semibold text-black">
                     Index Marketplace
                   </span>
-                  <span class="text-sm leading-[1.2] text-black sm:leading-5">
-                    Swap indexes with other students. Available now till{" "}
-                    {banner.closesOn}.
+                  <span class="text-xs leading-4 text-black sm:text-sm sm:leading-5">
+                    <span class="max-sm:block">
+                      Swap indexes with other students.
+                    </span>{" "}
+                    <span class="max-sm:block">
+                      Available now till{" "}
+                      {banner.closesOn.replace(" ", "\u00a0")}.
+                    </span>
                   </span>
                 </div>
                 <span class="inline-flex shrink-0 items-center rounded-md bg-black px-3 py-1.5 text-sm font-medium text-white">
@@ -300,13 +305,8 @@ const banner =
                 </span>
               </>
             ) : (
-              <p
-                class={cn(
-                  "text-center text-sm leading-[1.2] text-balance md:leading-5",
-                  "font-medium text-black"
-                )}>
-                {banner.text}
-                <Fragment set:html={bannerArrowSvg} />
+              <p class="text-center text-sm leading-[1.2] font-medium text-balance text-black md:leading-5">
+                <Fragment set:html={banner.text + bannerArrowSvg} />
               </p>
             )
           }
