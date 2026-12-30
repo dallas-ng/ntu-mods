@@ -35,7 +35,7 @@ export const PlannedTitle = ({ title }: { title: string }) => {
             <TooltipContent
               collisionPadding={8}
               className="max-w-56 text-center whitespace-normal">
-              This module is in your timetable, so its swaps are shown first.
+              This module is in your timetable.
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>

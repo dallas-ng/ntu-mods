@@ -794,7 +794,11 @@ describe("Browse", () => {
     onNew.mockReset()
     localStorage.removeItem("swap-signed-in")
     const { useBoundState } = await import("@/state/bound.state")
-    useBoundState.setState({ timetables: [{}] })
+    useBoundState.setState({
+      timetables: [{}],
+      watchedModules: [],
+      swapsFromTimetable: true
+    })
   })
 
   it("invites the first swap request when the board is empty", async () => {
@@ -846,6 +850,23 @@ describe("Browse", () => {
       { code: "SC2002", index: "10235" },
       { code: "SC2002", index: "10234" }
     )
+  })
+
+  it("leaves timetable modules out of my swaps when turned off", async () => {
+    const { click } = await browse(many)
+    expect(text()).toContain("Swaps for you")
+    await click('[role="switch"]')
+    expect(text()).toContain("You aren't watching any modules.")
+    expect(text()).toContain("More swaps")
+    expect(rows()).toHaveLength(4)
+
+    await click('[aria-label="Watch SC3003"]')
+    expect(text()).toContain("Modules you watch.")
+    expect(rows()[0].textContent).toContain("SC3003")
+
+    await click('[role="switch"]')
+    expect(rows()[0].textContent).toContain("SC2002")
+    expect(rows()[1].textContent).toContain("SC3003")
   })
 
   it("shows an index's classes beside mine", async () => {

@@ -31,7 +31,14 @@ import { Button } from "@/components/ui/button"
 import { cardVariants, chipBase } from "@/components/ui/card"
 import { SearchField } from "@/components/ui/search-field"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Switch } from "@/components/ui/switch"
 import { TextLink, textLinkVariants } from "@/components/ui/text-link"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger
+} from "@/components/ui/tooltip"
 import { SectionHeading } from "@/components/header"
 import type { FacetKey } from "@/components/mods/mods-filter-shared"
 import ShowMore from "@/components/mods/show-more"
@@ -54,7 +61,7 @@ const CLICK_SETTLE_MS = 800
 /** Search on its own line on phones, everything on one from sm. */
 const TOOLBAR = "flex flex-wrap items-center gap-2"
 
-type Filter = "level" | "school"
+type Filter = "level" | "school" | "timetable"
 
 const NO_PLAN: BoardContext["plan"] = {}
 const NO_FILTERS: BoardFilters = { query: "", levels: [], schools: [] }
@@ -131,6 +138,8 @@ const Browse = ({
   const semester = board?.semester ?? `${latestYear}_${latestSemester}`
   const { modules, isLoading: modulesLoading } = useAllModules()
   const watched = useBoundState((s) => s.watchedModules)
+  const fromTimetable = useBoundState((s) => s.swapsFromTimetable)
+  const setFromTimetable = useBoundState((s) => s.setSwapsFromTimetable)
   const timetable = useBoundState((s) => s.timetables[s.timetableIndex])
   const planSemester = useBoundState((s) => s.planSemesters[s.timetableIndex])
   const now = useNow()
@@ -145,9 +154,10 @@ const Browse = ({
       titles: new Map(modules.map((m) => [m.code, m.title])),
       schools: new Map(modules.map((m) => [m.code, m.faculty ?? ""])),
       plan,
-      watched
+      watched,
+      fromTimetable
     }),
-    [modules, plan, watched]
+    [modules, plan, watched, fromTimetable]
   )
   const everything = useMemo(
     () => (board ? groupBoard(board, NO_FILTERS, context) : []),
@@ -192,16 +202,18 @@ const Browse = ({
     return () => clearTimeout(id)
   }, [query])
 
-  const setFilter = (filter: Filter, value: string) => {
+  const trackFilter = (filter: Filter, value: string) => {
+    clearTimeout(timers.current[filter])
+    timers.current[filter] = window.setTimeout(
+      () => track("index_swap_browse_filtered", { filter, value }),
+      CLICK_SETTLE_MS
+    )
+  }
+  const setFilter = (filter: "level" | "school", value: string) => {
     updateSearchParams((next) =>
       value ? next.set(filter, value) : next.delete(filter)
     )
-    clearTimeout(timers.current[filter])
-    timers.current[filter] = window.setTimeout(
-      () =>
-        track("index_swap_browse_filtered", { filter, value: value || "all" }),
-      CLICK_SETTLE_MS
-    )
+    trackFilter(filter, value || "all")
   }
   const clearAll = () => {
     setQuery("")
@@ -325,6 +337,67 @@ const Browse = ({
     </Accordion>
   )
 
+  const hasPlan = Object.keys(plan).length > 0
+  // Turned off with nothing watched, it stays so that it can be turned back on.
+  const onlyToggle =
+    hasPlan && !fromTimetable && !everything.some((group) => group.mine)
+
+  const forYou = (title: string, listed: Group[]) =>
+    (listed.length > 0 || onlyToggle) && (
+      <section className="space-y-3">
+        <div>
+          <div className="flex items-center justify-between gap-3">
+            <SectionHeading>{title}</SectionHeading>
+            {hasPlan && (
+              <TooltipProvider delayDuration={200}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm">
+                      Timetable modules
+                      <Switch
+                        checked={fromTimetable}
+                        onCheckedChange={(on) => {
+                          setFromTimetable(on)
+                          trackFilter("timetable", on ? "on" : "off")
+                        }}
+                      />
+                    </label>
+                  </TooltipTrigger>
+                  <TooltipContent
+                    collisionPadding={8}
+                    className="max-w-56 text-center">
+                    {fromTimetable
+                      ? "Turn off to see only the modules you watch here."
+                      : "Turn on to see the modules in your timetable here too."}
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            )}
+          </div>
+          <p className="text-muted-foreground text-sm">
+            {onlyToggle ? (
+              "You aren't watching any modules. Select the eye on a module to keep it here."
+            ) : fromTimetable ? (
+              <>
+                Modules in your <TextLink href="/timetable">timetable</TextLink>{" "}
+                and the ones you watch.
+              </>
+            ) : (
+              "Modules you watch."
+            )}
+          </p>
+        </div>
+        {list(listed.slice(0, mineLimit))}
+        {listed.length > mineLimit && (
+          <ShowMore
+            shown={mineLimit}
+            total={listed.length}
+            onClick={() => setMineLimit((n) => n + MODULES_SHOWN)}
+          />
+        )}
+      </section>
+    )
+
   if (empty)
     return (
       <div className="space-y-6">
@@ -349,18 +422,7 @@ const Browse = ({
             </Button>
           )}
         </div>
-        {everything.length > 0 && (
-          <section className="space-y-3">
-            <div>
-              <SectionHeading>Your modules</SectionHeading>
-              <p className="text-muted-foreground text-sm">
-                Modules in your <TextLink href="/timetable">timetable</TextLink>{" "}
-                and the ones you watch.
-              </p>
-            </div>
-            {list(everything)}
-          </section>
-        )}
+        {forYou("Your modules", everything)}
       </div>
     )
 
@@ -397,30 +459,11 @@ const Browse = ({
         </p>
       ) : (
         <>
-          {mine.length > 0 && (
-            <section className="space-y-3">
-              <div>
-                <SectionHeading>Swaps for you</SectionHeading>
-                <p className="text-muted-foreground text-sm">
-                  Modules in your{" "}
-                  <TextLink href="/timetable">timetable</TextLink> and the ones
-                  you watch.
-                </p>
-              </div>
-              {list(mine.slice(0, mineLimit))}
-              {mine.length > mineLimit && (
-                <ShowMore
-                  shown={mineLimit}
-                  total={mine.length}
-                  onClick={() => setMineLimit((n) => n + MODULES_SHOWN)}
-                />
-              )}
-            </section>
-          )}
+          {forYou("Swaps for you", mine)}
           {others.length > 0 && (
             <section className="space-y-3">
               <SectionHeading>
-                {mine.length > 0 ? "More swaps" : "All swaps"}
+                {mine.length > 0 || onlyToggle ? "More swaps" : "All swaps"}
               </SectionHeading>
               {list(shown)}
               {others.length > shown.length && (

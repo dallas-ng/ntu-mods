@@ -45,7 +45,8 @@ const context: BoardContext = {
     ["MH1810", "MATH"]
   ]),
   plan: {},
-  watched: []
+  watched: [],
+  fromTimetable: true
 }
 
 const view = (

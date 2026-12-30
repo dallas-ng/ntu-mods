@@ -16,6 +16,8 @@ export interface BoardContext {
   /** The current timetable plan: module code -> index held. */
   plan: Record<string, string>
   watched: string[]
+  /** Whether the plan's modules count as theirs, as watched ones always do. */
+  fromTimetable: boolean
 }
 
 export interface Group {
@@ -27,7 +29,7 @@ export interface Group {
   requests: number
   /** When an offer last changed. */
   latest: number
-  /** In their timetable, or watched: listed on its own, first. */
+  /** Watched, or in their timetable unless turned off: listed on its own, first. */
   mine: boolean
   /** The index they hold, when someone here wants it. */
   wanted: string | null
@@ -73,13 +75,16 @@ function matcher(query: string, titles: Map<string, string>) {
 export function groupBoard(
   board: Pick<SwapBoard, "offers" | "recentlyTaken">,
   { query, levels, schools }: BoardFilters,
-  { titles, plan, watched, schools: schoolOf }: BoardContext
+  { titles, plan, watched, fromTimetable, schools: schoolOf }: BoardContext
 ): Group[] {
   const hit = matcher(query, titles)
   const allowed = (code: string) =>
     (levels.length === 0 || levels.includes(levelOf(code))) &&
     (schools.length === 0 || schools.includes(schoolOf.get(code) ?? ""))
-  const mine = new Set([...Object.keys(plan), ...watched])
+  const mine = new Set([
+    ...(fromTimetable ? Object.keys(plan) : []),
+    ...watched
+  ])
   const groups = new Map<string, Group>()
   const groupOf = (code: string) => {
     let group = groups.get(code)
