@@ -1,6 +1,6 @@
 /**
  * Draws the social cards that come from data: /mods, /exams, /timetable,
- * /links, /tools, /developers, /share, /faq, /ai-instructions, one per BDE and
+ * /index-marketplace, /links, /tools, /developers, /share, /faq, /ai-instructions, one per BDE and
  * topic page, /articles, one per article, /calendar, and one per module.
  *
  * - `pnpm og` draws all of them into out/og
@@ -36,6 +36,9 @@ import {
   AI_INSTRUCTIONS_SUMMARY,
   AI_INSTRUCTIONS_TITLE
 } from "@/lib/ai-instructions"
+import { sgtDay } from "@/lib/singapore-time"
+import { SWAP_PATH } from "@/lib/swap/config"
+import { swapWindow } from "@/lib/swap/phase"
 import { getAllAcademicYearCalendars } from "@/lib/academic-calendar"
 import { formatCount } from "@/lib/format"
 import { calendarCardData } from "@/lib/og/calendar"
@@ -80,7 +83,13 @@ import { articleCard, articlesCard, readArticles } from "./article-cards"
 import { DEVELOPER_CARDS } from "./developer-cards"
 import { docsFonts } from "./docs-designs"
 import { examPeriod } from "./exam-period"
-import { FAQ_CARD_IDS, faqCard, readersCard, shareCard } from "./page-designs"
+import {
+  FAQ_CARD_IDS,
+  faqCard,
+  readersCard,
+  shareCard,
+  swapPageCard
+} from "./page-designs"
 import { TOOL_CARDS } from "./tool-cards"
 import { sampleWeek, TIMETABLE_HOURS } from "./sample-timetable"
 
@@ -238,6 +247,37 @@ const sharePageCard: Card = {
     })
 }
 
+const swapMarketCard: Card = {
+  name: pageCardName(SWAP_PATH),
+  draw: () => {
+    // Any module of the sample week with an index to swap for.
+    const swap = sampleWeek()
+      .blocks.map(({ code }) => ({
+        code,
+        indexes: Object.keys(
+          getModuleIndexesData(code, current.year, current.semester) ?? {}
+        )
+      }))
+      .find(({ indexes }) => indexes.length > 1)
+    if (!swap) throw new Error("no module with two indexes")
+    const [mine, theirs] = swap.indexes
+    const dates = swapWindow(`${current.year}_${current.semester}`)
+    return swapPageCard({
+      title: "NTU Index Marketplace",
+      facts: dates
+        ? [
+            `Find a swap from ${sgtDay(dates.opensAt)}`,
+            // It closes at the midnight after its last day.
+            `Swap ${sgtDay(dates.addDropAt)} to ${sgtDay(dates.closesAt - 1)}`
+          ]
+        : ["Swap class indexes with other students"],
+      code: swap.code,
+      indexes: [mine, theirs],
+      logo
+    })
+  }
+}
+
 /** The whole sentences that fit in `max` characters, and at least one. */
 const firstSentences = (text: string, max: number) => {
   const [first, ...rest] = text.split(/(?<=\.) /)
@@ -355,6 +395,7 @@ const offeringCards: Card[] = [
 
 const cards = [
   sharePageCard,
+  swapMarketCard,
   faqPageCard,
   aiPageCard,
   modsCard,
