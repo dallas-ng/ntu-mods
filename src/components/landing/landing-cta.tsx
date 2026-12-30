@@ -25,7 +25,7 @@ const LandingCTA = ({ semesterLabel, swapOpen }: Props) => {
   return (
     <div className="relative w-full text-center xl:text-left">
       {swapOpen && (
-        <Pill href={SWAP_PATH} data-swap-open="">
+        <Pill href={SWAP_PATH} data-swap-open="" data-swap-source="home_pill">
           New: Index Marketplace
         </Pill>
       )}

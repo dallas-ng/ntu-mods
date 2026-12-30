@@ -503,7 +503,12 @@ describe("My swaps", () => {
     })
     expect(find("[role=dialog]")).not.toBeNull()
     expect(localStorage.getItem("swap-guide-seen")).toBeNull()
+    await click('[href="/articles/ntu-swap-index"]')
+    expect(track).not.toHaveBeenCalled()
     await click("Got it")
+    expect(track.mock.calls).toEqual([
+      ["index_swap_guide_finished", { read_article: true }]
+    ])
     expect(localStorage.getItem("swap-guide-seen")).toBe("1")
     expect(find("[role=dialog]")).toBeNull()
     await unmount()
@@ -540,6 +545,7 @@ describe("My swaps", () => {
     await click("Got it")
     expect(find("[role=dialog]")).toBeNull()
     expect(document.activeElement).toBe(find('[aria-label="How it works"]'))
+    expect(track).not.toHaveBeenCalled()
   })
 
   it("opens a linked swap on Browse and clears the link after", async () => {

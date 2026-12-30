@@ -15,7 +15,9 @@ const LandingSwap = () => (
         </p>
       </div>
       <Button size="lg" className="shrink-0" asChild>
-        <a href={SWAP_PATH}>Find a swap</a>
+        <a href={SWAP_PATH} data-swap-source="home_video">
+          Find a swap
+        </a>
       </Button>
     </div>
     <SwapVideo className="bg-background rounded-2xl" />
