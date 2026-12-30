@@ -41,8 +41,8 @@ import { clashText, IndexClasses } from "./index-row"
 
 const READY_NOTE = "Someone has this and wants yours."
 
-/** Fewer rows than this are quicker to read than to filter. */
-const FILTER_FROM = 7
+/** Always shown. One without classes is disabled. */
+const WEEKDAYS = [1, 2, 3, 4, 5]
 
 /** One choice in the ranked list. */
 const ChoiceRow = ({
@@ -158,37 +158,36 @@ const WantPicker = ({
   const groups = [...new Set(indexes.map((index) => times.get(index)))].map(
     (time) => indexes.filter((index) => times.get(index) === time)
   )
-  // With one index at each time, both ways are the same list.
-  const both = groups.length < indexes.length
+  const shared = groups.length < indexes.length
 
+  // Their own index comes first, unless a link or an edit brought picks along.
+  const [prefilled] = useState(wants.length > 0)
+  const waiting = !held && !prefilled
   const [ordering, setOrdering] = useState(false)
   const [mode, setMode] = useState("time")
   const [day, setDay] = useState("")
   const [query, setQuery] = useState("")
-  const byTime = both && mode === "time"
+  const byTime = mode === "time"
   const days = [
     ...new Set(indexes.flatMap((index) => own[index].map((s) => s.day)))
   ]
     .filter((d) => d > 0)
     .sort()
-  const byDay = byTime && groups.length >= FILTER_FROM && days.length > 1
-  const search = !byTime && indexes.length >= FILTER_FROM
-  const rows = byTime
-    ? groups.filter(
-        ([first]) =>
-          !byDay || !day || own[first].some((s) => String(s.day) === day)
-      )
-    : indexes
-        .filter(
-          (index) =>
-            !search ||
+  const rows = waiting
+    ? []
+    : byTime
+      ? groups.filter(
+          ([first]) => !day || own[first].some((s) => String(s.day) === day)
+        )
+      : indexes
+          .filter((index) =>
             searchIndex(
               index,
               own[index].length ? own[index] : all[index],
               query
             )
-        )
-        .map((index) => [index])
+          )
+          .map((index) => [index])
 
   const wanted = wantedIndexes(wants)
   const room = wants.length < MAX_CHOICES ? MAX_WANTS - wanted.length : 0
@@ -259,8 +258,9 @@ const WantPicker = ({
                 {clashes && (byTime || vacancies) && " · "}
                 {/* The numbers, where the order goes by them and not the time. */}
                 {byTime &&
-                  (choiceLabel({ any: true, indexes: members }, times) ===
-                  orList(members)
+                  (members.length === 1 ||
+                  choiceLabel({ any: true, indexes: members }, times) ===
+                    orList(members)
                     ? members.join(", ")
                     : count)}
                 {byTime && vacancies && " · "}
@@ -274,7 +274,7 @@ const WantPicker = ({
               </p>
             </div>
             <div className="text-xs empty:hidden">
-              {both && !byTime && classGroups.size > 0 && (
+              {shared && !byTime && classGroups.size > 0 && (
                 <p className="text-muted-foreground">
                   Group {[...classGroups].join(", ")}
                 </p>
@@ -330,33 +330,40 @@ const WantPicker = ({
         <div className="flex flex-wrap items-center gap-2">
           {!ordering && (
             <>
-              {both && (
-                <Tabs value={mode} onValueChange={setMode}>
-                  <TabsList aria-label="Pick by">
-                    <TabsTrigger value="time">By time</TabsTrigger>
-                    <TabsTrigger value="index">By index</TabsTrigger>
-                  </TabsList>
-                </Tabs>
-              )}
-              {byDay && (
+              <Tabs value={mode} onValueChange={setMode}>
+                <TabsList aria-label="Pick by">
+                  <TabsTrigger value="time" disabled={waiting}>
+                    By time
+                  </TabsTrigger>
+                  <TabsTrigger value="index" disabled={waiting}>
+                    By index
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+              {byTime && (
                 <ToggleGroup
                   type="single"
                   variant="outline"
                   aria-label="Day"
+                  disabled={waiting}
                   className="max-sm:order-last"
                   value={day || "all"}
                   onValueChange={(next) => setDay(next === "all" ? "" : next)}>
-                  <ToggleGroupItem value="all" className="w-13">
+                  <ToggleGroupItem value="all" className="w-11 px-0">
                     All
                   </ToggleGroupItem>
-                  {days.map((d) => (
-                    <ToggleGroupItem key={d} value={String(d)} className="w-13">
+                  {[...new Set([...WEEKDAYS, ...days])].map((d) => (
+                    <ToggleGroupItem
+                      key={d}
+                      value={String(d)}
+                      disabled={!days.includes(d)}
+                      className="w-11 px-0">
                       {shortDayName(d)}
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
               )}
-              {search && (
+              {!byTime && (
                 <SearchField
                   wrapperClassName="min-w-48 flex-1 max-sm:order-last max-sm:basis-full"
                   aria-label="Search indexes"
@@ -375,6 +382,7 @@ const WantPicker = ({
             type="button"
             variant="outline"
             className="ml-auto"
+            disabled={waiting}
             onClick={() => setOrdering(!ordering)}>
             {ordering
               ? "Back to indexes"
@@ -411,7 +419,9 @@ const WantPicker = ({
                 {!code
                   ? "Choose a module to see its indexes."
                   : indexes.length || wants.length
-                    ? "No indexes found"
+                    ? waiting
+                      ? "Choose the index you have to see the others."
+                      : "No indexes found"
                     : `${code} has no other index to swap for.`}
               </EmptyRow>
             )}

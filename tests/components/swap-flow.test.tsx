@@ -356,8 +356,6 @@ describe("My swaps", () => {
     const wants = [{ code: "SC2002", index: "10235" }]
     const { click } = await newRequest({ have, wants })
 
-    // Each time has one index, so there is one list and no choice of two.
-    expect(document.querySelector("form [role=tab]")).toBeNull()
     await click("Post request")
     expect(sent("POST /api/swaps/requests")[0].body).toEqual({ have, wants })
     expect(text()).toContain("Request posted")
@@ -640,7 +638,10 @@ describe("My swaps", () => {
     const any = (choice: number, ...indexes: string[]) =>
       indexes.map((index) => ({ code: "SC2002", index, choice, any: true }))
     const thursday = ["10235", "10236", "10237"]
-    const pickTimes = async (wants: Prefill["wants"] = []) => {
+    const pickTimes = async (
+      wants: Prefill["wants"] = [],
+      held: Prefill["have"] = have
+    ) => {
       routes["GET /api/swaps/me"] = () => reply(signedIn())
       routes["GET /data/api/indexes/2026_2.json"] = () =>
         reply({
@@ -655,7 +656,7 @@ describe("My swaps", () => {
           }
         })
       routes["POST /api/swaps/requests"] = () => reply(signedIn())
-      const tools = await newRequest({ have, wants })
+      const tools = await newRequest({ code: "SC2002", have: held, wants })
       const boxes = () =>
         [...document.querySelectorAll<HTMLElement>("li [role=checkbox]")].map(
           (box) => box.getAttribute("aria-label")
@@ -680,6 +681,26 @@ describe("My swaps", () => {
       }
       return { ...tools, boxes, tick, show, posts }
     }
+
+    it("waits for the index they have, with its buttons in place", async () => {
+      const { boxes } = await pickTimes([], null)
+      const off = [
+        ...document.querySelectorAll<HTMLButtonElement>("form button:disabled")
+      ].map((b) => b.textContent)
+      expect(off).toEqual(
+        "By time,By index,All,Mon,Tue,Wed,Thu,Fri,Your order".split(",")
+      )
+      expect(boxes()).toEqual([])
+      expect(text()).toContain("Choose the index you have to see the others.")
+    })
+
+    it("turns off the days without a class", async () => {
+      await pickTimes()
+      const off = [
+        ...document.querySelectorAll<HTMLButtonElement>("form button:disabled")
+      ].map((b) => b.textContent)
+      expect(off).toEqual(["Mon", "Wed"])
+    })
 
     it("ticks a whole time, with the time they have last", async () => {
       const { boxes, click, tick, posts } = await pickTimes()
