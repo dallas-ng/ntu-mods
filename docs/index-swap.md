@@ -110,7 +110,7 @@ The `INDEX_SWAP_DISABLED` secret (any value): the job does nothing and every cha
 4. For Telegram, create a bot with [@BotFather](https://t.me/BotFather), open its Login Widget settings, allow `https://ntumods.com/index-swap/telegram`, and set the secrets `TELEGRAM_CLIENT_ID` and `TELEGRAM_CLIENT_SECRET`. Connect a real account before launch: this has only been tested against a stand-in.
 5. Done 30 Dec 2026: Cloudflare Email Sending for ntumods.com (`swap@`). Its records sit on `cf-bounce.ntumods.com`, apart from Resend's.
 6. Deploy, send a code to a real NTU inbox (check spam), and check SPF, DKIM and DMARC pass in its headers.
-7. Set `INDEX_SWAP_LIVE`, which also switches on its banner on every page, and add a changelog entry.
+7. Set `INDEX_SWAP_LIVE`. Once everything works on the live site, set `SWAP_BANNER_LIVE` to put its banner on every page, and add a changelog entry.
 
 Until then the deployed site has an empty board and sign-in "not ready".
 

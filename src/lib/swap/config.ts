@@ -10,6 +10,12 @@
  */
 export const INDEX_SWAP_LIVE: boolean = true
 
+/**
+ * Puts the marketplace's banner on every page in place of the announcement,
+ * until swaps close. Turn it on once everything works on the live site.
+ */
+export const SWAP_BANNER_LIVE: boolean = false
+
 export const SWAP_PATH = "/index-swap"
 
 /** The hours the vacancy schedule leaves out: the swap job runs on both. */
