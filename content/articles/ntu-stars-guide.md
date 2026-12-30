@@ -4,7 +4,7 @@ shortTitle: "NTU STARS Guide"
 description: "Open the official NTU STARS (NTUSTARS) login, find your registration timeslot, plan backup indexes with a STARS planner and know what to do in add/drop."
 summary: "Log in, find your timeslot and have backup indexes ready before registration opens."
 date: "2026-06-08"
-updated: "2026-12-06"
+updated: "2026-12-30"
 author: "NTUMods"
 category: "STARS"
 tags: ["NTU STARS", "STARS NTU", "ntu stars planner", "stars planner ntu", "ntu module registration", "ntu stars system", "stars bidding ntu", "ntu stars guide", "ntu stars dates", "ntu stars registration", "ntustars", "ntu stars login", "stars ntu login", "ntu stars full form", "ntu stars waitlist", "ntu stars swap index", "ntu stars freshmen", "ntu stars add drop", "ntu star", "star ntu"]
@@ -158,7 +158,7 @@ STARS stands for Student Automated Registration System. It is the official modul
 
 ### Can I swap my index with another student in STARS?
 
-STARS lets you drop and add indexes yourself while seats are available. Some students also use peer index-swap tools such as SwapHub to find a classmate who wants the opposite swap. These are not run by NTU, so confirm the swap in STARS yourself before relying on it.
+Yes, if you are both in the same module and each want the other's index. To find that student, post your index on [Index Marketplace](/index-marketplace), which is free and emails you when someone matches. Other tools such as SwapHub do a similar job. None of these are run by NTU, so make the swap in STARS yourselves and check that it went through. See [How to Swap Index at NTU](/articles/ntu-swap-index) for the steps.
 
 ### Do freshmen need to bid in STARS?
 

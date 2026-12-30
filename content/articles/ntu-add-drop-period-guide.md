@@ -26,7 +26,7 @@ For AY2026/27 Semester 2, check your school's registration instructions and pers
 
 | If this happens | What to do |
 | --- | --- |
-| Your class is full | Check available indexes in STARS and keep your current place while you look for a swap. |
+| Your class is full | Check available indexes in STARS and keep your current place while you [look for a student to swap with](/articles/ntu-swap-index). |
 | Two classes clash | Compare backup indexes in the [timetable planner](/timetable), then make the change in STARS. |
 | Your BDE is missing | Check the [allocation results](/articles/ntu-bde-allocation-results-release-date), then look for an alternative or follow your school's appeal instructions. |
 
