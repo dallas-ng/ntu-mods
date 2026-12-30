@@ -58,9 +58,10 @@ if (latest || offering) {
         MISS_CACHE_HEADERS,
         CACHE_TAGS.courseData,
         moduleCacheTag(code),
-        CACHE_TAGS.routeModuleHtml
+        CACHE_TAGS.routeModuleHtml,
+        CACHE_TAGS.notFound
       )
-    : MISS_CACHE_HEADERS
+    : withCacheTags(MISS_CACHE_HEADERS, CACHE_TAGS.notFound)
   for (const [name, value] of Object.entries(headers)) {
     Astro.response.headers.set(name, value)
   }

@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro"
 import { env, waitUntil } from "cloudflare:workers"
 
-import { ARTICLE_VIEWS_CACHE_HEADERS } from "@/lib/edge-cache"
+import { ARTICLE_VIEWS_CACHE_HEADERS, CACHE_TAGS } from "@/lib/edge-cache"
 import { reportServerError } from "@/lib/posthog-server"
 import {
   bodyTooLarge,
@@ -54,7 +54,8 @@ export const GET: APIRoute = async ({ url }) => {
       status: 308,
       headers: {
         Location: url.pathname,
-        "Cache-Control": "public, max-age=86400"
+        "Cache-Control": "public, max-age=86400",
+        "Cache-Tag": CACHE_TAGS.articleViews
       }
     })
   }

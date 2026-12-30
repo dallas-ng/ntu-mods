@@ -164,6 +164,10 @@ const handler: APIRoute = async ({ params, request, url }) => {
     for (const [name, value] of Object.entries(POSTHOG_ASSET_CACHE_HEADERS)) {
       responseHeaders.set(name, value)
     }
+  } else if (request.method === "GET" || request.method === "HEAD") {
+    // Prevent RFC 9111 heuristic freshness from caching non-asset PostHog API
+    // or error responses in Workers Cache.
+    responseHeaders.set("Cache-Control", "no-store")
   }
 
   return new Response(proxied.body, {

@@ -48,11 +48,15 @@ const coursesDir = await fs
   .stat(path.join(OUT, "data/api/courses"))
   .then(() => path.join(OUT, "data/api/courses"))
   .catch(() => path.join(ROOT, "public/data/api/courses"))
-const cacheManifest = await buildCacheManifest({ root: ROOT, coursesDir })
+const cacheManifest = await buildCacheManifest({
+  root: ROOT,
+  clientDir: OUT,
+  coursesDir
+})
 await fs.writeFile(
   path.join(OUT, CACHE_MANIFEST_FILE),
   JSON.stringify(cacheManifest) + "\n"
 )
 console.log(
-  `[data-version] ${version} (${Object.keys(cacheManifest.courses).length} courses tracked for cache purge)`
+  `[data-version] ${version} (${Object.keys(cacheManifest.courses).length} courses, ${Object.keys(cacheManifest.staticFiles).length} static files, ${Object.keys(cacheManifest.tags).length} route tags tracked)`
 )

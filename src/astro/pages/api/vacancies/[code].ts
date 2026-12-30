@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro"
 import { env } from "cloudflare:workers"
 
+import { CACHE_TAGS } from "@/lib/edge-cache"
 import { rateLimit } from "@/lib/server/guard"
 import { jsonError, NOINDEX_HEADER } from "@/lib/server/json"
 import { type MetricContext, withApiMetric } from "@/lib/server/metrics"
@@ -39,6 +40,7 @@ async function serve(
       headers: {
         Location: `/api/vacancies/${encodeURIComponent(code)}`,
         "Cache-Control": "public, max-age=86400",
+        "Cache-Tag": CACHE_TAGS.vacancies,
         ...NOINDEX_HEADER
       }
     })

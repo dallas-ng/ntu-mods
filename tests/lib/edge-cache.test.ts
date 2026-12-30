@@ -63,6 +63,12 @@ describe("edge cache headers", () => {
           `${pattern} overrides Cache-Control without detaching Cloudflare-CDN-Cache-Control`
         ).toContain("! Cloudflare-CDN-Cache-Control")
       }
+      if (rules.includes("Cache-Control: no-cache")) {
+        expect(
+          rules,
+          `${pattern} sets no-cache without detaching Cache-Tag`
+        ).toContain("! Cache-Tag")
+      }
     }
   })
 })

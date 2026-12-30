@@ -102,6 +102,7 @@ describe("worker default.fetch archive proxy", () => {
     expect(res.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
       "public, max-age=2592000, stale-while-revalidate=31536000, stale-if-error=31536000"
     )
+    expect(res.headers.get("Cache-Tag")).toBe("archive")
     expect(astro.fetch).not.toHaveBeenCalled()
   })
 
@@ -176,6 +177,7 @@ describe("worker default.fetch archive proxy", () => {
     expect(res.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
       "public, max-age=3600"
     )
+    expect(res.headers.get("Cache-Tag")).toBe("not-found")
     expect(astro.fetch).not.toHaveBeenCalled()
     expect(env.ARCHIVE?.fetch).not.toHaveBeenCalled()
   })
@@ -328,7 +330,7 @@ describe("worker default.fetch archive proxy", () => {
     expect(badModRes.status).toBe(404)
     expect(await badModRes.text()).toBe("<html>Not found</html>")
     expect(badModRes.headers.get("Cache-Tag")).toBe(
-      "course-data,mod-ZZ9999,route-module-html"
+      "course-data,mod-ZZ9999,route-module-html,not-found"
     )
     expect(astro.fetch).not.toHaveBeenCalled()
 

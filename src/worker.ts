@@ -66,7 +66,9 @@ function redirectResponse(location: string, status: number): Response {
     status,
     headers: {
       Location: location,
-      "X-Content-Type-Options": "nosniff"
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "public, max-age=86400",
+      "Cache-Tag": CACHE_TAGS.redirects
     }
   })
 }
@@ -129,9 +131,10 @@ async function staticNotFoundResponse(
           MISS_CACHE_HEADERS,
           CACHE_TAGS.courseData,
           moduleCacheTag(modCode),
-          CACHE_TAGS.routeModuleHtml
+          CACHE_TAGS.routeModuleHtml,
+          CACHE_TAGS.notFound
         )
-      : MISS_CACHE_HEADERS
+      : withCacheTags(MISS_CACHE_HEADERS, CACHE_TAGS.notFound)
     return new Response(method === "HEAD" ? null : res.body, {
       status: 404,
       headers: {
@@ -174,6 +177,7 @@ function notFoundResponse(
       "Content-Type": "text/plain; charset=utf-8",
       "X-Content-Type-Options": "nosniff",
       "X-Robots-Tag": "noindex",
+      "Cache-Tag": CACHE_TAGS.notFound,
       ...cacheHeaders
     }
   })

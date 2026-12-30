@@ -10,11 +10,13 @@ import { json, jsonError, NOINDEX_HEADER } from "@/lib/server/json"
 
 export const prerender = false
 
-const MAX_BODY_BYTES = 16_384
-const MAX_TAGS_PER_REQUEST = 100
+const MAX_BODY_BYTES = 32_768
+const MAX_OPS_PER_REQUEST = 100
 const MIN_TOKEN_LENGTH = 16
 // Cloudflare Cache-Tag rules: printable ASCII without whitespace or commas.
 const VALID_TAG = /^[\x21-\x2b\x2d-\x7e]{1,128}$/
+// Cloudflare pathPrefixes rules: path starting with "/", no scheme/host/query/fragment/whitespace.
+const VALID_PREFIX = /^\/[^\s?#]{0,512}$/
 const NO_STORE_HEADERS = {
   ...NOINDEX_HEADER,
   "Cache-Control": "no-store"
@@ -59,31 +61,49 @@ function parsePurgePayload(raw: string): WorkersCachePurgeOptions | string {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     return "Body must be a JSON object"
   }
-  const { tags, purgeEverything } = parsed as {
+  const { tags, pathPrefixes, purgeEverything } = parsed as {
     tags?: unknown
+    pathPrefixes?: unknown
     purgeEverything?: unknown
   }
   if (purgeEverything === true) {
-    if (tags !== undefined) {
-      return "purgeEverything cannot be combined with tags"
+    if (tags !== undefined || pathPrefixes !== undefined) {
+      return "purgeEverything cannot be combined with tags or pathPrefixes"
     }
     return { purgeEverything: true }
   }
-  if (
-    !Array.isArray(tags) ||
-    tags.length === 0 ||
-    tags.length > MAX_TAGS_PER_REQUEST
-  ) {
-    return `tags must be an array of 1 to ${MAX_TAGS_PER_REQUEST} entries`
-  }
-  const clean: string[] = []
-  for (const tag of tags) {
-    if (typeof tag !== "string" || !VALID_TAG.test(tag)) {
-      return "Each tag must be printable ASCII without spaces or commas"
+
+  const cleanTags: string[] = []
+  if (tags !== undefined) {
+    if (!Array.isArray(tags)) return "tags must be an array"
+    for (const tag of tags) {
+      if (typeof tag !== "string" || !VALID_TAG.test(tag)) {
+        return "Each tag must be printable ASCII without spaces or commas"
+      }
+      cleanTags.push(tag)
     }
-    clean.push(tag)
   }
-  return { tags: clean }
+
+  const cleanPrefixes: string[] = []
+  if (pathPrefixes !== undefined) {
+    if (!Array.isArray(pathPrefixes)) return "pathPrefixes must be an array"
+    for (const prefix of pathPrefixes) {
+      if (typeof prefix !== "string" || !VALID_PREFIX.test(prefix)) {
+        return "Each pathPrefix must start with / and omit whitespace, ? and #"
+      }
+      cleanPrefixes.push(prefix)
+    }
+  }
+
+  const totalOps = cleanTags.length + cleanPrefixes.length
+  if (totalOps === 0 || totalOps > MAX_OPS_PER_REQUEST) {
+    return `Provide between 1 and ${MAX_OPS_PER_REQUEST} combined tags and pathPrefixes`
+  }
+
+  const options: WorkersCachePurgeOptions = {}
+  if (cleanTags.length > 0) options.tags = cleanTags
+  if (cleanPrefixes.length > 0) options.pathPrefixes = cleanPrefixes
+  return options
 }
 
 /**
@@ -134,7 +154,8 @@ export async function handleCachePurge(
       {
         ok: true,
         purgeEverything: Boolean(payload.purgeEverything),
-        tags: payload.tags?.length ?? 0
+        tags: payload.tags?.length ?? 0,
+        pathPrefixes: payload.pathPrefixes?.length ?? 0
       },
       200,
       NO_STORE_HEADERS

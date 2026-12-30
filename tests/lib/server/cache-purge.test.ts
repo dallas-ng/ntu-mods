@@ -85,6 +85,22 @@ describe("POST /api/cache-purge", () => {
         )
       ).status
     ).toBe(400)
+    expect(
+      (
+        await handleCachePurge(
+          makeRequest({ pathPrefixes: ["mods/SC1003"] }),
+          cacheApi
+        )
+      ).status
+    ).toBe(400)
+    expect(
+      (
+        await handleCachePurge(
+          makeRequest({ pathPrefixes: ["/mods/SC1003?v=1"] }),
+          cacheApi
+        )
+      ).status
+    ).toBe(400)
     expect(cacheApi.purge).not.toHaveBeenCalled()
   })
 
@@ -98,7 +114,10 @@ describe("POST /api/cache-purge", () => {
     }
 
     const res = await worker.fetch(
-      makeRequest({ tags: ["mod-SC1003", "route-module-md"] }),
+      makeRequest({
+        tags: ["mod-SC1003", "route-module-md"],
+        pathPrefixes: ["/mods/SC1003", "/data/api/modules.json"]
+      }),
       env,
       ctx
     )
@@ -107,10 +126,12 @@ describe("POST /api/cache-purge", () => {
     expect(await res.json()).toEqual({
       ok: true,
       purgeEverything: false,
-      tags: 2
+      tags: 2,
+      pathPrefixes: 2
     })
     expect(purge).toHaveBeenCalledWith({
-      tags: ["mod-SC1003", "route-module-md"]
+      tags: ["mod-SC1003", "route-module-md"],
+      pathPrefixes: ["/mods/SC1003", "/data/api/modules.json"]
     })
     expect(astro.fetch).not.toHaveBeenCalled()
   })

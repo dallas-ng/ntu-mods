@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro"
 import { env } from "cloudflare:workers"
 
+import { CACHE_TAGS } from "@/lib/edge-cache"
 import { jsonError, PUBLIC_API_HEADERS } from "@/lib/server/json"
 import { type MetricContext, withApiMetric } from "@/lib/server/metrics"
 import { readVacancyFeedResponse } from "@/lib/server/vacancy/feed"
@@ -24,6 +25,7 @@ async function serve(url: URL, metric: MetricContext) {
       headers: {
         Location: url.pathname,
         "Cache-Control": "public, max-age=86400",
+        "Cache-Tag": CACHE_TAGS.vacancies,
         ...PUBLIC_API_HEADERS
       }
     })

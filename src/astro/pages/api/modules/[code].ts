@@ -60,6 +60,7 @@ async function serve(raw: string, url: URL, request: Request) {
       headers: {
         Location: `/api/modules/${encodeURIComponent(code)}`,
         "Cache-Control": "public, max-age=86400",
+        "Cache-Tag": CACHE_TAGS.routeModuleApi,
         ...PUBLIC_API_HEADERS
       }
     })

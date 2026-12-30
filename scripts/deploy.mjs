@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs/promises"
 
 import {
-  batchTags,
+  batchPurgeOps,
   CACHE_MANIFEST_FILE,
   diffCacheManifest,
   parseCacheManifest
@@ -15,8 +15,16 @@ const SITE = `https://${HOST}`
 const ENDPOINT = "https://api.indexnow.org/IndexNow"
 const MANIFEST = "indexnow-manifest.json"
 const BATCH_SIZE = 100
-const LIVE_PROPAGATION_ATTEMPTS = 5
+const LIVE_PROPAGATION_ATTEMPTS = 6
 const LIVE_PROPAGATION_DELAY_MS = 2_000
+/**
+ * Extra settle time after the runner's PoP serves the new manifest so global
+ * PoPs finish switching to the new Worker version before Instant Purge runs.
+ */
+const GLOBAL_PROPAGATION_SETTLE_MS = 15_000
+const PURGE_MAX_ATTEMPTS = 4
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function readLiveFile(name) {
   const response = await fetch(`${SITE}/${name}?v=${Date.now()}`, {
@@ -53,62 +61,79 @@ async function waitForLiveFile(name, expectedText) {
       // Retry while the newly deployed Worker version propagates.
     }
     if (attempt < LIVE_PROPAGATION_ATTEMPTS) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, LIVE_PROPAGATION_DELAY_MS)
-      )
+      await sleep(LIVE_PROPAGATION_DELAY_MS)
     }
   }
   return false
 }
 
-async function purgeChangedWorkerCache(previousCache, currentCache) {
-  if (!currentCache) {
-    console.warn("[Cache] No local cache manifest. Workers Cache not purged.")
-    return
-  }
-  const diff = diffCacheManifest(previousCache, currentCache)
-  if (diff.tags.length === 0) {
-    console.log(
-      "[Cache] no cached Worker routes or courses changed; keeping 100% of Workers Cache warm"
-    )
-    return
-  }
-
-  const token = process.env.CACHE_PURGE_TOKEN
-  if (!token) {
-    console.warn(
-      `[Cache] ${diff.tags.length} tag(s) changed, but CACHE_PURGE_TOKEN is missing; Workers Cache not purged`
-    )
-    return
-  }
-
-  const batches = batchTags(diff.tags)
-  try {
-    for (const tags of batches) {
+async function sendPurgeBatch(token, batch) {
+  let lastError
+  for (let attempt = 1; attempt <= PURGE_MAX_ATTEMPTS; attempt++) {
+    try {
       const response = await fetch(`${SITE}/api/cache-purge`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ tags }),
+        body: JSON.stringify(batch),
         signal: AbortSignal.timeout(10_000)
       })
       const body = await response.json().catch(() => null)
-      if (!response.ok || body?.ok !== true) {
-        throw new Error(
-          `Purge HTTP ${response.status}: ${JSON.stringify(body)}`
-        )
-      }
+      if (response.ok && body?.ok === true) return
+      lastError = new Error(
+        `Purge HTTP ${response.status}: ${JSON.stringify(body)}`
+      )
+      const retryable =
+        response.status === 429 ||
+        response.status === 404 ||
+        response.status >= 500
+      if (!retryable) throw lastError
+    } catch (error) {
+      lastError = error
     }
-    const sample = diff.tags.slice(0, 8).join(", ")
-    const suffix = diff.tags.length > 8 ? ", ..." : ""
-    console.log(
-      `[Cache] selectively purged ${diff.tags.length} tag(s) in ${batches.length} request(s) (${sample}${suffix}); unchanged courses, versioned OG cards, walks and archive kept warm`
-    )
-  } catch (error) {
-    console.warn("[Cache] Workers Cache purge failed:", error.message)
+    if (attempt < PURGE_MAX_ATTEMPTS) {
+      await sleep(2_000 * 2 ** (attempt - 1))
+    }
   }
+  throw lastError
+}
+
+async function purgeChangedWorkerCache(previousCache, currentCache, localCacheRaw) {
+  const diff = diffCacheManifest(previousCache, currentCache)
+  const totalOps = diff.tags.length + diff.pathPrefixes.length
+  if (totalOps === 0) {
+    console.log(
+      "[Cache] no cached Worker routes or static files changed; keeping 100% of Workers Cache warm"
+    )
+    return
+  }
+
+  const token = process.env.CACHE_PURGE_TOKEN
+  if (!token) {
+    throw new Error(
+      `${totalOps} cache op(s) need purging, but CACHE_PURGE_TOKEN is missing`
+    )
+  }
+
+  const liveReady = await waitForLiveFile(CACHE_MANIFEST_FILE, localCacheRaw)
+  if (!liveReady) {
+    console.warn(
+      "[Cache] New cache manifest not observed yet; waiting settle period before purging."
+    )
+  }
+  await sleep(GLOBAL_PROPAGATION_SETTLE_MS)
+
+  const batches = batchPurgeOps(diff.tags, diff.pathPrefixes)
+  for (const batch of batches) {
+    await sendPurgeBatch(token, batch)
+  }
+  const sample = [...diff.tags, ...diff.pathPrefixes].slice(0, 8).join(", ")
+  const suffix = totalOps > 8 ? ", ..." : ""
+  console.log(
+    `[Cache] selectively purged ${diff.tags.length} tag(s) and ${diff.pathPrefixes.length} path prefix(es) in ${batches.length} request(s) (${sample}${suffix})`
+  )
 }
 
 try {
@@ -120,42 +145,45 @@ try {
 
 const local = await fs.readFile(`dist/client/${MANIFEST}`, "utf8")
 const current = parseManifest(local)
+
+// Read live baselines independently so an IndexNow failure never forces a
+// baseline-less cache purge (and vice versa).
 let previous
-let previousCache = null
 try {
-  const [live, liveCache] = await Promise.all([
-    readLiveManifest(),
-    readLiveFile(CACHE_MANIFEST_FILE).catch((error) => {
-      console.warn("[Cache] Could not read live cache manifest:", error.message)
-      return null
-    })
-  ])
+  const live = await readLiveManifest()
   if (live !== null) previous = parseManifest(live)
-  if (liveCache !== null) previousCache = parseCacheManifest(liveCache)
 } catch (error) {
   console.warn("[IndexNow] Could not read live baseline:", error.message)
 }
 
+let previousCache = null
+try {
+  const liveCache = await readLiveFile(CACHE_MANIFEST_FILE)
+  if (liveCache !== null) previousCache = parseCacheManifest(liveCache)
+} catch (error) {
+  console.warn("[Cache] Could not read live cache manifest:", error.message)
+}
+
 // Written here rather than in `pnpm build`, so it ships with every production
-// deploy (and only those) whatever the build pipeline looks like.
+// deploy (and only those) whatever the build pipeline looks like. Fatal on
+// error so we never deploy without a fresh cache-manifest.json.
 const writeVersion = spawnSync("node", ["scripts/write-data-version.mjs"], {
   stdio: "inherit"
 })
+if (writeVersion.error) throw writeVersion.error
 if (writeVersion.status !== 0) {
-  console.warn("[Deploy] Could not write the data version.")
+  console.error("[Deploy] write-data-version.mjs failed; aborting deploy.")
+  process.exit(writeVersion.status ?? 1)
 }
 
-let localCacheRaw = null
-let currentCache = null
-try {
-  localCacheRaw = await fs.readFile(`dist/client/${CACHE_MANIFEST_FILE}`, "utf8")
-  currentCache = parseCacheManifest(localCacheRaw)
-} catch (error) {
-  console.warn("[Cache] Could not read local cache manifest:", error.message)
-}
+const localCacheRaw = await fs.readFile(
+  `dist/client/${CACHE_MANIFEST_FILE}`,
+  "utf8"
+)
+const currentCache = parseCacheManifest(localCacheRaw)
 
 // Workers Cache uses `cross_version_cache: true` (wrangler.jsonc), so deploy
-// keeps unchanged entries warm and only changed `Cache-Tag`s are purged below.
+// keeps unchanged entries warm and only changed tags/prefixes are purged below.
 const deploy = spawnSync(
   "pnpm",
   ["exec", "wrangler", "deploy", "--config", "dist/server/wrangler.json"],
@@ -164,15 +192,12 @@ const deploy = spawnSync(
 if (deploy.error) throw deploy.error
 if (deploy.status !== 0) process.exit(deploy.status ?? 1)
 
-if (localCacheRaw) {
-  const liveReady = await waitForLiveFile(CACHE_MANIFEST_FILE, localCacheRaw)
-  if (!liveReady) {
-    console.warn(
-      "[Cache] New cache manifest not observed yet; attempting purge anyway."
-    )
-  }
+try {
+  await purgeChangedWorkerCache(previousCache, currentCache, localCacheRaw)
+} catch (error) {
+  console.error("[Cache] Workers Cache purge failed:", error.message)
+  process.exit(1)
 }
-await purgeChangedWorkerCache(previousCache, currentCache)
 
 if (!previous) {
   console.log("[IndexNow] No live baseline. Skipping submission.")

@@ -21,9 +21,6 @@ const call = async (query: string) => {
 
 describe("/api/walk", () => {
   it("returns a zero-length walk without calling upstream for identical points", async () => {
-    const match = vi.fn()
-    const put = vi.fn()
-    vi.stubGlobal("caches", { default: { match, put } })
     const fetchMock = vi.fn()
     vi.stubGlobal("fetch", fetchMock)
     const point = "103.680353,1.346624,-2&b=103.680353,1.346624,-2"
@@ -35,20 +32,15 @@ describe("/api/walk", () => {
     expect(res.headers.get("cloudflare-cdn-cache-control")).toBe(
       "public, max-age=31536000, stale-if-error=31536000"
     )
+    expect(res.headers.get("cache-tag")).toBe("walk")
     expect(res.headers.get("x-robots-tag")).toBe("noindex")
     expect(await res.json()).toEqual(
       pointWalk({ lon: 103.680353, lat: 1.346624, z: -2 })
     )
     expect(fetchMock).not.toHaveBeenCalled()
-    expect(match).not.toHaveBeenCalled()
-    expect(put).not.toHaveBeenCalled()
   })
 
   it("still routes a normal pair through upstream", async () => {
-    const put = vi.fn()
-    vi.stubGlobal("caches", {
-      default: { match: async () => undefined, put }
-    })
     const fetchMock = vi.fn(
       async () =>
         new Response(
@@ -95,5 +87,6 @@ describe("/api/walk", () => {
     expect(res.headers.get("location")).toBe(
       "/api/walk?a=103.68,1.35,0&b=103.681,1.351,0"
     )
+    expect(res.headers.get("cache-tag")).toBe("walk")
   })
 })

@@ -64,6 +64,7 @@ export const getModuleMarkdown: APIRoute = async ({ params, url, site }) => {
       headers: {
         Location: location,
         "Cache-Control": "public, max-age=86400",
+        "Cache-Tag": CACHE_TAGS.routeModuleMd,
         "X-Content-Type-Options": "nosniff",
         "X-Robots-Tag": "noindex"
       }

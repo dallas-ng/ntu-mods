@@ -29,7 +29,9 @@ export const CACHE_TAGS = {
   archive: "archive",
   posthogAssets: "posthog-assets",
   vacancies: "vacancies",
-  articleViews: "article-views"
+  articleViews: "article-views",
+  notFound: "not-found",
+  redirects: "redirects"
 } as const
 
 /** Cache-Tag for a single course code (case-insensitive at purge time). */

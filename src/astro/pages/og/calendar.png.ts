@@ -26,7 +26,8 @@ export const GET: APIRoute = async ({ url, request }) => {
       status: 308,
       headers: {
         Location: url.pathname,
-        "Cache-Control": "public, max-age=86400"
+        "Cache-Control": "public, max-age=86400",
+        "Cache-Tag": CACHE_TAGS.ogCalendar
       }
     })
   }

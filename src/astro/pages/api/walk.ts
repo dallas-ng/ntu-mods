@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro"
 import { env, waitUntil } from "cloudflare:workers"
 
-import { WALK_CACHE_HEADERS } from "@/lib/edge-cache"
+import { CACHE_TAGS, WALK_CACHE_HEADERS } from "@/lib/edge-cache"
 import { rateLimit } from "@/lib/server/guard"
 import { json, jsonError, NOINDEX_HEADER } from "@/lib/server/json"
 import { type MetricContext, withApiMetric } from "@/lib/server/metrics"
@@ -12,19 +12,17 @@ import {
   parsePoint,
   pointKey,
   ROUTE_CACHE_VERSION,
-  sortPair,
-  upstreamQuery
+  sortPair
 } from "@/lib/walk-route"
 
 export const prerender = false
 
 // Walking route between two places on the NTU campus, via MazeMap's public
 // routing service. Proxied (not called from the browser) so answers can be
-// cached at the edge and a student's venues are not sent to a third party
-// directly.
-
-// The Workers edge cache; the DOM typings do not know `default`.
-const edge = () => (caches as unknown as { default: Cache }).default
+// cached in Workers Cache and D1 without exposing a student's venues to a third
+// party directly. Workers Cache owns the edge copy (purged via Cache-Tag: walk),
+// so this route deliberately avoids `caches.default`, which cannot be purged by
+// `ctx.cache.purge()`.
 
 export const GET: APIRoute = ({ url, request }) =>
   withApiMetric("walk", "route", request, (metric) =>
@@ -48,14 +46,14 @@ async function serve(url: URL, request: Request, metric: MetricContext) {
       headers: {
         Location: `${url.pathname}${canonicalSearch}`,
         "Cache-Control": "public, max-age=86400",
+        "Cache-Tag": CACHE_TAGS.walk,
         ...NOINDEX_HEADER
       }
     })
   }
 
-  // A to B and B to A share one entry; flip the answer when asked the other way.
+  // A to B and B to A share one D1 row; flip the answer when asked the other way.
   const { s, t, flip, key } = sortPair(a, b)
-  const q = upstreamQuery(s, t)
   // Browsers cannot be purged, so they keep it a day; the edge keeps it a year.
   const headers = {
     ...NOINDEX_HEADER,
@@ -66,16 +64,8 @@ async function serve(url: URL, request: Request, metric: MetricContext) {
   // Two venues at the same point: MazeMap has no zero-length route.
   if (pointKey(a) === pointKey(b)) return reply(pointWalk(s))
 
-  // Hits skip the rate limit and MazeMap.
-  const cacheKey = new Request(
-    `${url.origin}/api/walk?v=${ROUTE_CACHE_VERSION}&${q}`
-  )
-  const hit = await edge().match(cacheKey)
-  metric.detail = hit ? "hit" : "miss"
-  if (hit) return reply(await hit.json())
-
-  // Then the permanent copy: it outlives edge eviction and is shared by every
-  // Cloudflare location. A missing table or binding just means no copy.
+  // Permanent D1 copy: outlives edge eviction and is shared by every location.
+  // A missing table or binding just means no copy.
   const saved = await env.DB?.prepare(
     "SELECT route FROM walks WHERE key = ?1 AND v = ?2"
   )
@@ -85,12 +75,13 @@ async function serve(url: URL, request: Request, metric: MetricContext) {
   if (saved) {
     try {
       const route = JSON.parse(saved.route) as WalkResult
-      waitUntil(edge().put(cacheKey, json(route, 200, headers)))
+      metric.detail = "hit"
       return reply(route)
     } catch {
       // Malformed cached copy: fall through and recompute from upstream.
     }
   }
+  metric.detail = "miss"
 
   // Switched off on /cmd: only routes already saved are served.
   if (
@@ -113,7 +104,6 @@ async function serve(url: URL, request: Request, metric: MetricContext) {
   }
   if (!result) return jsonError("No walking route found", 404, NOINDEX_HEADER)
 
-  waitUntil(edge().put(cacheKey, json(result, 200, headers)))
   if (env.DB)
     waitUntil(
       env.DB.prepare(
