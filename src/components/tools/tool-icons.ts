@@ -11,7 +11,7 @@ import {
 } from "lucide-react"
 
 export const TOOL_ICONS: Record<string, LucideIcon> = {
-  "/index-swap": ArrowLeftRight,
+  "/index-marketplace": ArrowLeftRight,
   "/tools/fgo-optimiser": TrendingUp,
   "/tools/cgpa-planner": Calculator,
   "/tools/degree-audit": ClipboardCheck,

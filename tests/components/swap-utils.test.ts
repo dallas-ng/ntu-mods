@@ -41,7 +41,7 @@ describe("parsePrefill", () => {
   it("round trips through swapHref", () => {
     const want = { code: "SC2005", index: "10301" }
     const [path, query] = swapHref({ want }).split("?")
-    expect(path).toBe("/index-swap")
+    expect(path).toBe("/index-marketplace")
     expect(parse(query)).toEqual({ have: null, wants: [want] })
   })
 })

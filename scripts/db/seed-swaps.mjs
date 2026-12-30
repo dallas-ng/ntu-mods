@@ -152,7 +152,7 @@ if (mine) {
     )
   )
   if (!results.length)
-    throw new Error("Sign in on /index-swap first, then run this again.")
+    throw new Error("Sign in on /index-marketplace first, then run this again.")
   const me = results[0].id
   // Matches go with their requests. The account and its session stay.
   sql.push(

@@ -180,7 +180,7 @@ const newRequest = async (prefill: Prefill = { have: null, wants: [] }) => {
 }
 
 const swapPage = async (query: string) => {
-  window.history.replaceState(null, "", `/index-swap${query}`)
+  window.history.replaceState(null, "", `/index-marketplace${query}`)
   routes["GET /api/swaps/board"] = () => reply(BOARD)
   routes["GET /data/api/modules.json"] = () => reply({ modules: [] })
   const tools = await load()
@@ -558,7 +558,7 @@ describe("My swaps", () => {
     expect(find("[role=dialog]")).toBeNull()
     expect(writeText).toHaveBeenCalledTimes(2)
     expect(writeText).toHaveBeenCalledWith(
-      `${BASE_URL}/index-swap/SC2002/10234/10235`
+      `${BASE_URL}/index-marketplace/SC2002/10234/10235`
     )
     expect(
       track.mock.calls.filter(([name]) => name === "index_swap_shared")

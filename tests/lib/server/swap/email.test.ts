@@ -4,7 +4,7 @@ import { renderDigest, type DigestItem } from "@/lib/server/swap/email"
 
 const give = { code: "SC2001", index: "10243" }
 const get = { code: "SC2001", index: "10244" }
-const URL = "https://ntumods.com/index-swap"
+const URL = "https://ntumods.com/index-marketplace"
 
 const contact = { email: "a@e.ntu.edu.sg", telegram: null, name: "Sam" }
 

@@ -7,14 +7,16 @@ import {
 
 const JUNK_PREFIXES = ["/wp-admin", "/wp-content", "/wp-includes", "/wp-json"]
 const PHP_SUFFIX = /\.php(?:\.(?:bak|old|save|swp|txt)|~)?$/i
+// Never kept: mid-deploy, a new page can ask an old Worker for its scripts, and
+// a saved 404 would leave the page dead after the new Worker has them.
 export const ASSET_NOT_FOUND_HEADERS = {
-  "Cache-Control": "public, max-age=60"
+  "Cache-Control": "no-store"
 } as const
 
 const DYNAMIC_ASTRO_PREFIXES = [
   "/api/",
   "/og/",
-  "/index-swap/",
+  "/index-marketplace/",
   "/.well-known/",
   "/_server-islands/"
 ]
