@@ -34,12 +34,26 @@ const NOTES = [
     />
     {
       /* What SwapPage only learns once it runs: the tab in the address. Marked
-        now, so nothing jumps. */
+        now, so nothing jumps. On a refresh the page also starts as tall as it
+        was, or the browser could not return to where they had scrolled. */
     }
     <script is:inline>
       ;(function () {
         var marks = document.documentElement.dataset
         if (/[?&]tab=mine(&|$)/.test(location.search)) marks.swapTab = "mine"
+        try {
+          var root = document.documentElement
+          var visit = performance.getEntriesByType("navigation")[0]
+          var height = Number(sessionStorage.getItem("swap-height"))
+          if (height && visit && visit.type !== "navigate")
+            root.style.setProperty("--swap-height", height + "px")
+          addEventListener("pagehide", function () {
+            if (!document.querySelector("[data-state=active] [data-loading]"))
+              sessionStorage.setItem("swap-height", root.scrollHeight)
+          })
+        } catch (e) {
+          // No storage: a refresh may start higher up.
+        }
       })()
     </script>
   </Fragment>
@@ -64,6 +78,10 @@ const NOTES = [
 </BaseLayout>
 
 <style is:global>
+  /* At least a screen high, so what comes after stays out of view. */
+  [data-loading] {
+    min-height: max(100svh, var(--swap-height, 0px));
+  }
   /* A short list would pull these up into view as it loads, which counts as the
      page jumping. They appear with it instead. */
   html:has([data-state="active"] [data-loading])
