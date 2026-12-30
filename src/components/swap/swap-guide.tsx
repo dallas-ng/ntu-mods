@@ -37,8 +37,9 @@ const steps = (board: SwapBoard | null) => [
 ]
 
 /**
- * The steps below, shown on the page itself. Silent, with its text in the
- * picture. Only downloaded once the guide opens.
+ * What an index swap is and why to want one, for someone new to it; the steps
+ * below say how. Silent, with its text in the picture. Only downloaded once the
+ * guide opens.
  */
 const GuideVideo = () => {
   const [src] = useState(
@@ -53,7 +54,7 @@ const GuideVideo = () => {
       className="bg-muted aspect-video w-full rounded-lg border"
       src={`${src}.mp4`}
       poster={`${src}.webp`}
-      aria-label="How to swap an index, in 20 seconds without sound"
+      aria-label="A student swaps an 8.30am class for one in the afternoon, in 23 seconds without sound"
       autoPlay={autoPlay}
       muted
       playsInline
