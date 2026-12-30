@@ -500,6 +500,28 @@ describe("requests", () => {
     expect(posted.body.error).toBe("Pick at most 10 times or indexes.")
   })
 
+  it("refuses the same index twice, in a post or added", async () => {
+    const cookie = await signUp("abc")
+    const twice = [ref("10003"), ref("10003")]
+    const posted = await call(
+      post,
+      { have: ref("10001"), wants: twice },
+      { cookie }
+    )
+    await call(post, { have: ref("10001"), wants: [ref("10002")] }, { cookie })
+    const { id } = one<{ id: string }>(dbs.swaps, "SELECT id FROM requests")
+    const added = await call(
+      change,
+      { action: "add", wants: twice },
+      { cookie, id }
+    )
+    for (const { status, body } of [posted, added])
+      expect([status, body.error]).toEqual([
+        400,
+        "Each index you want must be different."
+      ])
+  })
+
   it("adds a time after old rows, and refuses an eleventh choice", async () => {
     const cookie = await signUp("abc")
     await call(post, { have: ref("10001"), wants: [ref("10002")] }, { cookie })

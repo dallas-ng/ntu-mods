@@ -41,6 +41,8 @@ export function parseWants(value: unknown): Required<WantRef>[] {
     sent: choiceNumber(item as WantRef, i),
     any: (item as WantRef).any === true
   }))
+  if (new Set(wants.map((w) => `${w.code} ${w.index}`)).size !== wants.length)
+    throw new SwapHttpError(400, "Each index you want must be different.")
   const order = [...new Set(wants.map(({ sent }) => sent))]
   if (order.length > MAX_CHOICES)
     throw new SwapHttpError(
@@ -193,11 +195,10 @@ export async function postRequest(
       400,
       "You can only swap for another index of the same module."
     )
-  const keys = new Set(wants.map((w) => `${w.code} ${w.index}`))
-  if (keys.size !== wants.length || keys.has(`${have.code} ${have.index}`))
+  if (wants.some((want) => want.index === have.index))
     throw new SwapHttpError(
       400,
-      "Each index you want must be different, and not the one you hold."
+      "You already have one of the indexes you want."
     )
   await assertAnswered(db, studentId, now)
   await assertExist(have.code, [have, ...wants])

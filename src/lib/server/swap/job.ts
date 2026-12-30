@@ -514,6 +514,17 @@ interface WantedIndex {
 }
 
 /**
+ * When the last of these alerts goes out, at one email an hour. One queued
+ * while another waits goes with it, and does not push it back.
+ */
+function hourlySendAt(queued: number[]) {
+  let sendAt = -Infinity
+  for (const at of queued.sort((a, b) => a - b))
+    if (at > sendAt) sendAt = Math.max(at, sendAt + HOUR_MS)
+  return sendAt
+}
+
+/**
  * Emails students looking for a swap when an index they want goes from full to
  * having a vacancy: they can take it in STARS without anyone's help.
  */
@@ -568,19 +579,12 @@ async function vacancyAlerts(
     .all<WantedIndex>()
 
   // Before this run: a choice of 2+ indexes sends at most one email an hour.
-  const choices = new Map<
-    string,
-    { count: number; notifiedAt: number | null }
-  >()
+  const choices = new Map<string, { count: number; queued: number[] }>()
   for (const want of wants) {
     const key = `${want.request_id}:${want.choice}`
-    const group = choices.get(key) ?? { count: 0, notifiedAt: null }
+    const group = choices.get(key) ?? { count: 0, queued: [] }
     group.count++
-    if (
-      want.notified_at !== null &&
-      (group.notifiedAt === null || want.notified_at > group.notifiedAt)
-    )
-      group.notifiedAt = want.notified_at
+    if (want.notified_at !== null) group.queued.push(want.notified_at)
     choices.set(key, group)
   }
 
@@ -598,9 +602,7 @@ async function vacancyAlerts(
     if (alert) {
       const group = choices.get(`${want.request_id}:${want.choice}`)
       const sendAfter =
-        group && group.count > 1 && group.notifiedAt !== null
-          ? Math.max(now, group.notifiedAt + HOUR_MS)
-          : now
+        group && group.count > 1 ? hourlySendAt([...group.queued, now]) : now
       alerts.push([
         want.student_id,
         want.code,
@@ -754,6 +756,25 @@ async function digestItem(
   }
 }
 
+/**
+ * Drops emails that will not be sent. A vacancy one then does not use up the
+ * day's one email for that index. `which` picks outbox rows, by ?1.
+ */
+const dropUnsent = (db: D1Database, which: string, value: string | number) =>
+  db.batch([
+    db
+      .prepare(
+        `UPDATE request_wants SET notified_at = NULL
+         FROM requests r, outbox o
+         WHERE r.id = request_wants.request_id AND r.student_id = o.student_id
+           AND request_wants.code = json_extract(o.payload, '$.code')
+           AND request_wants.index_key = json_extract(o.payload, '$.index')
+           AND o.kind = 'vacancy_open' AND ${which}`
+      )
+      .bind(value),
+    db.prepare(`DELETE FROM outbox AS o WHERE ${which}`).bind(value)
+  ])
+
 /** Once a day, not once a minute. */
 async function logCap(db: D1Database, now: number) {
   const { meta } = await db
@@ -770,22 +791,12 @@ async function sendOutbox(
   now: number,
   result: JobResult
 ) {
-  // Never sent, so it does not use up the day's one email for that index.
-  const late = `sent_at IS NULL AND kind = 'vacancy_open'
-    AND json_extract(payload, '$.queuedAt') < ?1`
-  await db.batch([
-    db
-      .prepare(
-        `UPDATE request_wants SET notified_at = NULL
-         FROM requests r, outbox o
-         WHERE r.id = request_wants.request_id AND r.student_id = o.student_id
-           AND request_wants.code = json_extract(o.payload, '$.code')
-           AND request_wants.index_key = json_extract(o.payload, '$.index')
-           AND ${late}`
-      )
-      .bind(now - VACANCY_STALE_MS),
-    db.prepare(`DELETE FROM outbox WHERE ${late}`).bind(now - VACANCY_STALE_MS)
-  ])
+  await dropUnsent(
+    db,
+    `o.sent_at IS NULL AND o.kind = 'vacancy_open'
+      AND json_extract(o.payload, '$.queuedAt') < ?1`,
+    now - VACANCY_STALE_MS
+  )
   if (!send) return
   const starsOpensAt =
     window && now < window.addDropAt ? window.addDropAt : null
@@ -845,10 +856,7 @@ async function sendOutbox(
 
   const ids = due.flatMap(([, email]) => email.ids)
   if (stale.length)
-    await db
-      .prepare(`DELETE FROM outbox WHERE id IN ${idsIn(1)}`)
-      .bind(JSON.stringify(stale))
-      .run()
+    await dropUnsent(db, `o.id IN ${idsIn(1)}`, JSON.stringify(stale))
   if (!due.length) return
   // Claimed before sending: a crash mid-run retries later, not at once.
   await db

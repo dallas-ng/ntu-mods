@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { ArrowUp, X } from "lucide-react"
 
 import { useCurrentPlan } from "@/hooks/use-current-plan"
@@ -62,6 +62,7 @@ const Row = ({
   code,
   semester,
   members,
+  still,
   aside,
   children
 }: {
@@ -69,6 +70,8 @@ const Row = ({
   code: string
   semester: string
   members: string[]
+  /** The whole row is one tick, so its classes are not buttons. */
+  still?: boolean
   /** At the right end of the first line. */
   aside?: React.ReactNode
   /** Notes, under the classes. */
@@ -88,8 +91,7 @@ const Row = ({
         </div>
       )}
       <div className="min-w-0 flex-1 space-y-1 max-sm:basis-full">
-        {/* The whole row is one tick, so its classes are not buttons. */}
-        <div inert>
+        <div inert={still}>
           <IndexClasses code={code} index={members[0]} semester={semester} />
         </div>
         <div className="text-muted-foreground text-xs empty:hidden">
@@ -171,6 +173,7 @@ const WantPicker = ({
   // On phones the list has a drawer of its own, and the form shows the order.
   const { isMobile } = useSettings()
   const [choosing, setChoosing] = useState(false)
+  const chooseRef = useRef<HTMLButtonElement>(null)
   const [mode, setMode] = useState("time")
   const [pickedType, setType] = useState("")
   const [pickedDay, setDay] = useState("")
@@ -206,9 +209,14 @@ const WantPicker = ({
   const wanted = wantedIndexes(wants)
   const room = wants.length < MAX_CHOICES ? MAX_WANTS - wanted.length : 0
 
+  // A time can need more room than is left, while single indexes still fit.
+  const tooBig = rows.some(
+    (members) => members.filter((i) => !wanted.includes(i)).length > room
+  )
+
   const clashNote = (members: string[]) =>
     clashText(members, (index) =>
-      clashesWith(all[index], plan, seasonIndexes, code)
+      clashesWith(all[index] ?? [], plan, seasonIndexes, code)
     )
 
   const row = (members: string[]) => {
@@ -239,6 +247,7 @@ const WantPicker = ({
           )}>
           <Row
             {...{ code, semester, members }}
+            still
             lead={
               <Checkbox
                 checked={checked}
@@ -304,11 +313,15 @@ const WantPicker = ({
   const scrolls = "relative h-68 overflow-y-auto"
   const hint =
     room > 0 ? (
-      "Tick all that work for you. You end up with one."
+      tooBig ? (
+        `This request has room for ${room} more. For a bigger time, pick by index.`
+      ) : (
+        "Tick all that work for you. You end up with one."
+      )
     ) : (
       <>
         That is the most one request can hold. Untick one to add another.
-        <InfoTip tap title="Why is there a limit?">
+        <InfoTip tap title="Request limit">
           It stops spammers and bad actors from asking for every index, so the
           requests you see are real.
         </InfoTip>
@@ -439,7 +452,7 @@ const WantPicker = ({
             {!choice.any && choice.indexes.length > 1 && (
               <p>{orList(choice.indexes)}</p>
             )}
-            {clashNote(choice.indexes) && <p>{clashNote(choice.indexes)}</p>}
+            <p className="empty:hidden">{clashNote(choice.indexes)}</p>
           </Row>
         </li>
       ))}
@@ -458,6 +471,7 @@ const WantPicker = ({
               : "Choose all that work for you. You end up with one."
         }>
         <Button
+          ref={chooseRef}
           type="button"
           // The next step until something is picked, then Post request is.
           variant={waiting || noIndexes || wants.length ? "outline" : "default"}
@@ -471,6 +485,10 @@ const WantPicker = ({
         <ResponsiveModal
           open={choosing}
           onOpenChange={setChoosing}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            chooseRef.current?.focus()
+          }}
           fill
           title="Choose indexes"
           description={hint}

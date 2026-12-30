@@ -776,6 +776,24 @@ describe("vacancy emails", () => {
     expect(sent.at(-1)!.text).toContain("SC2001 index 10003 has 1 vacancy")
   })
 
+  it("sends what opens within the hour together", async () => {
+    addTwo([1, 1])
+    dbs.swaps.exec(`
+      INSERT INTO request_wants (request_id, rank, code, index_key, choice)
+        VALUES ('ra', 3, 'SC2001', '10004', 1)`)
+    await readIndexes({ "10002": 0, "10003": 0, "10004": 0 }, EARLY)
+    const t1 = EARLY + HOUR
+    await readIndexes({ "10002": 2, "10003": 0, "10004": 0 }, t1)
+    await readIndexes({ "10002": 2, "10003": 1, "10004": 0 }, t1 + 10 * MIN)
+    await readIndexes({ "10002": 2, "10003": 1, "10004": 3 }, t1 + 20 * MIN)
+    expect((await run(t1 + HOUR)).emails_sent).toBe(1)
+    expect(sent.at(-1)!.text).toContain(
+      "SC2001: 10003 (1 vacancy), 10004 (3 vacancies)"
+    )
+    expect(count("outbox")).toBe(3)
+    expect((await run(t1 + 3 * HOUR)).emails_sent).toBe(0)
+  })
+
   it("does not hold a single-index choice for an hour", async () => {
     addTwo([1, 2])
     await readIndexes({ "10002": 0, "10003": 0 }, EARLY)
@@ -816,6 +834,12 @@ describe("vacancy emails", () => {
         "SELECT COUNT(*) AS n FROM outbox WHERE sent_at IS NULL"
       ).n
     ).toBe(0)
+    // Nothing was sent for it, so it is told of the next opening.
+    const t3 = t1 + 2 * HOUR
+    expect(await readIndexes({ "10002": 2, "10003": 1 }, t3)).toMatchObject({
+      vacancy_alerts: 1,
+      emails_sent: 1
+    })
   })
 })
 

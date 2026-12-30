@@ -30,7 +30,6 @@ import WantPicker from "./want-picker"
 import type { Posted } from "./request-posted"
 import type { Prefill } from "./utils"
 
-/** One question and its answer. */
 /** What is filled in so far. The dialog keeps it, so closing loses nothing. */
 export interface Draft {
   code: string
@@ -131,7 +130,9 @@ const RequestForm = ({
     }
     if (existing?.status === "matched" && !joins)
       return setError(
-        `Your ${code} request already has a match, so you can only add indexes to it. Finish the match under My matches to change the rest.`
+        existing.have.index === held
+          ? `Your ${code} request has a match, and no room for all of these. Pick fewer, or finish the match under My matches first.`
+          : `Your ${code} request already has a match, so you can only add indexes to it. Finish the match under My matches to change the rest.`
       )
     if (joins && !extra.length)
       return setError(

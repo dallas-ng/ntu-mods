@@ -754,6 +754,24 @@ describe("My swaps", () => {
       ])
     })
 
+    it("says when a time needs more room than is left", async () => {
+      const many = (from: number, day: number) =>
+        Object.fromEntries(
+          Array.from({ length: 30 }, (_, i) => [
+            String(from + i),
+            at(day, "1630-1720")
+          ])
+        )
+      const { boxes, tick } = await pickTimes([], have, {
+        ...many(20100, 1),
+        ...many(20200, 3)
+      })
+      await tick(boxes().find((label) => label!.startsWith("Mon"))!)
+      expect(text()).toContain(
+        "This request has room for 20 more. For a bigger time, pick by index."
+      )
+    })
+
     it("ticks a whole time, with the time they have last", async () => {
       const { boxes, click, tick, posts } = await pickTimes()
       expect(boxes()).toEqual([
@@ -938,7 +956,11 @@ describe("My swaps", () => {
         open
         prefill={{
           have: { code: "SC2002", index: "10234" },
-          wants: [{ code: "SC2002", index: "10235" }]
+          wants: [
+            { code: "SC2002", index: "10235" },
+            // No longer offered.
+            { code: "SC2002", index: "99999" }
+          ]
         }}
         board={BOARD}
         boardFailed={false}
@@ -947,6 +969,8 @@ describe("My swaps", () => {
       />
     )
     expect(text()).toContain("Clashes with MH1810")
+    await tools.click("Order (2)")
+    expect(text()).toContain("99999")
   })
 
   it("shows no contact before both accept", async () => {

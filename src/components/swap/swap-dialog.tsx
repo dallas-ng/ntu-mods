@@ -223,8 +223,8 @@ const SwapDialog = ({
         </ModalSection>
         {existing ? (
           <ModalNote>
-            {matched && stuck && !full
-              ? `Your ${want.code} request already has a match, and a module can have one request at a time. See that match first.`
+            {matched && stuck
+              ? `Your ${want.code} request already has a match${full ? " and as many choices as it can" : ", and a module can have one request at a time"}. See that match first.`
               : unsure
                 ? `Your ${want.code} request says you have ${theirs}, and a module can have one request at a time. Which index do you have now?`
                 : full
