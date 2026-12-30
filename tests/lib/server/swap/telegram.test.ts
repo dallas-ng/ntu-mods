@@ -242,7 +242,7 @@ describe("activity log", () => {
     expect(new Set(rows.map((row) => row.student_id)).size).toBe(1)
     expect(JSON.parse(rows[3].detail)).toEqual({
       have: { code: "SC2001", index: "10001" },
-      wants: [{ code: "SC2001", index: "10002" }],
+      wants: [{ code: "SC2001", index: "10002", choice: 1, any: false }],
       replaced: false
     })
     expect(JSON.stringify(rows)).not.toMatch(/@|sam_ntu/)
