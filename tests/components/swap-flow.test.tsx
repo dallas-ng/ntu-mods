@@ -1318,7 +1318,7 @@ describe("Browse", () => {
 
     await click("Done")
     expect(text()).not.toContain("Request posted")
-    await click("Requested")
+    await click("You want this")
     expect(onMine).toHaveBeenCalledOnce()
   })
 
@@ -1331,7 +1331,8 @@ describe("Browse", () => {
     expect(
       document.querySelector('[aria-label="Swap for SC2002 10234"]')
     ).toBeNull()
-    await click("Yours")
+    expect(text()).toContain("You have")
+    await click("Your post")
     expect(onMine).toHaveBeenCalledWith("SC2002")
   })
 

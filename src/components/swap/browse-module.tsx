@@ -48,10 +48,12 @@ export interface ModuleContext {
 
 const Wants = ({
   offer,
+  label,
   plan,
   semester
 }: {
   offer: BoardOffer
+  label: string
 } & Pick<ModuleContext, "plan" | "semester">) => {
   const [all, setAll] = useState(false)
   // Held first, so the one that matters is never behind "more".
@@ -64,7 +66,7 @@ const Wants = ({
 
   return (
     // Its label stands in for the column heading on phones.
-    <IndexChips label="They want" labelClassName="md:hidden">
+    <IndexChips label={label} labelClassName="md:hidden">
       {wants.slice(0, wants.length - hidden).map((want) => (
         <IndexPeek
           key={want[1]}
@@ -113,13 +115,10 @@ const SwapButton = ({
     <Button
       // One width, so they line up. Theirs or asked for is a status, not a choice.
       variant={asked ? "ghost" : "default"}
-      className={cn(
-        "w-24",
-        asked && "text-muted-foreground max-md:justify-end max-md:px-0"
-      )}
+      className={cn("w-24", asked && "text-muted-foreground justify-end px-0")}
       aria-label={
         asked
-          ? `${yours ? "Your request for" : "Requested"} ${offer.code} ${offer.index}: see My swaps`
+          ? `${yours ? "Your post for" : "You want this:"} ${offer.code} ${offer.index}: see My swaps`
           : `Swap for ${offer.code} ${offer.index}`
       }
       onClick={() =>
@@ -131,7 +130,7 @@ const SwapButton = ({
               options: offer.wants.map(([, index]) => index)
             })
       }>
-      {yours ? "Yours" : asked ? "Requested" : "Swap"}
+      {yours ? "Your post" : asked ? "You want this" : "Swap"}
     </Button>
   )
 }
@@ -146,21 +145,34 @@ const OfferRow = ({
   onMine
 }: Omit<ModuleContext, "now"> & { offer: BoardOffer }) => {
   const has = { code: offer.code, index: offer.index }
+  // Others can give the same index, and then the row is not only theirs.
+  const yours = posted.get(offer.code) === offer.index
+  const others = yours ? offer.count - 1 : 0
+  const who = yours && !others ? "You" : "They"
 
   return (
     <li className={cn(COLUMNS, "items-center gap-y-2 py-3")}>
-      <IndexChips label="They have" labelClassName="md:hidden">
+      <IndexChips label={`${who} have`} labelClassName="md:hidden">
         <span className="font-semibold">
           <IndexPeek {...has} semester={semester} mine={plan[offer.code]} />
         </span>
         <IndexVacancy {...has} semester={semester} />
       </IndexChips>
       <div className="min-w-0 max-md:order-1 max-md:col-span-2">
-        <Wants offer={offer} plan={plan} semester={semester} />
+        <Wants
+          offer={offer}
+          label={`${who} want`}
+          plan={plan}
+          semester={semester}
+        />
       </div>
       {/* Beside the indexes, not under one, so both sides share a line. */}
       <p className="text-muted-foreground text-right text-xs max-md:hidden">
-        {students(offer.count)}
+        {!yours
+          ? students(offer.count)
+          : others
+            ? `You and ${others} more`
+            : "You"}
       </p>
       <div className="flex justify-end">
         {onSwap && (
@@ -250,8 +262,8 @@ const BrowseModule = ({
           COLUMNS,
           "text-muted-foreground py-2 text-xs max-md:hidden"
         )}>
-        <span>They have</span>
-        <span>They want</span>
+        <span>Has</span>
+        <span>Wants</span>
       </div>
       <ul className="divide-border divide-y">
         {offers.map((offer) => (

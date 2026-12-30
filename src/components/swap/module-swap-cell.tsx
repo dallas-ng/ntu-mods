@@ -54,7 +54,7 @@ const ModuleSwapCell = ({
         {onSwap === undefined ? (
           <TextLink href={swapHref({ want: { code, index } })}>Swap</TextLink>
         ) : requested?.has(`${code} ${index}`) ? (
-          <span className="text-muted-foreground">Requested</span>
+          <span className="text-muted-foreground">You want this</span>
         ) : (
           onSwap &&
           mine !== index && (
