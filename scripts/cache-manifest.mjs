@@ -50,8 +50,11 @@ export const EXACT_INDEX_TAGS = {
   "/calendar": "static-calendar-index",
   "/developers": "static-developers-index",
   "/developers/api": "static-developers-api-index",
+  "/developers/github": "static-developers-github-index",
   "/developers/mcp": "static-developers-mcp-index",
+  "/developers/mcp/tools": "static-developers-mcp-tools-index",
   "/developers/webmcp": "static-developers-webmcp-index",
+  "/developers/webmcp/tools": "static-developers-webmcp-tools-index",
   "/sitemap": "static-sitemap-index",
   "/tools": "static-tools-index",
   "/topics": "static-topics-index"
@@ -97,6 +100,11 @@ const OG_PACKAGE_DEPS = ["satori", "@resvg/resvg-wasm"]
 export const TAG_SPECS = {
   "route-programme-au": {
     entries: ["src/astro/pages/api/programme-au.ts"],
+    // `programmeAuArgs` in `src/lib/mcp/validate.ts` never reads semester data.
+    skipFiles: [
+      "src/data/api/current-semester.json",
+      "src/data/api/semesters.json"
+    ],
     extraPaths: ["src/data/api/programme-au"],
     headers: [ON_DEMAND_CACHE_HEADERS, MISS_CACHE_HEADERS]
   },
@@ -173,6 +181,9 @@ export const TAG_SPECS = {
       "src/astro/pages/not-found.astro",
       "src/lib/server/edge/worker-not-found.ts"
     ],
+    // Hash `404.astro` itself (without tracing its module-page imports) so
+    // edits to dynamic-path 404 markup or headers purge `not-found`.
+    extraPaths: ["src/astro/pages/404.astro"],
     includeBuiltNotFound: true,
     headers: [MISS_CACHE_HEADERS]
   },
@@ -355,23 +366,14 @@ export async function traceImportGraph(root, entryRelPaths, shared = {}) {
   return [...visited].sort()
 }
 
-async function readModuleAstroRefs(clientDir) {
-  if (!clientDir) return []
-  const modsDir = path.join(clientDir, "mods")
-  const entries = await fs.readdir(modsDir).catch(() => [])
-  const sampleHtml = entries
-    .filter((name) => /^[A-Z0-9]+\.html$/i.test(name))
-    .sort()[0]
-  if (!sampleHtml) return []
-  const html = await fs.readFile(path.join(modsDir, sampleHtml), "utf8")
-  const refs = new Set()
-  for (const match of html.matchAll(/\/_astro\/[A-Za-z0-9._-]+/g)) {
-    refs.add(match[0])
-  }
-  return [...refs].sort()
-}
-
-async function hashTagSpec(root, clientDir, pkgDepsMap, spec, shared) {
+async function hashTagSpec(
+  root,
+  clientDir,
+  pkgDepsMap,
+  spec,
+  shared,
+  moduleAstroRefs = []
+) {
   const hash = crypto.createHash("sha256")
   const traced = await traceImportGraph(root, spec.entries, {
     ...shared,
@@ -404,11 +406,8 @@ async function hashTagSpec(root, clientDir, pkgDepsMap, spec, shared) {
     }
   }
 
-  if (spec.includeModuleAstroRefs && clientDir) {
-    const refs = await readModuleAstroRefs(clientDir)
-    if (refs.length > 0) {
-      hash.update(`module-astro-refs:${refs.join(",")}`)
-    }
+  if (spec.includeModuleAstroRefs && moduleAstroRefs.length > 0) {
+    hash.update(`module-astro-refs:${moduleAstroRefs.join(",")}`)
   }
 
   for (const dep of spec.pkgDeps ?? []) {
@@ -420,6 +419,31 @@ async function hashTagSpec(root, clientDir, pkgDepsMap, spec, shared) {
   }
 
   return hash.digest("hex").slice(0, 16)
+}
+
+/**
+ * Hashes the full runtime import graph and edge cache headers of
+ * `/api/vacancies/[code]` so `caches.default` keys rotate automatically
+ * whenever any transitive runtime contributor or header changes (and stay
+ * stable when unrelated routes' TTLs in `edge-cache.ts` change).
+ */
+export async function computeVacancyCacheVersion(root) {
+  const shared = {
+    statCache: new Map(),
+    textCache: new Map(),
+    bytesCache: new Map()
+  }
+  const full = await hashTagSpec(
+    root,
+    null,
+    {},
+    {
+      entries: ["src/astro/pages/api/vacancies/[code].ts"],
+      headers: [VACANCY_CACHE_HEADERS]
+    },
+    shared
+  )
+  return full.slice(0, 12)
 }
 
 /**
@@ -450,13 +474,15 @@ export async function hashPublicHeadersByGroup(root) {
     if (
       pattern === "/_astro/*" ||
       pattern === "/_agent-search/*" ||
-      rules.includes("Cache-Control: no-cache")
+      SKIP_CLIENT_FILES.has(pattern.slice(1))
     ) {
       continue
     }
     const blockText = `${pattern}\n${rules.join("\n")}`
-    if (pattern === "/*" || pattern === "/*.md") {
+    if (pattern === "/*") {
       addTo(ALL_STATIC_GROUPS, blockText)
+    } else if (pattern === "/*.md") {
+      addTo(["static-site", "static-mods", "static-articles"], blockText)
     } else if (pattern === "/data/api/*") {
       addTo(["static-data", "static-courses"], blockText)
     } else if (pattern === "/data/api/courses/*") {
@@ -482,18 +508,32 @@ export async function hashPublicHeadersByGroup(root) {
   return out
 }
 
-async function readPublicRedirects(root) {
-  const raw = await fs
-    .readFile(path.join(root, "public/_redirects"), "utf8")
-    .catch(() => "")
-  const entries = {}
+async function readRedirects(root, clientDir) {
+  let raw = null
+  if (clientDir) {
+    raw = await fs
+      .readFile(path.join(clientDir, "_redirects"), "utf8")
+      .catch(() => null)
+  }
+  if (raw === null) {
+    raw = await fs
+      .readFile(path.join(root, "public/_redirects"), "utf8")
+      .catch(() => "")
+  }
+  const byFrom = new Map()
   for (const line of raw.split("\n")) {
     const trimmed = line.trim()
     if (!trimmed || trimmed.startsWith("#")) continue
     const [from] = trimmed.split(/\s+/)
     if (from && from.startsWith("/")) {
-      entries[from] = shortHash(trimmed)
+      const list = byFrom.get(from) ?? []
+      list.push(trimmed)
+      byFrom.set(from, list)
     }
+  }
+  const entries = {}
+  for (const [from, lines] of byFrom) {
+    entries[from] = shortHash(lines.join("\n"))
   }
   return entries
 }
@@ -544,7 +584,8 @@ const COURSE_PAGE_REL = /^mods\/([A-Z0-9]+)(?:\.(?:html|md)|\/.+)$/i
 async function scanClientAssets({ root, clientDir, coursesDir }) {
   const courseDataHashes = new Map()
   const coursePageFiles = new Map()
-  const staticFiles = await readPublicRedirects(root)
+  const moduleAstroRefs = new Set()
+  const staticFiles = await readRedirects(root, clientDir)
 
   if (clientDir) {
     const exists = await fs
@@ -570,7 +611,15 @@ async function scanClientAssets({ root, clientDir, coursesDir }) {
               list = []
               coursePageFiles.set(code, list)
             }
-            list.push([rel, shortHash(await fs.readFile(full))])
+            const bytes = await fs.readFile(full)
+            list.push([rel, shortHash(bytes)])
+            if (rel.endsWith(".html")) {
+              for (const match of bytes
+                .toString("utf8")
+                .matchAll(/\/_astro\/[A-Za-z0-9._-]+/g)) {
+                moduleAstroRefs.add(match[0])
+              }
+            }
             return
           }
           staticFiles[clientFileToUrlPath(rel)] = shortHash(
@@ -624,13 +673,17 @@ async function scanClientAssets({ root, clientDir, coursesDir }) {
     Object.entries(staticFiles).sort(([a], [b]) => a.localeCompare(b))
   )
 
-  return { courses, staticFiles: sortedStatic }
+  return {
+    courses,
+    staticFiles: sortedStatic,
+    moduleAstroRefs: [...moduleAstroRefs].sort()
+  }
 }
 
 /**
  * Builds the complete cache manifest written to `dist/client/cache-manifest.json`
  * on each deploy: auto-traced Worker route hashes, per-course data+page hashes,
- * per-file static asset hashes (including `public/_redirects`), and per-group
+ * per-file static asset hashes (including built `_redirects`), and per-group
  * `public/_headers` hashes.
  */
 export async function buildCacheManifest({
@@ -648,17 +701,24 @@ export async function buildCacheManifest({
     bytesCache: new Map()
   }
 
-  const [{ courses, staticFiles }, headerGroups, tagEntries] = await Promise.all(
-    [
+  const [{ courses, staticFiles, moduleAstroRefs }, headerGroups] =
+    await Promise.all([
       scanClientAssets({ root, clientDir, coursesDir }),
-      hashPublicHeadersByGroup(root),
-      Promise.all(
-        Object.entries(TAG_SPECS).map(async ([tag, spec]) => [
-          tag,
-          await hashTagSpec(root, clientDir, pkgDepsMap, spec, shared)
-        ])
+      hashPublicHeadersByGroup(root)
+    ])
+
+  const tagEntries = await Promise.all(
+    Object.entries(TAG_SPECS).map(async ([tag, spec]) => [
+      tag,
+      await hashTagSpec(
+        root,
+        clientDir,
+        pkgDepsMap,
+        spec,
+        shared,
+        moduleAstroRefs
       )
-    ]
+    ])
   )
 
   return {
@@ -884,17 +944,19 @@ export function diffCacheManifest(
     tags.add("not-found")
   }
 
+  const toPurgePrefix = (p) => (p.endsWith("/*") ? p.slice(0, -1) : p)
+
   for (const [group, paths] of changedByGroup) {
     if (paths.length > maxStaticGroupPurges) {
       tags.add(group)
     } else {
-      for (const p of paths) pathPrefixes.add(p)
+      for (const p of paths) pathPrefixes.add(toPurgePrefix(p))
     }
   }
 
   // Avoid redundant per-prefix purges already covered by a coarse group tag.
   for (const p of pathPrefixes) {
-    if (tags.has(staticGroupForPath(p))) {
+    if (p !== "/" && tags.has(staticGroupForPath(p))) {
       pathPrefixes.delete(p)
     }
   }

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest"
 import {
   batchPurgeOps,
   buildCacheManifest,
+  computeVacancyCacheVersion,
   diffCacheManifest,
   EXACT_INDEX_TAGS,
   extractImportSpecifiers,
@@ -108,8 +109,17 @@ describe("extractImportSpecifiers & traceImportGraph", () => {
 
     const notFound = await traceTag("not-found")
     expect(notFound).not.toContain("src/data/data-updates.json")
+    expect(notFound).not.toContain("src/astro/components/ModsModulePage.astro")
     expect(notFound).toContain("src/lib/server/edge/worker-not-found.ts")
     expect(notFound).toContain("src/styles/globals.css")
+    expect(TAG_SPECS["not-found"].extraPaths).toContain(
+      "src/astro/pages/404.astro"
+    )
+
+    const au = await traceTag("route-programme-au")
+    expect(au).not.toContain("src/data/api/current-semester.json")
+    expect(au).not.toContain("src/data/api/semesters.json")
+    expect(au).toContain("src/lib/programme-au-buckets.ts")
 
     const walk = await traceTag("walk")
     expect(walk).toContain("src/lib/server/walks.ts")
@@ -157,6 +167,15 @@ describe("extractImportSpecifiers & traceImportGraph", () => {
       TAG_SPECS["route-programme-au"].entries
     )
     expect(auFiles).toContain("src/lib/programme-au-buckets.ts")
+
+    const vacancyFiles = await traceImportGraph(ROOT, [
+      "src/astro/pages/api/vacancies/[code].ts"
+    ])
+    expect(vacancyFiles).toContain("src/lib/vacancy/history.ts")
+    expect(vacancyFiles).toContain("src/lib/vacancy/schedule.ts")
+    expect(vacancyFiles).toContain("src/data/api/calendar.json")
+    expect(vacancyFiles).not.toContain("src/lib/edge-cache.ts")
+    expect(await computeVacancyCacheVersion(ROOT)).toMatch(/^[a-f0-9]{12}$/)
   })
 })
 
@@ -180,13 +199,21 @@ describe("buildCacheManifest", () => {
         "<html>g</html>"
       )
       await fs.writeFile(
+        path.join(tmp, "mods/AAA08A.html"),
+        '<html><script src="/_astro/base.aaa111.js"></script></html>'
+      )
+      await fs.writeFile(
         path.join(tmp, "mods/SC1003.html"),
-        '<html><script src="/_astro/react.aaa111.js"></script></html>'
+        '<html><script src="/_astro/base.aaa111.js"></script><script src="/_astro/prereq-graph.ccc333.js"></script></html>'
       )
       await fs.writeFile(path.join(tmp, "mods/SC1003.md"), "# SC1003")
       await fs.writeFile(
         path.join(tmp, "mods/SC1003/2026/2.html"),
-        "<html>s2</html>"
+        '<html><script src="/_astro/offering.ddd444.js"></script></html>'
+      )
+      await fs.writeFile(
+        path.join(tmp, "_redirects"),
+        "/stars /timetable 301\n/old/* /new/:splat 301\n"
       )
       await fs.writeFile(
         path.join(tmp, "data/api/courses/SC1003.json"),
@@ -205,14 +232,16 @@ describe("buildCacheManifest", () => {
       const first = await buildCacheManifest({ root: ROOT, clientDir: tmp })
       const parsed = parseCacheManifest(JSON.stringify(first))
 
-      expect(Object.keys(parsed.courses)).toEqual(["SC1003"])
+      expect(Object.keys(parsed.courses)).toEqual(["AAA08A", "SC1003"])
       expect(parsed.courses.SC1003).toMatch(/^[a-f0-9]{16}:[a-f0-9]{16}$/)
       expect(Object.keys(parsed.staticFiles)).toEqual([
         "/",
         "/articles",
         "/articles/guide",
         "/data/api/modules.json",
-        "/mods"
+        "/mods",
+        "/old/*",
+        "/stars"
       ])
       expect(Object.keys(parsed.tags).sort()).toEqual(
         Object.keys(TAG_SPECS).sort()
@@ -220,15 +249,27 @@ describe("buildCacheManifest", () => {
       expect(Object.keys(parsed.headerGroups)).toContain("static-data")
       expect(Object.keys(parsed.headerGroups)).toContain("static-site")
 
-      // Rotating an island chunk hash in built module HTML changes `route-module-html`.
+      // Rotating a conditional island chunk present only on a later course
+      // (not `AAA08A.html`) still rotates `route-module-html`.
       await fs.writeFile(
         path.join(tmp, "mods/SC1003.html"),
-        '<html><script src="/_astro/react.bbb222.js"></script></html>'
+        '<html><script src="/_astro/base.aaa111.js"></script><script src="/_astro/prereq-graph.eee555.js"></script></html>'
       )
       const second = await buildCacheManifest({ root: ROOT, clientDir: tmp })
       expect(second.tags["route-module-html"]).not.toBe(
         first.tags["route-module-html"]
       )
+
+      // Editing built `_redirects` updates staticFiles and diffs cleanly
+      // (stripping trailing `*` on splat redirects to a literal pathPrefix).
+      await fs.writeFile(
+        path.join(tmp, "_redirects"),
+        "/stars /planner 301\n/old/* /v2/:splat 301\n"
+      )
+      const third = await buildCacheManifest({ root: ROOT, clientDir: tmp })
+      const redirectDiff = diffCacheManifest(second, third)
+      expect(redirectDiff.tags).toEqual([])
+      expect(redirectDiff.pathPrefixes).toEqual(["/old/", "/stars"])
     } finally {
       await fs.rm(tmp, { recursive: true, force: true })
     }

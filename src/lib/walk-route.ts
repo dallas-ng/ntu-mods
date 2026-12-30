@@ -114,7 +114,9 @@ export interface Feature {
 
 /**
  * Group consecutive path pieces by level; a change of level is a stairs/lift
- * hop.
+ * hop. Changing the persisted `WalkResult` payload produced here requires
+ * bumping `version` in `src/data/venues/routes.json` so D1 stops serving old
+ * cached rows.
  */
 export const buildWalk = (features: Feature[]): WalkResult => {
   const result: WalkResult = {

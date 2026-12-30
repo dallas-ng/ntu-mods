@@ -1,4 +1,3 @@
-import crypto from "node:crypto"
 import { execSync } from "node:child_process"
 import { readFile, writeFile } from "node:fs/promises"
 import { availableParallelism } from "node:os"
@@ -9,6 +8,7 @@ import react from "@astrojs/react"
 import tailwindcss from "@tailwindcss/vite"
 import { defineConfig, fontProviders, sessionDrivers } from "astro/config"
 
+import { computeVacancyCacheVersion } from "./scripts/cache-manifest.mjs"
 import { hashDir } from "./scripts/hash-dir.mjs"
 
 import { fontVariants } from "./src/config/fonts.mjs"
@@ -98,22 +98,12 @@ const DATA_VERSION = await hashDir(
   ["random-samples.json", "courses/", "vacancy-codes.json"]
 ).catch(() => "")
 
-// Hash of the course-vacancy response code so `caches.default` (shared between
-// /api/vacancies/[code] and POST /mcp) never serves a pre-deploy Response after
-// a deploy purges the `vacancies` tag in Workers Cache.
-const VACANCY_CACHE_VERSION = await Promise.all(
-  [
-    "./src/lib/server/vacancy/feed.ts",
-    "./src/astro/pages/api/vacancies/[code].ts",
-    "./src/lib/edge-cache.ts"
-  ].map((rel) => readFile(fileURLToPath(new URL(rel, import.meta.url))))
-)
-  .then((chunks) => {
-    const h = crypto.createHash("sha256")
-    for (const chunk of chunks) h.update(chunk)
-    return h.digest("hex").slice(0, 12)
-  })
-  .catch(() => "")
+// Hash of the full runtime dependency graph and edge cache headers for
+// `/api/vacancies/[code]` so `caches.default` (shared with POST /mcp) never
+// serves a pre-deploy Response after a deploy purges the `vacancies` tag.
+const VACANCY_CACHE_VERSION = await computeVacancyCacheVersion(
+  fileURLToPath(new URL(".", import.meta.url))
+).catch(() => "")
 
 // Tags each data file with the version it belongs to, so the browser trusts a
 // copy only when the data itself (not just the page) is this build's. Old

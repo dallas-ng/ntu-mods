@@ -6,9 +6,13 @@
   Cloudflare-CDN-Cache-Control: public, max-age=86400, stale-while-revalidate=604800
   Cache-Tag: static-site
 
+# Workers Static Assets evaluates _headers blocks in UTF-8 byte order, so `/`
+# (0x2F) runs before `/*` (0x2F 0x2A). Keep only the extra Link relations here
+# (`/*` appends ard.json and ai-catalog.json afterwards). Note that `/` ends up
+# with `Cache-Tag: static-home, static-site`, so a `static-site` purge also
+# clears `/` (harmless 1-URL overlap).
 /
-  ! Link
-  Link: </.well-known/api-catalog>; rel="api-catalog", </developers/openapi.json>; rel="service-desc"; type="application/json", </developers/api>; rel="service-doc", </.well-known/ard.json>; rel="ard", </.well-known/ai-catalog.json>; rel="ai-catalog"
+  Link: </.well-known/api-catalog>; rel="api-catalog", </developers/openapi.json>; rel="service-desc"; type="application/json", </developers/api>; rel="service-doc"
   Cache-Tag: static-home
 
 /.well-known/api-catalog
@@ -72,13 +76,25 @@
   ! Cache-Tag
   Cache-Tag: static-developers-api-index
 
+/developers/github
+  ! Cache-Tag
+  Cache-Tag: static-developers-github-index
+
 /developers/mcp
   ! Cache-Tag
   Cache-Tag: static-developers-mcp-index
 
+/developers/mcp/tools
+  ! Cache-Tag
+  Cache-Tag: static-developers-mcp-tools-index
+
 /developers/webmcp
   ! Cache-Tag
   Cache-Tag: static-developers-webmcp-index
+
+/developers/webmcp/tools
+  ! Cache-Tag
+  Cache-Tag: static-developers-webmcp-tools-index
 
 /sitemap
   ! Cache-Tag
