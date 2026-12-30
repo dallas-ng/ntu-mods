@@ -29,7 +29,7 @@ let assets: ReturnType<typeof loadAssets> | undefined
 /** Draws a social card in the Worker, as a PNG response. */
 export async function drawCard(
   origin: string,
-  cacheControl: string,
+  cacheHeaders: Record<string, string>,
   card: (logo: string) => CardNode
 ) {
   try {
@@ -37,7 +37,7 @@ export async function drawCard(
     const { fonts, logo } = await assets
     const png = await renderCard(card(logo), fonts)
     return new Response(png as BodyInit, {
-      headers: { "Content-Type": "image/png", "Cache-Control": cacheControl }
+      headers: { "Content-Type": "image/png", ...cacheHeaders }
     })
   } catch (error) {
     assets = undefined // try the files again on the next request

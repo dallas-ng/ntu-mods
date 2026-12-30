@@ -1,3 +1,4 @@
+import { ARCHIVE_CACHE_HEADERS, MISS_CACHE_HEADERS } from "@/lib/edge-cache"
 import { MODULE_PAGE_PATH } from "@/lib/module-url"
 import { DAILY } from "@/lib/pipelines"
 import { CURRENT_SEM, TERM_PATTERN } from "@/lib/semester-terms"
@@ -25,8 +26,9 @@ const INGEST_METHODS = new Set(["GET", "POST", "HEAD", "OPTIONS"])
 
 const JUNK_PREFIXES = ["/wp-admin", "/wp-content", "/wp-includes", "/wp-json"]
 const PHP_SUFFIX = /\.php(?:\.(?:bak|old|save|swp|txt)|~)?$/i
-const JUNK_NOT_FOUND_CACHE = "public, max-age=300, s-maxage=3600"
-const ASSET_NOT_FOUND_CACHE = "public, max-age=60"
+const ASSET_NOT_FOUND_HEADERS = {
+  "Cache-Control": "public, max-age=60"
+} as const
 
 let astroEntry:
   | Promise<{
@@ -121,7 +123,7 @@ async function staticNotFoundResponse(
         "Content-Type": "text/html; charset=utf-8",
         "X-Content-Type-Options": "nosniff",
         "X-Robots-Tag": "noindex",
-        "Cache-Control": JUNK_NOT_FOUND_CACHE
+        ...MISS_CACHE_HEADERS
       }
     })
   } catch {
@@ -147,14 +149,17 @@ async function hasCourseAsset(
   }
 }
 
-function notFoundResponse(method: string, cacheControl: string): Response {
+function notFoundResponse(
+  method: string,
+  cacheHeaders: Record<string, string>
+): Response {
   return new Response(method === "HEAD" ? null : "Not found", {
     status: 404,
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
       "X-Content-Type-Options": "nosniff",
       "X-Robots-Tag": "noindex",
-      "Cache-Control": cacheControl
+      ...cacheHeaders
     }
   })
 }
@@ -324,7 +329,7 @@ export default {
       (request.method === "GET" || request.method === "HEAD") &&
       isJunkPath(pathname)
     ) {
-      return notFoundResponse(request.method, JUNK_NOT_FOUND_CACHE)
+      return notFoundResponse(request.method, MISS_CACHE_HEADERS)
     }
     if (pathname.startsWith("/ingest/") && INGEST_METHODS.has(request.method)) {
       return runDirect(async () => {
@@ -467,6 +472,11 @@ export default {
         if (res.ok || res.status === 304) {
           const headers = new Headers(res.headers)
           headers.set("X-Archive-Hit", "1")
+          if (res.ok && isOfferingPath) {
+            for (const [name, value] of Object.entries(ARCHIVE_CACHE_HEADERS)) {
+              headers.set(name, value)
+            }
+          }
           return new Response(res.status === 304 ? null : res.body, {
             status: res.status,
             statusText: res.statusText,
@@ -480,7 +490,7 @@ export default {
       // Static assets are served before the Worker, so a missing /_astro/*
       // file is final; do not repeat the lookup inside Astro.
       if (res?.status === 404 && ARCHIVE_ASSET_PATH.test(pathname)) {
-        return notFoundResponse(request.method, ASSET_NOT_FOUND_CACHE)
+        return notFoundResponse(request.method, ASSET_NOT_FOUND_HEADERS)
       }
       archiveFallback = true
       if (isOfferingPath) {

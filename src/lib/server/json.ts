@@ -1,3 +1,5 @@
+import { MISS_CACHE_HEADERS } from "@/lib/edge-cache"
+
 export const NOINDEX_HEADER = { "X-Robots-Tag": "noindex" } as const
 
 /** Headers shared by public, read-only JSON API routes. */
@@ -7,12 +9,9 @@ export const PUBLIC_API_HEADERS = {
   ...NOINDEX_HEADER
 } as const
 
-/** Cache-Control for cached 400/404 misses on public lookup routes. */
-export const MISS_CACHE_CONTROL = "public, max-age=300, s-maxage=3600"
-
 export const PUBLIC_MISS_HEADERS = {
   ...PUBLIC_API_HEADERS,
-  "Cache-Control": MISS_CACHE_CONTROL
+  ...MISS_CACHE_HEADERS
 } as const
 
 /** A JSON response; extra headers may add to or override Content-Type. */

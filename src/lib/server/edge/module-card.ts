@@ -1,4 +1,7 @@
-import { ON_DEMAND_CACHE_CONTROL } from "@/lib/edge-cache"
+import {
+  ON_DEMAND_CACHE_HEADERS,
+  VERSIONED_CARD_CACHE_HEADERS
+} from "@/lib/edge-cache"
 import { moduleCard } from "@/lib/og/cards"
 import { cardVersion, type ModuleCardData } from "@/lib/og/image-url"
 import type { CourseFile } from "@/types/data"
@@ -9,8 +12,6 @@ import { jsonError, PUBLIC_MISS_HEADERS } from "@/lib/server/json"
 import { MODULE_CODE_INPUT } from "@/lib/module-code"
 
 const VERSION = /^\?v=[a-z0-9]{1,7}$/
-const VERSIONED_CARD_CACHE_CONTROL =
-  "public, max-age=31536000, s-maxage=31536000, immutable"
 
 /**
  * A module's social card, drawn on the first request and then kept at the edge.
@@ -57,11 +58,11 @@ export async function moduleCardResponse(
         }
       })
     }
-    const cacheControl =
+    const cacheHeaders =
       url.search === `?v=${expected}`
-        ? VERSIONED_CARD_CACHE_CONTROL
-        : ON_DEMAND_CACHE_CONTROL
-    return await drawCard(url.origin, cacheControl, (logo) =>
+        ? VERSIONED_CARD_CACHE_HEADERS
+        : ON_DEMAND_CACHE_HEADERS
+    return await drawCard(url.origin, cacheHeaders, (logo) =>
       moduleCard({ ...data, logo })
     )
   } catch (error) {

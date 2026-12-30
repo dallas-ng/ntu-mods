@@ -98,6 +98,10 @@ describe("worker default.fetch archive proxy", () => {
     expect(res.status).toBe(200)
     expect(res.headers.get("X-Archive-Hit")).toBe("1")
     expect(res.headers.get("X-Archive-Fallback")).toBeNull()
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=3600")
+    expect(res.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
+      "public, max-age=2592000, stale-while-revalidate=31536000, stale-if-error=31536000"
+    )
     expect(astro.fetch).not.toHaveBeenCalled()
   })
 
@@ -168,8 +172,9 @@ describe("worker default.fetch archive proxy", () => {
     expect(res.headers.get("Content-Type")).toBe("text/plain; charset=utf-8")
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff")
     expect(res.headers.get("X-Robots-Tag")).toBe("noindex")
-    expect(res.headers.get("Cache-Control")).toBe(
-      "public, max-age=300, s-maxage=3600"
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=300")
+    expect(res.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
+      "public, max-age=3600"
     )
     expect(astro.fetch).not.toHaveBeenCalled()
     expect(env.ARCHIVE?.fetch).not.toHaveBeenCalled()

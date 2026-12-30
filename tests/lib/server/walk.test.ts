@@ -31,8 +31,9 @@ describe("/api/walk", () => {
     const res = await call(`a=${point}`)
 
     expect(res.status).toBe(200)
-    expect(res.headers.get("cache-control")).toBe(
-      "public, max-age=86400, s-maxage=31536000"
+    expect(res.headers.get("cache-control")).toBe("public, max-age=86400")
+    expect(res.headers.get("cloudflare-cdn-cache-control")).toBe(
+      "public, max-age=31536000, stale-if-error=31536000"
     )
     expect(res.headers.get("x-robots-tag")).toBe("noindex")
     expect(await res.json()).toEqual(
@@ -86,5 +87,13 @@ describe("/api/walk", () => {
       segments: [{ z: 0, pts: [103.68, 1.35, 103.6801, 1.3501] }],
       changes: []
     })
+  })
+
+  it("canonicalises swapped or extra query params to one cache key", async () => {
+    const res = await call("b=103.681,1.351,0&a=103.68,1.35,0&utm=1")
+    expect(res.status).toBe(308)
+    expect(res.headers.get("location")).toBe(
+      "/api/walk?a=103.68,1.35,0&b=103.681,1.351,0"
+    )
   })
 })

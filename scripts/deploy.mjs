@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process"
 import fs from "node:fs/promises"
 
-import { CURRENT_SEM } from "../src/lib/semester-terms.ts"
 import { runDeployChecks } from "./deploy-checks.mjs"
 
 const KEY = "59b2d3cb6fb844b8b9d417ea7c92c380"
@@ -9,23 +8,7 @@ const HOST = "ntumods.com"
 const SITE = `https://${HOST}`
 const ENDPOINT = "https://api.indexnow.org/IndexNow"
 const MANIFEST = "indexnow-manifest.json"
-const DATA_VERSION = "data-version.json"
 const BATCH_SIZE = 100
-const PURGE_BATCH_SIZE = 30
-/** Above this many changed files (e.g. semester rollover), purge everything. */
-const MAX_SELECTIVE_PURGE_URLS = 900
-const SHARED_DATA_PURGE_PATHS = [
-  "/api/programme-au",
-  "/data/api/modules.json",
-  "/data/api/status.json",
-  "/data/api/semesters.json",
-  "/data/api/calendar.json",
-  "/data/api/random-samples.json",
-  "/data/api/site-changes.json",
-  `/data/api/indexes/${CURRENT_SEM}.json`,
-  `/data/api/exams/${CURRENT_SEM}.json`,
-  `/data/api/search/${CURRENT_SEM}.json`
-]
 
 async function readLiveFile(name) {
   const response = await fetch(`${SITE}/${name}?v=${Date.now()}`, {
@@ -54,115 +37,6 @@ function parseManifest(raw) {
   return new Map(routes)
 }
 
-function parseDataVersion(raw) {
-  const version = JSON.parse(raw)?.version
-  if (typeof version !== "string" || !/^[a-f0-9]{64}$/.test(version)) {
-    throw new Error("Invalid data version")
-  }
-  return version
-}
-
-async function readLocalDataVersion() {
-  try {
-    return parseDataVersion(await fs.readFile(`dist/client/${DATA_VERSION}`, "utf8"))
-  } catch (error) {
-    console.warn("[Cache] Could not read local data version:", error.message)
-    return null
-  }
-}
-
-async function readLiveDataVersion() {
-  try {
-    const raw = await readLiveFile(DATA_VERSION)
-    return raw === null ? null : parseDataVersion(raw)
-  } catch (error) {
-    console.warn("[Cache] Could not read live data version:", error.message)
-    return null
-  }
-}
-
-async function purgeCache(zone, token, payload) {
-  const response = await fetch(
-    `https://api.cloudflare.com/client/v4/zones/${zone}/purge_cache`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(10_000)
-    }
-  )
-  const body = await response.json().catch(() => null)
-  if (!response.ok || body?.success !== true) {
-    throw new Error(`Purge HTTP ${response.status}`)
-  }
-}
-
-/**
- * Purges only URLs affected by a data change so versioned `?v=` OG cards stay
- * warm in Cloudflare's edge cache. Falls back to `purge_everything` when there
- * is no live manifest baseline or when too many routes changed at once.
- */
-async function purgeCacheIfDataChanged(localVersion, liveVersion, changedRoutes) {
-  if (localVersion === null) {
-    console.warn("[Cache] No local data version. Cache not purged.")
-    return
-  }
-  if (liveVersion === localVersion) {
-    console.log("[Cache] data unchanged, cache kept")
-    return
-  }
-
-  const zone = process.env.CLOUDFLARE_ZONE_ID
-  const token = process.env.CLOUDFLARE_PURGE_TOKEN
-  if (!zone || !token) {
-    console.warn(
-      "[Cache] data changed, but CLOUDFLARE_ZONE_ID or CLOUDFLARE_PURGE_TOKEN is missing; cache not purged"
-    )
-    return
-  }
-
-  try {
-    if (changedRoutes === null) {
-      await purgeCache(zone, token, { purge_everything: true })
-      console.log("[Cache] data changed (no baseline), purged everything")
-      return
-    }
-    const urls = new Set(
-      SHARED_DATA_PURGE_PATHS.map((route) => new URL(route, SITE).href)
-    )
-    for (const route of changedRoutes) {
-      urls.add(new URL(route, SITE).href)
-      const mod = /^\/mods\/([A-Z0-9]+)$/.exec(route)
-      if (mod) {
-        urls.add(new URL(`/api/modules/${mod[1]}`, SITE).href)
-        urls.add(new URL(`/mods/${mod[1]}.md`, SITE).href)
-        urls.add(new URL(`/data/api/courses/${mod[1]}.json`, SITE).href)
-      }
-    }
-    const list = [...urls]
-    if (list.length > MAX_SELECTIVE_PURGE_URLS) {
-      await purgeCache(zone, token, { purge_everything: true })
-      console.log(
-        `[Cache] data changed (${list.length} URLs), purged everything`
-      )
-      return
-    }
-    for (let i = 0; i < list.length; i += PURGE_BATCH_SIZE) {
-      await purgeCache(zone, token, {
-        files: list.slice(i, i + PURGE_BATCH_SIZE)
-      })
-    }
-    console.log(
-      `[Cache] data changed, selectively purged ${list.length} URL(s) (versioned OG cards kept)`
-    )
-  } catch (error) {
-    console.warn("[Cache] Purge failed:", error.message)
-  }
-}
-
 try {
   runDeployChecks()
 } catch (error) {
@@ -186,12 +60,12 @@ const writeVersion = spawnSync("node", ["scripts/write-data-version.mjs"], {
   stdio: "inherit"
 })
 if (writeVersion.status !== 0) {
-  console.warn("[Cache] Could not write the data version.")
+  console.warn("[Deploy] Could not write the data version.")
 }
 
-const localDataVersion = await readLocalDataVersion()
-const liveDataVersion = await readLiveDataVersion()
-
+// Workers Cache is version-keyed (`cross_version_cache` is off in
+// wrangler.jsonc) and static assets switch atomically with the Worker version,
+// so deploying starts a fresh edge cache without a zone-level purge call.
 const deploy = spawnSync(
   "pnpm",
   ["exec", "wrangler", "deploy", "--config", "dist/server/wrangler.json"],
@@ -201,7 +75,6 @@ if (deploy.error) throw deploy.error
 if (deploy.status !== 0) process.exit(deploy.status ?? 1)
 
 if (!previous) {
-  await purgeCacheIfDataChanged(localDataVersion, liveDataVersion, null)
   console.log("[IndexNow] No live baseline. Skipping submission.")
   process.exit(0)
 }
@@ -210,13 +83,6 @@ const changed = [...current]
   .filter(([route, hash]) => !previous.has(route) || previous.get(route) !== hash)
   .map(([route]) => route)
 const dropped = [...previous.keys()].filter((route) => !current.has(route))
-
-// Purge before IndexNow so cache invalidation never depends on readLiveManifest()
-// and HEAD checks on dropped routes see fresh responses.
-await purgeCacheIfDataChanged(localDataVersion, liveDataVersion, [
-  ...changed,
-  ...dropped
-])
 
 try {
   if ((await readLiveManifest()) !== local) {

@@ -69,7 +69,7 @@ export interface PublicSurface {
   readonly llmsSummary: string | null
 }
 
-const ON_DEMAND_CACHING = `Browsers keep it for ${ON_DEMAND_CACHE_COPY.browser}, and the edge for ${ON_DEMAND_CACHE_COPY.edge}. A stale copy can be served for ${ON_DEMAND_CACHE_COPY.stale} while a fresh one loads. A deploy that changes course data clears the edge copy.`
+const ON_DEMAND_CACHING = `Browsers keep it for ${ON_DEMAND_CACHE_COPY.browser}, and the edge for ${ON_DEMAND_CACHE_COPY.edge}. A stale copy can be served for ${ON_DEMAND_CACHE_COPY.stale} while a fresh one loads. Every deploy starts the edge cache fresh.`
 
 export const PUBLIC_SURFACES = [
   {

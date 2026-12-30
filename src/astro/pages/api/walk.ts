@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro"
 import { env, waitUntil } from "cloudflare:workers"
 
+import { WALK_CACHE_HEADERS } from "@/lib/edge-cache"
 import { rateLimit } from "@/lib/server/guard"
 import { json, jsonError, NOINDEX_HEADER } from "@/lib/server/json"
 import { type MetricContext, withApiMetric } from "@/lib/server/metrics"
@@ -31,19 +32,34 @@ export const GET: APIRoute = ({ url, request }) =>
   )
 
 async function serve(url: URL, request: Request, metric: MetricContext) {
-  const a = parsePoint(url.searchParams.get("a"))
-  const b = parsePoint(url.searchParams.get("b"))
+  const rawA = url.searchParams.get("a")
+  const rawB = url.searchParams.get("b")
+  const a = parsePoint(rawA)
+  const b = parsePoint(rawB)
   if (!a || !b)
     return jsonError("a and b must be lon,lat,z on campus", 400, NOINDEX_HEADER)
+
+  // Canonical query order (`?a=...&b=...` only) so swapped parameter order or
+  // extra tracking parameters share one Workers Cache entry.
+  const canonicalSearch = `?a=${a.lon},${a.lat},${a.z}&b=${b.lon},${b.lat},${b.z}`
+  if (url.search !== canonicalSearch) {
+    return new Response(null, {
+      status: 308,
+      headers: {
+        Location: `${url.pathname}${canonicalSearch}`,
+        "Cache-Control": "public, max-age=86400",
+        ...NOINDEX_HEADER
+      }
+    })
+  }
 
   // A to B and B to A share one entry; flip the answer when asked the other way.
   const { s, t, flip, key } = sortPair(a, b)
   const q = upstreamQuery(s, t)
-  // Browsers cannot be purged, so they keep it a day; the edge keeps it until
-  // the version above changes.
+  // Browsers cannot be purged, so they keep it a day; the edge keeps it a year.
   const headers = {
     ...NOINDEX_HEADER,
-    "Cache-Control": "public, max-age=86400, s-maxage=31536000"
+    ...WALK_CACHE_HEADERS
   }
   const reply = (r: WalkResult) => json(flip ? reverseWalk(r) : r, 200, headers)
 

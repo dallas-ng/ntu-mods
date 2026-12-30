@@ -14,37 +14,22 @@ afterEach(() => {
 })
 
 describe("/api/vacancies metrics & headers", () => {
-  it("returns the cached response unchanged and records a hit", async () => {
-    const cached = new Response('{"semester":"2026;2"}', {
-      headers: { "x-test": "cached" }
-    })
-    vi.stubGlobal("caches", { default: { match: async () => cached } })
+  it("strips query strings with 308 so Workers Cache keeps one key", async () => {
+    const url = new URL("https://ntumods.com/api/vacancies?utm=1")
+    const request = new Request(url)
+    const res = await getVacancies({ url, request } as Parameters<
+      typeof getVacancies
+    >[0])
+    expect(res.status).toBe(308)
+    expect(res.headers.get("location")).toBe("/api/vacancies")
+    expect(res.headers.get("access-control-allow-origin")).toBe("*")
+  })
+
+  it("sets CORS, Expose-Headers, noindex and split edge cache headers", async () => {
     const ds = { writeDataPoint: vi.fn() }
     env.API_METRICS = ds
     const url = new URL("https://ntumods.com/api/vacancies")
     const request = new Request(url, { headers: { "user-agent": "curl/8" } })
-
-    const res = await getVacancies({ url, request } as Parameters<
-      typeof getVacancies
-    >[0])
-
-    expect(res).toBe(cached)
-    expect(ds.writeDataPoint.mock.calls[0][0].blobs).toEqual([
-      "vacancies",
-      "feed",
-      "ok",
-      "curl",
-      "hit",
-      "1"
-    ])
-  })
-
-  it("sets CORS, Expose-Headers and noindex headers on a miss", async () => {
-    vi.stubGlobal("caches", {
-      default: { match: async () => undefined, put: vi.fn() }
-    })
-    const url = new URL("https://ntumods.com/api/vacancies")
-    const request = new Request(url)
     const res = await getVacancies({ url, request } as Parameters<
       typeof getVacancies
     >[0])
@@ -55,6 +40,18 @@ describe("/api/vacancies metrics & headers", () => {
     expect(res.headers.get("content-type")).toBe(
       "application/json; charset=utf-8"
     )
+    expect(res.headers.get("cache-control")).toBe("public, max-age=60")
+    expect(res.headers.get("cloudflare-cdn-cache-control")).toBe(
+      "public, max-age=60, stale-while-revalidate=300, stale-if-error=3600"
+    )
+    expect(ds.writeDataPoint.mock.calls[0][0].blobs).toEqual([
+      "vacancies",
+      "feed",
+      "ok",
+      "curl",
+      "miss",
+      "1"
+    ])
   })
 })
 
@@ -161,12 +158,21 @@ describe("/api/vacancies/CODE", () => {
     return { match, put }
   }
 
-  it("keeps one cached copy per course, whatever the case", async () => {
+  it("redirects lowercase codes and query strings to the canonical URL", async () => {
     const { match } = stubCache()
-    await get("sc1003")
-    expect(match.mock.calls[0][0].url).toBe(
-      "https://ntumods.com/api/vacancies/SC1003"
-    )
+    const lower = await get("sc1003")
+    expect(lower.status).toBe(308)
+    expect(lower.headers.get("location")).toBe("/api/vacancies/SC1003")
+
+    const url = new URL("https://ntumods.com/api/vacancies/SC1003?utm=1")
+    const withQuery = await getCourseVacancies({
+      params: { code: "SC1003" },
+      url,
+      request: new Request(url)
+    } as unknown as Parameters<typeof getCourseVacancies>[0])
+    expect(withQuery.status).toBe(308)
+    expect(withQuery.headers.get("location")).toBe("/api/vacancies/SC1003")
+    expect(match).not.toHaveBeenCalled()
   })
 
   it("turns away what is not a module code", async () => {

@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro"
 
-import { ON_DEMAND_CACHE_CONTROL } from "@/lib/edge-cache"
+import { ON_DEMAND_CACHE_HEADERS } from "@/lib/edge-cache"
 import {
   PROGRAMME_AU_API_DEFAULT_LIMIT,
   PROGRAMME_AU_API_MAX_LIMIT
@@ -30,7 +30,7 @@ export const prerender = false
 
 const OK_HEADERS = {
   ...PUBLIC_API_HEADERS,
-  "Cache-Control": ON_DEMAND_CACHE_CONTROL
+  ...ON_DEMAND_CACHE_HEADERS
 } as const
 const LIMITS = {
   default: PROGRAMME_AU_API_DEFAULT_LIMIT,

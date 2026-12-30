@@ -1,14 +1,15 @@
 import type { APIRoute } from "astro"
 
-import { ON_DEMAND_CACHE_CONTROL } from "@/lib/edge-cache"
+import { latestOffering, moduleOffering } from "@/lib/course-file"
+import { MISS_CACHE_HEADERS, ON_DEMAND_CACHE_HEADERS } from "@/lib/edge-cache"
 import { MARKDOWN_FOOTER } from "@/lib/markdown-footer"
 import {
   markdownFrontmatter,
   type MarkdownMetadata
 } from "@/lib/markdown/metadata"
 import { renderModuleMarkdown } from "@/lib/markdown/module"
+import { MODULE_CODE_INPUT } from "@/lib/module-code"
 import { getModuleUrl, getModuleVersionUrl } from "@/lib/module-url"
-import { latestOffering, moduleOffering } from "@/lib/course-file"
 import { readCourse } from "@/lib/server/edge/built-file"
 
 function markdownResponse(
@@ -22,10 +23,7 @@ function markdownResponse(
       status,
       headers: {
         "Content-Type": "text/markdown; charset=utf-8",
-        "Cache-Control":
-          status === 200
-            ? ON_DEMAND_CACHE_CONTROL
-            : "public, max-age=300, s-maxage=3600",
+        ...(status === 200 ? ON_DEMAND_CACHE_HEADERS : MISS_CACHE_HEADERS),
         "X-Content-Type-Options": "nosniff",
         "Content-Signal": "search=yes, ai-input=yes, ai-train=no",
         "X-Robots-Tag": "noindex"
@@ -35,8 +33,24 @@ function markdownResponse(
 }
 
 export const getModuleMarkdown: APIRoute = async ({ params, url, site }) => {
-  const code = params.module?.toUpperCase() ?? ""
+  const raw = params.module ?? ""
+  const code = raw.toUpperCase()
   const { year, semester } = params
+  if (MODULE_CODE_INPUT.test(code) && (url.search || raw !== code)) {
+    const location =
+      year && semester
+        ? `/mods/${code}/${year}/${semester}.md`
+        : `/mods/${code}.md`
+    return new Response(null, {
+      status: 308,
+      headers: {
+        Location: location,
+        "Cache-Control": "public, max-age=86400",
+        "X-Content-Type-Options": "nosniff",
+        "X-Robots-Tag": "noindex"
+      }
+    })
+  }
   const origin = site ?? url.origin
   const course = await readCourse(code)
   const offering =

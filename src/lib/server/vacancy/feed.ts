@@ -1,6 +1,6 @@
 import { waitUntil } from "cloudflare:workers"
 
-import { VACANCY_CACHE_CONTROL } from "@/lib/edge-cache"
+import { VACANCY_CACHE_HEADERS } from "@/lib/edge-cache"
 import { noTable } from "@/lib/server/db/no-table"
 import { readSession } from "@/lib/server/db/read-session"
 import { json, NOINDEX_HEADER, PUBLIC_API_HEADERS } from "@/lib/server/json"
@@ -13,14 +13,14 @@ import { VACANCY_INTERVAL_MINUTES, vacancyMode } from "@/lib/vacancy/schedule"
 export const vacancyFeedResponse = (feed: VacancyFeed) =>
   json(feed, 200, {
     ...PUBLIC_API_HEADERS,
-    "Cache-Control": VACANCY_CACHE_CONTROL
+    ...VACANCY_CACHE_HEADERS
   })
 
 const FEED_RESPONSE_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
   "X-Content-Type-Options": "nosniff",
   ...PUBLIC_API_HEADERS,
-  "Cache-Control": VACANCY_CACHE_CONTROL
+  ...VACANCY_CACHE_HEADERS
 } as const
 
 /**
@@ -181,7 +181,7 @@ export async function freshCourseVacancies(
     return json(feed, 200, { ...NOINDEX_HEADER, "Cache-Control": "no-store" })
   const response = json(feed, 200, {
     ...NOINDEX_HEADER,
-    "Cache-Control": VACANCY_CACHE_CONTROL
+    ...VACANCY_CACHE_HEADERS
   })
   waitUntil(caches.default.put(courseKey(origin, code), response.clone()))
   return response

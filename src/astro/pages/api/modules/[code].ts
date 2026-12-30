@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro"
 
-import { ON_DEMAND_CACHE_CONTROL } from "@/lib/edge-cache"
+import { ON_DEMAND_CACHE_HEADERS } from "@/lib/edge-cache"
 import { latestOffering } from "@/lib/course-file"
 import { toModuleJson } from "@/lib/module-json"
 import { readCourse } from "@/lib/server/edge/built-file"
@@ -77,6 +77,6 @@ async function serve(raw: string, url: URL, request: Request) {
 
   return json(toModuleJson(latestOffering(course)), 200, {
     ...PUBLIC_API_HEADERS,
-    "Cache-Control": ON_DEMAND_CACHE_CONTROL
+    ...ON_DEMAND_CACHE_HEADERS
   })
 }

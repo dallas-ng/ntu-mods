@@ -29,10 +29,20 @@ async function serve(
   request: Request,
   metric: MetricContext
 ) {
-  // One cache key per course, whatever the case or query string.
+  // One canonical Workers Cache key per course: uppercase code, no query string.
   const code = raw.toUpperCase()
   if (!MODULE_CODE_INPUT.test(code))
     return jsonError("Invalid module code", 400, NOINDEX_HEADER)
+  if (url.search || raw !== code) {
+    return new Response(null, {
+      status: 308,
+      headers: {
+        Location: `/api/vacancies/${encodeURIComponent(code)}`,
+        "Cache-Control": "public, max-age=86400",
+        ...NOINDEX_HEADER
+      }
+    })
+  }
 
   const hit = await cachedCourseVacancies(url.origin, code)
   metric.detail = hit ? "hit" : "miss"

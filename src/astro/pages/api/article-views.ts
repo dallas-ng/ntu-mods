@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro"
 import { env, waitUntil } from "cloudflare:workers"
 
+import { ARTICLE_VIEWS_CACHE_HEADERS } from "@/lib/edge-cache"
 import { reportServerError } from "@/lib/posthog-server"
 import {
   bodyTooLarge,
@@ -71,9 +72,7 @@ export const GET: APIRoute = async ({ url }) => {
        ) GROUP BY slug`
     ).all<{ slug: string; n: number }>()
     const views = Object.fromEntries((results ?? []).map((r) => [r.slug, r.n]))
-    return json({ views }, 200, {
-      "Cache-Control": "public, max-age=300, s-maxage=300"
-    })
+    return json({ views }, 200, ARTICLE_VIEWS_CACHE_HEADERS)
   } catch (e) {
     reportServerError(
       env.PUBLIC_POSTHOG_TOKEN,

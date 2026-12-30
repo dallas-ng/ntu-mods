@@ -1,6 +1,6 @@
 ---
 import { latestOffering, moduleOffering } from "@/lib/course-file"
-import { ON_DEMAND_CACHE_CONTROL } from "@/lib/edge-cache"
+import { MISS_CACHE_HEADERS, ON_DEMAND_CACHE_HEADERS } from "@/lib/edge-cache"
 import { MODULE_PAGE_PATH } from "@/lib/module-url"
 import { readCourse } from "@/lib/server/edge/built-file"
 import { TextLink } from "@/components/ui/text-link"
@@ -34,14 +34,15 @@ const offering =
 // a header and src/astro/middleware.ts rewrites the status to 200.
 if (latest || offering) {
   Astro.response.headers.set(SNAPSHOT_HEADER, "1")
-  Astro.response.headers.set("Cache-Control", ON_DEMAND_CACHE_CONTROL)
+  for (const [name, value] of Object.entries(ON_DEMAND_CACHE_HEADERS)) {
+    Astro.response.headers.set(name, value)
+  }
 } else {
   // Scanner and typo URLs repeat; a short edge copy stops each one re-running
   // a full render.
-  Astro.response.headers.set(
-    "Cache-Control",
-    "public, max-age=300, s-maxage=3600"
-  )
+  for (const [name, value] of Object.entries(MISS_CACHE_HEADERS)) {
+    Astro.response.headers.set(name, value)
+  }
 }
 ---
 

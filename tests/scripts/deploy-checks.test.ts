@@ -39,7 +39,7 @@ describe("runDeployChecks", () => {
       runDeployChecks({ env, files, query: applied(...files) })
     ).toThrow("PUBLIC_POSTHOG_TOKEN")
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining("CLOUDFLARE_PURGE_TOKEN")
+      expect.stringContaining("POSTHOG_CLI_API_KEY")
     )
   })
 })
