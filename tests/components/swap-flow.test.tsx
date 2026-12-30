@@ -708,6 +708,9 @@ describe("Browse", () => {
   const browse = async (board: SwapBoard = BOARD, modules: unknown[] = []) => {
     routes["GET /data/api/modules.json"] = () => reply({ modules })
     const tools = await load()
+    // Loaded on demand, and slow the first time.
+    await import("@/components/swap/swap-dialog")
+    await import("@/components/swap/indexes-dialog")
     const { default: Browse } = await import("@/components/swap/browse")
     const { useBoundState } = await import("@/state/bound.state")
     useBoundState.setState({
