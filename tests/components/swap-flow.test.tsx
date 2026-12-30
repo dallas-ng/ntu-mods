@@ -213,10 +213,16 @@ beforeAll(async () => {
   await import("@/components/swap/indexes-dialog")
 }, 60_000)
 
+let run = 0
+
 beforeEach(() => {
   ;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
+  const mine = ++run
   vi.doMock("@/lib/analytics", () => ({
-    track,
+    // Watching is tracked a moment later, which can be in the next test.
+    track: (...args: unknown[]) => {
+      if (mine === run) track(...args)
+    },
     reportError: vi.fn(),
     setPageViewProperties: vi.fn()
   }))
@@ -350,7 +356,7 @@ describe("My swaps", () => {
     await click("Post request")
     expect(sent("POST /api/swaps/requests")[0].body).toEqual({ have, wants })
     expect(text()).toContain("Request posted")
-    expect(text()).toContain("SC2002 10234 for 10235")
+    expect(text()).toMatch(/SC2002.*You have10234You want10235/)
     await click("Done")
     expect(onClose).toHaveBeenCalledWith(true)
     expect(events()).toEqual(["index_swap_request_posted"])
