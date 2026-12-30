@@ -262,15 +262,7 @@ const onSwapPage = Astro.url.pathname.startsWith(SWAP_PATH)
     <div
       class={`bg-background flex min-h-screen flex-col ${outerClassName ?? ""}`}>
       <Navbar />
-      {
-        /* Without the banner, its height goes above the title instead, so the
-        page starts and scrolls like the others. */
-      }
-      <main
-        class:list={[
-          "relative flex-1 px-3 py-4 sm:py-6 lg:px-5",
-          onSwapPage && showSwapBanner && "pt-16 sm:pt-17"
-        ]}>
+      <main class="relative flex-1 px-3 py-4 sm:py-6 lg:px-5">
         <div class={containerClassNameValue}>
           <slot />
         </div>
