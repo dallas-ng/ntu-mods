@@ -13,6 +13,8 @@ import {
   TooltipTrigger
 } from "@/components/ui/tooltip"
 
+import { SWAP_TOAST } from "./utils"
+
 /** Marks a module in the timetable. Not a button, as it sits in one. */
 export const PlannedMark = ({ className }: { className?: string }) => (
   <TooltipProvider delayDuration={200}>
@@ -35,6 +37,24 @@ export const PlannedMark = ({ className }: { className?: string }) => (
     </Tooltip>
   </TooltipProvider>
 )
+
+const WATCH_SETTLE_MS = 800
+const pending = new Map<string, number>()
+
+/** Once it settles. Switched back before then, nothing changed. */
+function trackWatch(code: string, watching: boolean) {
+  const last = pending.get(code)
+  if (last !== undefined) {
+    clearTimeout(last)
+    pending.delete(code)
+    return
+  }
+  const id = window.setTimeout(() => {
+    pending.delete(code)
+    track("index_swap_watch_toggled", { module_code: code, watching })
+  }, WATCH_SETTLE_MS)
+  pending.set(code, id)
+}
 
 /** Keeps a module under "Swaps for you". */
 const WatchButton = ({ code }: { code: string }) => {
@@ -60,14 +80,12 @@ const WatchButton = ({ code }: { code: string }) => {
             onClick={(event) => {
               const byKeyboard = event.detail === 0
               toggleWatch(code)
-              track("index_swap_watch_toggled", {
-                module_code: code,
-                watching: !watching
-              })
+              trackWatch(code, !watching)
               toast.success(
                 watching
                   ? `Stopped watching ${code}`
-                  : `Watching ${code}. It's now in Swaps for you.`
+                  : `Watching ${code}. It's now in Swaps for you.`,
+                SWAP_TOAST
               )
               // The row may have moved to the other list, with its button.
               if (byKeyboard)

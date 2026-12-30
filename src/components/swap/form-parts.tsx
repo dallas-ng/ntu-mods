@@ -18,6 +18,8 @@ import {
 import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { TextLink } from "@/components/ui/text-link"
 
+import { SWAP_TOAST } from "./utils"
+
 /**
  * One change at a time: `busy` disables its buttons and `error` is shown beside
  * them. `run` resolves true when the server said ok.
@@ -31,7 +33,7 @@ export function useAction() {
     const failure = await action()
     setBusy(false)
     setError(failure)
-    if (failure === null && done) toast.success(done)
+    if (failure === null && done) toast.success(done, SWAP_TOAST)
     return failure === null
   }
   return { busy, error, setError, run }

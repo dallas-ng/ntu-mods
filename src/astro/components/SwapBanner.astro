@@ -41,3 +41,10 @@ const { closesAt } = Astro.props
   // Inline so it is gone before first paint, on pages built before the close.
   if (Date.now() >= closesAt) document.getElementById("announcement").remove()
 </script>
+<script>
+  import { track } from "@/lib/analytics"
+
+  document
+    .querySelector("#announcement a")
+    ?.addEventListener("click", () => track("index_swap_banner_clicked"))
+</script>

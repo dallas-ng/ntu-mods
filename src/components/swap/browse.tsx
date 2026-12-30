@@ -49,7 +49,7 @@ import { LoadError } from "./form-parts"
 import BrowseModule, { type ModuleContext } from "./browse-module"
 import type { Picked } from "./swap-dialog"
 import { useNow } from "./use-now"
-import { agoLabel, isLive, students } from "./utils"
+import { agoLabel, isLive, students, trackFormOpened } from "./utils"
 import WatchButton, { PlannedMark } from "./watch-button"
 
 const SwapDialog = lazy(() => import("./swap-dialog"))
@@ -288,10 +288,16 @@ const Browse = ({
     requested: new Set(
       live.flatMap(({ wants }) => wants.map((w) => `${w.code} ${w.index}`))
     ),
-    onSwap: isSwapOpen(board.phase) ? setPicked : null,
+    onSwap: isSwapOpen(board.phase)
+      ? (next) => {
+          trackFormOpened("swap", next.want.code)
+          setPicked(next)
+        }
+      : null,
     onMine,
     onStart: (code) => onStart(code, held(code)),
     onWant: (want) => {
+      trackFormOpened("all_indexes", want.code)
       const have = held(want.code)
       onForm(have?.index === want.index ? null : have, want)
     }

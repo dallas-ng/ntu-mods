@@ -1,5 +1,8 @@
 "use client"
 
+import { useRef } from "react"
+
+import { track } from "@/lib/analytics"
 import { useSwapMe } from "@/hooks/use-swap-me"
 import type { IndexRef, MatchContact as Contact } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
@@ -25,6 +28,13 @@ export const MatchContact = ({
 }) => {
   const { me } = useSwapMe()
   const { name, telegram, email } = contact
+  // Only the first: it says that they got in touch, not how many times.
+  const used = useRef(false)
+  const trackUse = (method: "copy" | "email" | "telegram") => {
+    if (used.current) return
+    used.current = true
+    track("index_swap_contact_used", { method })
+  }
   const subject = encodeURIComponent(
     `Index Marketplace: ${swapLabel(give, get)}`
   )
@@ -41,11 +51,18 @@ export const MatchContact = ({
           {shown}
         </p>
         <div className="ml-auto flex flex-wrap justify-end gap-2">
-          <CopyButton label size="default" value={shown} variant="outline" />
+          <CopyButton
+            label
+            size="default"
+            value={shown}
+            variant="outline"
+            onCopied={() => trackUse("copy")}
+          />
           <a
             className={buttonVariants({
               variant: primary ? "default" : "outline"
             })}
+            onClick={() => trackUse(telegram ? "telegram" : "email")}
             {...(telegram
               ? {
                   href: `https://t.me/${telegram}?text=${text}`,

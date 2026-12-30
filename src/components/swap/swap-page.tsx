@@ -20,7 +20,12 @@ import Browse from "./browse"
 import { MySwapsSkeleton } from "./my-swaps-skeleton"
 import SwapStatus from "./swap-status"
 import { useNow } from "./use-now"
-import { owesAnswer, parsePrefill, type Prefill } from "./utils"
+import {
+  owesAnswer,
+  parsePrefill,
+  trackFormOpened,
+  type Prefill
+} from "./utils"
 
 // Most visitors only browse.
 const MySwaps = lazy(() => import("./my-swaps"))
@@ -65,6 +70,13 @@ const SwapPage = () => {
   if (link !== seenLink) {
     setSeenLink(link)
     if (link) openForm(parsePrefill(params))
+  }
+  useEffect(() => {
+    if (link) trackFormOpened("link", parsePrefill(params).wants[0]?.code)
+  }, [link]) // oxlint-disable-line react/exhaustive-deps
+  const openNew = () => {
+    trackFormOpened("new")
+    openForm()
   }
   const closeForm = (done: boolean) => {
     setFormOpen(false)
@@ -177,7 +189,7 @@ const SwapPage = () => {
           <Button
             className="max-sm:flex-1"
             disabled={!board || !isSwapOpen(board.phase)}
-            onClick={() => openForm()}>
+            onClick={openNew}>
             New swap request
           </Button>
         </div>
@@ -193,9 +205,12 @@ const SwapPage = () => {
           active={tab === "browse"}
           onRetry={refresh}
           onForm={(have, want) => openForm({ have, wants: [want] })}
-          onStart={(code, have) => openForm({ code, have, wants: [] })}
+          onStart={(code, have) => {
+            trackFormOpened("module", code)
+            openForm({ code, have, wants: [] })
+          }}
           onMine={goToMine}
-          onNew={() => openForm()}
+          onNew={openNew}
         />
       </TabsContent>
       <TabsContent
@@ -210,7 +225,8 @@ const SwapPage = () => {
               requesting={formOpen}
               target={tab === "mine" ? target : null}
               onTargetShown={() => setTarget(null)}
-              onEdit={(request) =>
+              onEdit={(request) => {
+                trackFormOpened("edit", request.have.code)
                 openForm({
                   have: request.have,
                   wants: request.wants.map(({ code, index }) => ({
@@ -219,7 +235,7 @@ const SwapPage = () => {
                   })),
                   edit: request.id
                 })
-              }
+              }}
             />
           </Suspense>
         ) : (

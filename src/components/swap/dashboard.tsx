@@ -67,10 +67,10 @@ const RequestRow = ({
 }) => {
   const { busy, error, run } = useAction()
   const [confirming, setConfirming] = useState(false)
-  const { have, wants, status, id } = request
+  const { have, wants, status } = request
   const { start: reopen, dialog } = useAnswerFirst(
     owed,
-    () => void run(() => changeRequest(id, "reopen"), "Request reopened"),
+    () => void run(() => changeRequest(request, "reopen"), "Request reopened"),
     `we reopen your request for ${have.code}`,
     semester
   )
@@ -153,7 +153,7 @@ const RequestRow = ({
           cancelLabel="Keep it"
           destructive
           onConfirm={() =>
-            run(() => changeRequest(id, "cancel"), "Request cancelled")
+            run(() => changeRequest(request, "cancel"), "Request cancelled")
           }
         />
       )}
@@ -175,7 +175,7 @@ const ProfileSettings = ({ me }: { me: SignedIn }) => {
     if (busy) return
     setSwitching(autoAccept)
     await auto.run(
-      () => saveProfile({ name: me.name, autoAccept }, false),
+      () => saveProfile({ name: me.name, autoAccept }, "auto_accept"),
       autoAccept
         ? "We accept matches for you"
         : "You accept each match yourself"
@@ -202,7 +202,7 @@ const ProfileSettings = ({ me }: { me: SignedIn }) => {
           if (parsed === undefined || busy) return
           void naming.run(
             () =>
-              saveProfile({ name: parsed, autoAccept: me.autoAccept }, false),
+              saveProfile({ name: parsed, autoAccept: me.autoAccept }, "name"),
             parsed ? "Name saved" : "Name removed"
           )
         }}>
@@ -412,7 +412,11 @@ const Dashboard = ({
               disabled={pause.busy}
               onClick={() =>
                 pause.run(
-                  () => saveProfile({ name: me.name, autoAccept: true }, false),
+                  () =>
+                    saveProfile(
+                      { name: me.name, autoAccept: true },
+                      "auto_accept"
+                    ),
                   "Settings saved"
                 )
               }>

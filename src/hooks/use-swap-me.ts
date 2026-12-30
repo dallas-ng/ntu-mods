@@ -5,6 +5,7 @@ import { createPolledStore } from "@/lib/polled-store"
 import type {
   IndexRef,
   MatchAction,
+  MyRequest,
   OutcomeAction,
   ReportReason,
   SwapAnswer,
@@ -54,6 +55,29 @@ const step = <T>(reply: Promise<T>): Promise<T> =>
     ([result]) => result
   )
 
+// Pressing the same button again after a refusal is not another one to count.
+const REFUSAL_REPEAT_MS = 60_000
+const refusals = new Map<string, number>()
+
+/** Shows which limits and checks students run into. Never the message, or ids. */
+function trackRefusal(path: string, body: unknown, status: number) {
+  // Signed out in the meantime, which is no refusal.
+  if (status === 401) return
+  const action = [
+    path.startsWith("auth/") || path.startsWith("telegram")
+      ? path
+      : path.split("/")[0],
+    (body as { action?: string } | undefined)?.action
+  ]
+    .filter(Boolean)
+    .join(":")
+  const key = `${action} ${status}`
+  const now = Date.now()
+  if (now - (refusals.get(key) ?? 0) < REFUSAL_REPEAT_MS) return
+  refusals.set(key, now)
+  track("index_swap_action_refused", { action, status })
+}
+
 async function send<T>(
   path: string,
   method: "POST" | "DELETE",
@@ -69,6 +93,7 @@ async function send<T>(
     })
     const json = await res.json().catch(() => null)
     if (res.ok && json) return { data: json as T, error: null }
+    trackRefusal(path, body, res.status)
     // The session ended or the item changed under us: show what is true now.
     if ([401, 404, 409].includes(res.status)) void store.refresh()
     return {
@@ -133,20 +158,25 @@ export const signOut = () => change("auth/logout", "POST", {})
 
 export function saveProfile(
   profile: { name: string | null; autoAccept: boolean },
-  onboarding: boolean
+  /** What they changed, or that they are setting up. */
+  setting: "name" | "auto_accept" | "onboarding"
 ) {
+  const onboarding = setting === "onboarding"
   return change(
     "me",
     "POST",
     { ...profile, consent: true },
     (me) =>
-      track(
-        onboarding ? "index_swap_onboarded" : "index_swap_settings_changed",
-        {
-          auto_accept: profile.autoAccept,
-          ...(onboarding && { telegram: me.signedIn && me.telegram !== null })
-        }
-      ),
+      onboarding
+        ? track("index_swap_onboarded", {
+            auto_accept: profile.autoAccept,
+            telegram: me.signedIn && me.telegram !== null
+          })
+        : track("index_swap_settings_changed", {
+            setting,
+            enabled:
+              setting === "name" ? profile.name !== null : profile.autoAccept
+          }),
     onboarding
   )
 }
@@ -183,7 +213,10 @@ export async function connectTelegram(): Promise<string | null> {
 
 export const finishTelegram = (code: string, state: string) =>
   change("telegram/finish", "POST", { code, state }, () => {
-    track("index_swap_settings_changed", { telegram: true })
+    track("index_swap_settings_changed", {
+      setting: "telegram",
+      enabled: true
+    })
     const channel = new BroadcastChannel(TELEGRAM_CHANNEL)
     channel.postMessage("done")
     channel.close()
@@ -191,7 +224,10 @@ export const finishTelegram = (code: string, state: string) =>
 
 export const disconnectTelegram = () =>
   change("telegram", "DELETE", undefined, () =>
-    track("index_swap_settings_changed", { telegram: false })
+    track("index_swap_settings_changed", {
+      setting: "telegram",
+      enabled: false
+    })
   )
 
 export function postRequest(
@@ -202,16 +238,19 @@ export function postRequest(
 ) {
   return change("requests", "POST", { have, wants, replace }, () =>
     track("index_swap_request_posted", {
-      have_code: have.code,
+      module_code: have.code,
       want_count: wants.length,
       replaced: !!replace
     })
   )
 }
 
-export const changeRequest = (id: string, action: "cancel" | "reopen") =>
+export const changeRequest = (
+  { id, have }: Pick<MyRequest, "id" | "have">,
+  action: "cancel" | "reopen"
+) =>
   change(`requests/${encodeURIComponent(id)}`, "POST", { action }, () =>
-    track("index_swap_request_changed", { action })
+    track("index_swap_request_changed", { action, module_code: have.code })
   )
 
 /** Adds last choices to a request they already have. */
@@ -220,7 +259,11 @@ export const addWants = (id: string, wants: IndexRef[]) =>
     `requests/${encodeURIComponent(id)}`,
     "POST",
     { action: "add", wants },
-    () => track("index_swap_request_changed", { action: "add" })
+    () =>
+      track("index_swap_request_changed", {
+        action: "add",
+        module_code: wants[0].code
+      })
   )
 
 export const answerMatch = (id: string, action: MatchAction) =>

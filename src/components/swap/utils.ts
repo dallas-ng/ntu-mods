@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics"
 import { SWAP_PATH } from "@/lib/swap/config"
 import type { IndexRef, MyMatch, MyRequest, SwapBoard } from "@/lib/swap/types"
 import { updatedLabel } from "@/lib/vacancy/format"
@@ -113,6 +114,15 @@ export function betterChoices(match: MyMatch, requests: MyRequest[]): string[] {
   const wants = request.wants.map(({ index }) => index)
   return wants.slice(0, Math.max(0, wants.indexOf(get.index)))
 }
+
+/** One at a time: a new one takes the place of the last. */
+export const SWAP_TOAST = { id: "swap" }
+
+/** A student starting on a request, once however many dialogs it takes. */
+export const trackFormOpened = (
+  source: "new" | "swap" | "all_indexes" | "module" | "edit" | "link",
+  code?: string
+) => track("index_swap_form_opened", { source, module_code: code })
 
 export const students = (count: number) =>
   `${count} ${count === 1 ? "student" : "students"}`

@@ -155,12 +155,12 @@ const Onboarding = ({
             const failed =
               autoAccept === me.autoAccept
                 ? null
-                : await saveProfile(profile, false)
+                : await saveProfile(profile, "auto_accept")
             if (failed === null) onChecked?.()
             return failed
           })
         setConsentError(!consent)
-        if (consent) void run(() => saveProfile(profile, true))
+        if (consent) void run(() => saveProfile(profile, "onboarding"))
       }}>
       <div ref={introRef} tabIndex={-1} className="space-y-1 outline-none">
         {!bare && <SectionHeading as="h3">{SET_UP_TITLE}</SectionHeading>}

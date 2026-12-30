@@ -265,10 +265,13 @@ describe("My swaps", () => {
     await shows(settle, "Change email")
     expect(document.activeElement).toBe(find("[autocomplete=one-time-code]"))
 
-    // The sixth digit submits; a wrong code fires nothing.
+    // The sixth digit submits; a wrong code signs nobody in.
     await type("[autocomplete=one-time-code]", "111111")
     await shows(settle, "That code is not right.")
-    expect(events()).toEqual(["index_swap_code_requested"])
+    expect(events()).toEqual([
+      "index_swap_code_requested",
+      "index_swap_action_refused"
+    ])
 
     await type("[autocomplete=one-time-code]", "222222")
     await shows(settle, "Set up Index Marketplace")
@@ -288,6 +291,7 @@ describe("My swaps", () => {
     await shows(settle, "No requests yet.")
     expect(track.mock.calls).toEqual([
       ["index_swap_code_requested"],
+      ["index_swap_action_refused", { action: "auth/verify", status: 400 }],
       ["index_swap_signed_in", { onboarded: false }],
       ["index_swap_onboarded", { auto_accept: false, telegram: false }]
     ])
@@ -343,6 +347,13 @@ describe("My swaps", () => {
       autoAccept: true,
       consent: true
     })
+    expect(track.mock.calls).toEqual([
+      [
+        "index_swap_settings_changed",
+        { setting: "auto_accept", enabled: true }
+      ],
+      ["index_swap_settings_changed", { setting: "name", enabled: true }]
+    ])
   })
 
   it("puts the switch back when it could not be saved", async () => {
@@ -351,9 +362,14 @@ describe("My swaps", () => {
     const { click } = await mySwaps()
     await click("Settings")
     await click("[role=switch]")
+    await click("[role=switch]")
     expect(
       document.querySelector("[role=switch]")?.getAttribute("aria-checked")
     ).toBe("false")
+    // Trying again is not another refusal.
+    expect(track.mock.calls).toEqual([
+      ["index_swap_action_refused", { action: "me", status: 500 }]
+    ])
     expect(document.querySelector("[role=dialog] [role=alert]")).not.toBeNull()
   })
 
@@ -470,6 +486,9 @@ describe("My swaps", () => {
     })
     await click("Cancel")
     expect(window.location.search).toBe("")
+    expect(track.mock.calls).toEqual([
+      ["index_swap_form_opened", { source: "link", module_code: "SC2002" }]
+    ])
     // What was filled in is still there.
     await click("New swap request")
     expect(find("[role=dialog] form").textContent).toContain("10235")
@@ -580,7 +599,7 @@ describe("My swaps", () => {
     })
     expect(text()).toContain("Request updated")
     expect(track).toHaveBeenCalledWith("index_swap_request_posted", {
-      have_code: "SC2002",
+      module_code: "SC2002",
       want_count: 2,
       replaced: true
     })
@@ -692,7 +711,7 @@ describe("My swaps", () => {
   ])("links to $name", async ({ contact, telegram, href, warns }) => {
     routes["GET /api/swaps/me"] = () =>
       reply(signedIn({ telegram, matches: [match(contact)] }))
-    await mySwaps()
+    const { click } = await mySwaps()
     expect(text()).toContain("Sam")
     const links = document.querySelectorAll(
       'a[href^="mailto:"], a[href^="https://t.me/"]'
@@ -702,6 +721,15 @@ describe("My swaps", () => {
     expect(link).toContain(href)
     expect(link).toContain("I have SC2002 10234 and you have 10235.")
     expect(text().includes("Emailing them shows it to them")).toBe(warns)
+    links[0].addEventListener("click", (event) => event.preventDefault())
+    await click('a[href^="mailto:"], a[href^="https://t.me/"]')
+    await click('a[href^="mailto:"], a[href^="https://t.me/"]')
+    expect(track.mock.calls).toEqual([
+      [
+        "index_swap_contact_used",
+        { method: contact.telegram ? "telegram" : "email" }
+      ]
+    ])
   })
 })
 
@@ -1316,6 +1344,15 @@ describe("Browse", () => {
     expect(text()).toContain("We email me@e.ntu.edu.sg when we find a match")
     expect(onForm).not.toHaveBeenCalled()
 
+    // One start and one post, however many steps were between.
+    expect(track.mock.calls).toEqual([
+      ["index_swap_form_opened", { source: "swap", module_code: "SC2002" }],
+      [
+        "index_swap_request_posted",
+        { module_code: "SC2002", want_count: 1, replaced: false }
+      ]
+    ])
+
     await click("Done")
     expect(text()).not.toContain("Request posted")
     await click("You want this")
@@ -1500,10 +1537,12 @@ describe("Browse", () => {
       ["SC2002", "false"],
       ["SC4004", before.find(([code]) => code === "SC4004")![1]]
     ])
-    expect(track).toHaveBeenCalledWith("index_swap_watch_toggled", {
-      module_code: "SC4004",
-      watching: true
-    })
+    await vi.waitFor(() =>
+      expect(track).toHaveBeenCalledWith("index_swap_watch_toggled", {
+        module_code: "SC4004",
+        watching: true
+      })
+    )
     await click('[aria-label="Watch SC4004"]')
     expect(state()).toEqual(before)
   })
