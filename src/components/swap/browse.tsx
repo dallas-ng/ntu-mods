@@ -8,6 +8,7 @@ import { updateSearchParams, useSearchParams } from "@/hooks/use-search-params"
 import { hasSignedInBefore, useSwapMe } from "@/hooks/use-swap-me"
 import { track } from "@/lib/analytics"
 import { formatCount } from "@/lib/format"
+import { searchModules } from "@/lib/module-search"
 import { latestSemester, latestYear } from "@/lib/semesters"
 import {
   groupBoard,
@@ -155,7 +156,12 @@ const Browse = ({
       schools: new Map(modules.map((m) => [m.code, m.faculty ?? ""])),
       plan,
       watched,
-      fromTimetable
+      fromTimetable,
+      swappable: new Set(
+        modules
+          .filter((m) => m.isCurrentSemester && !m.oneIndex)
+          .map((m) => m.code)
+      )
     }),
     [modules, plan, watched, fromTimetable]
   )
@@ -167,6 +173,32 @@ const Browse = ({
     () => (board ? groupBoard(board, filters, context) : []),
     [board, filters, context]
   )
+  const suggestions = useMemo(() => {
+    const q = query.trim()
+    if (
+      q.length < 2 ||
+      !board ||
+      !isSwapOpen(board.phase) ||
+      filters.levels.length > 0 ||
+      filters.schools.length > 0
+    )
+      return []
+    const listed = new Set(groups.map(({ code }) => code))
+    const candidates = modules.filter(
+      (m) => context.swappable.has(m.code) && !listed.has(m.code)
+    )
+    return searchModules(candidates, q)
+      .results.slice(0, 3)
+      .map((m): Group => ({
+        code: m.code,
+        offers: [],
+        taken: [],
+        requests: 0,
+        latest: 0,
+        mine: false,
+        wanted: null
+      }))
+  }, [query, filters, board, modules, context, groups])
 
   // Only a click opens or closes a row: searching and filtering leave it alone.
   const [open, setOpen] = useState<string[]>([])
@@ -337,7 +369,11 @@ const Browse = ({
     </Accordion>
   )
 
-  const hasPlan = Object.keys(plan).length > 0
+  const hasPlan = Object.keys(plan).some(
+    (code) =>
+      context.swappable.has(code) ||
+      everything.some((group) => group.code === code)
+  )
   // Turned off with nothing watched, it stays so that it can be turned back on.
   const onlyToggle =
     hasPlan && !fromTimetable && !everything.some((group) => group.mine)
@@ -451,7 +487,7 @@ const Browse = ({
         {`${formatCount(groups.length)} ${groups.length === 1 ? "module" : "modules"}`}
       </p>
 
-      {groups.length === 0 ? (
+      {groups.length === 0 && suggestions.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           No swap requests match your search.{" "}
           <button
@@ -479,6 +515,12 @@ const Browse = ({
                   }
                 />
               )}
+            </section>
+          )}
+          {suggestions.length > 0 && (
+            <section className="space-y-3">
+              <SectionHeading>No swaps yet</SectionHeading>
+              {list(suggestions)}
             </section>
           )}
         </>

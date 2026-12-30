@@ -64,6 +64,7 @@ const write = (p: string, value: unknown) => fs.writeFile(p, JSON.stringify(valu
  * src/lib/module-labels.ts.
  */
 function buildModules(latestSem: string) {
+  const indexes = json.readIndexes(latestSem)
   const modules = json.latestOfferings().map((o) => {
     const searchKeys = o.raw.searchKeys ?? []
     const module: Record<string, unknown> = {
@@ -82,6 +83,12 @@ function buildModules(latestSem: string) {
     if (o.raw.notOfferedAsBde === "true") module.notOfferedAsBde = true
     if (o.raw.prerequisite === undefined) module.noPrerequisites = true
     if (o.raw.gradeType !== undefined) module.gradeType = o.raw.gradeType
+    if (
+      o.sem === latestSem &&
+      Object.keys(indexes[o.code] ?? {}).length < 2
+    ) {
+      module.oneIndex = true
+    }
 
     // readExams is memoised per semester in json-source, so the whole latest
     // semester is one read, plus one for each older semester that a module has

@@ -46,7 +46,8 @@ const context: BoardContext = {
   ]),
   plan: {},
   watched: [],
-  fromTimetable: true
+  fromTimetable: true,
+  swappable: new Set(["SC2001", "MH1810", "CC0001"])
 }
 
 const view = (
@@ -90,7 +91,11 @@ describe("groupBoard", () => {
   it("lists my modules with no offers, under the same filters", () => {
     const mine = { watched: ["SC9001"] }
     const titles = new Map([...context.titles, ["SC9001", "Quiet Module"]])
-    const patch = { ...mine, titles }
+    const patch = {
+      ...mine,
+      titles,
+      swappable: new Set([...context.swappable, "SC9001"])
+    }
     expect(view({}, patch)[0]).toMatchObject({
       code: "SC9001",
       mine: true,
@@ -103,6 +108,23 @@ describe("groupBoard", () => {
     expect(codes({}, { watched: ["XX0000"] })).not.toContain("XX0000")
   })
 
+  it("leaves out a one-index module of mine with no offers", () => {
+    const titles = new Map([["SC9002", "Single Index"]])
+    const patch = {
+      plan: { SC9002: "1" },
+      watched: ["SC9002"],
+      titles,
+      swappable: new Set(["SC2001"])
+    }
+    expect(codes({}, patch)).not.toContain("SC9002")
+    // An offer always shows, even for a module that is not swappable.
+    expect(codes({}, { swappable: new Set() })).toEqual([
+      "SC2001",
+      "MH1810",
+      "CC0001"
+    ])
+  })
+
   it("puts offers wanting an index I hold first", () => {
     expect(rows({}, { plan: { SC2001: "13" } }).slice(0, 2)).toEqual([
       "SC2001 12",
@@ -113,7 +135,29 @@ describe("groupBoard", () => {
   it("searches code, title and index in offers and wants", () => {
     expect(codes({ query: "algorithm" })).toEqual(["SC2001"])
     expect(rows({ query: "sc2001 13" })).toEqual(["SC2001 12"])
+    expect(rows({ query: "12" })).toEqual(["SC2001 12"])
     expect(codes({ query: "mh1810" })).toEqual(["MH1810"])
+  })
+
+  it("ranks a code match above a title match", () => {
+    const titleMatchFirst: Pick<SwapBoard, "offers" | "recentlyTaken"> = {
+      offers: [
+        offer("MH1810", "1", [["MH1810", "2"]], 9, 20),
+        offer("SC2001", "10", [["SC2001", "11"]], 1, 10)
+      ],
+      recentlyTaken: []
+    }
+    const titles = new Map([
+      ["MH1810", "SC2 Maths"],
+      ["SC2001", "Programming"]
+    ])
+    expect(
+      groupBoard(
+        titleMatchFirst,
+        { query: "sc2", levels: [], schools: [] },
+        { ...context, titles }
+      ).map((g) => g.code)
+    ).toEqual(["SC2001", "MH1810"])
   })
 
   it("filters by level and school", () => {

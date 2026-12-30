@@ -37,6 +37,11 @@ export interface AllModule {
   noPrerequisites?: true
   /** Raw `gradeType`, e.g. "Pass/Fail". */
   gradeType?: string
+  /**
+   * The latest semester offers fewer than two indexes, so nobody can swap into
+   * it.
+   */
+  oneIndex?: true
   isCurrentSemester?: boolean
   latestYear?: string
   latestSemester?: string

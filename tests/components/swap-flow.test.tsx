@@ -815,12 +815,35 @@ describe("Browse", () => {
   it("lists my modules when the board is empty and a filter is set", async () => {
     window.history.replaceState(null, "", "/?tab=browse&level=3")
     await browse(BOARD, [
-      { code: "SC2002", title: "Programming", faculty: "SCSE" }
+      {
+        code: "SC2002",
+        title: "Programming",
+        faculty: "SCSE",
+        isCurrentSemester: true
+      }
     ])
     expect(text()).toContain("Your modules")
     expect(rows()).toHaveLength(1)
     expect(rows()[0].textContent).toContain("SC2002")
     expect(document.querySelector("input")).toBeNull()
+  })
+
+  it("leaves out a one-index module in my timetable", async () => {
+    await browse(BOARD, [
+      {
+        code: "SC2002",
+        title: "Programming",
+        faculty: "SCSE",
+        isCurrentSemester: true,
+        oneIndex: true
+      }
+    ])
+    expect(rows()).toHaveLength(0)
+    expect(text()).not.toContain("SC2002")
+    expect(text()).not.toContain("Your modules")
+    expect(
+      document.querySelector('[aria-label="Timetable modules"]')
+    ).toBeNull()
   })
 
   it("names a module's last swap", async () => {
@@ -1125,5 +1148,26 @@ describe("Browse", () => {
     })
     await click('[aria-label="Watch SC4004"]')
     expect(state()).toEqual(before)
+  })
+
+  it("offers modules with no swaps yet when searching", async () => {
+    const modules = ["SC1001", "SC2002", "SC3003", "SC4004", "SC9009"].map(
+      (code) => ({
+        code,
+        title: code === "SC9009" ? "Quiet Systems" : `Module ${code}`,
+        faculty: "SCSE",
+        isCurrentSemester: true
+      })
+    )
+    const { click, type } = await browse(many, modules)
+    await type("input", "quiet")
+    expect(text()).toContain("No swaps yet")
+    expect(text()).not.toContain("No swap requests match your search.")
+    expect(rows()).toHaveLength(1)
+    expect(rows()[0].textContent).toContain("SC9009")
+
+    await click(rows()[0])
+    expect(text()).toContain("Nobody has posted a swap for SC9009 yet.")
+    expect(text()).toContain("New swap request")
   })
 })

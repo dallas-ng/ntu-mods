@@ -1,5 +1,6 @@
 /** How the Browse tab groups, filters and sorts the public board. */
 import { MODULE_FACULTY } from "@/lib/module-constants"
+import { searchModules } from "@/lib/module-search"
 
 import type { BoardOffer, IndexRef, SwapBoard, TakenSwap } from "./types"
 
@@ -18,6 +19,8 @@ export interface BoardContext {
   watched: string[]
   /** Whether the plan's modules count as theirs, as watched ones always do. */
   fromTimetable: boolean
+  /** Current-semester modules with more than one index. */
+  swappable: Set<string>
 }
 
 export interface Group {
@@ -64,20 +67,19 @@ export function parseBoardParams(
   }
 }
 
-function matcher(query: string, titles: Map<string, string>) {
-  const q = query.trim().toUpperCase()
-  return ({ code, index }: IndexRef) =>
-    !q ||
-    `${code} ${index}`.toUpperCase().includes(q) ||
-    (titles.get(code)?.toUpperCase().includes(q) ?? false)
-}
-
 export function groupBoard(
   board: Pick<SwapBoard, "offers" | "recentlyTaken">,
   { query, levels, schools }: BoardFilters,
-  { titles, plan, watched, fromTimetable, schools: schoolOf }: BoardContext
+  {
+    titles,
+    plan,
+    watched,
+    fromTimetable,
+    schools: schoolOf,
+    swappable
+  }: BoardContext
 ): Group[] {
-  const hit = matcher(query, titles)
+  const q = query.trim().toUpperCase()
   const allowed = (code: string) =>
     (levels.length === 0 || levels.includes(levelOf(code))) &&
     (schools.length === 0 || schools.includes(schoolOf.get(code) ?? ""))
@@ -85,6 +87,35 @@ export function groupBoard(
     ...(fromTimetable ? Object.keys(plan) : []),
     ...watched
   ])
+
+  // Search only the modules on the board or theirs: this runs per filter.
+  const matchedBy: Record<string, string> = q
+    ? searchModules(
+        [...new Set([...board.offers.map((o) => o.code), ...mine])].map(
+          (code) => ({
+            code,
+            title: titles.get(code) ?? "",
+            categories: []
+          })
+        ),
+        query
+      ).matchedBy
+    : {}
+  const codeRank = (code: string) => {
+    const how = matchedBy[code]
+    if (!how) return undefined
+    return how === "code" ? 0 : 1
+  }
+  const matchesIndex = ({ code, index }: IndexRef) =>
+    !!q &&
+    (index.toUpperCase().startsWith(q) ||
+      `${code} ${index}`.toUpperCase().startsWith(q))
+  const matchRank = (ref: IndexRef): number | undefined => {
+    if (!q) return 0
+    return codeRank(ref.code) ?? (matchesIndex(ref) ? 2 : undefined)
+  }
+
+  const rankOf = new Map<string, number>()
   const groups = new Map<string, Group>()
   const groupOf = (code: string) => {
     let group = groups.get(code)
@@ -106,21 +137,28 @@ export function groupBoard(
   for (const offer of board.offers) {
     const { code } = offer
     if (!allowed(code)) continue
-    if (
-      !hit(offer) &&
-      !offer.wants.some(([c, index]) => hit({ code: c, index }))
-    )
-      continue
+    const ranks = [matchRank(offer)]
+    for (const [wantCode, index] of offer.wants)
+      ranks.push(matchRank({ code: wantCode, index }))
+    const matched = ranks.filter((rank): rank is number => rank !== undefined)
+    if (!matched.length) continue
     const group = groupOf(code)
     group.offers.push(offer)
     group.requests += offer.count
     group.latest = Math.max(group.latest, offer.updatedAt)
     group.wanted ??= heldWant(offer, plan)?.index ?? null
+    const rank = Math.min(...matched)
+    rankOf.set(code, Math.min(rankOf.get(code) ?? rank, rank))
   }
   // Theirs show even with no offers, or a watched one would seem to be lost.
-  for (const code of mine)
-    if (titles.has(code) && allowed(code) && hit({ code, index: "" }))
-      groupOf(code)
+  // A one-index module has nothing to swap into, so it is left out.
+  for (const code of mine) {
+    if (!titles.has(code) || !allowed(code) || !swappable.has(code)) continue
+    const rank = q ? codeRank(code) : 0
+    if (rank === undefined) continue
+    rankOf.set(code, Math.min(rankOf.get(code) ?? rank, rank))
+    groupOf(code)
+  }
 
   const wantsMine = (offer: BoardOffer) => Number(!!heldWant(offer, plan))
   for (const { offers } of groups.values())
@@ -134,6 +172,7 @@ export function groupBoard(
   return [...groups.values()].sort(
     (a, b) =>
       Number(b.mine) - Number(a.mine) ||
+      (q ? (rankOf.get(a.code) ?? 3) - (rankOf.get(b.code) ?? 3) : 0) ||
       Number(!!b.wanted) - Number(!!a.wanted) ||
       b.requests - a.requests ||
       b.latest - a.latest ||
