@@ -16,6 +16,9 @@ export type SearchMatch = "code" | "title" | "description"
 /** A query that starts with a code prefix, e.g. "cz20" or "ab1234". */
 export const CODE_QUERY_RE = /^[a-z]{2,4}\d/i
 
+/** A single 2-4 letter word, e.g. "mh" or "sc", which can be a code prefix. */
+const SHORT_CODE_RE = /^[a-z]{2,4}$/i
+
 /**
  * Hand-kept aliases seeded from the search log. Keys are lower case; values are
  * matched the same way as the typed term (word starts, so "film" also matches
@@ -137,12 +140,16 @@ function descriptionFor(
  *
  * - Code-shaped queries ("cz20") keep today's code-then-title order: exact code,
  *   code prefix, code contains, title, description.
+ * - A single 2-4 letter word ("mh", "sc") also matches codes that start with it
+ *   (exact code first), ranked before title and description matches.
  * - Queries of three characters or fewer match word starts in titles only, so
  *   "ai" does not match "painting" or "sustainability".
  * - Longer queries require every term (or one of its synonyms) to match a word
  *   start in the title or the description. A term found in the title is
  *   preferred; a module that needed its description to match ranks after the
  *   title-only matches.
+ *
+ * Within a rank the input order is kept.
  */
 export function searchModules<T extends SearchableModule>(
   modules: T[],
@@ -194,9 +201,24 @@ export function searchModules<T extends SearchableModule>(
   if (terms.length === 0) return { results: [], matchedBy: {} }
 
   const short = trimmed.replace(/\s+/g, "").length <= 3
+  const shortCode = SHORT_CODE_RE.test(trimmed) ? lower : undefined
   const ranked: Array<{ module: T; rank: number }> = []
 
   for (const module of modules) {
+    if (shortCode) {
+      const code = module.code.toLowerCase()
+      if (code === shortCode) {
+        ranked.push({ module, rank: RANK.exactCode })
+        matchedBy[module.code] = "code"
+        continue
+      }
+      if (code.startsWith(shortCode)) {
+        ranked.push({ module, rank: RANK.codePrefix })
+        matchedBy[module.code] = "code"
+        continue
+      }
+    }
+
     const title = titleFor(module, descriptions)
     const description = short ? "" : descriptionFor(module, descriptions)
 
