@@ -32,8 +32,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Textarea } from "../ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group"
-import VacancyUpdated from "../vacancy-updated"
-import { IndexCommandItem, IndexOption } from "./index-option"
+import { IndexListHeader, IndexOption } from "./index-option"
 import InfoTip from "./info-tip"
 import { NoteDiamond } from "./note-diamond"
 
@@ -263,54 +262,12 @@ const TimetableIndexModifier = (props: Props) => {
           />
         </div>
 
-        {hasCommonLecture && (
-          <div className="w-full shrink-0 space-y-1 border-b px-3 py-1.5 text-sm">
-            {/* The vacancy age shares this line rather than a row of its own. */}
-            <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
-              <p className="flex items-center whitespace-nowrap">
-                Common lecture
-                <InfoTip>
-                  A lecture every index of this module shares. It stays the same
-                  whichever index you pick.
-                </InfoTip>
-              </p>
-              {vacancies && (
-                <VacancyUpdated
-                  at={vacancies.at}
-                  className="whitespace-nowrap"
-                />
-              )}
-            </div>
-
-            {commonLecture.map((index, idx) => (
-              <IndexCommandItem key={idx} index={index} />
-            ))}
-          </div>
-        )}
-
-        {vacancies && !hasCommonLecture && (
-          <div className="flex w-full shrink-0 justify-end border-b px-3 py-1">
-            <VacancyUpdated at={vacancies.at} />
-          </div>
-        )}
-
-        {Object.keys(filteredIndexes).length > 0 && (
-          <div className="bg-background sticky top-0 z-20 flex w-full items-center gap-2 border-b p-1 text-xs">
-            <div className="flex gap-1">
-              <span className="w-4" />
-              <span
-                className={cn(
-                  "text-center",
-                  vacancies ? "w-16 text-left" : "w-[43px]"
-                )}>
-                Code
-              </span>
-            </div>
-
-            <span className="w-full">Day / Time</span>
-            <span className="text-end whitespace-nowrap">Group / Venue</span>
-          </div>
-        )}
+        <IndexListHeader
+          lectures={commonLecture}
+          vacanciesAt={vacancies?.at}
+          reserveVacancy={!!vacancies}
+          columns={Object.keys(filteredIndexes).length > 0}
+        />
 
         <CommandEmpty>No indexes code found</CommandEmpty>
 

@@ -123,7 +123,8 @@ export const Picker = ({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-[var(--radix-popover-trigger-width)] min-w-72 p-0">
+        collisionPadding={8}
+        className="w-[var(--radix-popover-trigger-width)] min-w-72 p-0 sm:min-w-96">
         {children(() => setOpen(false))}
       </PopoverContent>
     </Popover>

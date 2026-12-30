@@ -16,7 +16,10 @@ import {
   CommandItem,
   CommandList
 } from "@/components/ui/command"
-import { IndexOption } from "@/components/timetable/index-option"
+import {
+  IndexListHeader,
+  IndexOption
+} from "@/components/timetable/index-option"
 
 import { Picker } from "./form-parts"
 import { IndexVacancy } from "./index-vacancy"
@@ -53,7 +56,8 @@ const Results = ({
   const vacancies = useCourseVacancies(code, semester)
   const { board } = useSwapBoard()
   const plan = useCurrentPlan()
-  const hasCommonLecture = commonLectures(seasonIndexes[code] ?? {}).length > 0
+  const lectures = commonLectures(seasonIndexes[code] ?? {})
+  const hasCommonLecture = lectures.length > 0
   const q = query.trim().toLowerCase()
   const indexes = Object.entries(seasonIndexes[code] ?? {})
     .filter(
@@ -63,18 +67,22 @@ const Results = ({
     .sort(([a], [b]) => a.localeCompare(b))
 
   return (
-    <Command shouldFilter={false}>
+    <Command
+      shouldFilter={false}
+      // As tall as the timetable's list, within the room there is.
+      className="max-h-[min(32rem,var(--radix-popover-content-available-height))]">
       <CommandInput
         value={query}
         onValueChange={setQuery}
         placeholder="Search index, day or time"
       />
-      {hasCommonLecture && (
-        <p className="text-muted-foreground border-b px-3 py-1.5 text-xs">
-          The lecture is the same for every index.
-        </p>
-      )}
-      <CommandList>
+      <IndexListHeader
+        lectures={lectures}
+        vacanciesAt={vacancies?.at}
+        reserveVacancy
+        columns={indexes.length > 0}
+      />
+      <CommandList className="max-h-none min-h-0 flex-1">
         <CommandEmpty>No indexes found</CommandEmpty>
         {indexes.map(([index, classes]) => {
           const clashes = showNotes
@@ -107,14 +115,14 @@ const Results = ({
               key={index}
               value={index}
               onSelect={() => onPick(index)}
-              className="hover:bg-accent transition-colors">
+              className="hover:bg-accent rounded-none border-b transition-colors last:border-b-0">
               <IndexOption
                 indexKey={index}
                 slots={mergeVenues(classes)}
                 hasCommonLecture={hasCommonLecture}
                 active={index === value}
                 counts={vacancies?.indexes[index]}
-                reserveVacancy={!!vacancies}
+                reserveVacancy
                 note={note}
               />
             </CommandItem>

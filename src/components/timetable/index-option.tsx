@@ -14,6 +14,8 @@ import {
 import type { VacancyCounts } from "@/lib/vacancy/parse"
 
 import { VacancyDot } from "../mods/class-slot-tooltip"
+import VacancyUpdated from "../vacancy-updated"
+import InfoTip from "./info-tip"
 
 /** One class of an index. */
 export const IndexCommandItem = ({ index }: { index: Index }) => {
@@ -40,6 +42,71 @@ export const IndexCommandItem = ({ index }: { index: Index }) => {
   )
 }
 
+/** Above a list of indexes: the lecture they share, then the column names. */
+export const IndexListHeader = ({
+  lectures,
+  vacanciesAt,
+  reserveVacancy,
+  columns
+}: {
+  /** From `commonLectures`: empty when the indexes differ. */
+  lectures: Index[]
+  /** When the vacancies were read, once they have loaded. */
+  vacanciesAt?: number
+  /** As passed to the options, so the columns line up. */
+  reserveVacancy: boolean
+  /** Off when no index is listed. */
+  columns: boolean
+}) => (
+  <>
+    {lectures.length > 0 && (
+      <div className="w-full shrink-0 space-y-1 border-b px-3 py-1.5 text-sm">
+        {/* The vacancy age shares this line rather than a row of its own. */}
+        <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
+          <p className="flex items-center whitespace-nowrap">
+            Common lecture
+            <InfoTip>
+              A lecture every index of this module shares. It stays the same
+              whichever index you pick.
+            </InfoTip>
+          </p>
+          {vacanciesAt !== undefined && (
+            <VacancyUpdated at={vacanciesAt} className="whitespace-nowrap" />
+          )}
+        </div>
+
+        {lectures.map((index, idx) => (
+          <IndexCommandItem key={idx} index={index} />
+        ))}
+      </div>
+    )}
+
+    {vacanciesAt !== undefined && lectures.length === 0 && (
+      <div className="flex w-full shrink-0 justify-end border-b px-3 py-1">
+        <VacancyUpdated at={vacanciesAt} />
+      </div>
+    )}
+
+    {columns && (
+      <div className="bg-background sticky top-0 z-20 flex w-full items-center gap-2 border-b p-1 text-xs">
+        <div className="flex gap-1">
+          <span className="w-4" />
+          <span
+            className={cn(
+              "text-center",
+              reserveVacancy ? "w-16 text-left" : "w-[43px]"
+            )}>
+            Code
+          </span>
+        </div>
+
+        <span className="w-full">Day / Time</span>
+        <span className="text-end whitespace-nowrap">Group / Venue</span>
+      </div>
+    )}
+  </>
+)
+
 /** An index as listed in a picker: number, vacancies and classes. */
 export const IndexOption = ({
   indexKey,
@@ -54,7 +121,7 @@ export const IndexOption = ({
   slots: Index[]
   active: boolean
   counts?: VacancyCounts
-  /** Vacancies have loaded, so every row keeps room for them. */
+  /** Every row keeps room for vacancies, loaded or not. */
   reserveVacancy: boolean
   /** Lectures are listed once above the list instead. */
   hasCommonLecture?: boolean
