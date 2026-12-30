@@ -104,8 +104,8 @@ The `INDEX_SWAP_DISABLED` secret (any value): the job does nothing and every cha
 
 ## Going live
 
-1. `npx wrangler d1 create ntu-mods-swaps` and put the `database_id` in `wrangler.jsonc`. Do this before the first deploy with the binding: without an id, `wrangler deploy` tries to create a database of that name itself.
-2. `npx wrangler d1 migrations apply SWAPS_DB --remote`.
+1. Done 30 Dec 2026: the `ntu-mods-swaps` database, in Asia Pacific.
+2. Done 30 Dec 2026: `0001_init.sql` applied to it. It is live now, so put later changes in a new migration and run `npx wrangler d1 migrations apply SWAPS_DB --remote`.
 3. Done 30 Dec 2026: the Turnstile widget for ntumods.com, and the secrets `SWAP_SECRET`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Do not replace `SWAP_SECRET`: accounts would get new ids.
 4. For Telegram, create a bot with [@BotFather](https://t.me/BotFather), open its Login Widget settings, allow `https://ntumods.com/index-swap/telegram`, and set the secrets `TELEGRAM_CLIENT_ID` and `TELEGRAM_CLIENT_SECRET`. Connect a real account before launch: this has only been tested against a stand-in.
 5. Done 30 Dec 2026: Cloudflare Email Sending for ntumods.com (`swap@`). Its records sit on `cf-bounce.ntumods.com`, apart from Resend's.

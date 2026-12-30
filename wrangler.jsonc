@@ -90,11 +90,11 @@
     },
     // Index swap (docs/index-swap.md). A database of its own because it holds
     // personal data: `pnpm db:pull`, the data publish and preview deployments
-    // must never see it, so it is not in "previews". Not created yet: add its
-    // database_id here after `wrangler d1 create ntu-mods-swaps`.
+    // must never see it, so it is not in "previews".
     {
       "binding": "SWAPS_DB",
       "database_name": "ntu-mods-swaps",
+      "database_id": "15ad59c8-da81-43d5-8fba-2d5a8f10c4a3",
       "migrations_dir": "db/swaps-migrations"
     }
   ],
