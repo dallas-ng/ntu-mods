@@ -63,8 +63,6 @@ const DAY = new Intl.DateTimeFormat("en-GB", {
 })
 
 const TIME = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
   hour: "numeric",
   minute: "2-digit",
   hour12: true,
@@ -72,7 +70,9 @@ const TIME = new Intl.DateTimeFormat("en-GB", {
 })
 
 export const sgtDay = (at: number) => DAY.format(at)
-export const sgtDayTime = (at: number) => TIME.format(at)
+/** Joined here: browsers differ on what goes between a day and a time. */
+export const sgtDayTime = (at: number) =>
+  `${DAY.format(at)}, ${TIME.format(at)}`
 
 /** "19 hr left": days from two on, minutes in the last hour. Rounds down. */
 export function timeLeft(at: number, now: number) {

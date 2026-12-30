@@ -31,6 +31,8 @@ export interface ModuleContext {
   semester: string
   now: number | null
   plan: Record<string, string>
+  /** Module code -> the index their live request for it gives. */
+  posted: Map<string, string>
   /** "SC2002 10234" of each index their live requests want. */
   requested: Set<string>
   /** Null when posting is not open. */
@@ -95,25 +97,27 @@ const Wants = ({
 const SwapButton = ({
   offer,
   plan,
+  posted,
   requested,
   onSwap,
   onMine
 }: {
   offer: BoardOffer
   onSwap: NonNullable<ModuleContext["onSwap"]>
-} & Pick<ModuleContext, "plan" | "requested" | "onMine">) => {
+} & Pick<ModuleContext, "plan" | "posted" | "requested" | "onMine">) => {
   const want = { code: offer.code, index: offer.index }
   if (!offer.wants.length) return null
-  const asked = requested.has(`${offer.code} ${offer.index}`)
+  const yours = posted.get(offer.code) === offer.index
+  const asked = yours || requested.has(`${offer.code} ${offer.index}`)
   return (
     <Button
-      // One width, so they line up. Asked for already is a status, not a choice.
+      // One width, so they line up. Theirs or asked for is a status, not a choice.
       variant={asked ? "ghost" : "default"}
       size="sm"
       className={cn("w-24", asked && "text-muted-foreground")}
       aria-label={
         asked
-          ? `Requested ${offer.code} ${offer.index}: see My swaps`
+          ? `${yours ? "Your request for" : "Requested"} ${offer.code} ${offer.index}: see My swaps`
           : `Swap for ${offer.code} ${offer.index}`
       }
       onClick={() =>
@@ -125,7 +129,7 @@ const SwapButton = ({
               options: offer.wants.map(([, index]) => index)
             })
       }>
-      {asked ? "Requested" : "Swap"}
+      {yours ? "Yours" : asked ? "Requested" : "Swap"}
     </Button>
   )
 }
@@ -134,6 +138,7 @@ const OfferRow = ({
   offer,
   semester,
   plan,
+  posted,
   requested,
   onSwap,
   onMine
@@ -161,7 +166,7 @@ const OfferRow = ({
       </p>
       <div className="flex justify-end">
         {onSwap && (
-          <SwapButton {...{ offer, plan, requested, onSwap, onMine }} />
+          <SwapButton {...{ offer, plan, posted, requested, onSwap, onMine }} />
         )}
       </div>
     </li>
@@ -210,19 +215,31 @@ const BrowseModule = ({
     </>
   )
 
+  // The board takes a minute to show a new request, and drops a matched one.
+  const mine = context.posted.get(group.code)
   if (!group.offers.length)
     return (
       <div className="border-border mx-5 flex flex-wrap items-center justify-between gap-3 border-t py-4 text-sm">
         <p className="text-muted-foreground">
-          Nobody has posted a swap for {group.code} yet.
-          {context.onSwap && " Post yours and we match you when someone does."}
+          {mine
+            ? `You posted a request for ${group.code} ${mine}. Nobody else has yet.`
+            : `Nobody has posted a swap for ${group.code} yet.${context.onSwap ? " Post yours and we match you when someone does." : ""}`}
         </p>
         <div className="flex flex-wrap items-center gap-4">
           {seeAll}
-          {context.onSwap && (
-            <Button size="sm" onClick={() => context.onStart(group.code)}>
-              New swap request
+          {mine ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => context.onMine(group.code)}>
+              Go to My swaps
             </Button>
+          ) : (
+            context.onSwap && (
+              <Button size="sm" onClick={() => context.onStart(group.code)}>
+                New swap request
+              </Button>
+            )
           )}
         </div>
       </div>

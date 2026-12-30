@@ -63,7 +63,7 @@ const RequestPosted = ({
               <li className="break-words">
                 We email {me?.email ?? "you"} when we find a match.{" "}
                 {me?.autoAccept && !me.autoAcceptPaused
-                  ? "It is accepted for you."
+                  ? "We accept it for you."
                   : early?.addDropAt
                     ? `You then have ${SWAP_TIMING.earlyAcceptHours} hours to accept, or ${SWAP_TIMING.acceptHours} for a match found from ${sgtDay(early.addDropAt)}.`
                     : `You then have ${SWAP_TIMING.acceptHours} hours to accept.`}

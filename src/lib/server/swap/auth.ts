@@ -104,9 +104,9 @@ export async function redeemChallenge(
   code: string,
   now: number
 ): Promise<string> {
-  const wrong = new SwapHttpError(
+  const spent = new SwapHttpError(
     400,
-    "That code is wrong or has expired. Ask for a new one."
+    "That code no longer works. Ask for a new one."
   )
   // The attempt is counted before the comparison, in one statement.
   const row = await db
@@ -117,14 +117,17 @@ export async function redeemChallenge(
     )
     .bind(id, now)
     .first<{ email: string; code_hash: string }>()
-  if (!row) throw wrong
+  if (!row) throw spent
   if (
     !sameBytes(utf8(await hmac(secret, `${id}:${code}`)), utf8(row.code_hash))
   )
-    throw wrong
+    throw new SwapHttpError(
+      400,
+      "That code is not right. Check it and try again."
+    )
   // Two right answers at once: only the one that deletes the row signs in.
   const { meta } = await deleteChallenge(db, id)
-  if (!meta.changes) throw wrong
+  if (!meta.changes) throw spent
   return row.email
 }
 

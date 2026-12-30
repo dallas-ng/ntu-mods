@@ -112,12 +112,17 @@ describe("sign-in", () => {
 
   it("stops after five wrong codes", async () => {
     const challenge = await requestCode("abc123@e.ntu.edu.sg")
-    for (let i = 0; i < 5; i++)
-      expect(
-        (await call(verify, { ...challenge, code: wrong(challenge.code) }))
-          .status
-      ).toBe(400)
-    expect((await call(verify, challenge)).status).toBe(400)
+    for (let i = 0; i < 5; i++) {
+      const typo = await call(verify, {
+        ...challenge,
+        code: wrong(challenge.code)
+      })
+      expect(typo.status).toBe(400)
+      expect(typo.body.error).toContain("Check it and try again")
+    }
+    const spent = await call(verify, challenge)
+    expect(spent.status).toBe(400)
+    expect(spent.body.error).toContain("Ask for a new one")
   })
 
   it("expires a code after ten minutes", async () => {

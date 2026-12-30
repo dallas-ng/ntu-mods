@@ -8,6 +8,7 @@ import { useSwapBoard } from "@/hooks/use-swap-board"
 import { useCourseVacancies } from "@/hooks/use-vacancies"
 import { commonLectures, mergeVenues } from "@/lib/common-lecture"
 import { DAY_MAP } from "@/lib/module-constants"
+import { heldWant } from "@/lib/swap/board-view"
 import { clashesWith } from "@/lib/swap/clashes"
 import {
   Command,
@@ -23,6 +24,8 @@ import {
 
 import { Picker } from "./form-parts"
 import { IndexVacancy } from "./index-vacancy"
+
+export const READY_NOTE = "Someone has this and wants yours."
 
 const matches = (index: string, classes: Index[], query: string) =>
   [
@@ -41,6 +44,7 @@ const Results = ({
   semester,
   seasonIndexes,
   exclude,
+  held,
   showNotes,
   onPick
 }: {
@@ -49,6 +53,7 @@ const Results = ({
   semester: string
   seasonIndexes: SeasonIndexes
   exclude: string[]
+  held?: string
   showNotes?: boolean
   onPick: (index: string) => void
 }) => {
@@ -59,12 +64,26 @@ const Results = ({
   const lectures = commonLectures(seasonIndexes[code] ?? {})
   const hasCommonLecture = lectures.length > 0
   const q = query.trim().toLowerCase()
+  const offers = new Map(
+    showNotes
+      ? board?.offers
+          ?.filter((offer) => offer.code === code)
+          .map((offer) => [offer.index, offer])
+      : []
+  )
+  const ready = (index: string) => {
+    const offer = offers.get(index)
+    return !!held && !!offer && !!heldWant(offer, { [code]: held })
+  }
   const indexes = Object.entries(seasonIndexes[code] ?? {})
     .filter(
       ([index, classes]) =>
         !exclude.includes(index) && matches(index, classes, q)
     )
-    .sort(([a], [b]) => a.localeCompare(b))
+    // A swap that is ready to match comes first.
+    .sort(
+      ([a], [b]) => Number(ready(b)) - Number(ready(a)) || a.localeCompare(b)
+    )
 
   return (
     <Command
@@ -88,12 +107,7 @@ const Results = ({
           const clashes = showNotes
             ? clashesWith(classes, plan, seasonIndexes, code)
             : []
-          const have =
-            (showNotes &&
-              board?.offers?.find(
-                (offer) => offer.code === code && offer.index === index
-              )?.count) ||
-            0
+          const have = offers.get(index)?.count ?? 0
           const note =
             clashes.length || have > 0 ? (
               <>
@@ -102,11 +116,15 @@ const Results = ({
                     Clashes with {clashes.join(", ")}
                   </p>
                 )}
-                {have > 0 && (
-                  <p className="text-muted-foreground">
-                    {have === 1 ? "1 student has" : `${have} students have`}{" "}
-                    this
-                  </p>
+                {ready(index) ? (
+                  <p className="text-success">{READY_NOTE}</p>
+                ) : (
+                  have > 0 && (
+                    <p className="text-muted-foreground">
+                      {have === 1 ? "1 student has" : `${have} students have`}{" "}
+                      this
+                    </p>
+                  )
                 )}
               </>
             ) : undefined
@@ -142,6 +160,7 @@ const IndexPicker = ({
   label,
   placeholder = "Choose index",
   exclude = [],
+  held,
   showNotes = false,
   onChange
 }: {
@@ -153,6 +172,8 @@ const IndexPicker = ({
   placeholder?: string
   /** Indexes already used elsewhere in the form. */
   exclude?: string[]
+  /** The index they give, so those who want it come first. */
+  held?: string
   /** Clashes and how many offer each index, for the wanted picker. */
   showNotes?: boolean
   onChange: (index: string) => void
@@ -172,7 +193,15 @@ const IndexPicker = ({
       }>
       {(close) => (
         <Results
-          {...{ code, value, semester, seasonIndexes, exclude, showNotes }}
+          {...{
+            code,
+            value,
+            semester,
+            seasonIndexes,
+            exclude,
+            held,
+            showNotes
+          }}
           onPick={(index) => {
             onChange(index)
             close()

@@ -5,6 +5,7 @@ import {
   betterChoices,
   parsePrefill,
   phaseText,
+  sgtDayTime,
   timeLeft,
   swapHref
 } from "@/components/swap/utils"
@@ -99,6 +100,12 @@ describe("labels", () => {
         closesAt: null
       }).title
     ).toBe("Not open yet")
+  })
+
+  it("writes a day and time the same in every browser", () => {
+    expect(sgtDayTime(Date.parse("2027-01-13T23:59:00+08:00"))).toBe(
+      "13 Jan, 11:59 pm"
+    )
   })
 
   it("counts down in days, hours, then minutes", () => {

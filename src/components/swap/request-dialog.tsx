@@ -90,8 +90,8 @@ const RequestDialog = ({
     )
 
   const purpose = picked
-    ? `Then check and post your request for ${picked}. Nothing is posted yet.`
-    : "Then you can post your swap request."
+    ? `Next, you check and post your request for ${picked}. Nothing is posted yet.`
+    : "Next, you post your swap request."
 
   const step = () => {
     if (closed)

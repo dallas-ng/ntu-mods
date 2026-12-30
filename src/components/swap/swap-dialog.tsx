@@ -28,7 +28,7 @@ import { textLinkVariants } from "@/components/ui/text-link"
 
 import AnswerFirst from "./answer-first"
 import { FieldError, useAction } from "./form-parts"
-import { FreeNow, IndexClasses } from "./index-row"
+import { FreeNow, GetNotes, IndexClasses } from "./index-row"
 import RequestPosted from "./request-posted"
 import { isLive, owesAnswer } from "./utils"
 
@@ -192,6 +192,7 @@ const SwapDialog = ({
         </ModalSection>
         <ModalSection title={`You get ${want.index}`}>
           <IndexClasses {...want} semester={semester} />
+          <GetNotes give={index} get={want} semester={semester} />
           <FreeNow {...want} semester={semester} />
         </ModalSection>
         {existing ? (

@@ -273,18 +273,17 @@ const Browse = ({
       context
     ).length
 
+  const live = me?.signedIn ? me.requests.filter(isLive) : []
+  const posted = new Map(live.map(({ have }) => [have.code, have.index]))
   const held = (code: string) =>
     plan[code] ? { code, index: plan[code] } : null
   const moduleContext: ModuleContext = {
     semester,
     now,
     plan,
+    posted,
     requested: new Set(
-      me?.signedIn
-        ? me.requests
-            .filter(isLive)
-            .flatMap(({ wants }) => wants.map((w) => `${w.code} ${w.index}`))
-        : []
+      live.flatMap(({ wants }) => wants.map((w) => `${w.code} ${w.index}`))
     ),
     onSwap: isSwapOpen(board.phase) ? setPicked : null,
     onMine,
@@ -342,7 +341,9 @@ const Browse = ({
                   <span>
                     {group.requests
                       ? students(group.requests)
-                      : "No requests yet"}
+                      : posted.has(group.code)
+                        ? "You posted"
+                        : "No requests yet"}
                     {group.requests > 0 &&
                       now !== null &&
                       ` · ${agoLabel("posted", group.latest, now)}`}
@@ -451,7 +452,7 @@ const Browse = ({
           </div>
           {isSwapOpen(board.phase) && (
             <Button className="w-full sm:w-auto" onClick={onNew}>
-              Post a swap request
+              New swap request
             </Button>
           )}
         </div>

@@ -24,7 +24,7 @@ import { useAnswerFirst } from "./answer-first"
 import { FieldError, SETTING_ROW, useAction } from "./form-parts"
 import IndexPeek from "./index-peek"
 import { CARD_ROWS, FreeNow, ModuleTitle, ON_CARD } from "./index-row"
-import MatchCard, { ClosedMatchRow } from "./match-card"
+import MatchCard, { ClosedMatchRow, useSwapDoneToast } from "./match-card"
 import NextSwap from "./next-swap"
 import OutcomeQuestion from "./outcome-question"
 import { AutoAcceptField, NameField } from "./onboarding"
@@ -286,6 +286,7 @@ const Settings = ({ me }: { me: SignedIn }) => {
 /** One asked match, with its own busy and error. */
 const AskedMatch = ({ match }: { match: MyMatch }) => {
   const { busy, error, run } = useAction()
+  const swapDone = useSwapDoneToast(match)
   return (
     <li className={cn(cardVariants(), "space-y-3 p-5")}>
       <OutcomeQuestion
@@ -294,7 +295,11 @@ const AskedMatch = ({ match }: { match: MyMatch }) => {
         contact={match.contact}
         deadline={match.expiresAt}
         busy={busy}
-        onAnswer={(action) => void run(() => answerMatch(match.id, action))}
+        onAnswer={(action) =>
+          void run(() => answerMatch(match.id, action)).then(
+            (ok) => ok && action === "completed" && swapDone()
+          )
+        }
       />
       <FieldError error={error} />
     </li>
@@ -472,7 +477,7 @@ const Dashboard = ({
                   : me.contactLimit
                     ? `You have been matched with as many students as we allow${me.contactLimit.until === null ? " this semester, so we are not looking for more." : ` in a day. We look for more from ${sgtDayTime(me.contactLimit.until)}.`}`
                     : waiting.some(({ status }) => status === "open") &&
-                      `We are looking for a match${me.autoAccept && !me.autoAcceptPaused ? " and accept it for you" : ""}. We email you when there is one, or when an index you want gets a vacancy.`}
+                      `We are looking for a match${me.autoAccept && !me.autoAcceptPaused ? " and will accept it for you" : ""}. We email you when there is one, or when an index you want gets a vacancy.`}
             </p>
           </div>
           {waiting.length > 0 && (

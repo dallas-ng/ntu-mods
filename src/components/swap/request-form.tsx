@@ -3,12 +3,10 @@
 import { useState } from "react"
 import { ArrowUp, X } from "lucide-react"
 
-import { useCurrentPlan } from "@/hooks/use-current-plan"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import { useSwapBoard } from "@/hooks/use-swap-board"
 import { addWants, postRequest } from "@/hooks/use-swap-me"
 import { heldWant } from "@/lib/swap/board-view"
-import { clashesWith } from "@/lib/swap/clashes"
 import { MAX_LIVE_REQUESTS, MAX_WANTS } from "@/lib/swap/config"
 import type { MyRequest } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
@@ -17,8 +15,8 @@ import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import { FieldError, useAction } from "./form-parts"
-import IndexPicker from "./index-picker"
-import { FreeNow, IndexClasses, ModuleTitle } from "./index-row"
+import IndexPicker, { READY_NOTE } from "./index-picker"
+import { ClashNote, FreeNow, IndexClasses, ModuleTitle } from "./index-row"
 import { IndexVacancy } from "./index-vacancy"
 import ModulePicker from "./module-picker"
 import type { Posted } from "./request-posted"
@@ -58,26 +56,6 @@ export const draftOf = ({ code, have, wants }: Prefill): Draft => ({
     .slice(0, MAX_WANTS)
 })
 
-/** Warns of a clash with their timetable, and says when a swap is likely. */
-const WantNotes = ({
-  clashes,
-  likely
-}: {
-  clashes: string[]
-  likely: boolean
-}) => (
-  <>
-    {clashes.length > 0 && (
-      <p className="text-destructive text-xs">
-        Clashes with {clashes.join(", ")}
-      </p>
-    )}
-    {likely && (
-      <p className="text-success text-xs">Someone has this and wants yours.</p>
-    )}
-  </>
-)
-
 const RequestForm = ({
   semester,
   draft: { code, held, wants },
@@ -100,7 +78,6 @@ const RequestForm = ({
   const [year, term] = semester.split("_")
   const { indexes: seasonIndexes, isLoading } = useSeasonIndexes(year, term)
   const { board } = useSwapBoard()
-  const plan = useCurrentPlan()
   const { busy, error, setError, run } = useAction()
 
   const pickHeld = (index: string) => {
@@ -298,22 +275,17 @@ const RequestForm = ({
                         semester={semester}
                         unlike={held}
                       />
-                      <WantNotes
-                        clashes={clashesWith(
-                          seasonIndexes[code]?.[index] ?? [],
-                          plan,
-                          seasonIndexes,
-                          code
-                        )}
-                        likely={
-                          !!board?.offers?.some(
-                            (offer) =>
-                              offer.code === code &&
-                              offer.index === index &&
-                              heldWant(offer, { [code]: held })
-                          )
-                        }
+                      <ClashNote
+                        code={code}
+                        index={index}
+                        semester={semester}
                       />
+                      {board?.offers?.some(
+                        (offer) =>
+                          offer.code === code &&
+                          offer.index === index &&
+                          heldWant(offer, { [code]: held })
+                      ) && <p className="text-success text-xs">{READY_NOTE}</p>}
                       <FreeNow code={code} index={index} semester={semester} />
                     </div>
                     <div className="flex justify-end sm:w-16">
@@ -356,6 +328,7 @@ const RequestForm = ({
               <IndexPicker
                 {...picker}
                 showNotes
+                held={held}
                 label={wants.length ? "Add another index" : "Index you want"}
                 placeholder={
                   wants.length ? "Add another index" : "Choose index"

@@ -25,7 +25,13 @@ export const MatchContact = ({
 }) => {
   const { me } = useSwapMe()
   const { name, telegram, email } = contact
-  const text = encodeURIComponent(`Index Marketplace: ${swapLabel(give, get)}`)
+  const subject = encodeURIComponent(
+    `Index Marketplace: ${swapLabel(give, get)}`
+  )
+  // From their side of the swap too, so neither has to work out who has what.
+  const text = encodeURIComponent(
+    `Hi! We matched on Index Marketplace (NTUMods). I have ${give.code} ${give.index} and you have ${get.index}. When can we swap?`
+  )
   const shown = telegram ? `@${telegram}` : email!
   return (
     <div className={cn("bg-background space-y-2 rounded-lg p-3", className)}>
@@ -47,7 +53,7 @@ export const MatchContact = ({
                   target: "_blank",
                   rel: "noopener noreferrer"
                 }
-              : { href: `mailto:${email}?subject=${text}` })}>
+              : { href: `mailto:${email}?subject=${subject}&body=${text}` })}>
             {telegram ? "Message on Telegram" : "Email them"}
           </a>
         </div>

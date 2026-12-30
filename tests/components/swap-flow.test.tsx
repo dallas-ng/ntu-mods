@@ -320,7 +320,7 @@ describe("My swaps", () => {
       autoAccept: true,
       consent: true
     })
-    expect(text()).toContain("a match and accept it for you.")
+    expect(text()).toContain("a match and will accept it for you.")
     await click("Save")
     expect(sent("POST /api/swaps/me")[1].body).toEqual({
       name: "Sam",
@@ -668,7 +668,9 @@ describe("My swaps", () => {
       'a[href^="mailto:"], a[href^="https://t.me/"]'
     )
     expect(links).toHaveLength(1)
-    expect(links[0].getAttribute("href")).toContain(href)
+    const link = decodeURIComponent(links[0].getAttribute("href")!)
+    expect(link).toContain(href)
+    expect(link).toContain("I have SC2002 10234 and you have 10235.")
     expect(text().includes("Emailing them shows it to them")).toBe(warns)
   })
 })
@@ -895,6 +897,34 @@ describe("Outcomes", () => {
     expect(text()).not.toContain("Update my timetable")
   })
 
+  it("offers the timetable update as soon as a swap is done", async () => {
+    routes["GET /api/swaps/me"] = () =>
+      reply(signedIn({ matches: [match(SAM)] }))
+    routes["POST /api/swaps/matches/m1"] = () => reply(signedIn())
+    const tools = await load()
+    const { useBoundState } = await import("@/state/bound.state")
+    useBoundState.setState({
+      timetables: [{ SC2002: "10234" }],
+      timetableIndex: 0,
+      planSemesters: []
+    })
+    const { default: MySwaps } = await import("@/components/swap/my-swaps")
+    await tools.render(
+      <MySwaps board={BOARD} boardFailed={false} requesting={false} />
+    )
+    const { toast } = await import("@/lib/toast")
+    await tools.click("Swap done")
+    await tools.click(
+      [...document.querySelectorAll("button")].findLast(
+        (b) => b.textContent === "Swap done"
+      )!
+    )
+    const [message, options] = vi.mocked(toast.success).mock.calls.at(-1)!
+    expect(message).toBe("Swap marked as done")
+    ;(options!.action as unknown as { onClick: () => void }).onClick()
+    expect(useBoundState.getState().timetables[0].SC2002).toBe("10235")
+  })
+
   it("does not offer the timetable shortcut for another semester", async () => {
     const done = {
       ...match(null),
@@ -1046,7 +1076,7 @@ describe("Browse", () => {
       "Post the index you have and the ones you want. We email you when there is a match."
     )
     expect(document.querySelector("input")).toBeNull()
-    await click("Post a swap request")
+    await click("New swap request")
     expect(onNew).toHaveBeenCalledOnce()
   })
 
@@ -1229,6 +1259,34 @@ describe("Browse", () => {
     expect(text()).not.toContain("Request posted")
     await click("Requested")
     expect(onMine).toHaveBeenCalledOnce()
+  })
+
+  it("marks my own offer as mine, so I cannot swap with myself", async () => {
+    localStorage.setItem("swap-signed-in", "1")
+    routes["GET /api/swaps/me"] = () =>
+      reply(signedIn({ requests: [requestFor("10234", ["10235"])] }))
+    const { click } = await browse({ ...BOARD, offers: [offer("SC2002")] })
+    await click(rows()[0])
+    expect(
+      document.querySelector('[aria-label="Swap for SC2002 10234"]')
+    ).toBeNull()
+    await click("Yours")
+    expect(onMine).toHaveBeenCalledWith("SC2002")
+  })
+
+  it("knows my request before the board shows it", async () => {
+    localStorage.setItem("swap-signed-in", "1")
+    routes["GET /api/swaps/me"] = () =>
+      reply(signedIn({ requests: [requestFor("10235", ["10234"])] }))
+    const { click } = await browse(BOARD, [
+      { code: "SC2002", title: "Programming", isCurrentSemester: true }
+    ])
+    expect(rows()[0].textContent).toContain("You posted")
+    await click(rows()[0])
+    expect(text()).toContain("You posted a request for SC2002 10235.")
+    expect(text()).not.toContain("Nobody has posted")
+    await click("Go to My swaps")
+    expect(onMine).toHaveBeenCalledWith("SC2002")
   })
 
   it("adds the index to a request I already have", async () => {

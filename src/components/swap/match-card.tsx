@@ -20,7 +20,13 @@ import { SectionHeading } from "@/components/header"
 
 import { Deadline } from "./deadline"
 import { FieldError, useAction } from "./form-parts"
-import { CARD_ROWS, IndexRow, ModuleTitle, ON_CARD } from "./index-row"
+import {
+  CARD_ROWS,
+  GetNotes,
+  IndexRow,
+  ModuleTitle,
+  ON_CARD
+} from "./index-row"
 import { MatchContact } from "./match-contact"
 import { sgtDay, sgtDayTime, swapLabel } from "./utils"
 
@@ -126,15 +132,38 @@ const ProblemModal = ({
   )
 }
 
+/** Puts the index they got in their timetable, while it has the old one. */
+const useTimetableUpdate = ({ give, get }: Pick<MyMatch, "give" | "get">) => {
+  const updateItemIndex = useBoundState((s) => s.updateItemIndex)
+  const plan = useCurrentPlan()
+  if (plan[give.code] !== give.index) return null
+  return () => {
+    updateItemIndex(get.code, get.index)
+    toast.success(`Your timetable now has ${get.code} ${get.index}`)
+  }
+}
+
+/** Thanks them for a done swap, with the timetable update one press away. */
+export const useSwapDoneToast = (match: Pick<MyMatch, "give" | "get">) => {
+  const update = useTimetableUpdate(match)
+  return () =>
+    toast.success(
+      CONFIRMS.completed.done,
+      update
+        ? {
+            duration: 10_000,
+            action: { label: "Update my timetable", onClick: update }
+          }
+        : undefined
+    )
+}
+
 /** A match that has closed, which can still be reported for a week. */
 export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
   const { busy, error, run } = useAction()
   const [reporting, setReporting] = useState(false)
   const [undoing, setUndoing] = useState(false)
-  const updateItemIndex = useBoundState((s) => s.updateItemIndex)
-  const plan = useCurrentPlan()
-  const canUpdate =
-    match.status === "completed" && plan[match.give.code] === match.give.index
+  const update = useTimetableUpdate(match)
   return (
     <li className="space-y-1 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -147,16 +176,11 @@ export const ClosedMatchRow = ({ match }: { match: MyMatch }) => {
           </span>
         </span>
         <span className="text-muted-foreground flex gap-4">
-          {canUpdate && (
+          {match.status === "completed" && update && (
             <button
               type="button"
               className={textLinkVariants({ variant: "muted" })}
-              onClick={() => {
-                updateItemIndex(match.get.code, match.get.index)
-                toast.success(
-                  `Your timetable now has ${match.get.code} ${match.get.index}`
-                )
-              }}>
+              onClick={update}>
               Update my timetable
             </button>
           )}
@@ -216,6 +240,7 @@ const MatchCard = ({
   const { give, get, contact } = match
   const accepted = match.status === "accepted"
   const starsOpensAt = useStarsOpensAt()
+  const swapDone = useSwapDoneToast(match)
   const write = contact?.telegram ? "Message" : "Email"
   const tellUsBy = match.expiresAt + SWAP_TIMING.answerHours * HOUR_MS
 
@@ -226,7 +251,11 @@ const MatchCard = ({
       <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <SectionHeading as="h3" tabIndex={-1} className="outline-none">
-            {accepted ? "You have both accepted" : "You have a match"}
+            {accepted
+              ? "You have both accepted"
+              : match.iAccepted
+                ? "Waiting for them to accept"
+                : "You have a match"}
           </SectionHeading>
           <p className="text-sm">
             {give.code} <ModuleTitle code={give.code} />
@@ -252,13 +281,15 @@ const MatchCard = ({
         )}
       </div>
       <IndexRow label="You give" {...give} semester={semester} />
-      <IndexRow label="You get" {...get} semester={semester} />
+      <IndexRow label="You get" {...get} semester={semester}>
+        <GetNotes give={give.index} get={get} semester={semester} />
+      </IndexRow>
       <div className="space-y-3 py-4">
         <p className="text-muted-foreground text-sm">
           {accepted
             ? `${starsOpensAt === null ? `${write} them, swap, then press Swap done.` : `${write} them now to plan your swap. The add/drop period starts on ${sgtDay(starsOpensAt)}: swap from then, and press Swap done by ${sgtDayTime(tellUsBy)}.`} If neither of you tells us, we assume you swapped.`
             : match.iAccepted
-              ? "You accepted. If they do not in time, your request opens again."
+              ? "You accepted. We email you when they answer. If they do not in time, your request opens again."
               : `${match.theyAccepted ? "The other student has accepted. " : ""}If you do not answer in time, your request is paused.`}
         </p>
 
@@ -320,7 +351,14 @@ const MatchCard = ({
           description={CONFIRMS[confirm].description}
           confirmLabel={CONFIRMS[confirm].label}
           onConfirm={() =>
-            run(() => answerMatch(match.id, confirm), CONFIRMS[confirm].done)
+            confirm === "completed"
+              ? run(() => answerMatch(match.id, confirm)).then(
+                  (ok) => ok && swapDone()
+                )
+              : run(
+                  () => answerMatch(match.id, confirm),
+                  CONFIRMS[confirm].done
+                )
           }
         />
       )}

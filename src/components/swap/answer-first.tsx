@@ -11,7 +11,7 @@ import { ResponsiveModal } from "@/components/ui/responsive-modal"
 
 import { Deadline } from "./deadline"
 import { FieldError, useAction } from "./form-parts"
-import { IndexClasses } from "./index-row"
+import { GetNotes, IndexClasses } from "./index-row"
 import OutcomeQuestion from "./outcome-question"
 import { sgtDay } from "./utils"
 
@@ -80,6 +80,7 @@ const AnswerFirst = ({
           </ModalSection>
           <ModalSection title={`You get ${get.index}`}>
             <IndexClasses {...get} semester={semester} />
+            <GetNotes give={give.index} get={get} semester={semester} />
           </ModalSection>
           <ul className="text-muted-foreground list-disc space-y-1 pl-5">
             <li>

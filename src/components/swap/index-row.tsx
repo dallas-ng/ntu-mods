@@ -3,10 +3,12 @@
 import { useMemo } from "react"
 
 import { useAllModules } from "@/hooks/use-all-modules"
+import { useCurrentPlan } from "@/hooks/use-current-plan"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import { useStarsOpensAt } from "@/hooks/use-swap-board"
 import { useCourseVacancies } from "@/hooks/use-vacancies"
 import { ownSessions } from "@/lib/common-lecture"
+import { clashesWith } from "@/lib/swap/clashes"
 import type { IndexRef } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { controlOnCard } from "@/components/ui/card"
@@ -83,6 +85,55 @@ export const IndexClasses = ({
   )
 }
 
+/** Warns when an index they would get clashes with their timetable. */
+export const ClashNote = ({
+  code,
+  index,
+  semester
+}: IndexRef & { semester: string }) => {
+  const [year, term] = semester.split("_")
+  const { indexes } = useSeasonIndexes(year, term)
+  const plan = useCurrentPlan()
+  const clashes = clashesWith(indexes[code]?.[index] ?? [], plan, indexes, code)
+  return clashes.length ? (
+    <p className="text-destructive text-xs">
+      Clashes with {clashes.join(", ")}
+    </p>
+  ) : null
+}
+
+const slotsOf = (classes: Index[] = []) =>
+  [...new Set(classes.map((c) => `${c.type} ${c.day} ${c.time}`))].sort().join()
+
+/**
+ * What to know about the index they get: a clash with their timetable, or the
+ * same times as the one they give, which would otherwise look like a mistake.
+ */
+export const GetNotes = ({
+  give,
+  get: { code, index },
+  semester
+}: {
+  give: string
+  get: IndexRef
+  semester: string
+}) => {
+  const [year, term] = semester.split("_")
+  const { indexes } = useSeasonIndexes(year, term)
+  const ours = indexes[code]?.[give]
+  const same = !!ours && slotsOf(ours) === slotsOf(indexes[code][index])
+  return (
+    <>
+      {same && (
+        <p className="text-muted-foreground text-xs">
+          Same times as {give}. The group, room or weeks can differ.
+        </p>
+      )}
+      <ClashNote code={code} index={index} semester={semester} />
+    </>
+  )
+}
+
 /**
  * Says when a wanted index can be had without anyone's help, and when we
  * emailed about it, so someone coming back from that email finds it here.
@@ -127,12 +178,15 @@ export const IndexRow = ({
   label,
   code,
   index,
-  semester
+  semester,
+  children
 }: {
   label: string
   code: string
   index: string
   semester: string
+  /** Notes under its classes. */
+  children?: React.ReactNode
 }) => (
   <div className="grid items-center gap-x-4 gap-y-2 py-3 text-sm md:grid-cols-[13rem_minmax(0,1fr)]">
     <div className="flex min-w-0 items-center gap-2">
@@ -140,6 +194,9 @@ export const IndexRow = ({
       <span className="font-semibold tabular-nums">{index}</span>
       <IndexVacancy code={code} index={index} semester={semester} />
     </div>
-    <IndexClasses code={code} index={index} semester={semester} />
+    <div className="min-w-0 space-y-1">
+      <IndexClasses code={code} index={index} semester={semester} />
+      {children}
+    </div>
   </div>
 )
