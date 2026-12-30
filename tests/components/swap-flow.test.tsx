@@ -316,7 +316,11 @@ describe("My swaps", () => {
       "index_swap_action_refused"
     ])
 
+    // Editing a failed code does not auto-submit and burn attempts.
+    await type("[autocomplete=one-time-code]", "111112")
     await type("[autocomplete=one-time-code]", "222222")
+    expect(sent("POST /api/swaps/auth/verify")).toHaveLength(1)
+    await click("Sign in")
     await shows(settle, "Set up Index Marketplace")
     expect(find("[role=checkbox]").getAttribute("aria-checked")).toBe("false")
 
