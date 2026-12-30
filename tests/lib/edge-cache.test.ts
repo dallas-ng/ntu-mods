@@ -70,6 +70,13 @@ describe("edge cache headers", () => {
         ).toContain("! Cache-Tag")
       }
     }
+    const rootBlock = blocks.find(([pattern]) => pattern === "/*")
+    expect(rootBlock).toContain(
+      "Cache-Control: public, max-age=0, must-revalidate"
+    )
+    expect(rootBlock).toContain(
+      "Cloudflare-CDN-Cache-Control: public, max-age=86400, stale-while-revalidate=604800"
+    )
   })
 })
 
