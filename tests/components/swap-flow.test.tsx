@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import { BASE_URL } from "@/lib/constants"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi
+} from "vitest"
 
 import type { Prefill } from "@/components/swap/utils"
 import type { MatchContact, SwapBoard, SwapMe } from "@/lib/swap/types"
@@ -86,7 +94,7 @@ let unmount: () => Promise<void>
 
 const load = async () => {
   vi.resetModules()
-  // Real waits add up past the test timeout on a slow machine.
+  // Real waits add up on a slow machine.
   const { SWAP_TIMING } = await import("@/lib/swap/config")
   SWAP_TIMING.signUpStepMs = 0
   const React = await import("react")
@@ -112,9 +120,16 @@ const load = async () => {
     const el =
       typeof target !== "string"
         ? target
-        : (Array.from(document.querySelectorAll("button")).find(
-            (b) => b.textContent === target
-          ) ?? find(target))
+        : await vi.waitFor(async () => {
+            const found =
+              Array.from(document.querySelectorAll("button")).find(
+                (b) => b.textContent === target
+              ) ?? find(target)
+            // Dialogs load on demand, so it may not be there yet.
+            if (!found) await settle()
+            expect(found, target).toBeTruthy()
+            return found
+          })
     await React.act(async () => (el as HTMLElement).click())
     await settle()
   }
@@ -182,6 +197,17 @@ const swapPage = async (query: string) => {
 const text = () => document.body.textContent ?? ""
 const events = () => track.mock.calls.map(([name]) => name)
 const sent = (key: string) => calls.filter((call) => call.key === key)
+
+// The first load of the page takes seconds on CI, more than one test may take.
+beforeAll(async () => {
+  await import("react-dom/client")
+  await import("@/components/swap/my-swaps")
+  await import("@/components/swap/browse")
+  await import("@/components/swap/request-dialog")
+  await import("@/components/swap/swap-page")
+  await import("@/components/swap/swap-dialog")
+  await import("@/components/swap/indexes-dialog")
+}, 60_000)
 
 beforeEach(() => {
   ;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
