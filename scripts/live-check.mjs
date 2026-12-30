@@ -6,12 +6,15 @@
  *
  * Checks that a real archived offering is served from the archive worker
  * (X-Archive-Hit), that its HTML has no fallback marker (X-Archive-Fallback),
- * that its /_astro/* assets resolve, that the Markdown twin is served, and
- * that the website and the archive were both built from the course data in this
- * checkout. Zero npm dependencies so it can run in a minimal CI job.
+ * that its /_astro/* assets resolve, that the Markdown twin is served, and that
+ * the website and the archive were both built from the course data in this
+ * checkout. A failed check is tried again, because right after a deploy a page
+ * and its files can come from different builds. Zero npm dependencies so it can
+ * run in a minimal CI job.
  */
 
 import { execFileSync } from "node:child_process"
+import { setTimeout as sleep } from "node:timers/promises"
 
 import { semesterVersions } from "./semester-versions.mjs"
 
@@ -36,7 +39,11 @@ function parseOrigin(argv) {
 /** The builds of a merge take up to this long. */
 const BUILD_MS = 60 * 60_000
 
-const results = []
+/** Within the 10 minutes that live-check.yml allows. */
+const ATTEMPTS = 3
+const RETRY_MS = 2 * 60_000
+
+let results = []
 
 function check(name, ok, detail = "") {
   results.push({ name, ok })
@@ -95,20 +102,21 @@ async function verifyData(origin, archive) {
   }
 }
 
-async function main() {
-  const origin = parseOrigin(process.argv.slice(2))
+/** Runs every check once. Whether all of them passed. */
+async function verify(origin) {
+  results = []
   console.log(`Verifying archive proxy at ${origin}`)
 
   // 1. Archive health + sample path.
   const healthUrl = `${origin}/api/archive-health`
   const healthRes = await fetchWithCheck("archive-health", healthUrl)
-  if (!healthRes) process.exit(1)
+  if (!healthRes) return false
   let health
   try {
     health = await healthRes.json()
   } catch (error) {
     check("archive-health JSON", false, String(error))
-    process.exit(1)
+    return false
   }
   const healthOk = health?.ok === true
   check("archive-health ok", healthOk, `ok=${String(health?.ok)}`)
@@ -119,14 +127,14 @@ async function main() {
     !samplePath.startsWith("/")
   ) {
     check("archive-health samplePath", false, String(samplePath))
-    process.exit(1)
+    return false
   }
   check("archive-health samplePath", true, samplePath)
 
   // 2. Archived offering HTML, hit header, no fallback header, asset links.
   const pageUrl = `${origin}${samplePath}`
   const pageRes = await fetchWithCheck("offering HTML", pageUrl)
-  if (!pageRes) process.exit(1)
+  if (!pageRes) return false
   check(
     "offering X-Archive-Hit",
     pageRes.headers.get("x-archive-hit") === "1",
@@ -179,7 +187,23 @@ async function main() {
   console.log(
     `\n${failed.length === 0 ? "All checks passed" : `${failed.length} check(s) failed`} (${results.length} total)`
   )
-  if (failed.length > 0) process.exit(1)
+  return failed.length === 0
+}
+
+async function main() {
+  const origin = parseOrigin(process.argv.slice(2))
+  for (let attempt = 1; ; attempt++) {
+    const passed = await verify(origin).catch((error) => {
+      console.error(`Unexpected error: ${String(error)}`)
+      return false
+    })
+    if (passed) return
+    if (attempt === ATTEMPTS) process.exit(1)
+    console.log(
+      `\nAttempt ${attempt} of ${ATTEMPTS} failed. Trying again in ${RETRY_MS / 60_000} minutes.\n`
+    )
+    await sleep(RETRY_MS)
+  }
 }
 
 main().catch((error) => {
