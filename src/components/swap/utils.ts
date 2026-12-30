@@ -29,6 +29,8 @@ export interface Prefill {
   code?: string
   have: IndexRef | null
   wants: IndexRef[]
+  /** The waiting request being edited, which posting replaces. */
+  edit?: string
 }
 
 /**
