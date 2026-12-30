@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs"
 import { DatabaseSync } from "node:sqlite"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { Pipeline } from "@/lib/pipelines"
+import { lastDue, type Pipeline } from "@/lib/pipelines"
 import type { GithubGet } from "@/lib/server/pipelines/github"
 import type { Versions } from "@/lib/server/pipelines/match"
 
@@ -58,6 +58,15 @@ const vacancies = pipeline({
   runsOn: "worker",
   workflow: null,
   maxAgeHours: 2,
+  branch: null
+})
+const vacancyBackup = pipeline({
+  id: "vacancy-backup",
+  name: "Vacancy history backup",
+  runsOn: "worker",
+  workflow: null,
+  schedule: "30 0 * * 1",
+  maxAgeHours: 192,
   branch: null
 })
 
@@ -149,6 +158,10 @@ let startError: string | null
 /** The only workflow that `startError` stops, or null for all of them. */
 let failsToStart: string | null
 let classes: Record<string, Record<string, unknown>> | null
+let backUpCalls: { due: number; now: number }[]
+let backUpError: string | null
+let backUpSavedAt: number
+let backUpStuck: boolean
 
 beforeEach(() => {
   sqlite = new DatabaseSync(":memory:")
@@ -161,6 +174,10 @@ beforeEach(() => {
   mailWorks = true
   website = archive = routerError = null
   started = startError = failsToStart = classes = null
+  backUpCalls = []
+  backUpError = null
+  backUpSavedAt = NOW
+  backUpStuck = false
 })
 afterEach(() => sqlite.close())
 
@@ -183,6 +200,12 @@ const tick = (
       versions: async () => ({ website, archive }),
       checkRouter: async () => {
         if (routerError) throw new Error(routerError)
+      },
+      backUp: async (due, now) => {
+        backUpCalls.push({ due, now })
+        if (backUpError) throw new Error(backUpError)
+        if (backUpStuck) return new Promise(() => {})
+        return backUpSavedAt
       },
       start: started
         ? async (workflow) => {
@@ -463,6 +486,79 @@ describe("the vacancy sweep", () => {
     const disabled = await tick(github({}), NOW, only, true)
     expect(disabled.health[0].state).toBe("off")
     expect(emails).toEqual([])
+  })
+})
+
+describe("the vacancy history backup", () => {
+  const only = [vacancyBackup]
+
+  it("is fine after a save, asking for the weekly due time", async () => {
+    backUpSavedAt = NOW - HOUR
+    const { health, problems } = await tick(github({}), NOW, only)
+    expect(health[0]).toMatchObject({ state: "ok", lastOkAt: NOW - HOUR })
+    expect(problems).toEqual([])
+    expect(emails).toEqual([])
+    expect(backUpCalls).toEqual([
+      { due: lastDue(vacancyBackup.schedule, NOW), now: NOW }
+    ])
+  })
+
+  it("fails on the first failure, emails, and emails again when fixed", async () => {
+    backUpSavedAt = NOW - HOUR
+    await tick(github({}), NOW, only)
+    backUpError = "The BACKUPS bucket is not bound."
+    const text =
+      "The weekly backup was not saved. It is tried again at the next check. The BACKUPS bucket is not bound."
+    const failed = await tick(github({}), NOW + HOUR, only)
+    expect(failed.health[0]).toMatchObject({
+      state: "failed",
+      lastOkAt: NOW - HOUR,
+      detail: text
+    })
+    expect(failed.problems[0]).toMatchObject({
+      key: "vacancy-backup:failed",
+      text
+    })
+    expect(emails).toHaveLength(1)
+    expect(emails[0]).toContain("NTUMods problem: Vacancy history backup")
+    expect(emails[0]).toContain(text)
+    await tick(github({}), NOW + 2 * HOUR, only)
+    expect(emails).toHaveLength(1)
+    backUpError = null
+    backUpSavedAt = NOW + 3 * HOUR
+    const ok = await tick(github({}), NOW + 3 * HOUR, only)
+    expect(ok.health[0]).toMatchObject({
+      state: "ok",
+      lastOkAt: NOW + 3 * HOUR
+    })
+    expect(emails).toHaveLength(2)
+    expect(emails[1]).toContain("NTUMods fixed: Vacancy history backup")
+  })
+
+  it("does not hold up the other checks when it is stuck", async () => {
+    vi.useFakeTimers()
+    try {
+      backUpStuck = true
+      const checking = tick(github({}), NOW, [vacancyBackup, walks])
+      await vi.advanceTimersByTimeAsync(60_000)
+      const { health } = await checking
+      expect(health.map((h) => h.state)).toEqual(["failed", "ok"])
+      expect(emails[0]).toContain("It took too long.")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("never saves while switched off", async () => {
+    await flip("vacancy-backup", false, NOW - HOUR)
+    const { health, problems } = await tick(github({}), NOW, only)
+    expect(health[0]).toMatchObject({
+      state: "off",
+      detail: "No backups are made while it is off."
+    })
+    expect(problems).toEqual([])
+    expect(emails).toEqual([])
+    expect(backUpCalls).toEqual([])
   })
 })
 

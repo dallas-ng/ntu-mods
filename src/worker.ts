@@ -108,13 +108,15 @@ async function checkPipelines(db: D1Database, env: WorkerEnv, now: number) {
       { sendAlert },
       { readVersions },
       { runWatchdog },
-      { checkRouter }
+      { checkRouter },
+      { backUpHistory }
     ] = await Promise.all([
       import("@/lib/server/pipelines/github"),
       import("@/lib/server/pipelines/status"),
       import("@/lib/server/pipelines/match"),
       import("@/lib/server/pipelines/watchdog"),
-      import("@/lib/server/walks")
+      import("@/lib/server/walks"),
+      import("@/lib/server/vacancy/backup")
     ])
     const state = await runWatchdog(
       {
@@ -126,7 +128,8 @@ async function checkPipelines(db: D1Database, env: WorkerEnv, now: number) {
         start: env.GITHUB_RUN_TOKEN ? startWorkflow : undefined,
         classes: currentClassKeys,
         versions: () => readVersions(env.ARCHIVE),
-        checkRouter
+        checkRouter,
+        backUp: (due, now) => backUpHistory(db, env.BACKUPS, due, now)
       },
       now
     )
@@ -275,7 +278,7 @@ export default {
       }
       if (pathname.startsWith("/api/vacancies/")) {
         const code = pathname.slice("/api/vacancies/".length)
-        if (code && !code.includes("/") && code !== "history") {
+        if (code && !code.includes("/")) {
           return runDirect(async () => {
             const { GET } = await import("@/astro/pages/api/vacancies/[code]")
             return GET({

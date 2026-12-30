@@ -23,10 +23,11 @@ Only what is not in the code.
 
 ## Vacancy history backup
 
-Copied each Monday to this repository's public `backups` release; the last 8 are kept.
+Saved by the site each Monday to the private R2 bucket `ntu-mods-backups`; the last 8 are kept.
 
-- To put lost rows back, download a copy, then run `node scripts/vacancy-backup.mjs --to-sql <file> > restore.sql` and `npx wrangler d1 execute DB --remote --file restore.sql`. Rows still there are left alone.
-- A backup that lacks rows of the last one fails and saves nothing. If you removed them on purpose, run it once from GitHub with "accept_drop" ticked.
+- The bucket must exist before a deploy (`npx wrangler r2 bucket create ntu-mods-backups`), and must never get a public address. List its files in the dashboard.
+- To put lost rows back, download a copy (`npx wrangler r2 object get ntu-mods-backups/<file> --remote --file <file>`), then run `npx tsx scripts/vacancy-restore.mts <file> > restore.sql` and `npx wrangler d1 execute DB --remote --file restore.sql`. Rows still there are left alone.
+- A backup that lacks rows of the last one is refused and emailed. If you removed them on purpose, put an object named `accept-drop` in the bucket (`echo yes | npx wrangler r2 object put ntu-mods-backups/accept-drop --remote --pipe`); the next backup uses it up, so add it again if that one fails for another reason.
 
 ## Pipeline alerts
 

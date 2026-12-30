@@ -200,13 +200,16 @@ const PAGE_SQL = `SELECT sem, code, index_key, at, vacancies, waitlist
   FROM vacancy_history WHERE (sem, code, index_key, at) > (?1, ?2, ?3, ?4)
   ORDER BY sem, code, index_key, at LIMIT ${PAGE_ROWS}`
 
-/** The history after one row, as "sem,code,index,at", with where to go on. */
+/**
+ * The history after one row, as "sem,code,index,at", with where to go on. Not
+ * from a replica: each page could come from a different one.
+ */
 export async function readHistoryPage(
   db: D1Database,
   after: string
 ): Promise<{ rows: string[]; next: string | null }> {
   const [sem = "", code = "", index = "", at] = after.split(",")
-  const { results = [] } = await readSession(db)
+  const { results = [] } = await db
     .prepare(PAGE_SQL)
     .bind(sem, code, index, Number(at) || 0)
     .all<{ sem: string; code: string; index_key: string } & HistoryRow>()
