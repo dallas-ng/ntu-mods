@@ -9,6 +9,13 @@ import { GET, POST as saveMe } from "@/astro/pages/api/swaps/me"
 import { POST as change } from "@/astro/pages/api/swaps/requests/[id]"
 import { POST as post } from "@/astro/pages/api/swaps/requests/index"
 import { makeAnswerToken } from "@/lib/server/swap/answer"
+import { UNUSED_CODES_PER_HOUR } from "@/lib/server/swap/auth"
+import {
+  addEmails,
+  emailsToday,
+  SWAP_CODE_DAILY_CAP,
+  SWAP_EMAIL_DAILY_CAP
+} from "@/lib/server/swap/cap"
 import { readBoard } from "@/lib/server/swap/board"
 import { runSwapJob } from "@/lib/server/swap/job"
 import { deleteStudents } from "@/lib/server/swap/release"
@@ -167,6 +174,58 @@ describe("sign-in", () => {
     expect(body.error).toContain("Check it for typos")
     // A corrected address, or this one, can be tried again at once.
     expect(all(dbs.swaps, "SELECT * FROM login_codes")).toHaveLength(0)
+    // Nor does it use up the day's email.
+    expect(await emailsToday(dbs.db, EARLY)).toBe(0)
+  })
+
+  const from = (ip: string) => ({ headers: { "cf-connecting-ip": ip } })
+  const ask = (name: string, ip: string) =>
+    call(code, { email: `${name}@e.ntu.edu.sg` }, from(ip))
+
+  it("lets a busy campus network sign in, however many it is", async () => {
+    // Everyone asks twice and uses the second code.
+    for (let i = 0; i < 2 * UNUSED_CODES_PER_HOUR; i++) {
+      vi.setSystemTime(EARLY + i * 1000)
+      expect((await ask(`s${i}`, "155.69.1.1")).status).toBe(200)
+      dbs.swaps.exec("UPDATE login_codes SET created_at = created_at - 60000")
+      const { status, body } = await ask(`s${i}`, "155.69.1.1")
+      expect(status).toBe(200)
+      const done = await call(verify, {
+        challengeId: body.challengeId,
+        code: sentCode()
+      })
+      expect(done.status).toBe(200)
+    }
+  })
+
+  it("stops a network that leaves codes unused, for an hour", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    for (let i = 0; i < UNUSED_CODES_PER_HOUR; i++)
+      // One IPv6 connection, a new address each time.
+      expect((await ask(`x${i}`, `2001:db8::${i + 1}`)).status).toBe(200)
+    const refused = await ask("real", "2001:0db8:0:0:ffff::1")
+    expect(refused.status).toBe(429)
+    expect(refused.body.error).toContain("Switch to mobile data")
+    expect(warn).toHaveBeenCalledOnce()
+    // Other networks carry on, and it does too once an hour has gone.
+    expect((await ask("real", "2001:db8:0:1::1")).status).toBe(200)
+    expect((await ask("other", "155.69.1.1")).status).toBe(200)
+    vi.setSystemTime(EARLY + 3_600_000)
+    expect((await ask("later", "2001:db8::1")).status).toBe(200)
+    expect(
+      JSON.stringify(all(dbs.swaps, "SELECT * FROM login_codes"))
+    ).not.toContain("2001:")
+  })
+
+  it("keeps the last of the day's email for matches", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    await addEmails(dbs.db, EARLY, SWAP_CODE_DAILY_CAP - 1)
+    expect((await ask("last", "1.1.1.1")).status).toBe(200)
+    const refused = await ask("next", "1.1.1.1")
+    expect(refused.status).toBe(503)
+    expect(refused.body.error).toContain("Try again tomorrow")
+    expect(await emailsToday(dbs.db, EARLY)).toBe(SWAP_CODE_DAILY_CAP)
+    expect(SWAP_CODE_DAILY_CAP).toBeLessThan(SWAP_EMAIL_DAILY_CAP)
   })
 
   it("refuses a blocked student", async () => {

@@ -9,6 +9,12 @@ const CODE_TTL_MS = 10 * 60_000
 const CODE_ATTEMPTS = 5
 const CODE_GAP_MS = 60_000
 const CODES_PER_HOUR = 5
+/**
+ * Codes a network may leave unused in an hour. Campus Wi-Fi puts hundreds of
+ * students behind one address, so this is far above what they leave: at one in
+ * four given up, it takes 240 sign-ins in the hour.
+ */
+export const UNUSED_CODES_PER_HOUR = 60
 const SESSION_MS = 30 * 86_400_000
 const COOKIE = "ntumods_swap"
 const SITEVERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
@@ -55,6 +61,49 @@ export async function verifyTurnstile(
   if (!success) throw failed
 }
 
+/** The coded network a request comes from, null when it is not known. */
+export async function networkOf(secret: string, request: Request) {
+  const ip = request.headers.get("cf-connecting-ip")
+  if (!ip) return null
+  // One IPv6 connection has a whole /64 to pick addresses from.
+  const network = ip.includes(":") ? ipv6Prefix(ip) : ip
+  return hmac(secret, `network:${network}`)
+}
+
+function ipv6Prefix(ip: string): string {
+  const [head, tail] = ip.toLowerCase().split("::")
+  const groups = head ? head.split(":") : []
+  if (tail !== undefined) {
+    const after = tail ? tail.split(":").length : 0
+    while (groups.length + after < 8) groups.push("0")
+  }
+  return groups
+    .slice(0, 4)
+    .map((group) => group.replace(/^0+(?=.)/, ""))
+    .join(":")
+}
+
+/** Refuses a network that keeps asking for codes and not using them. */
+export async function checkNetwork(
+  db: D1Database,
+  network: string | null,
+  now: number
+) {
+  if (!network) return
+  const row = await db
+    .prepare(
+      "SELECT COUNT(*) AS unused FROM login_codes WHERE network = ?1 AND created_at > ?2"
+    )
+    .bind(network, now - 3_600_000)
+    .first<{ unused: number }>()
+  if ((row?.unused ?? 0) < UNUSED_CODES_PER_HOUR) return
+  console.warn("[swaps] a network has too many unused codes, refusing more")
+  throw new SwapHttpError(
+    429,
+    "Too many codes from this network were not used. Switch to mobile data, or try again in an hour."
+  )
+}
+
 /**
  * Stores a new code for this address unless one was just sent. Returns the
  * challenge id and the code to email.
@@ -63,14 +112,15 @@ export async function createChallenge(
   db: D1Database,
   secret: string,
   email: string,
+  network: string | null,
   now: number
 ) {
   const id = crypto.randomUUID()
   const code = sixDigits()
   const { meta } = await db
     .prepare(
-      `INSERT INTO login_codes (id, email, code_hash, created_at, expires_at)
-       SELECT ?1, ?2, ?3, ?4, ?5
+      `INSERT INTO login_codes (id, email, code_hash, created_at, expires_at, network)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?8
        WHERE NOT EXISTS (SELECT 1 FROM login_codes WHERE email = ?2 AND created_at > ?6)
          AND (SELECT COUNT(*) FROM login_codes WHERE email = ?2 AND created_at > ?7)
            < ${CODES_PER_HOUR}`
@@ -82,7 +132,8 @@ export async function createChallenge(
       now,
       now + CODE_TTL_MS,
       now - CODE_GAP_MS,
-      now - 3_600_000
+      now - 3_600_000,
+      network
     )
     .run()
   if (!meta.changes)
@@ -126,8 +177,14 @@ export async function redeemChallenge(
       "That code is not right. Check it and try again."
     )
   // Two right answers at once: only the one that deletes the row signs in.
-  const { meta } = await deleteChallenge(db, id)
-  if (!meta.changes) throw spent
+  const [deleted] = await db.batch([
+    db.prepare("DELETE FROM login_codes WHERE id = ?1").bind(id),
+    // Their resent codes were not wasted, so they do not count either.
+    db
+      .prepare("UPDATE login_codes SET network = NULL WHERE email = ?1")
+      .bind(row.email)
+  ])
+  if (!deleted?.meta?.changes) throw spent
   return row.email
 }
 

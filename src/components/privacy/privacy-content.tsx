@@ -259,7 +259,9 @@ const PrivacyContent = () => {
           <li>The time you consented and which version of the wording</li>
           <li>
             What we need to run sign-in and email: hashed sign-in codes and
-            session tokens, emails waiting to be sent, when we last emailed you,
+            session tokens, a coded form of the IP address that asked for a code
+            (deleted within a few hours, and used only to stop someone sending
+            codes in bulk), emails waiting to be sent, when we last emailed you,
             when you last did something in Index Marketplace, and whether the
             account is blocked
           </li>

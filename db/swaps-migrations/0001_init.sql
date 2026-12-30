@@ -26,14 +26,16 @@ CREATE INDEX idx_students_expires ON students(expires_at);
 CREATE UNIQUE INDEX idx_students_telegram ON students(telegram_key);
 
 -- One row per code sent. The id goes back to the browser that asked, so nobody
--- else can use up its attempts.
+-- else can use up its attempts. network is a coded IP address, cleared once the
+-- address proves real, so what is left counts codes nobody used.
 CREATE TABLE login_codes (
   id         TEXT PRIMARY KEY,
   email      TEXT NOT NULL,
   code_hash  TEXT NOT NULL,
   attempts   INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
-  expires_at INTEGER NOT NULL
+  expires_at INTEGER NOT NULL,
+  network    TEXT
 );
 CREATE INDEX idx_codes_email ON login_codes(email, created_at);
 

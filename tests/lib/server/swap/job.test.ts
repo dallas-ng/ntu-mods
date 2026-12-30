@@ -721,7 +721,7 @@ describe("purge", () => {
     await run()
     dbs.swaps.exec(
       `UPDATE students SET expires_at = ${ADD_DROP} WHERE id = 'a';
-       INSERT INTO login_codes VALUES ('c', 'a@e.ntu.edu.sg', 'h', 0, ${ADD_DROP}, ${ADD_DROP * 2});
+       INSERT INTO login_codes VALUES ('c', 'a@e.ntu.edu.sg', 'h', 0, ${ADD_DROP}, ${ADD_DROP * 2}, 'n');
        INSERT INTO sessions VALUES ('t', 'a', ${ADD_DROP * 2});`
     )
     await run(ADD_DROP + 61 * MIN, { send: null })
