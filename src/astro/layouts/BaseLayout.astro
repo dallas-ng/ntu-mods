@@ -116,8 +116,6 @@ const swapSemester = Object.keys(SWAP_DATES).sort().at(-1)!
 const swapClosesAt = swapWindow(swapSemester)!.closesAt
 const showSwapBanner =
   (INDEX_SWAP_LIVE || import.meta.env.DEV) && Date.now() < swapClosesAt
-// Its own pages need no banner.
-const onSwapPage = Astro.url.pathname.startsWith(SWAP_PATH)
 ---
 
 <html lang="en" data-scroll-behavior="smooth">
@@ -253,7 +251,7 @@ const onSwapPage = Astro.url.pathname.startsWith(SWAP_PATH)
     {/* Tints the iOS status bar; see .toolbar-edge in globals.css. */}
     <div aria-hidden="true" class="toolbar-edge"></div>
     {
-      onSwapPage ? null : showSwapBanner ? (
+      showSwapBanner ? (
         <SwapBanner closesAt={swapClosesAt} />
       ) : (
         <AnnouncementBanner />
