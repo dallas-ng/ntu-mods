@@ -1,5 +1,6 @@
 import { shortDayName } from "@/lib/format"
 import { ownSessions } from "@/lib/own-sessions"
+import { parseHour, parseTimeNumber } from "@/lib/parse-time"
 
 import type { IndexRef, WantRef } from "./types"
 
@@ -151,19 +152,18 @@ export const choiceLabels = (
   return choices.map((choice) => choiceLabel(choice, times, all))
 }
 
-const CLOCK = /^(\d{1,2})(am|pm)?$/
 const LINK = /^(?:to|-|and|at)$/
 
 /**
  * Whether a class starts in the first hour typed and ends by the second, as in
  * "10 to 12" or "2-4pm". Classes run 0800 to 2230, so 1 to 7 are afternoon.
  */
-function withinHours(time: string, hours: number[]) {
-  const [start, end] = time.split("-").map(Number)
+function withinHours(slot: Index, hours: number[]) {
+  const { startTime, endTime } = parseTimeNumber(slot)
   const [from, until] = hours.map((h) => (h < 8 ? h + 12 : h))
   return (
-    Math.floor(start / 100) === from &&
-    (until === undefined || end < (until + 1) * 100)
+    Math.floor(startTime / 100) === from &&
+    (until === undefined || endTime < (until + 1) * 100)
   )
 }
 
@@ -187,15 +187,14 @@ export function searchIndex(
   const key = index.toLowerCase()
   const hours: number[] = []
   const rest = words.filter((word) => {
-    const clock = CLOCK.exec(word)
-    if (!clock || Number(clock[1]) > 23) return true
-    const hour = Number(clock[1])
-    hours.push(clock[2] === "pm" && hour < 12 ? hour + 12 : hour)
+    const hour = parseHour(word)
+    if (Number.isNaN(hour)) return true
+    hours.push(hour)
     return false
   })
   const fits = classes.some(
     (c) =>
-      (!hours.length || withinHours(c.time, hours)) &&
+      (!hours.length || withinHours(c, hours)) &&
       rest.every((word) =>
         [
           shortDayName(c.day).toLowerCase() === word.slice(0, 3) &&

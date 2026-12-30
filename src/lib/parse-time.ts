@@ -40,3 +40,10 @@ export const parseClock = (time: string) => {
   const hour = (Number(m[1]) % 12) + (m[3].toLowerCase() === "pm" ? 12 : 0)
   return hour * 60 + Number(m[2])
 }
+
+/** An hour someone typed, "2pm" or "14", as 14. NaN for anything else. */
+export const parseHour = (word: string) => {
+  const m = /^(\d{1,2})(am|pm)?$/.exec(word)
+  if (!m || Number(m[1]) > 23) return NaN
+  return m[2] === "pm" && Number(m[1]) < 12 ? Number(m[1]) + 12 : Number(m[1])
+}
