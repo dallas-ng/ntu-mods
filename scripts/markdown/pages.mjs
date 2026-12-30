@@ -147,6 +147,21 @@ function campusMap(context) {
   )
 }
 
+function indexSwap(context) {
+  discardIslands(context, ["swap-page"])
+  context.append.push(
+    `## Browse and post swaps\n\n[Open Index Marketplace](${context.url.href}) in your browser.`
+  )
+}
+
+function indexSwapAnswer({ url }) {
+  return `# Did you swap?\n\nOpen the link from your index swap email, or go to [index swap](${new URL("/index-swap.md", url).href}).`
+}
+
+function indexSwapTelegram({ url }) {
+  return `# Connect Telegram\n\nTelegram opens this page at the end of its login. Start from [index swap](${new URL("/index-swap.md", url).href}).`
+}
+
 function sharedTimetable({ url }) {
   return `# Shared NTU timetable
 
@@ -305,7 +320,9 @@ const pages = new Map([
   ["/exams", exams],
   ["/faq", prose],
   ["/feedback", feedback],
-  ["/index-swap/telegram", prose],
+  ["/index-swap", indexSwap],
+  ["/index-swap/answer", indexSwapAnswer],
+  ["/index-swap/telegram", indexSwapTelegram],
   ["/links", studentLinks],
   ["/maps", campusMap],
   ["/mods", modules],

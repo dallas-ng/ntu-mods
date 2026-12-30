@@ -1,0 +1,91 @@
+---
+import { siteConfig } from "@/config/site"
+import { webPageJsonLd } from "@/lib/json-ld"
+import { INDEX_SWAP_LIVE, SWAP_PATH } from "@/lib/swap/config"
+import Header, { SectionHeading } from "@/components/header"
+import SwapPage from "@/components/swap/swap-page"
+import JsonLd from "@/astro/components/JsonLd.astro"
+import BaseLayout from "@/astro/layouts/BaseLayout.astro"
+
+export const prerender = true
+
+const { title, desc } = siteConfig.metatags.indexSwap
+
+const NOTES = [
+  "Never share your NTU password.",
+  "We cannot check that someone really holds an index."
+]
+---
+
+<BaseLayout
+  title={title}
+  description={desc}
+  canonical={SWAP_PATH}
+  noindex={!INDEX_SWAP_LIVE}
+  size="md"
+  containerClassName="space-y-8">
+  <Fragment slot="head">
+    {/* The page needs it as soon as it runs. */}
+    <link
+      rel="preload"
+      href="/api/swaps/board"
+      as="fetch"
+      crossorigin="anonymous"
+    />
+    {
+      /* What SwapPage only learns once it runs: the tab in the address. Marked
+        now, so nothing jumps. On a refresh the page also starts as tall as it
+        was, or the browser could not return to where they had scrolled. */
+    }
+    <script is:inline>
+      ;(function () {
+        var marks = document.documentElement.dataset
+        if (/[?&]tab=mine(&|$)/.test(location.search)) marks.swapTab = "mine"
+        try {
+          var root = document.documentElement
+          var visit = performance.getEntriesByType("navigation")[0]
+          var height = Number(sessionStorage.getItem("swap-height"))
+          if (height && visit && visit.type !== "navigate")
+            root.style.setProperty("--swap-height", height + "px")
+          addEventListener("pagehide", function () {
+            if (!document.querySelector("[data-state=active] [data-loading]"))
+              sessionStorage.setItem("swap-height", root.scrollHeight)
+          })
+        } catch (e) {
+          // No storage: a refresh may start higher up.
+        }
+      })()
+    </script>
+  </Fragment>
+  <JsonLd
+    data={webPageJsonLd({ name: title, description: desc, path: SWAP_PATH })}
+  />
+  <Header
+    title="Index Marketplace"
+    subtitle="Got the wrong index? Find another NTU student to swap with."
+  />
+
+  <div>
+    <SwapPage client:load />
+  </div>
+
+  <section class="space-y-3" data-after-swaps>
+    <SectionHeading>Before you swap</SectionHeading>
+    <ul class="list-disc space-y-1 pl-5 text-sm">
+      {NOTES.map((note) => <li>{note}</li>)}
+    </ul>
+  </section>
+</BaseLayout>
+
+<style is:global>
+  /* At least a screen high, so what comes after stays out of view. */
+  [data-loading] {
+    min-height: max(100svh, var(--swap-height, 0px));
+  }
+  /* A short list would pull these up into view as it loads, which counts as the
+     page jumping. They appear with it instead. */
+  html:has([data-state="active"] [data-loading])
+    :is([data-after-swaps], [aria-labelledby="feedback-heading"], footer) {
+    display: none;
+  }
+</style>

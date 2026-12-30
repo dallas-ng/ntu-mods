@@ -5,6 +5,8 @@ import { CURRENT_SEM } from "@/lib/semester-terms"
 import { cached } from "@/lib/server/admin/cache"
 import { readBuiltFile } from "@/lib/server/edge/built-file"
 import { latestReading } from "@/lib/server/pipelines/watchdog"
+import { currentSwap, isMissingTable } from "@/lib/server/swap/semester"
+import { readSwapStats } from "@/lib/server/swap/stats"
 import { readBreaker, type Breaker } from "@/lib/server/vacancy/sweep"
 import { vacancyMode, type VacancyMode } from "@/lib/vacancy/schedule"
 
@@ -112,6 +114,18 @@ async function readSystem(db: D1Database): Promise<SystemStats> {
 
 export const getSystemStats = cached(60_000, () => withDb(readSystem))
 
+/** Null until the marketplace has its database. */
+export const getSwapStats = cached(60_000, async () => {
+  if (!env.SWAPS_DB) return null
+  const now = Date.now()
+  try {
+    const stats = await readSwapStats(env.SWAPS_DB, now)
+    return { phase: currentSwap(now).phase, ...stats }
+  } catch (error) {
+    return isMissingTable(error) ? null : { error: String(error) }
+  }
+})
+
 /** When vacancies were last read, and how often they are read now. */
 export const getVacancyReading = async (): Promise<{
   at: number | null
@@ -126,6 +140,7 @@ export const getVacancyReading = async (): Promise<{
 
 /** Worker secrets that turn a feature off without a deploy. */
 export const killSwitches = () => ({
+  indexSwapDisabled: Boolean(env.INDEX_SWAP_DISABLED),
   mcpDisabled: Boolean(env.MCP_DISABLED),
   vacancySweepDisabled: Boolean(env.VACANCY_SWEEP_DISABLED)
 })

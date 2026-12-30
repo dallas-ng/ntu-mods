@@ -10,6 +10,8 @@ interface Props {
   title: React.ReactNode
   description: React.ReactNode
   confirmLabel: string
+  /** For when "Cancel" could mean the action itself. */
+  cancelLabel?: string
   /** Red confirm button, for actions that replace or delete data. */
   destructive?: boolean
   onConfirm: () => void
@@ -22,6 +24,7 @@ export const ConfirmDialog = ({
   title,
   description,
   confirmLabel,
+  cancelLabel = "Cancel",
   destructive = false,
   onConfirm
 }: Props) => (
@@ -35,7 +38,7 @@ export const ConfirmDialog = ({
     className="sm:max-w-sm">
     <ModalFooter>
       <Button variant="outline" onClick={() => onOpenChange(false)}>
-        Cancel
+        {cancelLabel}
       </Button>
       <Button
         variant={destructive ? "destructive" : "default"}

@@ -30,20 +30,45 @@ export const ModalSection = ({
 export const ModalOption = ({
   title,
   hint,
+  htmlFor,
+  hintId,
+  className,
   children
 }: {
   title: string
-  hint?: string
+  hint?: React.ReactNode
+  /** The control's id, which makes the title its label. */
+  htmlFor?: string
+  hintId?: string
+  className?: string
   children: React.ReactNode
-}) => (
-  <div className="bg-muted flex items-center justify-between gap-4 rounded-lg p-3">
-    <div className="space-y-0.5">
-      <p className="text-sm font-medium">{title}</p>
-      {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
+}) => {
+  const Title = htmlFor ? "label" : "p"
+  return (
+    <div
+      className={cn(
+        "bg-muted flex items-center justify-between gap-4 rounded-lg p-3",
+        className
+      )}>
+      <div className="space-y-0.5">
+        <Title
+          htmlFor={htmlFor}
+          className={cn(
+            "text-sm font-medium",
+            htmlFor && "block cursor-pointer"
+          )}>
+          {title}
+        </Title>
+        {hint && (
+          <p id={hintId} className="text-muted-foreground text-xs">
+            {hint}
+          </p>
+        )}
+      </div>
+      {children}
     </div>
-    {children}
-  </div>
-)
+  )
+}
 
 /** Buttons at the bottom: stacked on phones with the main action first. */
 export const ModalFooter = ({

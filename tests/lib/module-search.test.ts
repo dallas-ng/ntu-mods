@@ -163,6 +163,52 @@ describe("searchModules", () => {
     expect(matchedBy.CT3202).toBe("description")
   })
 
+  it("matches a 2-4 letter word on code prefixes", () => {
+    const modules = [
+      mod("MH1801", "Calculus"),
+      mod("MH2810", "Linear Algebra"),
+      mod("CZ2001", "Algorithms")
+    ]
+
+    const { results, matchedBy } = searchModules(modules, "mh")
+
+    expect(codes(results)).toEqual(["MH1801", "MH2810"])
+    expect(matchedBy.MH1801).toBe("code")
+  })
+
+  it("ranks code matches before title matches for a short word", () => {
+    const modules = [
+      mod("DP2001", "Sculpture"),
+      mod("SC1001", "Sculpture Studio"),
+      mod("AB1000", "Scenic Design")
+    ]
+
+    const { results, matchedBy } = searchModules(modules, "sc")
+
+    expect(codes(results)).toEqual(["SC1001", "DP2001", "AB1000"])
+    expect(matchedBy.SC1001).toBe("code")
+    expect(matchedBy.DP2001).toBe("title")
+  })
+
+  it("does not match a title substring for a short word", () => {
+    const modules = [
+      mod("AB1000", "Finance"),
+      mod("CE2001", "Civil Engineering")
+    ]
+
+    const { results, matchedBy } = searchModules(modules, "ce")
+
+    expect(codes(results)).toEqual(["CE2001"])
+    expect(matchedBy.AB1000).toBeUndefined()
+  })
+
+  it("does not treat a five-letter word as a code", () => {
+    const modules = [mod("ABCD2001", "Unrelated")]
+
+    expect(codes(searchModules(modules, "abcd").results)).toEqual(["ABCD2001"])
+    expect(searchModules(modules, "abcde").results).toEqual([])
+  })
+
   it("expands synonyms for short and long queries", () => {
     const modules = [
       mod("CT3202", "Machine Learning Fundamentals"),

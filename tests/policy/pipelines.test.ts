@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 
+import { SWAP_CRON } from "@/lib/swap/config"
+
 import {
   DAILY,
   lastDue,
@@ -44,13 +46,16 @@ const OTHER_HOSTS = [
   "api.resend.com",
   "chatgpt.com",
   "claude.ai",
+  "challenges.cloudflare.com",
   "developers.cloudflare.com",
   "github.com",
+  "oauth.telegram.org",
   "packages.microsoft.com",
   "posthog.com",
   "schema.org",
   "schemas.agentskills.io",
   "static.modelcontextprotocol.io",
+  "t.me",
   "us-assets.i.posthog.com",
   "us.i.posthog.com",
   "us.posthog.com",
@@ -97,6 +102,10 @@ const WRITERS = [
   "src/lib/server/vacancy/sweep.ts",
   "src/lib/server/walks.ts"
 ]
+
+/** Index Marketplace, which only writes to its own database (SWAPS_DB). */
+const SWAPS =
+  /^(scripts\/db\/seed-swaps\.mjs|src\/(lib\/server|astro\/pages\/api)\/swaps?\/.*)$/
 
 const crons = (source: string) =>
   [...source.matchAll(/^\s*- cron: "([^"]+)"/gm)].map((match) => match[1])
@@ -214,7 +223,7 @@ describe("the pipeline registry", () => {
       (p) => p.schedule ?? []
     )
     // DAILY wakes the site when the refreshes are due, so they start on time.
-    expect(JSON.parse(list ?? "[]")).toEqual([...listed, DAILY])
+    expect(JSON.parse(list ?? "[]")).toEqual([...listed, DAILY, SWAP_CRON])
     expect(read("archive/wrangler.jsonc")).not.toContain('"crons"')
   })
 
@@ -282,6 +291,7 @@ describe("the pipeline registry", () => {
       (file) =>
         /^(src|scripts|archive)\//.test(file) &&
         isCode(file) &&
+        !SWAPS.test(file) &&
         [...code(file).matchAll(write)].length > 0
     )
     expect(writers.sort()).toEqual(WRITERS)

@@ -352,7 +352,12 @@ export default defineConfig({
     // re-optimizing deletes files another still points at ("file does not
     // exist ... deps_ssr"). Keep the cache inside each worktree instead.
     cacheDir: fileURLToPath(new URL("./.vite-cache", import.meta.url)),
-    server: { fs: { allow: [".", ...WORKTREE_ROOTS] } },
+    server: {
+      fs: { allow: [".", ...WORKTREE_ROOTS] },
+      // The Worker reads its own static files from https://assets. Deployed,
+      // the host is ignored, but Vite answers an unknown one with a 403.
+      allowedHosts: ["assets"]
+    },
     envPrefix: ["PUBLIC_"],
     // Lightning CSS minifies every environment's CSS (cssMinify: true), but
     // `build.cssTarget` is resolved per environment: client/prerender get

@@ -3,7 +3,7 @@ import { env, waitUntil } from "cloudflare:workers"
 
 import type { AnalyticsEvent } from "@/lib/analytics-events"
 import { createPostHogClient, reportServerError } from "@/lib/posthog-server"
-import { ResendError, sendEmail } from "@/lib/server/email"
+import { EmailError, getSender } from "@/lib/server/email/send"
 import {
   bodyTooLarge,
   isCrossSite,
@@ -48,7 +48,7 @@ export const POST: APIRoute = async ({ request, url: requestUrl }) => {
   // nodejs_compat's process shim, which this worker deliberately runs an older
   // version of (see disable_nodejs_process_v2 in wrangler.jsonc). Astro v6
   // removed Astro.locals.runtime.env, so cloudflare:workers is the way in.
-  const { RESEND_KEY, PUBLIC_POSTHOG_TOKEN } = env
+  const { PUBLIC_POSTHOG_TOKEN } = env
 
   const raw = await readTextLimited(request, MAX_BODY_BYTES)
   if (raw === null) {
@@ -85,7 +85,8 @@ export const POST: APIRoute = async ({ request, url: requestUrl }) => {
       ? localData.slice(0, MAX_LOCAL_DATA_LENGTH)
       : ""
 
-  if (!RESEND_KEY) {
+  const send = getSender(env, "feedback")
+  if (!send) {
     reportServerError(
       PUBLIC_POSTHOG_TOKEN,
       waitUntil,
@@ -107,15 +108,14 @@ export const POST: APIRoute = async ({ request, url: requestUrl }) => {
   }
 
   try {
-    await sendEmail(RESEND_KEY, {
-      from: "feedback@ntumods.com",
+    await send({
       to: "ngdallas1@gmail.com",
       subject: "New Feedback on NTUMods",
       text: emailLines.join("\n")
     })
   } catch (error) {
     reportServerError(PUBLIC_POSTHOG_TOKEN, waitUntil, "feedback", error)
-    if (!(error instanceof ResendError)) {
+    if (!(error instanceof EmailError)) {
       return reply({ success: false, error: "Failed to send feedback" }, 502)
     }
     // Production visitors get a plain message. Previews are behind Cloudflare
@@ -124,9 +124,7 @@ export const POST: APIRoute = async ({ request, url: requestUrl }) => {
     const isProduction =
       requestUrl.hostname === "ntumods.com" ||
       requestUrl.hostname === "www.ntumods.com"
-    const reason = isProduction
-      ? `Resend ${error.status}`
-      : `Resend ${error.status}: ${error.detail.slice(0, 300)}`
+    const reason = isProduction ? error.code : error.message
     return reply(
       { success: false, error: `Failed to send feedback (${reason})` },
       500

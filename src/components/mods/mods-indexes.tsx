@@ -1,17 +1,16 @@
 "use client"
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react"
-import { CalendarDays, Table2 } from "lucide-react"
 
 import {
   fetchModulePageVacancies,
   useModulePageVacancies
 } from "@/hooks/use-vacancies"
+import { INDEX_SWAP_LIVE } from "@/lib/swap/config"
 import { ownSessions } from "@/lib/own-sessions"
 import { cn } from "@/lib/utils"
 
 import { cardVariants } from "@/components/ui/card"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { SectionHeading } from "@/components/header"
 
 import ModsIndexTable from "./mods-index-table"
@@ -22,12 +21,11 @@ import {
   NoMatchingIndexes,
   type IndexFilters
 } from "./mods-index-filters"
+import { IndexViewTabs, type IndexView } from "./mods-index-view"
 import ModsIndexesTable from "./mods-vacancies"
 
-/** The viewer's choice, kept per browser. */
-const STORAGE_KEY = "mods-index-view"
-
-type IndexView = "table" | "timetable"
+/** The swap column shows in development before launch. */
+const SWAPS_ENABLED = INDEX_SWAP_LIVE || import.meta.env.DEV
 
 interface Props {
   moduleKey: string
@@ -84,15 +82,9 @@ const ModsIndexes = ({
     }
   }, [moduleKey, showVacancies])
 
-  const changeView = (next: string) => {
-    const value: IndexView = next === "timetable" ? "timetable" : "table"
-    setView(value)
-    document.documentElement.dataset.indexView = value
-    try {
-      localStorage.setItem(STORAGE_KEY, value)
-    } catch {
-      // The choice just does not persist.
-    }
+  const changeView = (next: IndexView) => {
+    setView(next)
+    document.documentElement.dataset.indexView = next
   }
 
   const hasIndexes = Object.keys(indexes).length > 0
@@ -113,23 +105,7 @@ const ModsIndexes = ({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <SectionHeading>Available indexes</SectionHeading>
-        <Tabs
-          value={view}
-          onValueChange={changeView}
-          className="w-full sm:w-64">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="table" aria-controls={`${panelId}-table`}>
-              <Table2 className="size-4" aria-hidden />
-              Table
-            </TabsTrigger>
-            <TabsTrigger
-              value="timetable"
-              aria-controls={`${panelId}-timetable`}>
-              <CalendarDays className="size-4" aria-hidden />
-              Timetable
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <IndexViewTabs view={view} onChange={changeView} panelId={panelId} />
       </div>
 
       {hasIndexes && (
@@ -155,6 +131,11 @@ const ModsIndexes = ({
             course={course}
             showVacancies={showVacancies}
             vacanciesLoading={vacanciesLoading}
+            swaps={
+              SWAPS_ENABLED && showVacancies && Object.keys(indexes).length >= 2
+                ? { code: moduleKey, semester }
+                : undefined
+            }
           />
         ) : (
           <div className={cn(cardVariants(), "p-5 text-center text-sm")}>

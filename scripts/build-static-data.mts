@@ -45,6 +45,7 @@ import {
   CURRENT_SEMESTER,
   isCurrentSemester,
   portalSemesterName,
+  CURRENT_SEM,
   type SemesterKey
 } from "../src/lib/semester-terms.ts"
 import type {
@@ -83,6 +84,7 @@ const write = (p: string, value: unknown) => fs.writeFile(p, JSON.stringify(valu
  * in src/lib/module-labels.ts to say.
  */
 function buildModules(): ModulesFile {
+  const indexes = json.readIndexes(CURRENT_SEM)
   const modules = json.latestOfferings().map((o) => {
     const searchKeys = o.raw.searchKeys ?? []
     const module: AllModule = {
@@ -101,6 +103,12 @@ function buildModules(): ModulesFile {
     if (o.raw.notOfferedAsBde === "true") module.notOfferedAsBde = true
     if (o.raw.prerequisite === undefined) module.noPrerequisites = true
     if (o.raw.gradeType !== undefined) module.gradeType = o.raw.gradeType
+    if (
+      module.isCurrentSemester &&
+      Object.keys(indexes[o.code] ?? {}).length < 2
+    ) {
+      module.oneIndex = true
+    }
 
     // Memoised per semester in json-source, so the whole current semester is one
     // read, plus one for each older semester that a module has not been offered

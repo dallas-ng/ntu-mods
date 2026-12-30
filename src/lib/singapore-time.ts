@@ -53,3 +53,25 @@ export function toSingaporeIsoDate(input: Date | string): string | null {
   if (Number.isNaN(date.getTime())) return null
   return singaporeToday(date)
 }
+
+const DAY = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: SINGAPORE_TIME_ZONE
+})
+
+const TIME = new Intl.DateTimeFormat("en-GB", {
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+  timeZone: SINGAPORE_TIME_ZONE
+})
+
+/** "11 Jan". */
+export const sgtDay = (at: number) => DAY.format(at)
+/**
+ * "11 Jan, 9:00 am". Joined here: browsers differ on what goes between a day
+ * and a time.
+ */
+export const sgtDayTime = (at: number) =>
+  `${DAY.format(at)}, ${TIME.format(at)}`

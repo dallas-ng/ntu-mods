@@ -1,3 +1,5 @@
+import { INDEX_SWAP_LIVE, SWAP_PATH } from "../lib/swap/config"
+
 export const siteConfig = {
   url: "https://ntumods.com",
   name: "NTUMods",
@@ -101,6 +103,10 @@ export const siteConfig = {
       title: "NTU Student Links",
       desc: "Quick links to the most-used NTU student portals: STARS, NTULearn, Degree Audit, CareerAxis, GEM, library booking, and more."
     },
+    indexSwap: {
+      title: "NTU Index Marketplace: Swap Class Indexes",
+      desc: "Find another NTU student to swap class indexes with. Post what you have and want, agree a swap early, then swap in the add/drop period."
+    },
     tools: {
       title: "NTU Student Tools",
       desc: "Free tools for NTU students: the FGO Optimiser for choosing which modules to Flexible-Grade, a CGPA planner for honours classes, a timetable wallpaper maker, and more."
@@ -150,6 +156,20 @@ export const siteConfig = {
     { label: "Developers", route: "/developers" }
   ],
   tools: [
+    ...(INDEX_SWAP_LIVE
+      ? [
+          {
+            name: "Index Marketplace",
+            href: SWAP_PATH,
+            category: "utilities",
+            isNew: true,
+            desc: "Find another student to swap class indexes with",
+            fact: "Sign in with your NTU email",
+            time: "2 min",
+            guide: null
+          }
+        ]
+      : []),
     {
       name: "FGO Optimiser",
       href: "/tools/fgo-optimiser",

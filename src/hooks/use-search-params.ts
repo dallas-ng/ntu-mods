@@ -43,3 +43,16 @@ export function pushSearchParams(pathname: string, nextQuery: string) {
   window.history.pushState(window.history.state, "", url)
   window.dispatchEvent(new Event(SEARCH_PARAMS_CHANGE_EVENT))
 }
+
+/** Changes some of the current query, keeping ":" and "," readable in it. */
+export function updateSearchParams(
+  change: (params: URLSearchParams) => void,
+  write = replaceSearchParams
+) {
+  const params = new URLSearchParams(window.location.search)
+  change(params)
+  write(
+    window.location.pathname,
+    params.toString().replace(/%3A/g, ":").replace(/%2C/g, ",")
+  )
+}

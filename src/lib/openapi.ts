@@ -1002,6 +1002,11 @@ export function buildOpenApi({ indexSemester, examSemester }: OpenApiInput) {
                     type: "string",
                     description: "Year of the latest offering."
                   },
+                  oneIndex: {
+                    type: "boolean",
+                    description:
+                      "Present and true if it has a single index in the current semester."
+                  },
                   latestSemester: {
                     type: "string",
                     description: "Semester of the latest offering."

@@ -387,10 +387,38 @@ export const WallpaperPreview = ({ compact = false }: ToolPreviewProps) => (
   </div>
 )
 
+export const SwapPreview = ({ compact = false }: ToolPreviewProps) => (
+  <div
+    className={cn(
+      "w-full max-w-xs text-xs",
+      compact ? "space-y-1" : "space-y-1.5"
+    )}
+    aria-hidden>
+    {[
+      ["You have", "10234"],
+      ["You want", "10235"]
+    ].map(([label, index]) => (
+      <p
+        key={label}
+        className={cn(
+          "bg-muted flex justify-between rounded-lg px-2.5",
+          compact ? "py-1.5" : "py-2"
+        )}>
+        <span className="text-muted-foreground">{label}</span>
+        <span className="font-mono">SC2002 {index}</span>
+      </p>
+    ))}
+    <p className="bg-muted text-muted-foreground group-hover:bg-success-subtle group-hover:text-success rounded-lg px-2.5 py-1.5 text-center font-semibold transition-colors delay-150 duration-300 ease-out motion-reduce:transition-none">
+      Match found
+    </p>
+  </div>
+)
+
 export const TOOL_PREVIEWS: Record<
   string,
   (props: ToolPreviewProps) => React.JSX.Element
 > = {
+  "/index-swap": SwapPreview,
   "/tools/fgo-optimiser": FgoPreview,
   "/tools/cgpa-planner": CgpaPreview,
   "/tools/degree-audit": DegreeAuditPreview,

@@ -246,6 +246,7 @@ describe("analytics", () => {
       "academic_calendar_subscribed",
       "calendar_downloaded",
       "feedback_submitted",
+      "index_swap_request_posted",
       "landing_link_clicked",
       "landing_page_module_clicked",
       "make_my_timetable_clicked",

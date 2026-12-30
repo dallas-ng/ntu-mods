@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers"
 
 import { PIPELINES, type Pipeline } from "@/lib/pipelines"
-import { sendEmail } from "@/lib/server/email"
+import { getSender } from "@/lib/server/email/send"
 import type { Starts } from "@/lib/server/pipelines/start"
 import {
   isOn,
@@ -28,12 +28,8 @@ function missingEmailSetting(): string | null {
 export async function sendAlert(subject: string, text: string): Promise<void> {
   const missing = missingEmailSetting()
   if (missing) throw new Error(missing)
-  await sendEmail(env.RESEND_KEY ?? "", {
-    from: "feedback@ntumods.com",
-    to: env.ALERT_EMAIL ?? "",
-    subject,
-    text
-  })
+  const send = getSender(env, "feedback")
+  await send?.({ to: env.ALERT_EMAIL ?? "", subject, text })
 }
 
 /** Sends a test alert and records whether it worked. True when it was sent. */

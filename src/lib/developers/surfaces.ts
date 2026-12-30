@@ -401,6 +401,18 @@ export const INTERNAL_API_ROUTES: Readonly<Record<string, string>> = {
   "feedback.ts": "First-party feedback form submission.",
   "pipelines.ts":
     "State of the data pipelines, for `pnpm pipelines` and the live site check.",
+  "swaps/answer.ts": "Index Marketplace: an answer from an email's link.",
+  "swaps/auth/code.ts": "Index Marketplace: sends a sign-in code.",
+  "swaps/auth/logout.ts": "Index Marketplace: signs out.",
+  "swaps/auth/verify.ts": "Index Marketplace: signs in with the code.",
+  "swaps/board.ts": "Index Marketplace: the open requests, without names.",
+  "swaps/matches/[id].ts": "Index Marketplace: answers a match.",
+  "swaps/me.ts": "Index Marketplace: the student's own swaps and settings.",
+  "swaps/requests/[id].ts": "Index Marketplace: changes a request.",
+  "swaps/requests/index.ts": "Index Marketplace: posts a request.",
+  "swaps/telegram/finish.ts": "Index Marketplace: connects Telegram.",
+  "swaps/telegram/index.ts":
+    "Index Marketplace: starts connecting Telegram, or removes it.",
   "vacancies/[code].ts":
     "One course's vacancies and fill times, for module pages.",
   "vacancies/history.ts": "Every vacancy reading, for the weekly backup.",

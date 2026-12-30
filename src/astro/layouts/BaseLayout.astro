@@ -8,16 +8,20 @@ import { siteConfig } from "@/config/site"
 import { CHANGELOG_IDS_ELEMENT_ID } from "@/lib/changelog-unseen"
 import { BUILD_ENV, IS_PROD } from "@/lib/constants"
 import { markdownPath } from "@/lib/markdown/metadata"
+import { CURRENT_SEM } from "@/lib/semester-terms"
+import { SWAP_BANNER_LIVE, SWAP_PATH } from "@/lib/swap/config"
+import { swapWindow } from "@/lib/swap/phase"
 import { cn } from "@/lib/utils"
-import { BANNER_HREF, BANNER_ID, BANNER_TEXT } from "@/components/banner"
 import FeedbackSection from "@/components/feedback-section"
 import Analytics from "@/astro/components/Analytics.astro"
 import AgentSearchMetadata from "@/astro/components/AgentSearchMetadata.astro"
+import AnnouncementBanner from "@/astro/components/AnnouncementBanner.astro"
 import ConsentBanner from "@/astro/components/ConsentBanner.astro"
 import FontPreload from "@/astro/components/FontPreload.astro"
 import FooterStatic from "@/astro/components/FooterStatic.astro"
 import Navbar from "@/astro/components/Navbar.astro"
 import StaleChunkReload from "@/astro/components/StaleChunkReload.astro"
+import SwapBanner from "@/astro/components/SwapBanner.astro"
 import TranslationGuard from "@/astro/components/TranslationGuard.astro"
 
 interface Props {
@@ -64,7 +68,9 @@ const {
 // error pages. Keyed on `canonical`, not the pathname: prerendered pages with
 // build.format "file" see "/feedback.html" there, so the form's own page kept
 // showing a second card.
-const showFeedback = !noindex && canonical !== "/feedback"
+// Index Marketplace asks for it before it is live too.
+const isMarketplace = canonical === SWAP_PATH
+const showFeedback = isMarketplace || (!noindex && canonical !== "/feedback")
 
 const canonicalUrl = canonical
   ? canonical === "/"
@@ -105,10 +111,8 @@ const changelogIds = CHANGELOG_IDS_JSON
 const containerClassNameValue = containerClassName
   ? cn(SIZE_CLASSES[size], `${containerClassName} px-0 md:px-[initial]`)
   : DEFAULT_CONTAINER_CLASSES[size]
-// LinkArrow's base classes plus the Banner's own, in the same order as
-// src/components/ui/text-link.tsx so the rendered HTML matches.
-const bannerArrowClass =
-  "lucide lucide-arrow-right size-4 shrink-0 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none ml-1 inline align-[-3px]"
+const swapClosesAt = swapWindow(CURRENT_SEM)?.closesAt ?? 0
+const showSwapBanner = SWAP_BANNER_LIVE && Date.now() < swapClosesAt
 ---
 
 <html lang="en" data-scroll-behavior="smooth">
@@ -243,66 +247,13 @@ const bannerArrowClass =
   <body class="antialiased" data-build-env={BUILD_ENV}>
     {/* Tints the iOS status bar; see .toolbar-edge in globals.css. */}
     <div aria-hidden="true" class="toolbar-edge"></div>
-    <div id="announcement" class="relative [&_p]:px-6">
-      <a href={BANNER_HREF} class="group">
-        <div
-          data-nosnippet="true"
-          class="relative z-10 flex items-center justify-center bg-yellow-400 px-2 py-1.5 md:p-1">
-          <p
-            class="text-center text-sm leading-[1.2] font-medium text-balance text-black md:leading-5">
-            {BANNER_TEXT}<svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class={bannerArrowClass}
-              aria-hidden="true">
-              <path d="M5 12h14"></path>
-              <path d="m12 5 7 7-7 7"></path>
-            </svg>
-          </p>
-        </div>
-      </a>
-      <button
-        type="button"
-        aria-label="Dismiss announcement"
-        class="absolute top-1/2 right-1.5 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-black transition-colors hover:bg-black/10"
-        ><svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          class="lucide lucide-x size-4"
-          aria-hidden="true">
-          <path d="M18 6 6 18"></path>
-          <path d="m6 6 12 12"></path>
-        </svg></button
-      >
-    </div>
-    <script is:inline define:vars={{ key: `dismissed-banner:${BANNER_ID}` }}>
-      // Inline so a dismissed banner is gone before first paint
-      var el = document.getElementById("announcement")
-      try {
-        if (localStorage.getItem(key)) el.remove()
-      } catch (e) {}
-      if (el)
-        el.querySelector("button").addEventListener("click", function () {
-          el.remove()
-          try {
-            localStorage.setItem(key, "1")
-          } catch (e) {}
-        })
-    </script>
+    {
+      showSwapBanner ? (
+        <SwapBanner closesAt={swapClosesAt} />
+      ) : (
+        <AnnouncementBanner />
+      )
+    }
     <div
       class={`bg-background flex min-h-screen flex-col ${outerClassName ?? ""}`}>
       <Navbar />
@@ -311,7 +262,14 @@ const bannerArrowClass =
           <slot />
         </div>
       </main>
-      {showFeedback && <FeedbackSection client:interaction />}
+      {
+        showFeedback && (
+          <FeedbackSection
+            client:interaction
+            newFeature={isMarketplace ? "Index Marketplace" : undefined}
+          />
+        )
+      }
       <FooterStatic />
     </div>
     <ConsentBanner />

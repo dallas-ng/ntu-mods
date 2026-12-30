@@ -1,0 +1,106 @@
+"use client"
+
+import { sgtDay } from "@/lib/singapore-time"
+import { SWAP_TIMING } from "@/lib/swap/config"
+import type { SignedIn, SwapBoard } from "@/lib/swap/types"
+import { Button } from "@/components/ui/button"
+import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
+import { ResponsiveModal } from "@/components/ui/responsive-modal"
+
+import { ShareButton } from "./share-swap"
+import { orList } from "./utils"
+
+export interface Posted {
+  code: string
+  have: string
+  wants: string[]
+  /** Joined the request they already had for the module. */
+  added: boolean
+  /** That request has a match, which comes first. */
+  matched: boolean
+  /** Took the place of the request they edited. */
+  edited?: boolean
+}
+
+/** Says a request is in and what happens next. */
+const RequestPosted = ({
+  posted: { code, have, wants, added, matched, edited },
+  board,
+  me,
+  onMine,
+  onClose
+}: {
+  posted: Posted
+  board: SwapBoard | null
+  me: SignedIn | null
+  /** Left out when My swaps is already behind this. */
+  onMine?: () => void
+  onClose: () => void
+}) => {
+  // As the server has it: an index they added joins the ones already there.
+  const request = me?.requests.find(
+    (r) => r.have.code === code && r.status === "open"
+  )
+  const early = board?.phase === "early" ? board : null
+  return (
+    <ResponsiveModal
+      open
+      onOpenChange={(open) => !open && onClose()}
+      nested={false}
+      title={
+        edited
+          ? "Request updated"
+          : added
+            ? "Added to your request"
+            : "Request posted"
+      }
+      description={`${code} ${have} for ${orList(wants)}. ${matched ? "We try this next." : "Nothing more to do for now."}`}
+      showDescription
+      className="sm:max-w-md">
+      <div className="space-y-4">
+        <ModalSection title="What happens next">
+          <ul className="list-disc space-y-1 pl-5 text-sm">
+            {matched ? (
+              <li>
+                Finish your current match first. If that swap does not happen,
+                we look for {orList(wants)} too.
+              </li>
+            ) : (
+              <li className="break-words">
+                We email {me?.email ?? "you"} when we find a match.{" "}
+                {me?.autoAccept && !me.autoAcceptPaused
+                  ? "We accept it for you."
+                  : early?.addDropAt
+                    ? `You then have ${SWAP_TIMING.earlyAcceptHours} hours to accept, or ${SWAP_TIMING.acceptHours} for a match found from ${sgtDay(early.addDropAt)}.`
+                    : `You then have ${SWAP_TIMING.acceptHours} hours to accept.`}
+              </li>
+            )}
+            {early?.addDropAt && (
+              <li>
+                You can agree a swap now, then swap when the add/drop period
+                starts on {sgtDay(early.addDropAt)}.
+              </li>
+            )}
+          </ul>
+        </ModalSection>
+        {request && (
+          <ModalSection
+            title="Find a match faster"
+            hint="Post the link on Telegram or Reddit. Your name and email are not shown.">
+            <ShareButton request={request} label="Copy link" />
+          </ModalSection>
+        )}
+        <ModalFooter>
+          {onMine && (
+            <Button variant="outline" onClick={onMine}>
+              My swaps
+            </Button>
+          )}
+          <Button onClick={onClose}>Done</Button>
+        </ModalFooter>
+      </div>
+    </ResponsiveModal>
+  )
+}
+
+export default RequestPosted

@@ -6,7 +6,12 @@ import Panel from "@/components/cmd/Panel.astro"
 import Tile from "@/components/cmd/Tile.astro"
 import { Button } from "@/components/ui/button"
 import { CURRENT_SEM } from "@/lib/semester-terms"
-import { getSystemStats, killSwitches } from "@/lib/server/admin/stats"
+import {
+  getSwapStats,
+  getSystemStats,
+  killSwitches
+} from "@/lib/server/admin/stats"
+import { SWAP_EMAIL_DAILY_CAP } from "@/lib/server/swap/cap"
 import { PIPELINES } from "@/lib/pipelines"
 import type { loadPipelineStatus } from "@/lib/server/pipelines/status"
 import { isOn } from "@/lib/server/pipelines/switches"
@@ -22,12 +27,12 @@ interface Props {
 }
 
 const { emailError, switches } = Astro.props.pipelines
-const stats = await getSystemStats()
+const [stats, swaps] = await Promise.all([getSystemStats(), getSwapStats()])
 const now = Date.now()
 const error = "error" in stats ? stats.error : null
 const { tables, vacancy, articles } =
   "error" in stats ? { tables: [], vacancy: null, articles: [] } : stats
-const { mcpDisabled, vacancySweepDisabled } = killSwitches()
+const { indexSwapDisabled, mcpDisabled, vacancySweepDisabled } = killSwitches()
 const mode = vacancyMode(now, CURRENT_SEM)
 const every = VACANCY_INTERVAL_MINUTES[mode]
 const switchedOff = PIPELINES.some(
@@ -64,6 +69,31 @@ const facts = vacancy
       ["Right now", vacancy.leaseHeld ? "Reading" : "Idle"]
     ]
   : []
+const swapError = swaps && "error" in swaps ? swaps.error : null
+const byStatus = (rows: { status: string; n: number }[]) =>
+  rows.map(({ status, n }) => `${formatCount(n)} ${status}`).join(", ") ||
+  "None"
+const swapFacts =
+  swaps && !("error" in swaps)
+    ? [
+        ["Phase", swaps.phase],
+        ["Live requests", byStatus(swaps.requests)],
+        ["Matches", byStatus(swaps.matches)],
+        [
+          "Swaps completed",
+          `${formatCount(swaps.completed)}, ${formatCount(swaps.assumed)} without an answer`
+        ],
+        [
+          "Reports",
+          `${formatCount(swaps.reports)} about ${formatCount(swaps.reported)} students, ${formatCount(swaps.blocked)} blocked`
+        ],
+        [
+          "Emails today",
+          `${formatCount(swaps.emailsToday)} of ${formatCount(SWAP_EMAIL_DAILY_CAP)}`
+        ],
+        ["Waiting to be sent", formatCount(swaps.unsent)]
+      ]
+    : []
 ---
 
 <dl class="cmd-tiles">
@@ -81,6 +111,16 @@ const facts = vacancy
       : "Secret: VACANCY_SWEEP_DISABLED"}
     tone={vacanciesOff || paused || late ? "warn" : "good"}
   />
+  {
+    swaps && (
+      <Tile
+        label="Index Marketplace"
+        value={indexSwapDisabled ? "Off" : "On"}
+        sub="Secret: INDEX_SWAP_DISABLED"
+        tone={indexSwapDisabled ? "warn" : "good"}
+      />
+    )
+  }
   <Tile
     label="Alert emails"
     value={emailError ? "Not sending" : "On"}
@@ -110,6 +150,23 @@ const facts = vacancy
         }
       </dl>
     </Panel>
+    {
+      swaps && (
+        <Panel
+          title="Index Marketplace"
+          text="Counts only, no names or addresses."
+          error={swapError}>
+          <dl class="cmd-facts text-sm">
+            {swapFacts.map(([term, value]) => (
+              <div>
+                <dt class="text-muted-foreground">{term}</dt>
+                <dd class="tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Panel>
+      )
+    }
     <Panel
       title="Most read articles"
       text="Browsers that opened each article."

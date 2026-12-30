@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 function CopyButton({
   value,
   label = false,
+  icon = <Copy />,
   onCopied,
   onCopyError,
   variant = "ghost",
@@ -23,6 +24,8 @@ function CopyButton({
   /** The text to copy, or a function that builds it at click time. */
   value: string | (() => string)
   label?: boolean | string
+  /** Shown in place of the copy icon. */
+  icon?: React.ReactNode
   /** Runs only after the text is on the clipboard: toast and track here. */
   onCopied?: () => void
   /** Runs when the browser blocks the copy or has no clipboard API. */
@@ -60,7 +63,7 @@ function CopyButton({
             .catch((error: unknown) => onCopyError?.(error))
         }}
         {...props}>
-        {copied ? <Check /> : <Copy />}
+        {copied ? <Check /> : icon}
         {label && (copied ? "Copied" : label === true ? "Copy" : label)}
       </Button>
       <span aria-live="polite" className="sr-only">

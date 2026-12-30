@@ -40,6 +40,11 @@ export interface AllModule {
   /** Raw `gradeType`, e.g. "Pass/Fail". */
   gradeType?: string
   /**
+   * The current semester offers fewer than two indexes, so nobody can swap into
+   * it.
+   */
+  oneIndex?: true
+  /**
    * The semester this row is from: the current one when the module runs now,
    * else its newest. That is almost always a past one, and an upcoming one for
    * a special term published early (semesterStatus tells which).

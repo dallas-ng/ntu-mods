@@ -203,15 +203,74 @@ const session = (s: Index) => {
 
 const headCell = { color: INK, fontWeight: 700, fontSize: 26 }
 
-function indexTable(indexes: Record<string, Index[]>, rowHeight: number) {
-  const keys = Object.keys(indexes)
+/** Each index's own classes, or the ones it shares when it has none. */
+function cardSessions(indexes: Record<string, Index[]>) {
   const own = ownSessions(indexes)
-  // An index with nothing of its own shows the classes it shares instead.
-  for (const key of keys) {
+  for (const key of Object.keys(indexes)) {
     if (own[key].length === 0) {
       own[key] = ownSessions({ [key]: indexes[key] })[key]
     }
   }
+  return own
+}
+
+const tableRow = (
+  first: CardNode,
+  second: CardNode,
+  height: number,
+  style: Style = {}
+) =>
+  el({ height, alignItems: "center", ...style }, [
+    el({ width: 150, paddingLeft: 24 }, [first]),
+    el(
+      {
+        flexGrow: 1,
+        height: "100%",
+        alignItems: "center",
+        paddingLeft: 24,
+        borderLeft: `2px solid ${LINE}`
+      },
+      [second]
+    )
+  ])
+
+const HEAD_ROW = 56
+const headRow = (label: string, style: Style = {}) =>
+  tableRow(el(headCell, label), el(headCell, "Classes"), HEAD_ROW, {
+    backgroundColor: PANEL,
+    ...style
+  })
+
+const indexRow = (key: string, sessions: Index[], height: number) => {
+  const extra = sessions.length - MAX_SESSIONS
+  return tableRow(
+    el({ fontWeight: 700 }, key),
+    sessions.length === 0
+      ? el({ color: MUTED }, "No fixed time")
+      : el({ alignItems: "center" }, [
+          ...sessions.slice(0, MAX_SESSIONS).map(session),
+          ...(extra > 0 ? [el({ color: MUTED }, `+${extra} more`)] : [])
+        ]),
+    height,
+    { borderTop: `2px solid ${LINE}` }
+  )
+}
+
+const table = (rows: CardNode[]) =>
+  el(
+    {
+      flexDirection: "column",
+      border: `2px solid ${LINE}`,
+      borderRadius: 24,
+      overflow: "hidden",
+      fontSize: 28
+    },
+    rows
+  )
+
+function indexTable(indexes: Record<string, Index[]>, rowHeight: number) {
+  const keys = Object.keys(indexes)
+  const own = cardSessions(indexes)
   // CC0001's first dozen indexes all meet on Tuesday night; three identical rows
   // say nothing, so indexes with different classes go first.
   const classes = new Set<string>()
@@ -224,49 +283,10 @@ function indexTable(indexes: Record<string, Index[]>, rowHeight: number) {
   const shown = [...new Set([...distinct, ...keys])]
     .slice(0, MAX_INDEXES)
     .sort()
-  const row = (first: CardNode, second: CardNode, style: Style = {}) =>
-    el({ height: rowHeight, alignItems: "center", ...style }, [
-      el({ width: 150, paddingLeft: 24 }, [first]),
-      el(
-        {
-          flexGrow: 1,
-          height: "100%",
-          alignItems: "center",
-          paddingLeft: 24,
-          borderLeft: `2px solid ${LINE}`
-        },
-        [second]
-      )
-    ])
-  return el(
-    {
-      flexDirection: "column",
-      border: `2px solid ${LINE}`,
-      borderRadius: 24,
-      overflow: "hidden",
-      fontSize: 28
-    },
-    [
-      row(el(headCell, "Index"), el(headCell, "Classes"), {
-        height: 56,
-        backgroundColor: PANEL
-      }),
-      ...shown.map((key) => {
-        const sessions = own[key]
-        const extra = sessions.length - MAX_SESSIONS
-        return row(
-          el({ fontWeight: 700 }, key),
-          sessions.length === 0
-            ? el({ color: MUTED }, "No fixed time")
-            : el({ alignItems: "center" }, [
-                ...sessions.slice(0, MAX_SESSIONS).map(session),
-                ...(extra > 0 ? [el({ color: MUTED }, `+${extra} more`)] : [])
-              ]),
-          { borderTop: `2px solid ${LINE}` }
-        )
-      })
-    ]
-  )
+  return table([
+    headRow("Index"),
+    ...shown.map((key) => indexRow(key, own[key], rowHeight))
+  ])
 }
 
 const SENTENCE_WORD = /\b(read|take|taking|reading|completed|replace)$/i
@@ -371,11 +391,14 @@ function descriptionBlock(text: string, title: string, used: number) {
   ]
 }
 
+// NTU writes "Change:Conceptual,Analytical", which cannot wrap.
+const moduleTitle = (code: string, title: string) =>
+  `${code} ${title.replace(/([:,])(?=[A-Za-z])/g, "$1 ")}`
+
 export function moduleCard(input: ModuleCardInput) {
   const { code, exam, indexes, logo } = input
   const notRunning = input.lastOffered ?? input.nextOffered
-  // NTU writes "Change:Conceptual,Analytical", which cannot wrap.
-  const title = `${code} ${input.title.replace(/([:,])(?=[A-Za-z])/g, "$1 ")}`
+  const title = moduleTitle(code, input.title)
   const au = `${formatAu(input.au)} AU`
   const count = Object.keys(indexes).length
   // Older semesters have no exam data, which is not the same as no exam.
@@ -446,6 +469,43 @@ export function moduleCard(input: ModuleCardInput) {
         )
       ]),
       ...descriptionBlock(input.description, title, used)
+    ]
+  })
+}
+
+/** A shared index swap: the index someone has above the ones they want. */
+export function swapCard(input: {
+  code: string
+  title: string
+  semester: string
+  have: string
+  /** Favourite first. */
+  wants: string[]
+  /** Every index of the module, to tell its own classes from shared ones. */
+  indexes: Record<string, Index[]>
+  logo: string
+}) {
+  const { have, wants, logo } = input
+  const title = moduleTitle(input.code, input.title)
+  const own = cardSessions(input.indexes)
+  const rows = 1 + wants.length
+  const height = Math.min(
+    84,
+    Math.floor((bodySpace(title) - 2 * HEAD_ROW - 4) / rows)
+  )
+  return frame({
+    title,
+    titleSize: 38,
+    facts: ["Index swap", input.semester],
+    logo,
+    align: "center",
+    body: [
+      table([
+        headRow("I have"),
+        indexRow(have, own[have], height),
+        headRow("I want", { borderTop: `2px solid ${LINE}` }),
+        ...wants.map((want) => indexRow(want, own[want], height))
+      ])
     ]
   })
 }

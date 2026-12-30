@@ -42,14 +42,15 @@ describe("packModules", () => {
       noExam: true,
       hasExam: true,
       noPrerequisites: true,
-      gradeType: "Pass/Fail"
+      gradeType: "Pass/Fail",
+      oneIndex: true
     }
     const [unpacked] = unpackModules(packModules([everything]))
     const leftOut = Object.keys(everything).filter(
       (field) => !(field in unpacked)
     )
-    expect(leftOut).toEqual(["notAvailableToProgramme"])
-    const { notAvailableToProgramme: _, ...packed } = everything
+    expect(leftOut).toEqual(["notAvailableToProgramme", "oneIndex"])
+    const { notAvailableToProgramme: _, oneIndex: __, ...packed } = everything
     expect(unpacked).toEqual(packed)
   })
 

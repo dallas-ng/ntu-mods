@@ -2,7 +2,7 @@
 
 import type { SeasonIndexes } from "@/types/data"
 import { indexesFile } from "@/lib/data-files"
-import { semKey } from "@/lib/semester-terms"
+import { parseSem, semKey } from "@/lib/semester-terms"
 
 import { useDataFile } from "./use-data-file"
 
@@ -17,4 +17,10 @@ export function useSeasonIndexes(
   const key = semKey(year, semester)
   const { data, isLoading } = useDataFile(indexesFile, key, enabled)
   return { indexes: data ?? NONE, isLoading }
+}
+
+/** The same, for a semester written "2026_2". */
+export function useSemIndexes(sem: string, enabled = true) {
+  const { year, semester } = parseSem(sem)
+  return useSeasonIndexes(year, semester, enabled)
 }

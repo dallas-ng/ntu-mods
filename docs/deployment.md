@@ -43,6 +43,10 @@ At 8:30am, then every half hour from 9am to 10pm, the site checks each pipeline 
 
 Test it with "Send test email" under System on `/cmd`. If alerts stop, the daily "Check: Live site" workflow fails and GitHub emails you instead.
 
+## Index Marketplace
+
+It has its own database, secrets and schedule: [index-swap.md](index-swap.md#going-live).
+
 ## Cloudflare zone
 
 - AI agents or crawlers blocked? The cause is bot handling, not `robots.txt`. Keep Bot Fight Mode and "Block AI bots" off, with no WAF rule challenging `cf.client.bot`.

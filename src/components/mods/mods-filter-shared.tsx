@@ -259,14 +259,14 @@ export function FacetOptions({
   className?: string
 }) {
   return (
-    <div className={cn("max-h-72 overflow-y-auto", className)}>
+    <div className={cn("overflow-y-auto md:max-h-72", className)}>
       {options.map((o) => {
         const on = selected.includes(o.value)
         const n = countOption(facet, o.value)
         return (
           <label
             key={o.value}
-            className="hover:bg-accent flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm transition-colors">
+            className="hover:bg-accent flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm transition-colors max-md:py-2.5">
             <Checkbox
               checked={on}
               onCheckedChange={() =>

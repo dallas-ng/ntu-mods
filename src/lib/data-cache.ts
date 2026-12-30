@@ -23,7 +23,7 @@
  * Everything degrades to a plain fetch when Cache Storage is missing or blocked
  * (SSR, JSDOM, private browsing, Workers without the cache binding).
  */
-const CACHE_NAME = "ntumods-data-v1"
+const CACHE_NAME = "ntumods-data-v2"
 const STORED_AT_HEADER = "x-ntumods-stored-at"
 const DATA_VERSION_HEADER = "x-data-version"
 export const REVALIDATE_AFTER_MS = 10 * 60 * 1000

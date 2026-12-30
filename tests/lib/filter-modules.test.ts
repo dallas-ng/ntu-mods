@@ -243,6 +243,18 @@ describe("filterModules", () => {
     expect(result.map((m) => m.code)).toEqual(["SC1315", "BC3409"])
   })
 
+  it("matches short letter queries on code prefixes before titles", () => {
+    const modules = [
+      mod({ code: "DP2001", title: "Sculpture" }),
+      mod({ code: "MH1801", title: "Calculus" }),
+      mod({ code: "SC1001", title: "Algorithms" })
+    ]
+    const query = (searchTerm: string) =>
+      filterModules(modules, { ...baseOpts, searchTerm }).map((m) => m.code)
+    expect(query("mh")).toEqual(["MH1801"])
+    expect(query("sc")).toEqual(["SC1001", "DP2001"])
+  })
+
   it("searches descriptions once the search file has loaded", () => {
     const modules = [
       mod({ code: "CZ1011", title: "Programming Fundamentals" }),

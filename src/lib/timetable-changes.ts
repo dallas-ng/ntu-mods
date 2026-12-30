@@ -7,12 +7,7 @@ import {
   type AcceptedSlot,
   type TimetableData
 } from "@/lib/accepted-classes"
-import { timeslotsOverlap } from "@/lib/generate-timetable-combinations"
-import {
-  formatWeeks,
-  parseTeachingWeeks,
-  weeksOverlap
-} from "@/lib/teaching-weeks"
+import { formatWeeks, parseTeachingWeeks } from "@/lib/teaching-weeks"
 import { shortDayName } from "@/lib/format"
 import { indexTypeName } from "@/lib/get-index-type"
 
@@ -190,28 +185,6 @@ export function applyChoices(
       choice?.action === "switch" ? (choice.index ?? indexKey) : indexKey
   }
   return next
-}
-
-/** Keys in `others` with a class at the same time in a shared teaching week. */
-export function findClashes(
-  slots: Index[],
-  others: Record<string, Index[]>
-): string[] {
-  return Object.entries(others)
-    .filter(([, otherSlots]) =>
-      slots.some((a) =>
-        otherSlots.some(
-          (b) =>
-            a.day > 0 &&
-            timeslotsOverlap(a, b) &&
-            weeksOverlap(
-              parseTeachingWeeks(a.remarks),
-              parseTeachingWeeks(b.remarks)
-            )
-        )
-      )
-    )
-    .map(([key]) => key)
 }
 
 const timeOf = (day: number, time: string) =>

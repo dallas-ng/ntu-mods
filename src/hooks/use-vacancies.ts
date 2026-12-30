@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useSyncExternalStore } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 
 import { reportError } from "@/lib/analytics"
 import type { CourseVacancies, VacancyFeed } from "@/lib/vacancy/feed"
@@ -208,6 +208,22 @@ function useFeedCourse(
 /** Every course's vacancies, for tools that weigh many courses at once. */
 export const fetchVacancies = () => everyCourse.fetch()
 
+/** Every course's vacancies have arrived or failed, or are not wanted. */
+export function useVacanciesSettled(enabled: boolean) {
+  const [settled, setSettled] = useState(
+    () => everyCourse.getSnapshot() !== null
+  )
+  useEffect(() => {
+    if (!enabled) return
+    let live = true
+    void everyCourse.fetch().then(() => live && setSettled(true))
+    return () => {
+      live = false
+    }
+  }, [enabled])
+  return !enabled || settled
+}
+
 /** Settles once `useModulePageVacancies` has its answer, or has failed. */
 export const fetchModulePageVacancies = (code: string) =>
   courseStore(code).fetch()
@@ -216,13 +232,17 @@ export const fetchModulePageVacancies = (code: string) =>
  * One course's vacancies, or null when there are none to show: still loading,
  * the feed is for another semester, or NTU does not list the course. `semester`
  * is "2026_2". Reads the whole feed, which every course in a plan shares, or on
- * a module page the course's own copy, which is already there.
+ * a module page the course's own copy, which is already there. Once the whole
+ * feed is loaded it stays on that, whatever is opened later.
  */
 export const useCourseVacancies = (
   code: string,
   semester: string,
   enabled = true
-) => useFeedCourse(oneCourse.get(code) ?? everyCourse, code, semester, enabled)
+) => {
+  const own = everyCourse.getSnapshot() ? undefined : oneCourse.get(code)
+  return useFeedCourse(own ?? everyCourse, code, semester, enabled)
+}
 
 /**
  * The same for a module page, which needs one course: a request of its own,

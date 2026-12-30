@@ -1,6 +1,7 @@
 import { MISS_CACHE_HEADERS } from "@/lib/edge-cache"
 import { MODULE_PAGE_PATH } from "@/lib/module-url"
 import { DAILY } from "@/lib/pipelines"
+import { SWAP_CRON } from "@/lib/swap/config"
 import { CURRENT_SEM } from "@/lib/semester-terms"
 import { readBuiltFile } from "@/lib/server/edge/built-file"
 import {
@@ -167,6 +168,15 @@ async function sweepVacancies(db: D1Database, now: number) {
     console.error(
       JSON.stringify({ vacancySweep: "error", error: String(error) })
     )
+  }
+}
+
+async function runSwapJob(env: WorkerEnv, now: number) {
+  try {
+    const { scheduledSwapJob } = await import("@/lib/server/swap/job")
+    await scheduledSwapJob(env, now)
+  } catch (error) {
+    console.error(JSON.stringify({ swapJob: "error", error: String(error) }))
   }
 }
 
@@ -390,7 +400,10 @@ export default {
     env: WorkerEnv,
     ctx: ExecutionContext
   ) {
-    if (!env.DB) return
+    // The daily cron falls in one of the swap cron's minutes.
+    if (controller.cron !== DAILY)
+      ctx.waitUntil(runSwapJob(env, controller.scheduledTime))
+    if (!env.DB || controller.cron === SWAP_CRON) return
     if (isWatchdogTime(controller)) {
       ctx.waitUntil(checkPipelines(env.DB, env, controller.scheduledTime))
       ctx.waitUntil(clearOldWalks(env.DB))

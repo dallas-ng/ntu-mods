@@ -3,12 +3,31 @@ import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { cardVariants } from "@/components/ui/card"
 
-// The numbered "how it works" cards under a tool's upload prompt.
+// The numbered "how it works" cards under a tool's upload prompt. `compact`
+// stacks them in one column without cards or padding, for a modal's body.
 export function ToolSteps({
-  steps
+  steps,
+  compact = false
 }: {
   steps: { title: string; body: ReactNode }[]
+  compact?: boolean
 }) {
+  if (compact)
+    return (
+      <ol className="space-y-4">
+        {steps.map((step, i) => (
+          <li key={step.title} className="flex gap-3 text-sm">
+            <span className="bg-muted text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
+              {i + 1}
+            </span>
+            <div className="space-y-0.5">
+              <p className="leading-6 font-medium">{step.title}</p>
+              <p className="text-muted-foreground">{step.body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    )
   return (
     <ol className="grid gap-4 sm:grid-cols-3">
       {steps.map((step, i) => (

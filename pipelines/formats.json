@@ -818,6 +818,10 @@
         "hasExam": { "type": "boolean" },
         "noPrerequisites": { "type": "boolean" },
         "gradeType": { "type": "string", "minLength": 1 },
+        "oneIndex": {
+          "description": "It has a single index this semester, so there is nothing to swap for.",
+          "type": "boolean"
+        },
         "latestYear": { "type": "string", "pattern": "^[0-9]{4}$" },
         "latestSemester": { "type": "string", "pattern": "^[0-9A-Z]$" },
         "isCurrentSemester": { "type": "boolean" }

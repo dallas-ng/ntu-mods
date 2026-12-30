@@ -3,7 +3,6 @@
 import { useRef, useState } from "react"
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 
-import { getIndexTypeStyle } from "@/lib/get-index-type-style"
 import { cn } from "@/lib/utils"
 import {
   VACANCY_TONE_CLASS,
@@ -13,6 +12,7 @@ import {
 import { fillLabel } from "@/lib/vacancy/history"
 import type { CourseVacancies } from "@/lib/vacancy/feed"
 
+import ModuleSwapCell from "../swap/module-swap-cell"
 import {
   Tooltip,
   TooltipContent,
@@ -21,12 +21,26 @@ import {
 } from "../ui/tooltip"
 import { Skeleton } from "../ui/skeleton"
 import { textLinkVariants } from "../ui/text-link"
-import { ClassSlotTooltip, IndexDetailsTooltip } from "./class-slot-tooltip"
+import { IndexDetailsTooltip } from "./class-slot-tooltip"
+import { ClassSlots } from "./class-slots"
 import { NoMatchingIndexes } from "./mods-index-filters"
-import { shortDayName } from "@/lib/format"
 
 /** Rows shown before "Show all". */
 const COLLAPSED_ROWS = 10
+
+export interface SwapColumn {
+  code: string
+  semester: string
+  /** The index the student holds, marked as theirs. */
+  mine?: string
+  /** "SC2002 10234" of each index their live requests want. */
+  requested?: Set<string>
+  /**
+   * Picks an index in place, for a table on the marketplace itself. Left out,
+   * Swap links there. Null when requests are not open.
+   */
+  onSwap?: ((index: string) => void) | null
+}
 
 interface Props {
   /** The offering's classes per index, already filtered. */
@@ -39,6 +53,10 @@ interface Props {
   showVacancies: boolean
   /** Whether the vacancy feed has not settled yet. */
   vacanciesLoading: boolean
+  /** Set to add the index swap column. */
+  swaps?: SwapColumn
+  /** Every row from the start, for a table that scrolls by itself. */
+  showAll?: boolean
 }
 
 type SortKey = "index" | "vacancies"
@@ -113,14 +131,20 @@ const ModsIndexesTable = ({
   own,
   course,
   showVacancies,
-  vacanciesLoading
+  vacanciesLoading,
+  swaps,
+  showAll = false
 }: Props) => {
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT)
   const [expanded, setExpanded] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
 
   const rows = sortRows(Object.entries(indexes), sort, course)
-  const shown = expanded ? rows : rows.slice(0, COLLAPSED_ROWS)
+  // Picking is the point of this table there, so on phones it goes under the
+  // classes rather than off the side.
+  const inPlace = swaps?.onSwap !== undefined
+  const collapsible = !showAll && rows.length > COLLAPSED_ROWS
+  const shown = expanded || showAll ? rows : rows.slice(0, COLLAPSED_ROWS)
   const anyFill = Object.keys(course?.timeToFull ?? {}).length > 0
 
   const ariaSort = (key: SortKey): "ascending" | "descending" | "none" =>
@@ -179,6 +203,9 @@ const ModsIndexesTable = ({
                       />
                     </th>
                   )}
+                  {swaps && (
+                    <th className={cn(inPlace && "max-sm:hidden")}>Swaps</th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -213,51 +240,23 @@ const ModsIndexesTable = ({
                             />
                           </TooltipContent>
                         </Tooltip>
+                        {swaps?.mine === index && (
+                          <span className="text-primary block text-xs">
+                            Yours
+                          </span>
+                        )}
                       </td>
                       <td>
-                        {/* Fixed-width slots, so the same column lines up
-                          down the table whatever the day name's width. */}
-                        <div className="flex flex-wrap gap-x-4 gap-y-1">
-                          {(own[index] ?? []).map((s) => {
-                            const style = getIndexTypeStyle(s.type)
-                            // The slot is one class per type, day and time; the
-                            // tooltip wants every raw session behind it.
-                            const sessions = (indexes[index] ?? []).filter(
-                              (r) =>
-                                r.type === s.type &&
-                                r.day === s.day &&
-                                r.time === s.time
-                            )
-                            return (
-                              <Tooltip key={`${s.type}-${s.day}-${s.time}`}>
-                                {/* The timetable's colours; the slot itself only
-                                  gains the accent surface on hover. */}
-                                <TooltipTrigger
-                                  type="button"
-                                  className="hover:bg-accent focus-visible:ring-ring/50 -mx-1 inline-grid grid-cols-[2.75rem_2rem_5.75rem] items-center gap-1.5 rounded-md px-1 py-0.5 whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px]">
-                                  <span
-                                    className={cn(
-                                      "pointer-events-none rounded-full py-0.5 text-center text-xs font-medium",
-                                      style.background,
-                                      style.text
-                                    )}>
-                                    {s.type}
-                                  </span>
-                                  <span>{shortDayName(s.day)}</span>
-                                  <span>{s.time}</span>
-                                </TooltipTrigger>
-                                <TooltipContent
-                                  side="top"
-                                  className="max-w-none text-left">
-                                  <ClassSlotTooltip
-                                    indexKey={index}
-                                    sessions={sessions}
-                                  />
-                                </TooltipContent>
-                              </Tooltip>
-                            )
-                          })}
-                        </div>
+                        <ClassSlots
+                          index={index}
+                          own={own[index] ?? []}
+                          sessions={indexes[index] ?? []}
+                        />
+                        {swaps && inPlace && (
+                          <div className="mt-1 sm:hidden">
+                            <ModuleSwapCell {...swaps} index={index} />
+                          </div>
+                        )}
                       </td>
                       {showVacancies && (
                         <td className="w-px sm:min-w-64 sm:whitespace-nowrap">
@@ -294,6 +293,11 @@ const ModsIndexesTable = ({
                           )}
                         </td>
                       )}
+                      {swaps && (
+                        <td className={cn("w-px", inPlace && "max-sm:hidden")}>
+                          <ModuleSwapCell {...swaps} index={index} />
+                        </td>
+                      )}
                     </tr>
                   )
                 })}
@@ -303,9 +307,9 @@ const ModsIndexesTable = ({
         </TooltipProvider>
       )}
 
-      {rows.length > 0 && (rows.length > COLLAPSED_ROWS || showVacancies) && (
+      {rows.length > 0 && (collapsible || showVacancies) && (
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          {rows.length > COLLAPSED_ROWS && (
+          {collapsible && (
             <button
               type="button"
               className={cn(textLinkVariants({ variant: "action" }), "text-sm")}

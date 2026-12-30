@@ -153,6 +153,33 @@ describe("feedback field caps", () => {
     expect(errorSpy).toHaveBeenCalled()
   })
 
+  it("hides Resend's own words from production visitors only", async () => {
+    env.RESEND_KEY = "test-key"
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () => new Response("domain not verified", { status: 403 })
+    )
+    const post = async (origin: string) => {
+      const request = new Request(`${origin}/api/feedback`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ feedback: "Nice site" })
+      })
+      const res = await feedbackPost({
+        request,
+        url: new URL(request.url)
+      } as never)
+      expect(res.status).toBe(500)
+      return ((await res.json()) as { error: string }).error
+    }
+    expect(await post("https://ntumods.com")).toBe(
+      "Failed to send feedback (Resend 403)"
+    )
+    expect(await post("https://preview.example.com")).toBe(
+      "Failed to send feedback (Resend 403: domain not verified)"
+    )
+  })
+
   it("returns consistent { success: false } shape with no-store on 429", async () => {
     env.FEEDBACK_LIMITER = { limit: vi.fn(async () => ({ success: false })) }
     const request = new Request("https://ntumods.com/api/feedback", {

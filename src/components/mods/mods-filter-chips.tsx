@@ -6,11 +6,7 @@ import { parseFilterList } from "@/lib/filter-modules"
 import { CURRENT_SEMESTER_LABEL_COMPACT } from "@/lib/semesters"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger
-} from "@/components/ui/popover"
+import { ResponsivePopover } from "@/components/ui/responsive-popover"
 
 import {
   ACTIVE,
@@ -99,6 +95,7 @@ export const ModsFilterChips = ({
   )
 }
 
+/** A chip that opens its options: a popover, or a drawer on phones. */
 export function FilterChip({
   label,
   active,
@@ -112,8 +109,19 @@ export function FilterChip({
   children: React.ReactNode
 }) {
   return (
-    <Popover>
-      <PopoverTrigger asChild>
+    <ResponsivePopover
+      title={label}
+      drawer={{ nested: false }}
+      popover={{
+        // Focus the popover itself rather than its first control, which would
+        // show a focus ring as soon as it opens. Tab still moves inside.
+        onOpenAutoFocus: (e) => {
+          e.preventDefault()
+          if (e.target instanceof HTMLElement) e.target.focus()
+        },
+        className: cn("max-w-[90vw] p-2", wide ? "w-80" : "w-72")
+      }}
+      trigger={
         <Button
           variant="outline"
           size="sm"
@@ -124,18 +132,8 @@ export function FilterChip({
           <span className="truncate">{label}</span>
           <ChevronDown className="size-4 opacity-60" />
         </Button>
-      </PopoverTrigger>
-      {/* Focus the popover itself rather than its first control, which would
-          show a focus ring as soon as it opens. Tab still moves inside. */}
-      <PopoverContent
-        align="start"
-        onOpenAutoFocus={(e) => {
-          e.preventDefault()
-          if (e.target instanceof HTMLElement) e.target.focus()
-        }}
-        className={cn("max-w-[90vw] p-2", wide ? "w-80" : "w-72")}>
-        {children}
-      </PopoverContent>
-    </Popover>
+      }>
+      {() => children}
+    </ResponsivePopover>
   )
 }

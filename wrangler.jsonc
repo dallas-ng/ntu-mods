@@ -40,8 +40,13 @@
   // The handler itself decides whether this minute has
   // work (cadence, opening hours, breaker, VACANCY_SWEEP_DISABLED). Keep the
   // hours in step with NTU_VACANCY_HOURS in src/lib/vacancy/schedule.ts.
-  // And once at 8:30am, when the refreshes in pipelines/registry.json are due.
-  "triggers": { "crons": ["* 1-13 * * *", "30 0 * * *"] },
+  // Once at 8:30am, when the refreshes in pipelines/registry.json are due.
+  // The last entry covers the other hours, so the index swap job
+  // (docs/index-swap.md) runs every minute of the day. src/worker.ts matches
+  // the daily and the last string: keep them in step.
+  "triggers": {
+    "crons": ["* 1-13 * * *", "30 0 * * *", "* 0,14-23 * * *"]
+  },
   // Workers Cache is config-as-code only (no dashboard-only toggle) —
   // unset here means off, so the Cache-Control headers this app already
   // sets (404.astro, [semester].astro, public/_headers) do nothing without
@@ -82,6 +87,15 @@
       "database_id": "c18f73e4-8b03-43d2-acf1-4b03c81f94e8",
       "migrations_dir": "db/migrations",
       "remote": true
+    },
+    // Index swap (docs/index-swap.md). A database of its own because it holds
+    // personal data: `pnpm db:pull`, the data publish and preview deployments
+    // must never see it, so it is not in "previews".
+    {
+      "binding": "SWAPS_DB",
+      "database_name": "ntu-mods-swaps",
+      "database_id": "15ad59c8-da81-43d5-8fba-2d5a8f10c4a3",
+      "migrations_dir": "db/swaps-migrations"
     }
   ],
   // Worker Previews (`wrangler preview`) don't inherit bindings from the
@@ -98,6 +112,9 @@
       }
     ]
   },
+  // Index Marketplace mail (src/lib/server/email/send.ts). Not in "previews",
+  // so a preview can never email a student.
+  "send_email": [{ "name": "EMAIL" }],
   // Per-IP caps for the public routes (see src/lib/server/guard.ts). Cached
   // responses are served before the worker runs, so these only count real
   // work. Local to each Cloudflare location, so they blunt abuse rather than
@@ -143,6 +160,18 @@
       "name": "ADMIN_LOGIN_LIMITER",
       "namespace_id": "1007",
       "simple": { "limit": 5, "period": 60 }
+    },
+    // Index swap sign-in codes and everything else. Per IP, and campus NAT puts
+    // many students behind one, so codes are also limited per address in D1.
+    {
+      "name": "SWAP_AUTH_LIMITER",
+      "namespace_id": "1009",
+      "simple": { "limit": 30, "period": 60 }
+    },
+    {
+      "name": "SWAP_LIMITER",
+      "namespace_id": "1010",
+      "simple": { "limit": 120, "period": 60 }
     },
     // Module social cards. Chat apps and search engines fetch many from a few
     // IPs, so they get their own cap instead of using up the module API's.

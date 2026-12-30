@@ -14,6 +14,7 @@ export const ASSET_NOT_FOUND_HEADERS = {
 const DYNAMIC_ASTRO_PREFIXES = [
   "/api/",
   "/og/",
+  "/index-swap/",
   "/.well-known/",
   "/_server-islands/"
 ]
