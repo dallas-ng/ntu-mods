@@ -98,6 +98,26 @@ export const sameTime = (times: Map<string, string>, index: string) => {
     : [...times].filter(([, other]) => other === time).map(([key]) => key)
 }
 
+/**
+ * Plain indexes, as the board has them, with those that make up a whole time
+ * put together. `aside` are indexes of that time nobody needs to want here.
+ */
+export function wantedTimes(
+  wanted: string[],
+  times: Map<string, string>,
+  aside: string[]
+): Choice[] {
+  const done = new Set<string>()
+  return wanted.flatMap((index) => {
+    if (done.has(index)) return []
+    const all = sameTime(times, index).filter((i) => !aside.includes(i))
+    if (all.length < 2 || !all.every((i) => wanted.includes(i)))
+      return [one(index)]
+    all.forEach((i) => done.add(i))
+    return [{ any: true, indexes: all }]
+  })
+}
+
 /** "10061", "10061 or 10062", "10061, 10062 or 10063". */
 export const orList = (items: string[]) =>
   items.length < 2

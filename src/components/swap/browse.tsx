@@ -20,6 +20,7 @@ import {
   type Group
 } from "@/lib/swap/board-view"
 import { isSwapOpen } from "@/lib/swap/phase"
+import { wantedIndexes } from "@/lib/swap/choices"
 import { parseShared } from "@/lib/swap/share"
 import type { IndexRef, SwapBoard } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
@@ -268,7 +269,8 @@ const Browse = ({
       next.delete("for")
     })
     if (!shared || !isSwapOpen(board.phase)) return
-    const { have: want, wants: options } = shared
+    const { have: want } = shared
+    const options = wantedIndexes(shared.wants)
     const theirs = me?.signedIn
       ? me.requests.some(
           (r) =>

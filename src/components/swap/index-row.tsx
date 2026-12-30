@@ -109,20 +109,36 @@ export const IndexClasses = ({
   )
 }
 
+/** "Clashes with MH1810", or which of several indexes do. Null when none clash. */
+export function clashText(
+  wanted: string[],
+  clashesOf: (index: string) => string[]
+): string | null {
+  const clashing = wanted.filter((index) => clashesOf(index).length)
+  if (!clashing.length) return null
+  const modules = [...new Set(clashing.flatMap(clashesOf))].join(", ")
+  if (clashing.length === wanted.length) return `Clashes with ${modules}`
+  return clashing.length > 3
+    ? `${clashing.length} of ${wanted.length} clash with ${modules}`
+    : `${clashing.join(", ")} ${clashing.length === 1 ? "clashes" : "clash"} with ${modules}`
+}
+
 /** Warns when an index they would get clashes with their timetable. */
 export const ClashNote = ({
   code,
-  index,
+  indexes: wanted,
   semester
-}: IndexRef & { semester: string }) => {
+}: {
+  code: string
+  indexes: string[]
+  semester: string
+}) => {
   const { indexes } = useSemIndexes(semester)
   const plan = useCurrentPlan()
-  const clashes = clashesWith(indexes[code]?.[index] ?? [], plan, indexes, code)
-  return clashes.length ? (
-    <p className="text-destructive text-xs">
-      Clashes with {clashes.join(", ")}
-    </p>
-  ) : null
+  const text = clashText(wanted, (index) =>
+    clashesWith(indexes[code]?.[index] ?? [], plan, indexes, code)
+  )
+  return text ? <p className="text-destructive text-xs">{text}</p> : null
 }
 
 const slotsOf = (classes: Index[] = []) =>
@@ -151,42 +167,53 @@ export const GetNotes = ({
           Same times as {give}. The group, room or weeks can differ.
         </p>
       )}
-      <ClashNote code={code} index={index} semester={semester} />
+      <ClashNote code={code} indexes={[index]} semester={semester} />
     </>
   )
 }
 
 /**
- * Says when a wanted index can be had without anyone's help, and when we
- * emailed about it, so someone coming back from that email finds it here.
+ * Says when a wanted index can be had without anyone's help, and when we last
+ * emailed about one, so someone coming back from that email finds it here.
  */
 export const FreeNow = ({
   code,
-  index,
+  indexes,
   semester,
-  emailedAt = null
-}: IndexRef & { semester: string; emailedAt?: number | null }) => {
-  const counts = useCourseVacancies(code, semester)?.indexes[index]
+  emailed
+}: {
+  code: string
+  /** The indexes of one choice. */
+  indexes: string[]
+  semester: string
+  emailed?: { index: string; at: number }
+}) => {
+  const vacancies = useCourseVacancies(code, semester)?.indexes
   const starsOpensAt = useStarsOpensAt()
-  const free = !!counts && counts[0] > 0
-  if (!free && emailedAt === null) return null
+  const hasRoom = (index: string) => (vacancies?.[index]?.[0] ?? 0) > 0
+  const free = indexes.filter(hasRoom)
+  if (!free.length && !emailed) return null
   return (
     <>
-      {free && (
+      {free.length > 0 && (
         <p className="text-success">
-          {index} has a vacancy: you can take it{" "}
+          {free.join(", ")}{" "}
+          {free.length === 1
+            ? "has a vacancy: you can take it"
+            : "have vacancies: you can take one"}{" "}
           {starsOpensAt === null
             ? "now"
             : `when the add/drop period starts on ${sgtDay(starsOpensAt)}`}
           , no swap needed.
         </p>
       )}
-      {emailedAt !== null && (
+      {emailed && (
         <p className="text-muted-foreground text-xs">
-          We emailed you about a vacancy in {index} on {sgtDayTime(emailedAt)}.{" "}
-          {free
+          We emailed you about a vacancy in {emailed.index} on{" "}
+          {sgtDayTime(emailed.at)}.{" "}
+          {hasRoom(emailed.index)
             ? "If you get it, cancel this request."
-            : counts
+            : vacancies?.[emailed.index]
               ? "It is full again, so we are still looking for a swap."
               : "If you got it, cancel this request."}
         </p>

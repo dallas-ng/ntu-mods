@@ -8,12 +8,12 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 
 import { getModulePrefix } from "../../src/lib/module-code.ts"
 import { CURRENT_SEM } from "../../src/lib/semester-terms.ts"
+import { indexTimes, sameTime } from "../../src/lib/swap/choices.ts"
 
 const mine = process.argv.includes("--mine")
 const all = process.argv.includes("--all")
 const sem =
-  process.argv.slice(2).find((arg) => !arg.startsWith("--")) ??
-  CURRENT_SEM
+  process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? CURRENT_SEM
 const indexes = JSON.parse(
   readFileSync(`src/data/api/indexes/${sem}.json`, "utf8")
 )
@@ -59,6 +59,27 @@ const stat = (code, index, at, takenAt) =>
        taken_at = COALESCE(excluded.taken_at, taken_at);`
   )
 
+/** Every other index at one time, in the first module time that has several. */
+const wholeTime = (code, not) => {
+  const times = indexTimes(indexes[code])
+  for (const index of [...times.keys()].sort()) {
+    const all = sameTime(times, index).filter((i) => !not.includes(i))
+    if (all.length > 1) return all
+  }
+}
+
+/** Best first. A list of indexes is one choice: any index at that time. */
+const insertWants = (id, wants, emailedAt = null) => {
+  let rank = 0
+  wants.forEach(([code, want], i) => {
+    for (const index of [want].flat())
+      sql.push(
+        `INSERT INTO request_wants (request_id, rank, code, index_key, choice, any_time, notified_at)
+         VALUES (${q(id)}, ${++rank}, ${q(code)}, ${q(index)}, ${i + 1}, ${Array.isArray(want) ? 1 : 0}, ${rank === 1 && emailedAt ? emailedAt : "NULL"});`
+      )
+  })
+}
+
 let n = 0
 const post = (code, index, wants, minutesAgo) => {
   const id = `fake-${++n}`
@@ -67,12 +88,9 @@ const post = (code, index, wants, minutesAgo) => {
     `INSERT INTO students (id, email, name, auto_accept, consent_version, consent_at, created_at, expires_at, active_at)
      VALUES (${q(id)}, ${q(`${id}@e.ntu.edu.sg`)}, ${q(`Fake ${n}`)}, 1, 'fake', ${at}, ${at}, ${now + 90 * 1440 * MIN}, ${now});`,
     `INSERT INTO requests (id, student_id, sem, have_code, have_index, status, created_at, updated_at)
-     VALUES (${q(id)}, ${q(id)}, ${q(sem)}, ${q(code)}, ${q(index)}, 'open', ${at}, ${at});`,
-    ...wants.map(
-      ([wantCode, want], i) =>
-        `INSERT INTO request_wants (request_id, rank, code, index_key) VALUES (${q(id)}, ${i + 1}, ${q(wantCode)}, ${q(want)});`
-    )
+     VALUES (${q(id)}, ${q(id)}, ${q(sem)}, ${q(code)}, ${q(index)}, 'open', ${at}, ${at});`
   )
+  insertWants(id, wants)
   stat(code, index, at)
 }
 
@@ -98,6 +116,8 @@ lists.forEach(([code, [a, b, c, d]], i) => {
     150 + i * 60
   )
   if (i % 2 === 0) post(code, d, [[code, b]], 1500 + i * 300)
+  const time = wholeTime(code, [a])
+  if (time) post(code, a, [[code, time]], 70 + i * 30)
   const takenAt = now - (8 + i * 95) * MIN
   sql.push(
     `INSERT INTO taken_swaps VALUES (${900000 + i}, ${q(sem)}, ${q(code)}, ${q(a)}, ${q(code)}, ${q(c)}, ${takenAt});`
@@ -169,14 +189,15 @@ if (mine) {
     const at = now - d * HOUR
     const have = list.at(-1)
     const wants = list.slice(0, wanted)
+    const time = wanted > 1 && wholeTime(code, [have, ...wants])
     sql.push(
       `INSERT INTO requests (id, student_id, sem, have_code, have_index, status, created_at, updated_at)
-       VALUES (${q(id)}, ${q(me)}, ${q(sem)}, ${q(code)}, ${q(have)}, ${q(status)}, ${at}, ${at});`,
-      ...wants.map(
-        (want, i) =>
-          `INSERT INTO request_wants (request_id, rank, code, index_key, notified_at)
-           VALUES (${q(id)}, ${i + 1}, ${q(code)}, ${q(want)}, ${i === 0 && emailedAt ? emailedAt : "NULL"});`
-      )
+       VALUES (${q(id)}, ${q(me)}, ${q(sem)}, ${q(code)}, ${q(have)}, ${q(status)}, ${at}, ${at});`
+    )
+    insertWants(
+      id,
+      [...wants, ...(time ? [time] : [])].map((want) => [code, want]),
+      emailedAt
     )
     return { id, code, have, want: wants[0] }
   }

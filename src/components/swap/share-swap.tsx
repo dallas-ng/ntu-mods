@@ -5,6 +5,7 @@ import { Share2 } from "lucide-react"
 
 import { track } from "@/lib/analytics"
 import { BASE_URL } from "@/lib/constants"
+import { choicesOf } from "@/lib/swap/choices"
 import { sharePath } from "@/lib/swap/share"
 import type { MyRequest } from "@/lib/swap/types"
 import { toast } from "@/lib/toast"
@@ -21,7 +22,7 @@ export const ShareButton = ({
   request: MyRequest
   label?: string
 }) => {
-  const url = `${BASE_URL}${sharePath({ have, wants: wants.map(({ index }) => index) })}`
+  const url = `${BASE_URL}${sharePath({ have, wants: choicesOf(wants) })}`
   // Pressing it again is not another share.
   const shared = useRef(false)
   return (

@@ -10,6 +10,7 @@ import {
 } from "@/hooks/use-swap-me"
 import { sgtDay, sgtDayTime } from "@/lib/singapore-time"
 import { parseName } from "@/lib/swap/config"
+import { choicesOf } from "@/lib/swap/choices"
 import type { SwapPhase } from "@/lib/swap/phase"
 import type { MyMatch, MyRequest, SignedIn } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
@@ -22,6 +23,7 @@ import { ResponsiveModal } from "@/components/ui/responsive-modal"
 import { SectionHeading } from "@/components/header"
 
 import { useAnswerFirst } from "./answer-first"
+import { ChoiceChips } from "./choice-chips"
 import { FieldError, SETTING_ROW, useAction } from "./form-parts"
 import IndexPeek from "./index-peek"
 import {
@@ -51,6 +53,14 @@ const statusText = (status: MyRequest["status"], phase: SwapPhase | null) => {
 const isWaiting = ({ status }: MyRequest) =>
   status === "open" || status === "stale"
 
+/** The latest vacancy we emailed about, of one choice's indexes. */
+const lastEmailed = (wants: MyRequest["wants"], indexes: string[]) =>
+  wants
+    .flatMap(({ index, vacancyEmailedAt: at }) =>
+      at !== null && indexes.includes(index) ? [{ index, at }] : []
+    )
+    .sort((a, b) => b.at - a.at)[0]
+
 const RequestRow = ({
   request,
   phase,
@@ -70,6 +80,7 @@ const RequestRow = ({
   const { busy, error, run } = useAction()
   const [confirming, setConfirming] = useState(false)
   const { have, wants, status } = request
+  const choices = choicesOf(wants)
   const { start: reopen, dialog } = useAnswerFirst(
     owed,
     () => void run(() => changeRequest(request, "reopen"), "Request reopened"),
@@ -97,24 +108,23 @@ const RequestRow = ({
             <IndexPeek {...have} semester={semester} />
           </IndexChips>
           <IndexChips label="You want" labelClassName="sm:w-auto">
-            {wants.map(({ code, index }) => (
-              <IndexPeek
-                key={index}
-                {...{ code, index, semester }}
-                mine={have.index}
-              />
-            ))}
+            <ChoiceChips
+              code={have.code}
+              choices={choices}
+              have={have.index}
+              semester={semester}
+            />
           </IndexChips>
         </div>
         {open &&
           status === "open" &&
-          wants.map((want) => (
+          choices.map(({ indexes }) => (
             <FreeNow
-              key={want.index}
-              code={want.code}
-              index={want.index}
+              key={indexes[0]}
+              code={have.code}
+              indexes={indexes}
               semester={semester}
-              emailedAt={want.vacancyEmailedAt}
+              emailed={lastEmailed(wants, indexes)}
             />
           ))}
       </div>

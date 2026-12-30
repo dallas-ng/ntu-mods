@@ -3,7 +3,14 @@ import { track } from "@/lib/analytics"
 import { MODULE_CODE_INPUT } from "@/lib/module-code"
 import { SWAP_PATH } from "@/lib/swap/config"
 import { INDEX_INPUT } from "@/lib/swap/share"
-import type { IndexRef, MyMatch, MyRequest, SwapBoard } from "@/lib/swap/types"
+import { choicesOf, type Choice } from "@/lib/swap/choices"
+import type {
+  IndexRef,
+  MyMatch,
+  MyRequest,
+  SwapBoard,
+  WantRef
+} from "@/lib/swap/types"
 import { updatedLabel } from "@/lib/vacancy/format"
 
 /** "SC2002:10234" -> its parts, or null. */
@@ -41,7 +48,8 @@ export interface Prefill {
   /** The module, when neither index is known yet. */
   code?: string
   have: IndexRef | null
-  wants: IndexRef[]
+  /** Favourite first. */
+  wants: WantRef[]
   /** The waiting request being edited, which posting replaces. */
   edit?: string
 }
@@ -91,7 +99,7 @@ export const isLive = ({ status }: MyRequest) =>
  * What to offer after a swap: the choices ranked above the index they got. None
  * for a swap we only assumed, or once they have asked for the module again.
  */
-export function betterChoices(match: MyMatch, requests: MyRequest[]): string[] {
+export function betterChoices(match: MyMatch, requests: MyRequest[]): Choice[] {
   const { status, assumed, closedAt, get } = match
   if (status !== "completed" || assumed || closedAt === null) return []
   const request = requests.find(({ id }) => id === match.requestId)
@@ -99,8 +107,9 @@ export function betterChoices(match: MyMatch, requests: MyRequest[]): string[] {
     (r) => r.have.code === get.code && (isLive(r) || r.createdAt > closedAt)
   )
   if (!request || moved) return []
-  const wants = request.wants.map(({ index }) => index)
-  return wants.slice(0, Math.max(0, wants.indexOf(get.index)))
+  const choices = choicesOf(request.wants)
+  const got = choices.findIndex(({ indexes }) => indexes.includes(get.index))
+  return choices.slice(0, Math.max(0, got))
 }
 
 /** One at a time: a new one takes the place of the last. */

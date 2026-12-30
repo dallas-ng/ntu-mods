@@ -219,10 +219,7 @@ const SwapPage = () => {
                 trackFormOpened("edit", request.have.code)
                 openForm({
                   have: request.have,
-                  wants: request.wants.map(({ code, index }) => ({
-                    code,
-                    index
-                  })),
+                  wants: request.wants,
                   edit: request.id
                 })
               }}

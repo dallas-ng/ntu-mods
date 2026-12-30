@@ -211,6 +211,7 @@ beforeAll(async () => {
   await import("@/components/swap/swap-page")
   await import("@/components/swap/swap-dialog")
   await import("@/components/swap/indexes-dialog")
+  Element.prototype.scrollIntoView ??= () => {}
   // jsdom has none. The guide asks it whether to play its video.
   window.matchMedia ??= (query) =>
     Object.assign(new EventTarget(), {
@@ -357,7 +358,7 @@ describe("My swaps", () => {
     const { click } = await newRequest({ have, wants })
 
     // Both of its indexes are used, so there is nothing left to add.
-    expect(text()).not.toContain("Add another index")
+    expect(text()).not.toContain("Add another choice")
     await click("Post request")
     expect(sent("POST /api/swaps/requests")[0].body).toEqual({ have, wants })
     expect(text()).toContain("Request posted")
@@ -488,7 +489,7 @@ describe("My swaps", () => {
       )
     })
     expect(find("[role=dialog]").textContent).toContain(
-      "Pick yours and up to 5 you want."
+      "Pick yours, then the times or indexes you want."
     )
     // Only Got it closes it, and only that counts as having seen it.
     expect(document.querySelector("[data-slot=dialog-close]")).toBeNull()
@@ -625,6 +626,94 @@ describe("My swaps", () => {
     expect(text()).toContain("LABTue1030-1220")
     expect(text()).toContain("LABWed1030-1220")
     expect(text()).not.toContain("0830-0930")
+  })
+
+  describe("picking times", () => {
+    const at = (day: number, time: string) => [
+      { type: "TUT", day, time, group: "", venue: "", remarks: "" }
+    ]
+    const have = { code: "SC2002", index: "10234" }
+    const any = (choice: number, ...indexes: string[]) =>
+      indexes.map((index) => ({ code: "SC2002", index, choice, any: true }))
+    const thursday = ["10235", "10236", "10237"]
+    const pickTimes = async (wants: Prefill["wants"] = []) => {
+      routes["GET /api/swaps/me"] = () => reply(signedIn())
+      routes["GET /data/api/indexes/2026_2.json"] = () =>
+        reply({
+          SC2002: {
+            "10234": at(2, "0830-0920"),
+            "10235": at(4, "1230-1420"),
+            "10236": at(4, "1230-1420"),
+            "10237": at(4, "1230-1420"),
+            "10238": at(5, "1030-1220"),
+            "10239": at(2, "0830-0920"),
+            "10240": at(2, "0830-0920")
+          }
+        })
+      routes["POST /api/swaps/requests"] = () => reply(signedIn())
+      const tools = await newRequest({ have, wants })
+      const options = () => [
+        ...document.querySelectorAll<HTMLElement>("[data-slot=command-item]")
+      ]
+      const pick = async (start: string) => {
+        const found = options().find((o) => o.textContent?.startsWith(start))
+        expect(found, start).toBeTruthy()
+        await tools.click(found!)
+      }
+      const posts = async () => {
+        await tools.click("Post request")
+        return (sent("POST /api/swaps/requests")[0].body as { wants: unknown })
+          .wants
+      }
+      return { ...tools, options, pick, posts }
+    }
+
+    it("picks a whole time, with the time they have last", async () => {
+      const { click, options, pick, posts } = await pickTimes()
+      await click("Choose a time or index")
+      const shown = options().map((o) => o.textContent)
+      expect(shown[0]).toContain("Any Thu 1230-14203 indexes")
+      expect(shown.at(-2)).toContain("Any other Tue 0830-0920")
+      expect(shown.at(-2)).toContain("same time as yours")
+      await pick("Any Thu 1230-1420")
+      expect(text()).toContain("Show 3 indexes")
+      expect(await posts()).toEqual(any(1, ...thursday))
+    })
+
+    it("finds a time as typed, and one index by its number", async () => {
+      const { click, options, pick, posts, type } = await pickTimes()
+      await click("Choose a time or index")
+      await type("[data-slot=command-input]", "thursday 12 to 2")
+      expect(options()).toHaveLength(2)
+      expect(options()[0].textContent).toContain("Any Thu 1230-1420")
+      await type("[data-slot=command-input]", "10236")
+      await pick("10236")
+      expect(await posts()).toEqual([{ code: "SC2002", index: "10236" }])
+    })
+
+    it("keeps only the others when one index is removed", async () => {
+      const { click, posts } = await pickTimes(any(1, ...thursday))
+      await click("Show 3 indexes")
+      await click('[aria-label="Remove 10235"]')
+      expect(text()).toContain("10236 or 10237")
+      expect(text()).toContain("Hide 2 indexes")
+      expect(await posts()).toEqual(
+        any(1, "10236", "10237").map((want) => ({ ...want, any: false }))
+      )
+    })
+
+    it("ranks one index of a picked time by itself", async () => {
+      const { click, pick, posts } = await pickTimes(any(1, ...thursday))
+      await click("Add another choice")
+      await click('[aria-label="Show the indexes at Thu 1230-1420"]')
+      await pick("10236")
+      expect(text()).toContain("Any other Thu 1230-1420")
+      await click('[aria-label="Move 10236 up"]')
+      expect(await posts()).toEqual([
+        { code: "SC2002", index: "10236", choice: 1, any: false },
+        ...any(2, "10235", "10237")
+      ])
+    })
   })
 
   it("leaves out modules with only one index", async () => {
