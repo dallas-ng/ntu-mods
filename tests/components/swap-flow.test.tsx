@@ -222,6 +222,16 @@ afterEach(async () => {
   vi.resetModules()
 })
 
+/** Waits for a sign-up step: each takes a moment, however fast the reply. */
+const shows = (settle: () => Promise<unknown>, expected: string) =>
+  vi.waitFor(
+    async () => {
+      await settle()
+      expect(text()).toContain(expected)
+    },
+    { timeout: 3000 }
+  )
+
 describe("My swaps", () => {
   const request = requestFor("10234", ["10235"])
 
@@ -234,7 +244,7 @@ describe("My swaps", () => {
         ? reply({ error: "That code is not right." }, 400)
         : reply(signedIn({ onboarded: false }))
     routes["POST /api/swaps/me"] = () => reply(signedIn())
-    const { find, click, type } = await mySwaps()
+    const { find, click, type, settle } = await mySwaps()
 
     await type("[type=email]", "someone@gmail.com")
     await click("Email me a code")
@@ -247,15 +257,16 @@ describe("My swaps", () => {
       email: "me@e.ntu.edu.sg",
       turnstileToken: null
     })
+    await shows(settle, "Change email")
     expect(document.activeElement).toBe(find("[autocomplete=one-time-code]"))
 
     // The sixth digit submits; a wrong code fires nothing.
     await type("[autocomplete=one-time-code]", "111111")
-    expect(text()).toContain("That code is not right.")
+    await shows(settle, "That code is not right.")
     expect(events()).toEqual(["index_swap_code_requested"])
 
     await type("[autocomplete=one-time-code]", "222222")
-    expect(text()).toContain("Set up Index Marketplace")
+    await shows(settle, "Set up Index Marketplace")
     expect(find("[role=checkbox]").getAttribute("aria-checked")).toBe("false")
 
     await click("Continue")
@@ -269,7 +280,7 @@ describe("My swaps", () => {
       autoAccept: false,
       consent: true
     })
-    expect(text()).toContain("No requests yet.")
+    await shows(settle, "No requests yet.")
     expect(track.mock.calls).toEqual([
       ["index_swap_code_requested"],
       ["index_swap_signed_in", { onboarded: false }],
@@ -347,17 +358,22 @@ describe("My swaps", () => {
     routes["POST /api/swaps/auth/verify"] = () =>
       reply(signedIn({ onboarded: false }))
     routes["POST /api/swaps/me"] = () => reply(signedIn())
-    const { click, type } = await newRequest({
+    const { click, type, settle } = await newRequest({
       have: null,
       wants: [{ code: "SC2002", index: "10235" }]
     })
     expect(text()).toContain("post your request for SC2002 10235")
     await type("[type=email]", "me@e.ntu.edu.sg")
     await click("Email me a code")
+    expect(text()).toContain("Sending")
+    await shows(settle, "Change email")
     await type("[autocomplete=one-time-code]", "111111")
+    // Settings and consent come before the request.
+    await shows(settle, "Accept matches for me")
+    expect(text()).not.toContain("Post request")
     await click("[role=checkbox]")
     await click("Continue")
-    expect(text()).toContain("Post request")
+    await shows(settle, "Post request")
     expect(text()).toContain("10235")
   })
 
@@ -397,7 +413,7 @@ describe("My swaps", () => {
   it("shows the guide once to someone new on Browse", async () => {
     localStorage.removeItem("swap-guide-seen")
     routes["GET /api/swaps/me"] = () => reply(SIGNED_OUT)
-    const { click, find, settle } = await swapPage("")
+    const { React, click, find, settle } = await swapPage("")
     await vi.waitFor(async () => {
       await settle()
       expect(find("[role=dialog]").textContent).toContain(
@@ -407,8 +423,17 @@ describe("My swaps", () => {
     expect(find("[role=dialog]").textContent).toContain(
       "Sign in with your NTU email. Pick your index and up to 5 you want in the same module."
     )
-    expect(localStorage.getItem("swap-guide-seen")).toBe("1")
+    // Only Got it closes it, and only that counts as having seen it.
+    expect(document.querySelector("[data-slot=dialog-close]")).toBeNull()
+    await React.act(async () => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+      )
+    })
+    expect(find("[role=dialog]")).not.toBeNull()
+    expect(localStorage.getItem("swap-guide-seen")).toBeNull()
     await click("Got it")
+    expect(localStorage.getItem("swap-guide-seen")).toBe("1")
     expect(find("[role=dialog]")).toBeNull()
     await unmount()
     await swapPage("")
@@ -1121,7 +1146,12 @@ describe("Browse", () => {
   })
 
   it("lists my module first and offers my index from its row", async () => {
-    const { click } = await browse(many)
+    routes["GET /api/swaps/me"] = () => reply(SIGNED_OUT)
+    routes["POST /api/swaps/auth/code"] = () => reply({ challengeId: "c1" })
+    routes["POST /api/swaps/auth/verify"] = () =>
+      reply(signedIn({ onboarded: false }))
+    routes["POST /api/swaps/me"] = () => reply(signedIn())
+    const { click, type, settle } = await browse(many)
     expect(rows()).toHaveLength(4)
     expect(rows()[0].textContent).toContain("SC2002")
     expect(rows()[0].textContent).toContain("Someone wants your 10235")
@@ -1134,12 +1164,18 @@ describe("Browse", () => {
 
     await click("Swap")
     expect(text()).toContain("You give 10235")
-    expect(onForm).not.toHaveBeenCalled()
+    // Someone new signs in and sets up here, then is back at this swap.
     await click("Sign in to post")
-    expect(onForm).toHaveBeenCalledWith(
-      { code: "SC2002", index: "10235" },
-      { code: "SC2002", index: "10234" }
-    )
+    await type("[type=email]", "me@e.ntu.edu.sg")
+    await click("Email me a code")
+    await shows(settle, "Change email")
+    await type("[autocomplete=one-time-code]", "111111")
+    await shows(settle, "Accept matches for me")
+    await click("[role=checkbox]")
+    await click("Continue")
+    await shows(settle, "Post request")
+    expect(text()).toContain("You give 10235")
+    expect(onForm).not.toHaveBeenCalled()
   })
 
   it("leaves timetable modules out of my swaps when turned off", async () => {

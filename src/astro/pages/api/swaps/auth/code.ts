@@ -41,7 +41,14 @@ export const POST: APIRoute = ({ request }) =>
       } catch (error) {
         await deleteChallenge(db, id)
         if (error instanceof SwapHttpError) throw error
-        console.error(`[swaps] code email failed: ${emailErrorCode(error)}`)
+        const reason = emailErrorCode(error)
+        console.error(`[swaps] code email failed: ${reason}`)
+        // An earlier email to it bounced, so Cloudflare no longer sends there.
+        if (reason === "E_RECIPIENT_SUPPRESSED")
+          throw new SwapHttpError(
+            400,
+            "We cannot email this address. Check it for typos."
+          )
         throw new SwapHttpError(502, "We could not send the code. Try again.")
       }
       return reply({ challengeId: id })

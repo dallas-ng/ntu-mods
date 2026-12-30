@@ -158,6 +158,17 @@ describe("sign-in", () => {
     expect((await call(code, { email: "abc@gmail.com" })).status).toBe(400)
   })
 
+  it("says to check an address that has bounced before", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const send = vi.fn().mockRejectedValue({ code: "E_RECIPIENT_SUPPRESSED" })
+    Object.assign(bindings, { EMAIL: { send } })
+    const { status, body } = await call(code, { email: "typo@e.ntu.edu.sg" })
+    expect(status).toBe(400)
+    expect(body.error).toContain("Check it for typos")
+    // A corrected address, or this one, can be tried again at once.
+    expect(all(dbs.swaps, "SELECT * FROM login_codes")).toHaveLength(0)
+  })
+
   it("refuses a blocked student", async () => {
     const cookie = await signUp("abc")
     dbs.swaps.exec("UPDATE students SET blocked_at = 1")

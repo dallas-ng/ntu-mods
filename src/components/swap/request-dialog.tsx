@@ -12,11 +12,9 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 import AnswerFirst from "./answer-first"
 import { LoadError } from "./form-parts"
-import GetStarted from "./get-started"
-import { SET_UP_TITLE } from "./onboarding"
+import GetStarted, { postPurpose, startTitle } from "./get-started"
 import RequestForm, { draftOf } from "./request-form"
 import RequestPosted, { type Posted } from "./request-posted"
-import { SIGN_IN_TITLE } from "./sign-in"
 import { isLive, owesAnswer, phaseText, type Prefill } from "./utils"
 
 /**
@@ -90,7 +88,7 @@ const RequestDialog = ({
     )
 
   const purpose = picked
-    ? `Next, you check and post your request for ${picked}. Nothing is posted yet.`
+    ? postPurpose(picked)
     : "Next, you post your swap request."
 
   const step = () => {
@@ -131,11 +129,7 @@ const RequestDialog = ({
       title={
         editing && !closed
           ? "Edit request"
-          : closed || !me || (!me.signedIn && !me.signInReady) || ready
-            ? "New swap request"
-            : me.signedIn
-              ? SET_UP_TITLE
-              : SIGN_IN_TITLE
+          : (!closed && !ready && me && startTitle(me)) || "New swap request"
       }
       description="We email you when you have a match, or when an index you want gets a vacancy."
       showDescription={!!ready && !closed}

@@ -28,6 +28,7 @@ import { textLinkVariants } from "@/components/ui/text-link"
 
 import AnswerFirst from "./answer-first"
 import { FieldError, useAction } from "./form-parts"
+import GetStarted, { postPurpose, startTitle } from "./get-started"
 import { FreeNow, GetNotes, IndexClasses } from "./index-row"
 import RequestPosted from "./request-posted"
 import { isLive, owesAnswer } from "./utils"
@@ -43,7 +44,7 @@ export interface Picked {
 
 /**
  * Checks and posts a swap picked on the Browse tab without leaving it. Someone
- * not signed in goes on to the full form, filled in.
+ * new signs in and sets up here first, then is back at the swap they picked.
  */
 const SwapDialog = ({
   picked: { want, have, options },
@@ -62,13 +63,14 @@ const SwapDialog = ({
   onMine: () => void
 }) => {
   const [known] = useState(hasSignedInBefore)
-  const { me, failed } = useSwapMe(known)
+  const { me, failed } = useSwapMe()
+  const [starting, setStarting] = useState(false)
   const [picked, setPicked] = useState(have?.index ?? "")
   const [posted, setPosted] = useState(false)
   const { busy, error, setError, run } = useAction()
 
   const ready = me?.signedIn && me.onboarded ? me : null
-  const checking = known && !me && !failed
+  const checking = !me && !failed
 
   // A module has one request at a time, so another want joins the one it has.
   const existing = ready?.requests.find(
@@ -99,7 +101,8 @@ const SwapDialog = ({
 
   const submit = async () => {
     if (!index) return setError("Choose the index you have.")
-    if (!ready) return onForm(give, want)
+    if (!me) return onForm(give, want)
+    if (!ready) return setStarting(true)
     if (stuck) return onMine()
     const ok = await run(() =>
       existing && !differs
@@ -147,6 +150,24 @@ const SwapDialog = ({
         onMine={onMine}
         onClose={onClose}
       />
+    )
+
+  if (starting && me && !ready)
+    return (
+      <ResponsiveModal
+        open
+        onOpenChange={(open) => !open && onClose()}
+        nested={false}
+        focusPanel
+        title={startTitle(me) ?? `Swap for ${want.code} ${want.index}`}
+        className="max-h-[calc(100dvh-4rem)] overflow-y-auto">
+        <GetStarted
+          bare
+          me={me}
+          purpose={postPurpose(`${want.code} ${want.index}`)}
+          focus
+        />
+      </ResponsiveModal>
     )
 
   return (
@@ -243,9 +264,11 @@ const SwapDialog = ({
                     ? "Replace my request"
                     : existing
                       ? "Add to my request"
-                      : ready || checking
+                      : ready || (known && checking)
                         ? "Post request"
-                        : "Sign in to post"}
+                        : me?.signedIn
+                          ? "Set up to post"
+                          : "Sign in to post"}
             </Button>
           </ModalFooter>
         )}

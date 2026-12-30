@@ -46,6 +46,14 @@ export function useSwapMe(enabled = true) {
 
 type Reply<T> = { data: T; error: null } | { data: null; error: string }
 
+/** A sign-up step takes at least this long, so its button does not flicker. */
+const STEP_MS = 600
+
+const step = <T>(reply: Promise<T>): Promise<T> =>
+  Promise.all([reply, new Promise((r) => setTimeout(r, STEP_MS))]).then(
+    ([result]) => result
+  )
+
 async function send<T>(
   path: string,
   method: "POST" | "DELETE",
@@ -84,9 +92,11 @@ async function change(
   path: string,
   method: "POST" | "DELETE",
   body: unknown,
-  done?: (me: SwapMe) => void
+  done?: (me: SwapMe) => void,
+  signUp = false
 ): Promise<string | null> {
-  const { data, error } = await send<SwapMe>(path, method, body)
+  const reply = send<SwapMe>(path, method, body)
+  const { data, error } = await (signUp ? step(reply) : reply)
   if (data === null) return error
   store.set(data)
   done?.(data)
@@ -97,19 +107,26 @@ export async function requestCode(
   email: string,
   turnstileToken: string | null
 ) {
-  const reply = await send<{ challengeId: string }>("auth/code", "POST", {
-    email,
-    turnstileToken
-  })
+  const reply = await step(
+    send<{ challengeId: string }>("auth/code", "POST", {
+      email,
+      turnstileToken
+    })
+  )
   if (reply.error === null) track("index_swap_code_requested")
   return reply
 }
 
 export const verifyCode = (challengeId: string, code: string) =>
-  change("auth/verify", "POST", { challengeId, code }, (me) =>
-    track("index_swap_signed_in", {
-      onboarded: me.signedIn && me.onboarded
-    })
+  change(
+    "auth/verify",
+    "POST",
+    { challengeId, code },
+    (me) =>
+      track("index_swap_signed_in", {
+        onboarded: me.signedIn && me.onboarded
+      }),
+    true
   )
 
 export const signOut = () => change("auth/logout", "POST", {})
@@ -118,11 +135,19 @@ export function saveProfile(
   profile: { name: string | null; autoAccept: boolean },
   onboarding: boolean
 ) {
-  return change("me", "POST", { ...profile, consent: true }, (me) =>
-    track(onboarding ? "index_swap_onboarded" : "index_swap_settings_changed", {
-      auto_accept: profile.autoAccept,
-      ...(onboarding && { telegram: me.signedIn && me.telegram !== null })
-    })
+  return change(
+    "me",
+    "POST",
+    { ...profile, consent: true },
+    (me) =>
+      track(
+        onboarding ? "index_swap_onboarded" : "index_swap_settings_changed",
+        {
+          auto_accept: profile.autoAccept,
+          ...(onboarding && { telegram: me.signedIn && me.telegram !== null })
+        }
+      ),
+    onboarding
   )
 }
 

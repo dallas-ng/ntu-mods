@@ -233,8 +233,8 @@ const Onboarding = ({
           <FieldError error={error} />
         </div>
         <ModalFooter>
-          <Button type="submit" disabled={busy}>
-            Continue
+          <Button type="submit" className="sm:w-24" disabled={busy}>
+            {busy ? "Saving" : "Continue"}
           </Button>
         </ModalFooter>
       </div>

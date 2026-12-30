@@ -12,6 +12,7 @@ import { textLinkVariants } from "@/components/ui/text-link"
 import { SectionHeading } from "@/components/header"
 
 import { FieldError } from "./form-parts"
+import { ON_CARD } from "./index-row"
 import Turnstile from "./turnstile"
 
 export const SIGN_IN_TITLE = "Sign in with your NTU email"
@@ -171,7 +172,7 @@ const SignIn = ({
               aria-describedby={error ? `${uid}-email-error` : undefined}
               onChange={(e) => setEmail(e.target.value)}
             />
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" className="sm:w-36" disabled={busy}>
               {busy ? "Sending" : "Email me a code"}
             </Button>
           </div>
@@ -194,17 +195,22 @@ const SignIn = ({
         <p
           className="text-muted-foreground text-sm break-words"
           aria-live="polite">
-          We sent a 6-digit code to {challenge.email}.{" "}
-          <button
-            type="button"
-            className={textLinkVariants({ variant: "action" })}
-            onClick={() => {
-              setError(null)
-              setChallenge(null)
-            }}>
-            Change email
-          </button>
+          We sent a 6-digit code to{" "}
+          <span className="text-foreground font-medium">{challenge.email}</span>
+          .
         </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={cn("mt-2", !bare && ON_CARD)}
+          onClick={() => {
+            setError(null)
+            setEmail(challenge.email)
+            setChallenge(null)
+          }}>
+          Change email
+        </Button>
       </div>
       <div className="space-y-2">
         <Label htmlFor={`${uid}-code`}>Code</Label>
@@ -225,18 +231,18 @@ const SignIn = ({
               if (digits.length === 6 && digits !== code) void verify(digits)
             }}
           />
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" className="sm:w-24" disabled={busy}>
             {busy ? "Checking" : "Sign in"}
           </Button>
         </div>
         <FieldError id={`${uid}-code-error`} error={error} />
         <p className="text-muted-foreground text-sm tabular-nums">
-          No email? Check Junk{" "}
+          No email? Check the address and your Junk folder
           {wait > 0 ? (
-            `or resend in ${wait}s.`
+            `, or resend in ${wait}s.`
           ) : (
             <>
-              or{" "}
+              , or{" "}
               <button
                 type="button"
                 className={textLinkVariants({ variant: "action" })}

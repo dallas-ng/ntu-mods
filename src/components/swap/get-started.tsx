@@ -4,8 +4,16 @@ import type { SwapMe } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
 import { cardVariants } from "@/components/ui/card"
 
-import Onboarding from "./onboarding"
-import SignIn from "./sign-in"
+import Onboarding, { SET_UP_TITLE } from "./onboarding"
+import SignIn, { SIGN_IN_TITLE } from "./sign-in"
+
+/** The title of a dialog holding it, or null while sign-in is not open. */
+export const startTitle = (me: SwapMe) =>
+  me.signedIn ? SET_UP_TITLE : me.signInReady ? SIGN_IN_TITLE : null
+
+/** What it leads to for someone who picked a swap, "SC2002 10235". */
+export const postPurpose = (picked: string) =>
+  `Next, you check and post your request for ${picked}. Nothing is posted yet.`
 
 /** The way to a swap for someone new: signing in, then setting up. */
 const GetStarted = ({
