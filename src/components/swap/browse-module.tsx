@@ -232,7 +232,7 @@ const BrowseModule = ({
               variant="secondary"
               size="sm"
               onClick={() => context.onMine(group.code)}>
-              Go to My swaps
+              My swaps
             </Button>
           ) : (
             context.onSwap && (

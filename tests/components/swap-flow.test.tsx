@@ -1178,6 +1178,27 @@ describe("Browse", () => {
     expect(onForm).not.toHaveBeenCalled()
   })
 
+  it("shows the settings before a first swap to someone set up earlier", async () => {
+    routes["GET /api/swaps/me"] = () => reply(SIGNED_OUT)
+    routes["POST /api/swaps/auth/code"] = () => reply({ challengeId: "c1" })
+    routes["POST /api/swaps/auth/verify"] = () => reply(signedIn())
+    const { click, type, settle } = await browse(many)
+    await click(rows()[0])
+    await click("Swap")
+    await click("Sign in to post")
+    await type("[type=email]", "me@e.ntu.edu.sg")
+    await click("Email me a code")
+    await shows(settle, "Change email")
+    await type("[autocomplete=one-time-code]", "111111")
+    await shows(settle, "Check your settings")
+    expect(text()).toContain("Accept matches for me")
+    // They agreed when they set up, and changed nothing now.
+    expect(document.querySelector("[role=checkbox]")).toBeNull()
+    await click("Continue")
+    await shows(settle, "Post request")
+    expect(sent("POST /api/swaps/me")).toHaveLength(0)
+  })
+
   it("leaves timetable modules out of my swaps when turned off", async () => {
     const { click } = await browse(many)
     expect(text()).toContain("Swaps for you")
@@ -1320,7 +1341,7 @@ describe("Browse", () => {
     await click(rows()[0])
     expect(text()).toContain("You posted a request for SC2002 10235.")
     expect(text()).not.toContain("Nobody has posted")
-    await click("Go to My swaps")
+    await click("My swaps")
     expect(onMine).toHaveBeenCalledWith("SC2002")
   })
 

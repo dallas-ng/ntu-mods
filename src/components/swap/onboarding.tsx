@@ -24,6 +24,7 @@ import TelegramField from "./telegram-field"
 import { sgtDay } from "./utils"
 
 export const SET_UP_TITLE = "Set up Index Marketplace"
+export const CHECK_TITLE = "Check your settings"
 
 const NAME_ERROR = `Use letters only, up to ${NAME_MAX} characters.`
 
@@ -118,7 +119,8 @@ const Onboarding = ({
   me,
   purpose,
   focus,
-  bare = false
+  bare = false,
+  onChecked
 }: {
   me: SignedIn
   /** What this leads to, when they came to do one thing. */
@@ -126,6 +128,8 @@ const Onboarding = ({
   focus: boolean
   /** Without its card and heading, for inside a dialog that has both. */
   bare?: boolean
+  /** Called once an account that was set up before has its settings checked. */
+  onChecked?: () => void
 }) => {
   const uid = useId()
   const [autoAccept, setAutoAccept] = useState(me.autoAccept)
@@ -144,9 +148,19 @@ const Onboarding = ({
       className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault()
+        const profile = { name: me.name, autoAccept }
+        // Agreed before: only a changed setting needs saving.
+        if (me.onboarded)
+          return void run(async () => {
+            const failed =
+              autoAccept === me.autoAccept
+                ? null
+                : await saveProfile(profile, false)
+            if (failed === null) onChecked?.()
+            return failed
+          })
         setConsentError(!consent)
-        if (consent)
-          void run(() => saveProfile({ name: me.name, autoAccept }, true))
+        if (consent) void run(() => saveProfile(profile, true))
       }}>
       <div ref={introRef} tabIndex={-1} className="space-y-1 outline-none">
         {!bare && <SectionHeading as="h3">{SET_UP_TITLE}</SectionHeading>}
@@ -197,39 +211,44 @@ const Onboarding = ({
             "sm:flex sm:items-center sm:justify-between sm:gap-6 sm:space-y-0"
         )}>
         <div className="space-y-2">
-          <div className="flex items-start gap-3">
-            <Checkbox
-              id={`${uid}-consent`}
-              className="bg-background border-muted-foreground mt-0.5"
-              checked={consent}
-              aria-invalid={consentError}
-              aria-describedby={
-                consentError
-                  ? `${uid}-consent-list ${uid}-consent-error`
-                  : `${uid}-consent-list`
-              }
-              onCheckedChange={(value) => {
-                setConsent(value === true)
-                setConsentError(false)
-              }}
-            />
-            <div className="space-y-0.5 text-sm">
-              <Label
-                htmlFor={`${uid}-consent`}
-                className="block leading-normal">
-                I agree that NTUMods stores my details and gives my contact to
-                students I match with.
-              </Label>
-              <p className="text-muted-foreground">
-                More in the <TextLink href="/privacy">Privacy Policy</TextLink>{" "}
-                and <TextLink href="/terms">Terms of Use</TextLink>.
-              </p>
-            </div>
-          </div>
-          <FieldError
-            id={`${uid}-consent-error`}
-            error={consentError ? "Tick the box to continue." : null}
-          />
+          {!me.onboarded && (
+            <>
+              <div className="flex items-start gap-3">
+                <Checkbox
+                  id={`${uid}-consent`}
+                  className="bg-background border-muted-foreground mt-0.5"
+                  checked={consent}
+                  aria-invalid={consentError}
+                  aria-describedby={
+                    consentError
+                      ? `${uid}-consent-list ${uid}-consent-error`
+                      : `${uid}-consent-list`
+                  }
+                  onCheckedChange={(value) => {
+                    setConsent(value === true)
+                    setConsentError(false)
+                  }}
+                />
+                <div className="space-y-0.5 text-sm">
+                  <Label
+                    htmlFor={`${uid}-consent`}
+                    className="block leading-normal">
+                    I agree that NTUMods stores my details and gives my contact
+                    to students I match with.
+                  </Label>
+                  <p className="text-muted-foreground">
+                    More in the{" "}
+                    <TextLink href="/privacy">Privacy Policy</TextLink> and{" "}
+                    <TextLink href="/terms">Terms of Use</TextLink>.
+                  </p>
+                </div>
+              </div>
+              <FieldError
+                id={`${uid}-consent-error`}
+                error={consentError ? "Tick the box to continue." : null}
+              />
+            </>
+          )}
           <FieldError error={error} />
         </div>
         <ModalFooter>

@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 import AnswerFirst from "./answer-first"
 import { LoadError } from "./form-parts"
-import GetStarted, { postPurpose, startTitle } from "./get-started"
+import GetStarted, { postPurpose, startTitle, useReady } from "./get-started"
 import RequestForm, { draftOf } from "./request-form"
 import RequestPosted, { type Posted } from "./request-posted"
 import { isLive, owesAnswer, phaseText, type Prefill } from "./utils"
@@ -43,10 +43,10 @@ const RequestDialog = ({
   const [draft, setDraft] = useState(() => draftOf(prefill))
   const [posted, setPosted] = useState<Posted | null>(null)
   const [now] = useState(Date.now)
+  const { ready, onChecked } = useReady(me)
   if (!open) return null
 
   const close = () => onClose(posted !== null)
-  const ready = me?.signedIn && me.onboarded ? me : null
   const editRequest =
     ready && prefill.edit
       ? ready.requests.find(
@@ -106,7 +106,16 @@ const RequestDialog = ({
           <Skeleton className="h-9 w-full" />
         </div>
       )
-    if (!ready) return <GetStarted bare me={me} purpose={purpose} focus />
+    if (!ready)
+      return (
+        <GetStarted
+          bare
+          me={me}
+          purpose={purpose}
+          focus
+          onChecked={onChecked}
+        />
+      )
     return (
       <RequestForm
         semester={semester}

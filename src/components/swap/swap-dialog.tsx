@@ -28,7 +28,7 @@ import { textLinkVariants } from "@/components/ui/text-link"
 
 import AnswerFirst from "./answer-first"
 import { FieldError, useAction } from "./form-parts"
-import GetStarted, { postPurpose, startTitle } from "./get-started"
+import GetStarted, { postPurpose, startTitle, useReady } from "./get-started"
 import { FreeNow, GetNotes, IndexClasses } from "./index-row"
 import RequestPosted from "./request-posted"
 import { isLive, owesAnswer } from "./utils"
@@ -69,7 +69,7 @@ const SwapDialog = ({
   const [posted, setPosted] = useState(false)
   const { busy, error, setError, run } = useAction()
 
-  const ready = me?.signedIn && me.onboarded ? me : null
+  const { ready, onChecked } = useReady(me)
   const checking = !me && !failed
 
   // A module has one request at a time, so another want joins the one it has.
@@ -166,6 +166,7 @@ const SwapDialog = ({
           me={me}
           purpose={postPurpose(`${want.code} ${want.index}`)}
           focus
+          onChecked={onChecked}
         />
       </ResponsiveModal>
     )
@@ -253,13 +254,13 @@ const SwapDialog = ({
             <Button
               variant="outline"
               onClick={error && index ? onMine : onClose}>
-              {error && index ? "Go to My swaps" : "Cancel"}
+              {error && index ? "My swaps" : "Cancel"}
             </Button>
             <Button disabled={busy || checking} onClick={() => void submit()}>
               {matched && stuck
                 ? "See my match"
                 : stuck
-                  ? "Go to My swaps"
+                  ? "My swaps"
                   : differs
                     ? "Replace my request"
                     : existing

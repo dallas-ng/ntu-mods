@@ -80,7 +80,7 @@ const RequestPosted = ({
         <ModalFooter>
           {onMine && (
             <Button variant="outline" onClick={onMine}>
-              Go to My swaps
+              My swaps
             </Button>
           )}
           <Button onClick={onClose}>Done</Button>

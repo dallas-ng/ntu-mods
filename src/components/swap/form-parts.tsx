@@ -86,7 +86,7 @@ export const LinkResult = ({
     {children}
     <FieldError error={error} />
     <p className="text-sm">
-      <TextLink href={`${SWAP_PATH}?tab=mine`}>Go to My swaps</TextLink>
+      <TextLink href={`${SWAP_PATH}?tab=mine`}>My swaps</TextLink>
     </p>
   </div>
 )
