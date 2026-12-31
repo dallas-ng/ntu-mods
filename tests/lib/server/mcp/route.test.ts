@@ -543,29 +543,46 @@ describe("analytics", () => {
       })
     )
     expect(res.status).toBe(200)
-    expect(await toolText(res)).toMatchObject({
-      conversation_id: expect.any(String)
-    })
+    const firstResult = (await toolText(res)) as { conversation_id?: string }
+    expect(firstResult.conversation_id).toEqual(expect.any(String))
 
-    expect(waitUntil).toHaveBeenCalledTimes(1)
-    await waitUntil.mock.calls[0][0]
+    const secondRes = await handle()(
+      call("get_module", {
+        code: "AB1000",
+        context: "Inspect AB1000",
+        conversation_id: firstResult.conversation_id
+      })
+    )
+    expect(secondRes.status).toBe(200)
+    expect(await toolText(secondRes)).toMatchObject({ code: "AB1000" })
 
-    const toolCall = capture.mock.calls
+    expect(waitUntil).toHaveBeenCalledTimes(2)
+    await Promise.all(waitUntil.mock.calls.map((c) => c[0]))
+
+    const toolCalls = capture.mock.calls
       .map((args) => args[0] as { event?: string; properties?: object })
-      .find((event) => event.event === "$mcp_tool_call")
-    expect(toolCall).toMatchObject({
+      .filter((event) => event.event === "$mcp_tool_call")
+    expect(toolCalls[0]).toMatchObject({
       event: "$mcp_tool_call",
       properties: {
         $mcp_tool_name: "list_semesters",
         $mcp_tool_category: "catalog",
         $mcp_intent: "Check available semesters",
         $mcp_llm_model: "claude-sonnet-4-6",
-        $mcp_conversation_id: expect.any(String)
+        $mcp_conversation_id: firstResult.conversation_id
       },
       options: { process_person_profile: false }
     })
-    expect(toolCall?.properties).not.toHaveProperty("$mcp_parameters")
-    expect(toolCall?.properties).not.toHaveProperty("$mcp_response")
+    expect(toolCalls[1]).toMatchObject({
+      event: "$mcp_tool_call",
+      properties: {
+        $mcp_tool_name: "get_module",
+        $mcp_tool_category: "catalog",
+        $mcp_conversation_id: firstResult.conversation_id
+      }
+    })
+    expect(toolCalls[0]?.properties).not.toHaveProperty("$mcp_parameters")
+    expect(toolCalls[0]?.properties).not.toHaveProperty("$mcp_response")
     expect(flush).toHaveBeenCalled()
     expect(shutdown).toHaveBeenCalled()
     expect(shutdown.mock.invocationCallOrder[0]).toBeGreaterThan(
@@ -603,7 +620,7 @@ describe("analytics", () => {
       .mockImplementation(() => ({}) as never)
     vi.spyOn(PostHog.prototype, "flush").mockResolvedValue(undefined)
     vi.spyOn(PostHog.prototype, "shutdown").mockResolvedValue(undefined)
-    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
 
     const listRes = await handle()(modern("tools/list"))
     expect(listRes.status).toBe(200)
@@ -625,8 +642,17 @@ describe("analytics", () => {
       .find((event) => event.event === "$mcp_missing_capability")
     expect(missing).toMatchObject({
       event: "$mcp_missing_capability",
+      properties: { $mcp_intent: "compare two timetables" },
       options: { process_person_profile: false }
     })
+    expect(
+      warn.mock.calls.some((args) =>
+        args.some(
+          (arg) =>
+            typeof arg === "string" && arg.includes("Missing tool reported:")
+        )
+      )
+    ).toBe(false)
   })
 })
 

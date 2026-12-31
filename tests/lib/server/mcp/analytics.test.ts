@@ -74,18 +74,35 @@ describe("instrumentMcpServer", () => {
       captureErrorMessages: false,
       enableExceptionAutocapture: false
     })
-    expect(
-      MCP_ANALYTICS_OPTIONS.beforeSend?.({
-        event: "$mcp_tool_call",
-        distinct_id: "ses_1",
-        properties: { $mcp_tool_name: "get_module" }
-      } as never)
-    ).toMatchObject({
+    const frozenEvent = Object.freeze({
+      event: "$mcp_tool_call",
+      distinct_id: "ses_1",
+      properties: Object.freeze({ $mcp_tool_name: "get_module" })
+    })
+    expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(frozenEvent as never)).toEqual({
+      event: "$mcp_tool_call",
+      distinct_id: "ses_1",
       properties: {
         $mcp_tool_name: "get_module",
         $mcp_tool_category: "catalog"
       }
     })
+    const protoEvent = {
+      event: "$mcp_tool_call",
+      distinct_id: "ses_1",
+      properties: { $mcp_tool_name: "toString" }
+    }
+    expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(protoEvent as never)).toBe(
+      protoEvent
+    )
+    const unknownEvent = {
+      event: "$mcp_unknown_tool",
+      distinct_id: "ses_1",
+      properties: { $mcp_tool_name: "get_module" }
+    }
+    expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(unknownEvent as never)).toBe(
+      unknownEvent
+    )
     expect(
       MCP_ANALYTICS_OPTIONS.resolveOriginalTool?.("get_module")?.inputSchema
     ).toBeDefined()

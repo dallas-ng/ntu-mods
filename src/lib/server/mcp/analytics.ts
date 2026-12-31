@@ -25,10 +25,13 @@ export const POSTHOG_HOST = "https://us.i.posthog.com"
 
 const MCP_TOOLS_BY_NAME = new Map(MCP_TOOLS.map((tool) => [tool.name, tool]))
 
+const rawServerBuild =
+  typeof import.meta.env?.SERVER_BUILD === "string"
+    ? import.meta.env.SERVER_BUILD.trim()
+    : ""
 const serverBuild =
-  typeof import.meta.env?.SERVER_BUILD === "string" &&
-  import.meta.env.SERVER_BUILD.length > 0
-    ? import.meta.env.SERVER_BUILD
+  rawServerBuild.length > 0 && rawServerBuild.length <= 256
+    ? rawServerBuild
     : undefined
 
 export const MCP_ANALYTICS_OPTIONS: MCPAnalyticsOptions = {
@@ -48,15 +51,27 @@ export const MCP_ANALYTICS_OPTIONS: MCPAnalyticsOptions = {
       : undefined
   },
   beforeSend: (event) => {
-    const toolName = event.properties.$mcp_tool_name
-    const category =
-      typeof toolName === "string"
-        ? MCP_TOOL_CATEGORIES[toolName as McpToolName]
-        : undefined
-    if (category && !event.properties.$mcp_tool_category) {
-      event.properties.$mcp_tool_category = category
+    if (
+      event.event !== "$mcp_tool_call" ||
+      !event.properties ||
+      event.properties.$mcp_tool_category
+    ) {
+      return event
     }
-    return event
+    const toolName = event.properties.$mcp_tool_name
+    if (
+      typeof toolName !== "string" ||
+      !Object.hasOwn(MCP_TOOL_CATEGORIES, toolName)
+    ) {
+      return event
+    }
+    return {
+      ...event,
+      properties: {
+        ...event.properties,
+        $mcp_tool_category: MCP_TOOL_CATEGORIES[toolName as McpToolName]
+      }
+    }
   },
   eventOptions: () => ({ process_person_profile: false }),
   logger: (message) => {
