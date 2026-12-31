@@ -36,6 +36,19 @@ describe("createMcpPostHogClient", () => {
     })
     expect(client).toBe(mocks.PostHog.mock.instances[0])
   })
+
+  it("returns undefined without throwing if client construction fails", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    mocks.PostHog.mockImplementationOnce(() => {
+      throw new Error("init failed")
+    })
+    expect(createMcpPostHogClient("phc_test")).toBeUndefined()
+    expect(error).toHaveBeenCalledWith(
+      "[mcp] analytics init failed",
+      expect.any(Error)
+    )
+    error.mockRestore()
+  })
 })
 
 describe("instrumentMcpServer", () => {
@@ -64,17 +77,34 @@ describe("instrumentMcpServer", () => {
       process_person_profile: false
     })
   })
+
+  it("returns undefined without throwing if instrument fails", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    mocks.instrument.mockImplementationOnce(() => {
+      throw new Error("instrument failed")
+    })
+    expect(instrumentMcpServer({}, {} as never)).toBeUndefined()
+    expect(error).toHaveBeenCalledWith(
+      "[mcp] analytics instrument failed",
+      expect.any(Error)
+    )
+    error.mockRestore()
+  })
 })
 
 describe("flushMcpAnalytics", () => {
-  it("does nothing without analytics or a client", () => {
+  it("does nothing without a client and still shuts down without analytics", async () => {
     const waitUntil = vi.fn()
     const analytics = { capture: vi.fn(), flush: vi.fn() }
-    const posthog = { shutdown: vi.fn() }
+    const shutdown = vi.fn(async () => {})
 
-    flushMcpAnalytics(undefined, posthog as never, waitUntil)
     flushMcpAnalytics(analytics, undefined, waitUntil)
     expect(waitUntil).not.toHaveBeenCalled()
+
+    flushMcpAnalytics(undefined, { shutdown } as never, waitUntil)
+    expect(waitUntil).toHaveBeenCalledTimes(1)
+    await waitUntil.mock.calls[0][0]
+    expect(shutdown).toHaveBeenCalledTimes(1)
   })
 
   it("flushes then shuts down the client via waitUntil", async () => {

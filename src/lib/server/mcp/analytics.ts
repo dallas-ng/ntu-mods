@@ -28,19 +28,33 @@ export const MCP_ANALYTICS_OPTIONS: MCPAnalyticsOptions = {
   logger: (message) => console.warn("[mcp] analytics", message)
 }
 
-export function createMcpPostHogClient(token: string): PostHog {
-  return new PostHog(token, {
-    host: POSTHOG_HOST,
-    flushAt: 1,
-    flushInterval: 0
-  })
+export function createMcpPostHogClient(token: string): PostHog | undefined {
+  try {
+    const client = new PostHog(token, {
+      host: POSTHOG_HOST,
+      flushAt: 1,
+      flushInterval: 0
+    })
+    client.on?.("error", (error: unknown) => {
+      console.error("[mcp] analytics delivery failed", error)
+    })
+    return client
+  } catch (error) {
+    console.error("[mcp] analytics init failed", error)
+    return undefined
+  }
 }
 
 export function instrumentMcpServer(
   server: unknown,
   posthog: PostHog
-): McpAnalytics {
-  return instrument(server, posthog, MCP_ANALYTICS_OPTIONS)
+): McpAnalytics | undefined {
+  try {
+    return instrument(server, posthog, MCP_ANALYTICS_OPTIONS)
+  } catch (error) {
+    console.error("[mcp] analytics instrument failed", error)
+    return undefined
+  }
 }
 
 export function flushMcpAnalytics(
@@ -48,10 +62,9 @@ export function flushMcpAnalytics(
   posthog: PostHog | undefined,
   waitUntil: (promise: Promise<unknown>) => void
 ) {
-  if (!analytics || !posthog) return
+  if (!posthog) return
   waitUntil(
-    analytics
-      .flush()
+    (analytics ? analytics.flush() : Promise.resolve())
       .finally(() => posthog.shutdown())
       .catch((error: unknown) => {
         console.error("[mcp] analytics flush failed", error)

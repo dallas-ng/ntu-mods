@@ -558,6 +558,29 @@ describe("analytics", () => {
       flush.mock.invocationCallOrder[0]
     )
   })
+
+  it("still serves the tool call if PostHog capture, flush, and shutdown fail", async () => {
+    env.PUBLIC_POSTHOG_TOKEN = "phc_test"
+    vi.spyOn(PostHog.prototype, "capture").mockImplementation(() => {
+      throw new Error("capture down")
+    })
+    vi.spyOn(PostHog.prototype, "flush").mockRejectedValue(
+      new Error("flush down")
+    )
+    vi.spyOn(PostHog.prototype, "shutdown").mockRejectedValue(
+      new Error("shutdown down")
+    )
+    vi.spyOn(console, "log").mockImplementation(() => {})
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    vi.spyOn(console, "error").mockImplementation(() => {})
+
+    const res = await handle()(call("get_module", { code: "AB1000" }))
+    expect(res.status).toBe(200)
+    expect(await toolText(res)).toMatchObject({ code: "AB1000" })
+
+    expect(waitUntil).toHaveBeenCalledTimes(1)
+    await expect(waitUntil.mock.calls[0][0]).resolves.toBeUndefined()
+  })
 })
 
 describe("inputs through the tool schema", () => {
