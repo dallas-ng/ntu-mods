@@ -4,6 +4,7 @@ import {
   MissingRequiredClientCapabilityError,
   UnsupportedProtocolVersionError
 } from "@modelcontextprotocol/server"
+import type { McpAnalytics, PostHog } from "@posthog/mcp"
 import { env, waitUntil } from "cloudflare:workers"
 
 import { MAX_BODY_BYTES, MCP_DISABLED_RETRY_AFTER } from "@/lib/mcp/limits"
@@ -22,7 +23,7 @@ import {
   type MetricContext
 } from "@/lib/server/metrics"
 
-import { clientProperties, createMcpCapture, newSessionId } from "./analytics"
+import { createMcpPostHogClient, flushMcpAnalytics } from "./analytics"
 import type { McpHandlers } from "./handlers"
 import { createMcpServer } from "./server"
 
@@ -91,7 +92,6 @@ function clientName(params: unknown): string | undefined {
  * every tool is cheap by construction.
  */
 export function createMcpEndpoint(handlers: McpHandlers) {
-  const capture = createMcpCapture(env.PUBLIC_POSTHOG_TOKEN, waitUntil)
   const reportError = (error: unknown, properties: Record<string, unknown>) =>
     reportServerError(
       env.PUBLIC_POSTHOG_TOKEN,
@@ -100,20 +100,6 @@ export function createMcpEndpoint(handlers: McpHandlers) {
       error,
       properties
     )
-  const mcp = withoutJsonModeWarning(() =>
-    createMcpHandler(
-      () => createMcpServer(handlers, capture, reportError, metricsSink()),
-      {
-        legacy: "stateless",
-        responseMode: "json",
-        onerror: (error) =>
-          (isCallerRejection(error) ? console.warn : console.error)(
-            "[mcp] protocol error",
-            error.message
-          )
-      }
-    )
-  )
 
   // One "mcp_http" point per request, rejections included; createMcpServer
   // adds one "mcp" point per tool call. The Mcp-Method header labels requests
@@ -189,20 +175,39 @@ export function createMcpEndpoint(handlers: McpHandlers) {
     metric.route = methodLabel(message.method)
     metric.client = clientName(message.params)
 
-    const timestamp = new Date()
-    const response = await mcp.fetch(request, { parsedBody: body })
-    // The 2025 handshake. Each request is its own session (see analytics.ts),
-    // so this mainly counts clients and protocol versions.
-    if (capture && message.method === "initialize" && response.ok) {
-      const params = (message.params ?? {}) as Record<string, unknown>
-      capture("$mcp_initialize", newSessionId(), timestamp, {
-        ...clientProperties({
-          clientInfo: params.clientInfo,
-          protocolVersion: params.protocolVersion,
-          capabilities: params.capabilities,
-          headers: request.headers
-        })
-      })
+    const token = env.PUBLIC_POSTHOG_TOKEN
+    let posthog: PostHog | undefined
+    let analytics: McpAnalytics | undefined
+    const mcp = withoutJsonModeWarning(() =>
+      createMcpHandler(
+        () => {
+          posthog = token ? createMcpPostHogClient(token) : undefined
+          const built = createMcpServer(
+            handlers,
+            posthog,
+            reportError,
+            metricsSink()
+          )
+          analytics = built.analytics
+          return built.server
+        },
+        {
+          legacy: "stateless",
+          responseMode: "json",
+          onerror: (error) =>
+            (isCallerRejection(error) ? console.warn : console.error)(
+              "[mcp] protocol error",
+              error.message
+            )
+        }
+      )
+    )
+
+    let response: Response
+    try {
+      response = await mcp.fetch(request, { parsedBody: body })
+    } finally {
+      flushMcpAnalytics(analytics, posthog, waitUntil)
     }
     const headers = new Headers(response.headers)
     headers.set("Cache-Control", "no-store")

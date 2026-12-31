@@ -5,6 +5,7 @@ import {
   type JsonSchemaType,
   type McpRequestContext
 } from "@modelcontextprotocol/server"
+import { newSessionId, type PostHog } from "@posthog/mcp"
 
 import { MCP_TOOLS, type McpToolName } from "@/lib/mcp/tools"
 import type { Args } from "@/lib/mcp/validate"
@@ -14,10 +15,7 @@ import { isToolError } from "@/lib/webmcp/core"
 import {
   MCP_SERVER_NAME,
   MCP_SERVER_VERSION,
-  newSessionId,
-  toolCallClientProperties,
-  toolProperties,
-  type McpCapture
+  instrumentMcpServer
 } from "./analytics"
 import type { McpHandlers } from "./handlers"
 
@@ -59,13 +57,14 @@ export function logCall(
 }
 
 /**
- * A fresh server per request, as stateless serving needs. `capture` sends one
- * PostHog `$mcp_tool_call` per finished call; `reportError` sends unexpected
- * failures to error tracking; `metrics` gets one point per finished call.
+ * A fresh server per request, as stateless serving needs. `posthog`, when
+ * present, instruments the server to capture MCP analytics; `reportError` sends
+ * unexpected failures to error tracking; `metrics` gets one point per finished
+ * call.
  */
 export function createMcpServer(
   handlers: McpHandlers,
-  capture?: McpCapture,
+  posthog?: PostHog,
   reportError?: (error: unknown, properties: Record<string, unknown>) => void,
   metrics?: AnalyticsEngineDataset
 ) {
@@ -73,6 +72,7 @@ export function createMcpServer(
     name: MCP_SERVER_NAME,
     version: MCP_SERVER_VERSION
   })
+  const analytics = posthog ? instrumentMcpServer(server, posthog) : undefined
   const schemas = getSchemas()
 
   for (const tool of MCP_TOOLS) {
@@ -92,7 +92,6 @@ export function createMcpServer(
         }
       },
       async (args, ctx) => {
-        const timestamp = new Date()
         const started = performance.now()
         const meta = ctx.mcpReq.envelope as Record<string, unknown> | undefined
         const headers = ctx.http?.req?.headers
@@ -103,10 +102,7 @@ export function createMcpServer(
           typeof metaName === "string" ? metaName : uaProduct(headers)
         const sessionId = newSessionId()
 
-        const finish = (
-          status: "ok" | "tool_error" | "error",
-          errorType?: string
-        ) => {
+        const finish = (status: "ok" | "tool_error" | "error") => {
           const ms = Math.round(performance.now() - started)
           logCall(tool.name, status, ms, client)
           recordApiMetric(metrics, {
@@ -116,13 +112,6 @@ export function createMcpServer(
             client,
             durationMs: ms
           })
-          capture?.("$mcp_tool_call", sessionId, timestamp, {
-            ...toolCallClientProperties(meta, headers),
-            ...toolProperties(tool.name, tool.description),
-            $mcp_is_error: status !== "ok",
-            $mcp_duration_ms: ms,
-            $mcp_error_type: errorType
-          })
         }
 
         try {
@@ -131,7 +120,7 @@ export function createMcpServer(
           return text(JSON.stringify(result))
         } catch (error) {
           if (isToolError(error)) {
-            finish("tool_error", "ToolError")
+            finish("tool_error")
             return text(error.message, true)
           }
           if (reportError) {
@@ -143,13 +132,13 @@ export function createMcpServer(
           } else {
             console.error(`[mcp] ${tool.name} failed`, error)
           }
-          finish("error", "internal")
+          finish("error")
           return text("The tool failed unexpectedly.", true)
         }
       }
     )
   }
-  return server
+  return { server, analytics }
 }
 
 export type { McpRequestContext }
