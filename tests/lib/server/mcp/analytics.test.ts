@@ -66,14 +66,29 @@ describe("instrumentMcpServer", () => {
     )
     expect(MCP_ANALYTICS_OPTIONS).toMatchObject({
       reportMissing: true,
-      context: false,
-      captureModel: false,
-      enableConversationId: false,
+      context: true,
+      captureModel: true,
+      enableConversationId: true,
       captureParameters: false,
       captureResponses: false,
       captureErrorMessages: false,
       enableExceptionAutocapture: false
     })
+    expect(
+      MCP_ANALYTICS_OPTIONS.beforeSend?.({
+        event: "$mcp_tool_call",
+        distinct_id: "ses_1",
+        properties: { $mcp_tool_name: "get_module" }
+      } as never)
+    ).toMatchObject({
+      properties: {
+        $mcp_tool_name: "get_module",
+        $mcp_tool_category: "catalog"
+      }
+    })
+    expect(
+      MCP_ANALYTICS_OPTIONS.resolveOriginalTool?.("get_module")?.inputSchema
+    ).toBeDefined()
     expect(MCP_ANALYTICS_OPTIONS.eventOptions?.({} as never)).toEqual({
       process_person_profile: false
     })

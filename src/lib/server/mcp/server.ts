@@ -7,7 +7,11 @@ import {
 } from "@modelcontextprotocol/server"
 import { newSessionId, type PostHog } from "@posthog/mcp"
 
-import { MCP_TOOLS, type McpToolName } from "@/lib/mcp/tools"
+import {
+  MCP_TOOL_CATEGORIES,
+  MCP_TOOLS,
+  type McpToolName
+} from "@/lib/mcp/tools"
 import type { Args } from "@/lib/mcp/validate"
 import { recordApiMetric, uaProduct } from "@/lib/server/metrics"
 import { isToolError } from "@/lib/webmcp/core"
@@ -89,6 +93,9 @@ export function createMcpServer(
           destructiveHint: false,
           idempotentHint: true,
           openWorldHint: false
+        },
+        _meta: {
+          category: MCP_TOOL_CATEGORIES[tool.name as McpToolName]
         }
       },
       async (args, ctx) => {

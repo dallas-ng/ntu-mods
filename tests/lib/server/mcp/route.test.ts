@@ -536,8 +536,16 @@ describe("analytics", () => {
     vi.spyOn(console, "log").mockImplementation(() => {})
     vi.spyOn(console, "warn").mockImplementation(() => {})
 
-    const res = await handle()(call("list_semesters"))
+    const res = await handle()(
+      call("list_semesters", {
+        context: "Check available semesters",
+        llm_model: "claude-sonnet-4-6"
+      })
+    )
     expect(res.status).toBe(200)
+    expect(await toolText(res)).toMatchObject({
+      conversation_id: expect.any(String)
+    })
 
     expect(waitUntil).toHaveBeenCalledTimes(1)
     await waitUntil.mock.calls[0][0]
@@ -547,7 +555,13 @@ describe("analytics", () => {
       .find((event) => event.event === "$mcp_tool_call")
     expect(toolCall).toMatchObject({
       event: "$mcp_tool_call",
-      properties: { $mcp_tool_name: "list_semesters" },
+      properties: {
+        $mcp_tool_name: "list_semesters",
+        $mcp_tool_category: "catalog",
+        $mcp_intent: "Check available semesters",
+        $mcp_llm_model: "claude-sonnet-4-6",
+        $mcp_conversation_id: expect.any(String)
+      },
       options: { process_person_profile: false }
     })
     expect(toolCall?.properties).not.toHaveProperty("$mcp_parameters")

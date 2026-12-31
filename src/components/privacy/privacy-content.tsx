@@ -369,24 +369,28 @@ const PrivacyContent = () => {
           the client (the MCP client name, or the start of its User-Agent). The
           same details, without an IP address, are kept as anonymous usage
           counts in Cloudflare Workers Analytics Engine, and sent to PostHog
-          with what the client reports about itself (its name, version and
-          protocol details). For those course and planning tools, we do not log
-          or send what you or the assistant searched for or asked about, and we
-          do not store calls in our own database. The server also provides a
+          with what the client reports about itself (its name, version, protocol
+          details and reported model), a generated conversation ID that groups
+          calls within the same chat without linking to an account or profile,
+          and a short intent note from the assistant explaining why it called
+          the tool. For course and planning tools, we do not log or send the
+          tool arguments, search queries, results or error messages, and we do
+          not store calls in our own database. The server also provides a
           get_more_tools tool that an assistant may call when a request needs a
           capability NTUMods does not yet support; that call sends the
           assistant&apos;s description of the missing capability to PostHog so
-          we know what to build next, without linking it to an account or
-          profile. Avoid including personal details in requests that might
-          trigger it. We do not share these records beyond those providers, and
-          we do not use them for advertising. As with the API, we count requests
-          per IP address using Cloudflare&apos;s rate limiting, and Cloudflare
-          may keep standard server logs, including IP addresses. The assistant
-          you connect is a separate service, and what you tell it is handled by
-          its provider under that provider&apos;s own privacy policy. We keep no
-          account or profile for MCP users, so we have nothing of ours to look
-          up or delete. Server logs held by Cloudflare follow its retention
-          settings. For questions or requests, email{" "}
+          we know what to build next. PostHog&apos;s SDK automatically redacts
+          emails, phone numbers, IP addresses and card numbers from intent text
+          before sending, and we recommend avoiding personal details in prompts
+          to your assistant. We do not share these records beyond those
+          providers, and we do not use them for advertising. As with the API, we
+          count requests per IP address using Cloudflare&apos;s rate limiting,
+          and Cloudflare may keep standard server logs, including IP addresses.
+          The assistant you connect is a separate service, and what you tell it
+          is handled by its provider under that provider&apos;s own privacy
+          policy. We keep no account or profile for MCP users, so we have
+          nothing of ours to look up or delete. Server logs held by Cloudflare
+          follow its retention settings. For questions or requests, email{" "}
           <TextLink href="mailto:feedback@ntumods.com">
             feedback@ntumods.com
           </TextLink>{" "}

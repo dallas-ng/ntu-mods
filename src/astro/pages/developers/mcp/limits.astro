@@ -329,11 +329,12 @@ const rpcError = `{
       </li>
       <li>
         The server logs one line per call and records anonymous per-call usage
-        telemetry (tool name, status, latency, error flag, and client metadata
-        such as client name, protocol version and capabilities). Requests are
-        not linked to a user or session. For course and planning tools,
-        arguments, search queries, results and error messages are never logged
-        or sent.
+        telemetry (tool name, category, status, latency, error flag, client
+        metadata such as client name, protocol version, capabilities and
+        reported model, a generated conversation ID, and a short intent note
+        from the assistant). Calls are not linked to a user account or profile.
+        For course and planning tools, tool arguments, search queries, results
+        and error messages are never logged or sent.
       </li>
       <li>
         The server never sees your saved timetable, plans, transcript or STARS

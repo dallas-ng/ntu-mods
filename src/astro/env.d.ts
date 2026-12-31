@@ -166,6 +166,8 @@ interface ImportMetaEnv {
   readonly PUBLIC_POSTHOG_TOKEN: string
   /** Hash of public/data/api at build time; see astro.config.mjs. */
   readonly PUBLIC_DATA_VERSION?: string
+  /** Git commit SHA at build time for MCP analytics; see astro.config.mjs. */
+  readonly SERVER_BUILD?: string
   /** Hash of course vacancy response code for caches.default versioning. */
   readonly VACANCY_CACHE_VERSION?: string
   /** True only while `astro build` prerenders pages; see astro.config.mjs. */

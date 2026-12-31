@@ -5,27 +5,59 @@ import {
   type McpAnalytics
 } from "@posthog/mcp"
 
+import {
+  MCP_TOOL_CATEGORIES,
+  MCP_TOOLS,
+  type McpToolName
+} from "@/lib/mcp/tools"
+
 // PostHog MCP Analytics via @posthog/mcp.
-// Privacy: regular tool calls never send arguments, results, error messages or
-// a `context`/intent argument (search queries are free text typed by students).
-// `reportMissing: true` adds the `get_more_tools` virtual tool so agents can
-// report missing capabilities to PostHog. `enableConversationId: false` avoids
-// injecting an extra tool argument that strict schemas or JSON-parsed results
-// could break.
+// Privacy: tool arguments, responses and error messages are never sent
+// (`captureParameters`, `captureResponses`, `captureErrorMessages` stay off).
+// Agent intent (`context`), reported model (`llm_model`), anonymous
+// `conversation_id` grouping and `get_more_tools` (`reportMissing`) are
+// enabled; `@posthog/mcp` automatically redacts emails, phone numbers, IPs and
+// card numbers from intent strings.
 
 export const MCP_SERVER_NAME = "ntumods"
 export const MCP_SERVER_VERSION = "1.1.0"
 export const POSTHOG_HOST = "https://us.i.posthog.com"
 
+const MCP_TOOLS_BY_NAME = new Map(MCP_TOOLS.map((tool) => [tool.name, tool]))
+
+const serverBuild =
+  typeof import.meta.env?.SERVER_BUILD === "string" &&
+  import.meta.env.SERVER_BUILD.length > 0
+    ? import.meta.env.SERVER_BUILD
+    : undefined
+
 export const MCP_ANALYTICS_OPTIONS: MCPAnalyticsOptions = {
   reportMissing: true,
-  context: false,
-  captureModel: false,
-  enableConversationId: false,
+  context: true,
+  captureModel: true,
+  enableConversationId: true,
   captureParameters: false,
   captureResponses: false,
   captureErrorMessages: false,
   enableExceptionAutocapture: false,
+  ...(serverBuild ? { serverBuild } : {}),
+  resolveOriginalTool: (toolName) => {
+    const tool = MCP_TOOLS_BY_NAME.get(toolName as McpToolName)
+    return tool
+      ? { inputSchema: tool.inputSchema as Record<string, unknown> }
+      : undefined
+  },
+  beforeSend: (event) => {
+    const toolName = event.properties.$mcp_tool_name
+    const category =
+      typeof toolName === "string"
+        ? MCP_TOOL_CATEGORIES[toolName as McpToolName]
+        : undefined
+    if (category && !event.properties.$mcp_tool_category) {
+      event.properties.$mcp_tool_category = category
+    }
+    return event
+  },
   eventOptions: () => ({ process_person_profile: false }),
   logger: (message) => {
     if (message.startsWith("Missing tool reported:")) return
