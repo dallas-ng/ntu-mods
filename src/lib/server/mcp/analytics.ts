@@ -20,7 +20,7 @@ import {
 // card numbers from intent and feedback strings.
 
 export const MCP_SERVER_NAME = "ntumods"
-export const MCP_SERVER_VERSION = "1.1.0"
+export const MCP_SERVER_VERSION = "1.1.1"
 export const POSTHOG_HOST = "https://us.i.posthog.com"
 
 const MCP_TOOLS_BY_NAME = new Map(MCP_TOOLS.map((tool) => [tool.name, tool]))
