@@ -19,7 +19,7 @@ import {
   MCP_SEARCH_MAX_LIMIT,
   MODULE_API_RATE_LIMIT_PER_MIN
 } from "@/lib/mcp/limits"
-import { MCP_TOPICS } from "@/lib/mcp/topics"
+import { MCP_SERVER_DESCRIPTION, MCP_TOPICS } from "@/lib/mcp/topics"
 import { formatCount } from "@/lib/format"
 
 type RateLimitSpec =
@@ -234,13 +234,12 @@ export const PUBLIC_SURFACES = [
       type: "application/mcp-server-card+json",
       examplePath: "/mcp/server-card",
       displayName: "NTUMods MCP server",
-      description:
-        "Connection details for the public, read-only MCP server. It provides tools to list semesters, search modules, and read module records, class indexes, vacancies, exams and programme AU requirements (get_programme_au), and to plan timetables, compare programmes, check degree progress, plan CGPA and choose FGO (S/U) modules.",
-      tags: ["mcp", "tools", "modules", "ntu"],
+      description: MCP_SERVER_DESCRIPTION,
+      tags: ["mcp", "tools", "modules", "bde", "stars", "fgo", "ntu"],
       representativeQueries: [
-        "How do I connect an MCP client to NTUMods?",
-        "Which MCP tools can look up NTU module prerequisites?",
-        "Which modules should I S/U at NTU?",
+        "Recommend an easy no-exam BDE at NTU this semester.",
+        "Which MCP tools can look up NTU module prerequisites and STARS vacancies?",
+        "Which modules should I FGO (S/U) at NTU to maximise my CGPA?",
         "Which NTU indexes fit together without clashing?"
       ]
     },

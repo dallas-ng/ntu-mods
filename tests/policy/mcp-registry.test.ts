@@ -16,6 +16,8 @@ describe("MCP registry manifest", () => {
 
   it("points at the public server and remote endpoint", () => {
     expect(server.name).toBe("com.ntumods/mcp")
+    expect(server.description.length).toBeLessThanOrEqual(100)
+    expect(server.description).toContain("BDE")
     expect(server.remotes).toContainEqual({
       type: "streamable-http",
       url: "https://ntumods.com/mcp"

@@ -250,6 +250,11 @@ describe("protocol", () => {
     )
     expect(init.status).toBe(200)
     expect(init.headers.get("mcp-session-id")).toBeNull()
+    const initMsg = await message(init)
+    expect(initMsg.result.serverInfo.description).toContain("BDE")
+    expect(initMsg.result.instructions).toContain("BDE")
+    expect(initMsg.result.instructions).toContain("STARS")
+    expect(initMsg.result.instructions).toContain("FGO")
     const list = await message(
       await h(
         post(
