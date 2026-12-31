@@ -6,8 +6,11 @@ name: "Publish: MCP registry"
 # registry rejects re-publishing an existing version, so a push that did not
 # change the version increments the patch part in server.json and
 # MCP_SERVER_VERSION in src/lib/server/mcp/analytics.ts and commits it before
-# publishing. HTTP domain auth needs the MCP_REGISTRY_PRIVATE_KEY secret; the
-# matching public key is public/.well-known/mcp-registry-auth.
+# publishing. The automated commit is pushed with GITHUB_TOKEN (which GitHub
+# does not use to trigger another workflow run) and carries [skip ci] so it
+# still cannot re-trigger this workflow if the push token is ever changed.
+# HTTP domain auth needs the MCP_REGISTRY_PRIVATE_KEY secret; the matching
+# public key is public/.well-known/mcp-registry-auth.
 
 on:
   push:
@@ -40,7 +43,17 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Install mcp-publisher
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+          ./mcp-publisher --version
+
+      - name: Validate server.json
+        run: ./mcp-publisher validate
+
       - name: Bump patch version if this push did not
+        id: bump
         if: github.event_name == 'push'
         shell: bash
         run: |
@@ -49,9 +62,22 @@ jobs:
           if [[ "$before" =~ ^0+$ ]]; then
             before=""
           fi
+          current=$(jq -r .version server.json)
+
+          # A queued run checks out its own push, which can be behind main when
+          # an earlier run already bumped the version on top of it. That run
+          # published a version covering this push, so skip bumping and
+          # publishing again.
+          git fetch --no-tags origin main
+          live=$(git show FETCH_HEAD:server.json | jq -r .version)
+          if [ "$live" != "$current" ]; then
+            echo "main is already at $live while this push is at $current; skipping publish."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           if [ -n "$before" ] && git cat-file -e "$before^{commit}" 2>/dev/null; then
             previous=$(git show "$before:server.json" | jq -r .version)
-            current=$(jq -r .version server.json)
             if [ "$previous" != "$current" ]; then
               echo "Version changed in this push: $previous -> $current"
               exit 0
@@ -63,27 +89,30 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add server.json src/lib/server/mcp/analytics.ts
-          git commit -q -m "chore(mcp): bump server version to $next (automated)"
+          git commit -q -m "chore(mcp): bump server version to $next (automated) [skip ci]"
           for attempt in 1 2 3; do
             if git push origin HEAD:main; then
               exit 0
             fi
+            git rebase --abort 2>/dev/null || true
             if [ "$attempt" -eq 3 ]; then break; fi
             git fetch --no-tags origin main
-            git rebase origin/main
+            live=$(git show FETCH_HEAD:server.json | jq -r .version)
+            if [ "$live" != "$current" ]; then
+              echo "main changed to $live while bumping; skipping this publish."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if ! git rebase FETCH_HEAD; then
+              git rebase --abort 2>/dev/null || true
+              echo "::error::Could not rebase the MCP version bump onto main."
+              exit 1
+            fi
           done
           exit 1
 
-      - name: Install mcp-publisher
-        run: |
-          set -euo pipefail
-          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
-          ./mcp-publisher --version
-
-      - name: Validate server.json
-        run: ./mcp-publisher validate
-
       - name: Login to MCP registry
+        if: steps.bump.outputs.skip != 'true'
         env:
           MCP_PRIVATE_KEY: ${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}
         run: |
@@ -94,4 +123,5 @@ jobs:
           ./mcp-publisher login http --domain ntumods.com
 
       - name: Publish to MCP registry
+        if: steps.bump.outputs.skip != 'true'
         run: ./mcp-publisher publish
