@@ -1,91 +1,123 @@
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const capture = vi.fn()
-const shutdown = vi.fn(() => Promise.resolve())
-vi.mock("@/lib/posthog-server", () => ({
-  createPostHogClient: () => ({ capture, shutdown })
+const mocks = vi.hoisted(() => ({
+  instrument: vi.fn(),
+  PostHog: vi.fn()
+}))
+
+vi.mock("@posthog/mcp", () => ({
+  instrument: mocks.instrument,
+  PostHog: mocks.PostHog
 }))
 
 // Another test file may have loaded the real client already
 vi.resetModules()
-const { capabilityList, clientProperties, createMcpCapture, newSessionId } =
-  await import("@/lib/server/mcp/analytics")
+const {
+  createMcpPostHogClient,
+  flushMcpAnalytics,
+  instrumentMcpServer,
+  MCP_ANALYTICS_OPTIONS,
+  POSTHOG_HOST
+} = await import("@/lib/server/mcp/analytics")
 
-describe("capabilityList", () => {
-  it("lists object keys and their children, sorted and unique", () => {
-    expect(
-      capabilityList({
-        sampling: {},
-        roots: { listChanged: true },
-        experimental: null,
-        flag: true
-      })
-    ).toEqual(["roots", "roots.listChanged", "sampling"])
-  })
+beforeEach(() => {
+  mocks.instrument.mockReset()
+  mocks.PostHog.mockReset()
+})
 
-  it("is undefined when nothing counts", () => {
-    expect(capabilityList(undefined)).toBeUndefined()
-    expect(capabilityList({ flag: true })).toBeUndefined()
+describe("createMcpPostHogClient", () => {
+  it("creates a us.i.posthog.com client that flushes every event", () => {
+    const client = createMcpPostHogClient("phc_test")
+    expect(POSTHOG_HOST).toBe("https://us.i.posthog.com")
+    expect(mocks.PostHog).toHaveBeenCalledWith("phc_test", {
+      host: "https://us.i.posthog.com",
+      flushAt: 1,
+      flushInterval: 0
+    })
+    expect(client).toBe(mocks.PostHog.mock.instances[0])
   })
 })
 
-describe("clientProperties", () => {
-  it("reads clientInfo, protocol version and headers, cut to 256", () => {
-    const props = clientProperties({
-      clientInfo: { name: "claude-ai", version: "x".repeat(300) },
-      headers: new Headers({
-        "user-agent": "Claude-User",
-        "mcp-protocol-version": "2025-06-18",
-        "x-anthropic-client": "claude.ai"
-      })
+describe("instrumentMcpServer", () => {
+  it("instruments with the privacy-preserving options", () => {
+    const analytics = { capture: vi.fn(), flush: vi.fn() }
+    mocks.instrument.mockReturnValueOnce(analytics)
+    const server = { server: true }
+    const posthog = { capture: vi.fn() }
+
+    expect(instrumentMcpServer(server, posthog as never)).toBe(analytics)
+    expect(mocks.instrument).toHaveBeenCalledWith(
+      server,
+      posthog,
+      MCP_ANALYTICS_OPTIONS
+    )
+    expect(MCP_ANALYTICS_OPTIONS).toMatchObject({
+      context: false,
+      captureModel: false,
+      enableConversationId: false,
+      captureParameters: false,
+      captureResponses: false,
+      captureErrorMessages: false,
+      enableExceptionAutocapture: false
     })
-    expect(props).toMatchObject({
-      $mcp_source: "posthog_mcp_analytics",
-      $mcp_server_name: "ntumods",
-      $mcp_client_name: "claude-ai",
-      $mcp_protocol_version: "2025-06-18",
-      $mcp_client_user_agent: "Claude-User",
-      $mcp_vendor_client: "claude.ai"
+    expect(MCP_ANALYTICS_OPTIONS.eventOptions?.({} as never)).toEqual({
+      process_person_profile: false
     })
-    expect(props.$mcp_client_version).toHaveLength(256)
   })
 })
 
-describe("createMcpCapture", () => {
-  it("sends an anonymous event keyed by the session and flushes later", async () => {
+describe("flushMcpAnalytics", () => {
+  it("does nothing without analytics or a client", () => {
     const waitUntil = vi.fn()
-    const send = createMcpCapture("phc_test", waitUntil)!
-    const sessionId = newSessionId()
-    const timestamp = new Date(0)
-    send("$mcp_tool_call", sessionId, timestamp, {
-      $mcp_is_error: false,
-      $mcp_error_type: undefined
-    })
+    const analytics = { capture: vi.fn(), flush: vi.fn() }
+    const posthog = { shutdown: vi.fn() }
 
+    flushMcpAnalytics(undefined, posthog as never, waitUntil)
+    flushMcpAnalytics(analytics, undefined, waitUntil)
+    expect(waitUntil).not.toHaveBeenCalled()
+  })
+
+  it("flushes then shuts down the client via waitUntil", async () => {
+    const order: string[] = []
+    const analytics = {
+      capture: vi.fn(),
+      flush: vi.fn(async () => {
+        order.push("flush")
+      })
+    }
+    const shutdown = vi.fn(async () => {
+      order.push("shutdown")
+    })
+    const waitUntil = vi.fn()
+
+    flushMcpAnalytics(analytics, { shutdown } as never, waitUntil)
     expect(waitUntil).toHaveBeenCalledTimes(1)
     await waitUntil.mock.calls[0][0]
-    expect(sessionId).toMatch(/^ses_[0-9a-f-]{36}$/)
-    expect(capture).toHaveBeenCalledWith({
-      event: "$mcp_tool_call",
-      distinctId: sessionId,
-      timestamp,
-      disableGeoip: true,
-      options: { process_person_profile: false },
-      properties: { $mcp_is_error: false, $session_id: sessionId }
-    })
+
+    expect(order).toEqual(["flush", "shutdown"])
+    expect(shutdown).toHaveBeenCalledTimes(1)
   })
 
-  it("never throws into the request", async () => {
-    capture.mockImplementationOnce(() => {
-      throw new Error("boom")
-    })
+  it("still shuts down when flush fails and swallows the error", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    const analytics = {
+      capture: vi.fn(),
+      flush: vi.fn(async () => {
+        throw new Error("boom")
+      })
+    }
+    const shutdown = vi.fn(async () => {})
     const waitUntil = vi.fn()
-    const send = createMcpCapture("phc_test", waitUntil)!
+
     expect(() =>
-      send("$mcp_initialize", newSessionId(), new Date(), {})
+      flushMcpAnalytics(analytics, { shutdown } as never, waitUntil)
     ).not.toThrow()
-    await waitUntil.mock.calls[0][0]
+    await expect(waitUntil.mock.calls[0][0]).resolves.toBeUndefined()
+    expect(shutdown).toHaveBeenCalledTimes(1)
+    expect(error).toHaveBeenCalledWith(
+      "[mcp] analytics flush failed",
+      expect.any(Error)
+    )
     error.mockRestore()
   })
 })

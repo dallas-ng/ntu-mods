@@ -1,10 +1,18 @@
 import { env } from "cloudflare:workers"
+import { PostHog } from "@posthog/mcp"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { MCP_TOOL_NAMES } from "@/lib/mcp/tools"
 import { createMcpEndpoint, MAX_BODY_BYTES } from "@/lib/server/mcp/endpoint"
 
 import { setup } from "./fixtures"
+
+const waitUntil = vi.hoisted(() => vi.fn())
+
+vi.mock("cloudflare:workers", async (original) => ({
+  ...(await original<typeof import("cloudflare:workers")>()),
+  waitUntil
+}))
 
 const URL_ = "https://ntumods.com/mcp"
 
@@ -57,6 +65,8 @@ afterEach(() => {
   delete env.API_METRICS
   delete env.MCP_LIMITER
   delete env.MCP_DISABLED
+  delete env.PUBLIC_POSTHOG_TOKEN
+  waitUntil.mockClear()
   vi.restoreAllMocks()
 })
 
@@ -508,6 +518,45 @@ describe("metrics", () => {
       post({ jsonrpc: "2.0", id: 1, result: {} }, { "mcp-method": "ping" })
     )
     expect(blobs().map((b) => b[1])).toEqual(["other", ""])
+  })
+})
+
+describe("analytics", () => {
+  it("captures a tool call without parameters or response, and flushes", async () => {
+    env.PUBLIC_POSTHOG_TOKEN = "phc_test"
+    const capture = vi
+      .spyOn(PostHog.prototype, "capture")
+      .mockImplementation(() => ({}) as never)
+    const flush = vi
+      .spyOn(PostHog.prototype, "flush")
+      .mockResolvedValue(undefined)
+    const shutdown = vi
+      .spyOn(PostHog.prototype, "shutdown")
+      .mockResolvedValue(undefined)
+    vi.spyOn(console, "log").mockImplementation(() => {})
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+
+    const res = await handle()(call("list_semesters"))
+    expect(res.status).toBe(200)
+
+    expect(waitUntil).toHaveBeenCalledTimes(1)
+    await waitUntil.mock.calls[0][0]
+
+    const toolCall = capture.mock.calls
+      .map((args) => args[0] as { event?: string; properties?: object })
+      .find((event) => event.event === "$mcp_tool_call")
+    expect(toolCall).toMatchObject({
+      event: "$mcp_tool_call",
+      properties: { $mcp_tool_name: "list_semesters" },
+      options: { process_person_profile: false }
+    })
+    expect(toolCall?.properties).not.toHaveProperty("$mcp_parameters")
+    expect(toolCall?.properties).not.toHaveProperty("$mcp_response")
+    expect(flush).toHaveBeenCalled()
+    expect(shutdown).toHaveBeenCalled()
+    expect(shutdown.mock.invocationCallOrder[0]).toBeGreaterThan(
+      flush.mock.invocationCallOrder[0]
+    )
   })
 })
 
