@@ -595,6 +595,72 @@ describe("analytics", () => {
     )
   })
 
+  it("advertises llm_model on every tool schema", async () => {
+    env.PUBLIC_POSTHOG_TOKEN = "phc_test"
+    vi.spyOn(PostHog.prototype, "capture").mockImplementation(
+      () => ({}) as never
+    )
+    vi.spyOn(PostHog.prototype, "flush").mockResolvedValue(undefined)
+    vi.spyOn(PostHog.prototype, "shutdown").mockResolvedValue(undefined)
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+
+    const res = await handle()(modern("tools/list"))
+    expect(res.status).toBe(200)
+    const listed = (await message(res)).result.tools as {
+      name: string
+      inputSchema: { properties?: Record<string, unknown> }
+    }[]
+    expect(listed.length).toBeGreaterThan(0)
+    for (const tool of listed) {
+      expect(tool.inputSchema.properties, tool.name).toHaveProperty("llm_model")
+    }
+    await Promise.all(waitUntil.mock.calls.map((c) => c[0]))
+  })
+
+  it("prefers client metadata over the llm_model argument", async () => {
+    env.PUBLIC_POSTHOG_TOKEN = "phc_test"
+    const capture = vi
+      .spyOn(PostHog.prototype, "capture")
+      .mockImplementation(() => ({}) as never)
+    vi.spyOn(PostHog.prototype, "flush").mockResolvedValue(undefined)
+    vi.spyOn(PostHog.prototype, "shutdown").mockResolvedValue(undefined)
+    vi.spyOn(console, "log").mockImplementation(() => {})
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+
+    const res = await handle()(
+      post(
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "list_semesters",
+            arguments: { llm_model: "self-reported-model" },
+            _meta: {
+              ...META,
+              "x-codex-turn-metadata": { model: "codex-metadata-model" }
+            }
+          }
+        },
+        {
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/call",
+          "mcp-name": "list_semesters"
+        }
+      )
+    )
+    expect(res.status).toBe(200)
+    await Promise.all(waitUntil.mock.calls.map((c) => c[0]))
+
+    const toolCall = capture.mock.calls
+      .map((args) => args[0] as { event?: string; properties?: object })
+      .find((event) => event.event === "$mcp_tool_call")
+    expect(toolCall?.properties).toMatchObject({
+      $mcp_llm_model: "codex-metadata-model",
+      $mcp_llm_model_source: "client_metadata"
+    })
+  })
+
   it("still serves the tool call if PostHog capture, flush, and shutdown fail", async () => {
     env.PUBLIC_POSTHOG_TOKEN = "phc_test"
     vi.spyOn(PostHog.prototype, "capture").mockImplementation(() => {
