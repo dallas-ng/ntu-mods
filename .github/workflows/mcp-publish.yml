@@ -5,7 +5,8 @@ name: "Publish: MCP registry"
 # server, its manifest or the server card changes on main, or by hand. The
 # registry rejects re-publishing an existing version, so a push that did not
 # change the version increments the patch part in server.json and
-# MCP_SERVER_VERSION in src/lib/server/mcp/analytics.ts and commits it before
+# MCP_SERVER_VERSION in src/lib/server/mcp/analytics.ts (or the minor part,
+# resetting the patch, when MCP_TOOL_NAMES gained a tool) and commits it before
 # publishing. The automated commit is pushed with GITHUB_TOKEN (which GitHub
 # does not use to trigger another workflow run) and carries [skip ci] so it
 # still cannot re-trigger this workflow if the push token is ever changed.
@@ -52,7 +53,7 @@ jobs:
       - name: Validate server.json
         run: ./mcp-publisher validate
 
-      - name: Bump patch version if this push did not
+      - name: Bump version if this push did not
         id: bump
         if: github.event_name == 'push'
         shell: bash
@@ -76,15 +77,17 @@ jobs:
             exit 0
           fi
 
+          bump_args=()
           if [ -n "$before" ] && git cat-file -e "$before^{commit}" 2>/dev/null; then
             previous=$(git show "$before:server.json" | jq -r .version)
             if [ "$previous" != "$current" ]; then
               echo "Version changed in this push: $previous -> $current"
               exit 0
             fi
+            bump_args=(--from "$before")
           fi
 
-          node scripts/bump-mcp-version.mjs
+          node scripts/bump-mcp-version.mjs "${bump_args[@]}"
           next=$(jq -r .version server.json)
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
