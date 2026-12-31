@@ -7,11 +7,16 @@ import {
 } from "@modelcontextprotocol/server"
 import { newSessionId, type PostHog } from "@posthog/mcp"
 
+import { siteConfig } from "@/config/site"
 import {
   MCP_TOOL_CATEGORIES,
   MCP_TOOLS,
   type McpToolName
 } from "@/lib/mcp/tools"
+import {
+  MCP_SERVER_DESCRIPTION,
+  MCP_SERVER_INSTRUCTIONS
+} from "@/lib/mcp/topics"
 import type { Args } from "@/lib/mcp/validate"
 import { recordApiMetric, uaProduct } from "@/lib/server/metrics"
 import { isToolError } from "@/lib/webmcp/core"
@@ -72,10 +77,18 @@ export function createMcpServer(
   reportError?: (error: unknown, properties: Record<string, unknown>) => void,
   metrics?: AnalyticsEngineDataset
 ) {
-  const server = new McpServer({
-    name: MCP_SERVER_NAME,
-    version: MCP_SERVER_VERSION
-  })
+  const server = new McpServer(
+    {
+      name: MCP_SERVER_NAME,
+      title: siteConfig.name,
+      version: MCP_SERVER_VERSION,
+      description: MCP_SERVER_DESCRIPTION,
+      websiteUrl: siteConfig.url
+    },
+    {
+      instructions: MCP_SERVER_INSTRUCTIONS
+    }
+  )
   const analytics = posthog ? instrumentMcpServer(server, posthog) : undefined
   const schemas = getSchemas()
 

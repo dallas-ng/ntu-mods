@@ -35,9 +35,9 @@ const TermsContent = () => {
           misuse the Service: do not attempt to disrupt it, overload it, scrape
           it beyond those documented surfaces, or bypass its rate limits. The
           MCP server is free to use from AI assistants (all course and planning
-          tools are read-only; the get_more_tools tool only records a
-          missing-capability note for us), but it is provided as is and its
-          answers may be late, incomplete or wrong.
+          tools are read-only; the send_feedback tool only records a
+          missing-capability or feedback note for us), but it is provided as is
+          and its answers may be late, incomplete or wrong.
         </p>
       </section>
 

@@ -15,9 +15,9 @@ import {
 // Privacy: tool arguments, responses and error messages are never sent
 // (`captureParameters`, `captureResponses`, `captureErrorMessages` stay off).
 // Agent intent (`context`), reported model (`llm_model`), anonymous
-// `conversation_id` grouping and `get_more_tools` (`reportMissing`) are
+// `conversation_id` grouping and `send_feedback` (`collectFeedback`) are
 // enabled; `@posthog/mcp` automatically redacts emails, phone numbers, IPs and
-// card numbers from intent strings.
+// card numbers from intent and feedback strings.
 
 export const MCP_SERVER_NAME = "ntumods"
 export const MCP_SERVER_VERSION = "1.1.0"
@@ -35,7 +35,7 @@ const serverBuild =
     : undefined
 
 export const MCP_ANALYTICS_OPTIONS: MCPAnalyticsOptions = {
-  reportMissing: true,
+  collectFeedback: true,
   context: true,
   captureModel: true,
   enableConversationId: true,
@@ -75,7 +75,7 @@ export const MCP_ANALYTICS_OPTIONS: MCPAnalyticsOptions = {
   },
   eventOptions: () => ({ process_person_profile: false }),
   logger: (message) => {
-    if (message.startsWith("Missing tool reported:")) return
+    if (message.startsWith("Agent feedback reported")) return
     console.warn("[mcp] analytics", message)
   }
 }
