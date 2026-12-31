@@ -77,16 +77,31 @@ function useKeyboard() {
   React.useEffect(() => {
     const vv = window.visualViewport
     if (!vv) return
+    let rafId: number | null = null
     const update = () => {
-      const inset = window.innerHeight - vv.height - vv.offsetTop
-      setKb(inset > 80 ? { inset, height: vv.height } : null)
+      const inset = Math.round(window.innerHeight - vv.height - vv.offsetTop)
+      const height = Math.round(vv.height)
+      setKb((prev) => {
+        if (inset <= 80) return prev === null ? prev : null
+        if (prev !== null && prev.inset === inset && prev.height === height)
+          return prev
+        return { inset, height }
+      })
+    }
+    const schedule = () => {
+      if (rafId !== null) return
+      rafId = requestAnimationFrame(() => {
+        rafId = null
+        update()
+      })
     }
     update()
-    vv.addEventListener("resize", update)
-    vv.addEventListener("scroll", update)
+    vv.addEventListener("resize", schedule)
+    vv.addEventListener("scroll", schedule)
     return () => {
-      vv.removeEventListener("resize", update)
-      vv.removeEventListener("scroll", update)
+      vv.removeEventListener("resize", schedule)
+      vv.removeEventListener("scroll", schedule)
+      if (rafId !== null) cancelAnimationFrame(rafId)
     }
   }, [])
   return kb
@@ -222,5 +237,6 @@ export {
   DrawerHeader,
   DrawerFooter,
   DrawerTitle,
-  DrawerDescription
+  DrawerDescription,
+  useKeyboard
 }
