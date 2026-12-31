@@ -1,11 +1,12 @@
 name: "Publish: MCP registry"
 
 # Publishes server.json to the official MCP registry
-# (registry.modelcontextprotocol.io, mirrored by github.com/mcp) when the
-# manifest changes on main, or by hand. The registry rejects re-publishing an
-# existing version, so bump "version" in server.json (together with
-# MCP_SERVER_VERSION in src/lib/server/mcp/analytics.ts) to trigger a new
-# listing. HTTP domain auth needs the MCP_REGISTRY_PRIVATE_KEY secret; the
+# (registry.modelcontextprotocol.io, mirrored by github.com/mcp) when the MCP
+# server, its manifest or the server card changes on main, or by hand. The
+# registry rejects re-publishing an existing version, so a push that did not
+# change the version increments the patch part in server.json and
+# MCP_SERVER_VERSION in src/lib/server/mcp/analytics.ts and commits it before
+# publishing. HTTP domain auth needs the MCP_REGISTRY_PRIVATE_KEY secret; the
 # matching public key is public/.well-known/mcp-registry-auth.
 
 on:
@@ -13,10 +14,15 @@ on:
     branches: [main]
     paths:
       - server.json
+      - src/lib/mcp/**
+      - src/lib/server/mcp/**
+      - src/astro/pages/mcp.ts
+      - src/astro/pages/mcp/**
+      - src/astro/pages/.well-known/mcp.json.ts
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: mcp-publish
@@ -31,6 +37,42 @@ jobs:
     steps:
       - name: Checkout repo
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Bump patch version if this push did not
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          set -euo pipefail
+          before='${{ github.event.before }}'
+          if [[ "$before" =~ ^0+$ ]]; then
+            before=""
+          fi
+          if [ -n "$before" ] && git cat-file -e "$before^{commit}" 2>/dev/null; then
+            previous=$(git show "$before:server.json" | jq -r .version)
+            current=$(jq -r .version server.json)
+            if [ "$previous" != "$current" ]; then
+              echo "Version changed in this push: $previous -> $current"
+              exit 0
+            fi
+          fi
+
+          node scripts/bump-mcp-version.mjs
+          next=$(jq -r .version server.json)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add server.json src/lib/server/mcp/analytics.ts
+          git commit -q -m "chore(mcp): bump server version to $next (automated)"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then break; fi
+            git fetch --no-tags origin main
+            git rebase origin/main
+          done
+          exit 1
 
       - name: Install mcp-publisher
         run: |
