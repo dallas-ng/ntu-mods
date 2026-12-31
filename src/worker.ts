@@ -174,10 +174,14 @@ async function sweepVacancies(db: D1Database, now: number) {
   }
 }
 
-async function runSwapJob(env: WorkerEnv, now: number) {
+async function runSwapJob(
+  env: WorkerEnv,
+  now: number,
+  options?: { checkVacancies?: boolean }
+) {
   try {
     const { scheduledSwapJob } = await import("@/lib/server/swap/job")
-    await scheduledSwapJob(env, now)
+    await scheduledSwapJob(env, now, options)
   } catch (error) {
     console.error(JSON.stringify({ swapJob: "error", error: String(error) }))
   }
@@ -405,7 +409,11 @@ export default {
   ) {
     // The daily cron falls in one of the swap cron's minutes.
     if (controller.cron !== DAILY)
-      ctx.waitUntil(runSwapJob(env, controller.scheduledTime))
+      ctx.waitUntil(
+        runSwapJob(env, controller.scheduledTime, {
+          checkVacancies: controller.cron !== SWAP_CRON
+        })
+      )
     if (!env.DB || controller.cron === SWAP_CRON) return
     if (isWatchdogTime(controller)) {
       ctx.waitUntil(checkPipelines(env.DB, env, controller.scheduledTime))

@@ -82,7 +82,45 @@ interface JobDeps {
   send: SendEmail | null
   /** Signs the answer links. Without it they go to the page. */
   secret: string | null
+  /** False outside NTU vacancy hours, when vacancy_latest never updates. */
+  checkVacancies?: boolean
 }
+
+interface Preflight {
+  lease: string | null
+  purged_at: string | null
+  vacancy_cursor: string | null
+  match_version: string | null
+  match_clean_version: string | null
+  match_next_at: string | null
+  has_due_matches: number
+  has_outbox: number
+  has_live_requests: number
+}
+
+const PREFLIGHT_SQL = `
+  SELECT
+    (SELECT value FROM swap_state WHERE key = 'lease') AS lease,
+    (SELECT value FROM swap_state WHERE key = 'purged_at') AS purged_at,
+    (SELECT value FROM swap_state WHERE key = 'vacancy_cursor') AS vacancy_cursor,
+    (SELECT value FROM swap_state WHERE key = 'match_version') AS match_version,
+    (SELECT value FROM swap_state WHERE key = 'match_clean_version') AS match_clean_version,
+    (SELECT value FROM swap_state WHERE key = 'match_next_at') AS match_next_at,
+    EXISTS (
+      SELECT 1 FROM matches
+      WHERE status IN ('proposed', 'accepted') AND expires_at <= ?1
+    ) AS has_due_matches,
+    EXISTS (
+      SELECT 1 FROM outbox
+      WHERE sent_at IS NULL
+        AND (
+          (attempts < ${MAX_ATTEMPTS} AND send_after <= ?1)
+          OR (kind = 'vacancy_open' AND json_extract(payload, '$.queuedAt') < ?3)
+        )
+    ) AS has_outbox,
+    EXISTS (
+      SELECT 1 FROM requests WHERE sem = ?2 AND ${LIVE_REQUEST}
+    ) AS has_live_requests`
 
 const NO_COUNTS = {
   matched: 0,
@@ -116,22 +154,72 @@ export async function runSwapJob(
     errors: []
   }
 
-  // The expiry doubles as this run's token, as in lib/server/vacancy/sweep.ts.
-  const token = String(now + LEASE_MS)
+  const swap = currentSwap(now)
+  let preflight: Preflight | null
   try {
-    const lease = await db
-      .prepare(
-        `INSERT INTO swap_state (key, value) VALUES ('lease', ?1)
-         ON CONFLICT (key) DO UPDATE SET value = excluded.value
-         WHERE CAST(swap_state.value AS INTEGER) < ?2`
-      )
-      .bind(token, now)
-      .run()
-    if (!lease.meta.changes) return { ...result, status: "busy" }
+    preflight = await db
+      .prepare(PREFLIGHT_SQL)
+      .bind(now, swap.sem ?? "", now - VACANCY_STALE_MS)
+      .first<Preflight>()
   } catch (error) {
     if (isMissingTable(error)) return { ...result, status: "unavailable" }
     throw error
   }
+  if (preflight && Number(preflight.lease ?? 0) >= now)
+    return { ...result, status: "busy" }
+
+  const open = isSwapOpen(swap.phase)
+  const needsExpire = Boolean(preflight?.has_due_matches)
+  const matchNextAt = preflight?.match_next_at
+    ? Number(preflight.match_next_at)
+    : null
+  // Keep running match() until migration 0003 seeds `match_version` and installs
+  // its triggers, so deploying the Worker before applying the migration is safe.
+  let needsMatch =
+    open &&
+    (preflight?.match_version == null ||
+      preflight.match_clean_version !== preflight.match_version ||
+      (matchNextAt !== null && matchNextAt <= now))
+  const needsPurge =
+    preflight?.purged_at == null ||
+    Number(preflight.purged_at) <= now - PURGE_EVERY_MS
+  let needsSend = Boolean(preflight?.has_outbox)
+  let latestVacancyAt: number | null = null
+  let needsVacancy = false
+  if (
+    open &&
+    deps.checkVacancies !== false &&
+    Boolean(preflight?.has_live_requests)
+  ) {
+    try {
+      // Unary `+sem` keeps SQLite on `vacancy_latest_at` (1 index entry) rather
+      // than scanning the semester's PK rows when sqlite_stat1 is absent.
+      const latest = await deps.data
+        .prepare(
+          "SELECT at FROM vacancy_latest WHERE at > ?2 AND +sem = ?1 ORDER BY at DESC LIMIT 1"
+        )
+        .bind(swap.sem, Number(preflight?.vacancy_cursor ?? 0))
+        .first<{ at: number }>()
+      latestVacancyAt = latest?.at ?? null
+      needsVacancy = latestVacancyAt !== null
+    } catch {
+      needsVacancy = true
+    }
+  }
+  if (!needsExpire && !needsMatch && !needsVacancy && !needsSend && !needsPurge)
+    return result
+
+  // The expiry doubles as this run's token, as in lib/server/vacancy/sweep.ts.
+  const token = String(now + LEASE_MS)
+  const lease = await db
+    .prepare(
+      `INSERT INTO swap_state (key, value) VALUES ('lease', ?1)
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value
+       WHERE CAST(swap_state.value AS INTEGER) < ?2`
+    )
+    .bind(token, now)
+    .run()
+  if (!lease.meta.changes) return { ...result, status: "busy" }
 
   const step = async (name: string, run: () => Promise<void>) => {
     try {
@@ -141,17 +229,23 @@ export async function runSwapJob(
     }
   }
   try {
-    const swap = currentSwap(now)
-    await step("expire", () => expire(db, now, result))
-    await step("match", async () => {
-      if (isSwapOpen(swap.phase)) await match(db, swap, now, result)
-    })
-    await step("vacancy", async () => {
-      if (isSwapOpen(swap.phase))
-        await vacancyAlerts(deps, swap.sem, now, result)
-    })
-    await step("send", () => sendOutbox(deps, swap.window, now, result))
-    await step("purge", () => purge(db, now))
+    if (needsExpire) {
+      await step("expire", () => expire(db, now, result))
+      if (open && (result.expired > 0 || result.assumed > 0)) needsMatch = true
+    }
+    if (needsMatch) {
+      await step("match", () => match(db, swap, now, result))
+      if (result.matched > 0) needsSend = true
+    }
+    if (needsVacancy) {
+      await step("vacancy", () =>
+        vacancyAlerts(deps, swap.sem, now, result, latestVacancyAt)
+      )
+      if (result.vacancy_alerts > 0) needsSend = true
+    }
+    if (needsSend)
+      await step("send", () => sendOutbox(deps, swap.window, now, result))
+    if (needsPurge) await step("purge", () => purge(db, now))
   } finally {
     await db
       .prepare("DELETE FROM swap_state WHERE key = 'lease' AND value = ?1")
@@ -358,12 +452,14 @@ const SEEN_SQL = `
 // Contacts each student was given since ?1 and in all (the log keeps 30 days),
 // and their matches still waiting for an answer.
 const CONTACTS_SQL = `
-  SELECT student, SUM(day) AS day, SUM(semester) AS semester, SUM(waiting) AS waiting
+  SELECT student, SUM(day) AS day, SUM(semester) AS semester, SUM(waiting) AS waiting,
+    MIN(oldest_day) AS oldest_day
   FROM (
-    SELECT student_id AS student, at > ?1 AS day, 1 AS semester, 0 AS waiting
+    SELECT student_id AS student, at > ?1 AS day, 1 AS semester, 0 AS waiting,
+      CASE WHEN at > ?1 THEN at END AS oldest_day
     FROM contact_log WHERE kind = 'contact'
     UNION ALL
-    SELECT mine.student_id, 0, 0, 1 FROM matches m ${SIDES}
+    SELECT mine.student_id, 0, 0, 1, NULL FROM matches m ${SIDES}
     WHERE m.status = 'proposed'
   ) GROUP BY student`
 
@@ -448,14 +544,16 @@ async function match(
   result: JobResult
 ) {
   if (!sem || !window) return
-  const [candidates, previous, reported, contacts] = await db.batch([
+  const [candidates, previous, reported, contacts, version] = await db.batch([
     db.prepare(CANDIDATES_SQL).bind(sem, CONSENT_VERSION),
     db.prepare(SEEN_SQL).bind(sem),
     db.prepare(
-      "SELECT student_id AS a, other_id AS b FROM contact_log WHERE kind <> 'contact'"
+      "SELECT student_id AS a, other_id AS b FROM contact_log WHERE kind IN ('not_holding', 'abuse')"
     ),
-    db.prepare(CONTACTS_SQL).bind(now - DAY_MS)
+    db.prepare(CONTACTS_SQL).bind(now - DAY_MS),
+    db.prepare("SELECT value FROM swap_state WHERE key = 'match_version'")
   ])
+  const seenVersion = rowsOf<{ value: string }>(version)[0]?.value ?? null
   const requests = new Map<string, Candidate>()
   let last: { id: string; choice: number } | null = null
   for (const { want, choice, ...rest } of rowsOf<
@@ -473,14 +571,16 @@ async function match(
     new Set(
       rowsOf<{ a: string; b: string }>(result).map(({ a, b }) => pairKey(a, b))
     )
+  const contactRows = rowsOf<{
+    student: string
+    day: number
+    semester: number
+    waiting: number
+    oldest_day: number | null
+  }>(contacts)
   // A match still waiting for an answer may yet give a contact, so it counts.
   const left = new Map(
-    rowsOf<{
-      student: string
-      day: number
-      semester: number
-      waiting: number
-    }>(contacts).map(({ student, day, semester, waiting }) => [
+    contactRows.map(({ student, day, semester, waiting }) => [
       student,
       Math.min(
         SWAP_LIMITS.contactsPerDay - day,
@@ -488,17 +588,70 @@ async function match(
       ) - waiting
     ])
   )
-  const claims = pickMatches([...requests.values()], {
+  const picked = pickMatches([...requests.values()], {
     seen: pairs(previous),
     apart: pairs(reported),
     left
-  }).map(([a, b]): [string, string, string] => [crypto.randomUUID(), a, b])
+  })
+  const claimedByStudent = new Map<string, number>()
+  const claims = picked.map(([a, b]): [string, string, string] => {
+    for (const id of [a, b]) {
+      const student = requests.get(id)?.student
+      if (student)
+        claimedByStudent.set(student, (claimedByStudent.get(student) ?? 0) + 1)
+    }
+    return [crypto.randomUUID(), a, b]
+  })
+  let claimed = 0
   for (let i = 0; i < claims.length; i += CLAIM_CHUNK) {
     const chunk = claims.slice(i, i + CLAIM_CHUNK)
     const done = await claimMatches(db, sem, chunk, window, now)
+    claimed += done.matched
     result.matched += done.matched
     result.auto_released += done.autoReleased
   }
+
+  // Wake up when the earliest daily-capped student's 24h contact window rolls off.
+  let nextAt: number | null = null
+  const byStudent = new Map(contactRows.map((row) => [row.student, row]))
+  const activeStudents = new Set([...requests.values()].map((r) => r.student))
+  for (const student of activeStudents) {
+    const row = byStudent.get(student)
+    const newlyClaimed = claimedByStudent.get(student) ?? 0
+    const semester = (row?.semester ?? 0) + newlyClaimed
+    const effectiveDay = (row?.day ?? 0) + (row?.waiting ?? 0) + newlyClaimed
+    if (
+      semester >= SWAP_LIMITS.contactsPerSemester ||
+      effectiveDay < SWAP_LIMITS.contactsPerDay ||
+      (row?.oldest_day == null && newlyClaimed === 0)
+    )
+      continue
+    const rollover = (row?.oldest_day ?? now) + DAY_MS
+    if (nextAt === null || rollover < nextAt) nextAt = rollover
+  }
+  const stateWrites: D1PreparedStatement[] = [
+    nextAt !== null
+      ? db
+          .prepare(
+            `INSERT INTO swap_state (key, value) VALUES ('match_next_at', ?1)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value`
+          )
+          .bind(String(nextAt))
+      : db.prepare("DELETE FROM swap_state WHERE key = 'match_next_at'")
+  ]
+  // Only mark the version clean if triggers are installed (seenVersion != null)
+  // and every picked pair claimed; a lost claim race may leave another pair open.
+  if (seenVersion !== null && claimed === claims.length) {
+    stateWrites.unshift(
+      db
+        .prepare(
+          `INSERT INTO swap_state (key, value) VALUES ('match_clean_version', ?1)
+           ON CONFLICT (key) DO UPDATE SET value = excluded.value`
+        )
+        .bind(seenVersion)
+    )
+  }
+  await db.batch(stateWrites)
 }
 
 interface WantedIndex {
@@ -532,7 +685,8 @@ async function vacancyAlerts(
   { db, data }: JobDeps,
   sem: string,
   now: number,
-  result: JobResult
+  result: JobResult,
+  latestVacancyAt: number | null = null
 ) {
   const { results: modules = [] } = await db
     .prepare(
@@ -553,7 +707,18 @@ async function vacancyAlerts(
     )
     .bind(sem, Number(cursor?.value ?? 0), codes)
     .all<{ code: string; at: number; data: string }>()
-  if (!rows.length) return
+  if (!rows.length) {
+    if (latestVacancyAt !== null) {
+      await db
+        .prepare(
+          `INSERT INTO swap_state (key, value) VALUES ('vacancy_cursor', ?1)
+           ON CONFLICT (key) DO UPDATE SET value = excluded.value`
+        )
+        .bind(String(latestVacancyAt))
+        .run()
+    }
+    return
+  }
 
   const readings = new Map<
     string,
@@ -643,7 +808,9 @@ async function vacancyAlerts(
         `INSERT INTO swap_state (key, value) VALUES ('vacancy_cursor', ?1)
          ON CONFLICT (key) DO UPDATE SET value = excluded.value`
       )
-      .bind(String(Math.max(...rows.map((row) => row.at))))
+      .bind(
+        String(Math.max(latestVacancyAt ?? 0, ...rows.map((row) => row.at)))
+      )
   ]
   const results = await db.batch(writes)
   result.vacancy_alerts = results[1].meta?.changes ?? 0
@@ -945,14 +1112,19 @@ async function purge(db: D1Database, now: number) {
 }
 
 /** The cron entry: quiet unless something happened or went wrong. */
-export async function scheduledSwapJob(env: WorkerEnv, now: number) {
+export async function scheduledSwapJob(
+  env: WorkerEnv,
+  now: number,
+  options: { checkVacancies?: boolean } = {}
+) {
   if (env.INDEX_SWAP_DISABLED || !env.SWAPS_DB || !env.DB) return
   const { status, errors, ...counts } = await runSwapJob(
     {
       db: env.SWAPS_DB,
       data: env.DB,
       send: getSender(env, "swap"),
-      secret: swapSecret(env)
+      secret: swapSecret(env),
+      checkVacancies: options.checkVacancies
     },
     now
   )
