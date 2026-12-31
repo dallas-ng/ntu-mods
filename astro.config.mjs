@@ -80,6 +80,17 @@ const PRERENDER_WORKERS = (() => {
   return availableParallelism()
 })()
 
+// Immutable build ID (commit SHA) for MCP analytics `$mcp_server_build`.
+const SERVER_BUILD =
+  process.env.WORKERS_CI_COMMIT_SHA?.trim() ||
+  (() => {
+    try {
+      return execSync("git rev-parse --short HEAD").toString().trim()
+    } catch {
+      return ""
+    }
+  })()
+
 // Distinguish Cloudflare CI builds from local builds.
 const BUILD_ENV =
   process.env.WORKERS_CI === "1" || process.env.CF_PAGES === "1"
@@ -372,6 +383,7 @@ export default defineConfig({
     define: {
       "import.meta.env.PUBLIC_BUILD_ENV": JSON.stringify(BUILD_ENV),
       "import.meta.env.PUBLIC_DATA_VERSION": JSON.stringify(DATA_VERSION),
+      "import.meta.env.SERVER_BUILD": JSON.stringify(SERVER_BUILD),
       "import.meta.env.VACANCY_CACHE_VERSION": JSON.stringify(
         VACANCY_CACHE_VERSION
       )

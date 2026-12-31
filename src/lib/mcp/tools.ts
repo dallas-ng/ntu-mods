@@ -26,6 +26,27 @@ export const MCP_TOOL_NAMES = [
 
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number]
 
+export type McpToolCategory =
+  "catalog" | "exams" | "calendar" | "degree" | "timetable" | "grades"
+
+export const MCP_TOOL_CATEGORIES: Record<McpToolName, McpToolCategory> = {
+  list_semesters: "catalog",
+  search_modules: "catalog",
+  get_module: "catalog",
+  get_module_indexes: "catalog",
+  get_vacancies: "catalog",
+  get_exam: "exams",
+  list_exams: "exams",
+  get_academic_calendar: "calendar",
+  get_programme_au: "degree",
+  check_degree_progress: "degree",
+  plan_timetable: "timetable",
+  calculate_cgpa_targets: "grades",
+  project_cgpa: "grades",
+  get_fgo_rules: "grades",
+  optimise_fgo: "grades"
+}
+
 export const MCP_TOOLS = MCP_TOOL_NAMES.map((name) =>
   WEBMCP_TOOLS.find((tool) => tool.name === name)!
 )

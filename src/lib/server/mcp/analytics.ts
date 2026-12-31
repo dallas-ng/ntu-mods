@@ -5,27 +5,79 @@ import {
   type McpAnalytics
 } from "@posthog/mcp"
 
+import {
+  MCP_TOOL_CATEGORIES,
+  MCP_TOOLS,
+  type McpToolName
+} from "@/lib/mcp/tools"
+
 // PostHog MCP Analytics via @posthog/mcp.
-// Privacy: never arguments, results, error messages or a `context`/intent
-// argument. Search queries are free text typed by students, and every string
-// sent would need the guide's redaction pass first. `enableConversationId:
-// false` avoids injecting an extra tool argument that strict schemas or
-// JSON-parsed results could break.
+// Privacy: tool arguments, responses and error messages are never sent
+// (`captureParameters`, `captureResponses`, `captureErrorMessages` stay off).
+// Agent intent (`context`), reported model (`llm_model`), anonymous
+// `conversation_id` grouping and `get_more_tools` (`reportMissing`) are
+// enabled; `@posthog/mcp` automatically redacts emails, phone numbers, IPs and
+// card numbers from intent strings.
 
 export const MCP_SERVER_NAME = "ntumods"
 export const MCP_SERVER_VERSION = "1.1.0"
 export const POSTHOG_HOST = "https://us.i.posthog.com"
 
+const MCP_TOOLS_BY_NAME = new Map(MCP_TOOLS.map((tool) => [tool.name, tool]))
+
+const rawServerBuild =
+  typeof import.meta.env?.SERVER_BUILD === "string"
+    ? import.meta.env.SERVER_BUILD.trim()
+    : ""
+const serverBuild =
+  rawServerBuild.length > 0 && rawServerBuild.length <= 256
+    ? rawServerBuild
+    : undefined
+
 export const MCP_ANALYTICS_OPTIONS: MCPAnalyticsOptions = {
-  context: false,
-  captureModel: false,
-  enableConversationId: false,
+  reportMissing: true,
+  context: true,
+  captureModel: true,
+  enableConversationId: true,
   captureParameters: false,
   captureResponses: false,
   captureErrorMessages: false,
   enableExceptionAutocapture: false,
+  ...(serverBuild ? { serverBuild } : {}),
+  resolveOriginalTool: (toolName) => {
+    const tool = MCP_TOOLS_BY_NAME.get(toolName as McpToolName)
+    return tool
+      ? { inputSchema: tool.inputSchema as Record<string, unknown> }
+      : undefined
+  },
+  beforeSend: (event) => {
+    if (
+      event.event !== "$mcp_tool_call" ||
+      !event.properties ||
+      event.properties.$mcp_tool_category
+    ) {
+      return event
+    }
+    const toolName = event.properties.$mcp_tool_name
+    if (
+      typeof toolName !== "string" ||
+      !Object.hasOwn(MCP_TOOL_CATEGORIES, toolName)
+    ) {
+      return event
+    }
+    return {
+      ...event,
+      properties: {
+        ...event.properties,
+        $mcp_tool_category: MCP_TOOL_CATEGORIES[toolName as McpToolName]
+      }
+    }
+  },
   eventOptions: () => ({ process_person_profile: false }),
-  logger: (message) => console.warn("[mcp] analytics", message)
+  logger: (message) => {
+    if (message.startsWith("Missing tool reported:")) return
+    console.warn("[mcp] analytics", message)
+  }
 }
 
 export function createMcpPostHogClient(token: string): PostHog | undefined {

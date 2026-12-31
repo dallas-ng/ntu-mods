@@ -39,9 +39,9 @@ test("lists the public data tools through the deployed endpoint", async ({
 }) => {
   const res = await request.post("/mcp", rpc("tools/list"))
   expect(res.status()).toBe(200)
-  const names = parse(await res.text()).result.tools.map(
-    (t: { name: string }) => t.name
-  )
+  const names = parse(await res.text())
+    .result.tools.map((t: { name: string }) => t.name)
+    .filter((name: string) => name !== "get_more_tools")
   expect(names.sort()).toEqual([...MCP_TOOL_NAMES].sort())
 })
 

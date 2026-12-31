@@ -11,7 +11,7 @@ const TermsContent = () => {
       <div>
         <Header
           title="Terms of Use"
-          subtitle="Last updated: 30 December 2026"
+          subtitle="Last updated: 31 December 2026"
         />
       </div>
 
@@ -34,8 +34,10 @@ const TermsContent = () => {
           <TextLink href="/developers#terms">developer terms</TextLink>. Do not
           misuse the Service: do not attempt to disrupt it, overload it, scrape
           it beyond those documented surfaces, or bypass its rate limits. The
-          MCP server is read-only and free to use from AI assistants, but it is
-          provided as is and its answers may be late, incomplete or wrong.
+          MCP server is free to use from AI assistants (all course and planning
+          tools are read-only; the get_more_tools tool only records a
+          missing-capability note for us), but it is provided as is and its
+          answers may be late, incomplete or wrong.
         </p>
       </section>
 

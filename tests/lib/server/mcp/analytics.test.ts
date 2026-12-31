@@ -65,17 +65,64 @@ describe("instrumentMcpServer", () => {
       MCP_ANALYTICS_OPTIONS
     )
     expect(MCP_ANALYTICS_OPTIONS).toMatchObject({
-      context: false,
-      captureModel: false,
-      enableConversationId: false,
+      reportMissing: true,
+      context: true,
+      captureModel: true,
+      enableConversationId: true,
       captureParameters: false,
       captureResponses: false,
       captureErrorMessages: false,
       enableExceptionAutocapture: false
     })
+    const frozenEvent = Object.freeze({
+      event: "$mcp_tool_call",
+      distinct_id: "ses_1",
+      properties: Object.freeze({ $mcp_tool_name: "get_module" })
+    })
+    expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(frozenEvent as never)).toEqual({
+      event: "$mcp_tool_call",
+      distinct_id: "ses_1",
+      properties: {
+        $mcp_tool_name: "get_module",
+        $mcp_tool_category: "catalog"
+      }
+    })
+    const protoEvent = {
+      event: "$mcp_tool_call",
+      distinct_id: "ses_1",
+      properties: { $mcp_tool_name: "toString" }
+    }
+    expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(protoEvent as never)).toBe(
+      protoEvent
+    )
+    const unknownEvent = {
+      event: "$mcp_unknown_tool",
+      distinct_id: "ses_1",
+      properties: { $mcp_tool_name: "get_module" }
+    }
+    expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(unknownEvent as never)).toBe(
+      unknownEvent
+    )
+    expect(
+      MCP_ANALYTICS_OPTIONS.resolveOriginalTool?.("get_module")?.inputSchema
+    ).toBeDefined()
     expect(MCP_ANALYTICS_OPTIONS.eventOptions?.({} as never)).toEqual({
       process_person_profile: false
     })
+  })
+
+  it("does not log missing-tool context text to Worker logs", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    MCP_ANALYTICS_OPTIONS.logger?.(
+      'Missing tool reported: {"context":"secret"}'
+    )
+    expect(warn).not.toHaveBeenCalled()
+    MCP_ANALYTICS_OPTIONS.logger?.("Warning: other message")
+    expect(warn).toHaveBeenCalledWith(
+      "[mcp] analytics",
+      "Warning: other message"
+    )
+    warn.mockRestore()
   })
 
   it("returns undefined without throwing if instrument fails", () => {

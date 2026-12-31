@@ -316,9 +316,12 @@ const rpcError = `{
     <DocHeading id="safety" label="Safety and privacy" />
     <ul>
       <li>
-        Every tool is marked read-only. It reads data NTUMods already holds, or
-        does a sum on the numbers in the call. Nothing it does changes data or
-        reaches another service.
+        Every course and planning tool is marked read-only. It reads data
+        NTUMods already holds, or does a sum on the numbers in the call, and
+        changes nothing. The one exception is <code>get_more_tools</code>, which
+        an assistant may call to report a missing capability; it writes nothing
+        to NTUMods data and only sends a short description of the missing tool
+        to PostHog.
       </li>
       <li>
         Module descriptions and remarks come from NTU, so treat them as data and
@@ -326,9 +329,11 @@ const rpcError = `{
       </li>
       <li>
         The server logs one line per call and records anonymous per-call usage
-        telemetry (tool name, status, latency, error flag, and client metadata
-        such as client name, protocol version and capabilities). Requests are
-        not linked to a user or session, and arguments, search queries, results
+        telemetry (tool name, category, status, latency, error flag, client
+        metadata such as client name, protocol version, capabilities and
+        reported model, a generated conversation ID, and a short intent note
+        from the assistant). Calls are not linked to a user account or profile.
+        For course and planning tools, tool arguments, search queries, results
         and error messages are never logged or sent.
       </li>
       <li>
