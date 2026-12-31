@@ -111,7 +111,12 @@ const PREFLIGHT_SQL = `
       WHERE status IN ('proposed', 'accepted') AND expires_at <= ?1
     ) AS has_due_matches,
     EXISTS (
-      SELECT 1 FROM outbox WHERE sent_at IS NULL
+      SELECT 1 FROM outbox
+      WHERE sent_at IS NULL
+        AND (
+          (attempts < ${MAX_ATTEMPTS} AND send_after <= ?1)
+          OR (kind = 'vacancy_open' AND json_extract(payload, '$.queuedAt') < ?3)
+        )
     ) AS has_outbox,
     EXISTS (
       SELECT 1 FROM requests WHERE sem = ?2 AND ${LIVE_REQUEST}
@@ -154,7 +159,7 @@ export async function runSwapJob(
   try {
     preflight = await db
       .prepare(PREFLIGHT_SQL)
-      .bind(now, swap.sem ?? "")
+      .bind(now, swap.sem ?? "", now - VACANCY_STALE_MS)
       .first<Preflight>()
   } catch (error) {
     if (isMissingTable(error)) return { ...result, status: "unavailable" }
@@ -165,13 +170,15 @@ export async function runSwapJob(
 
   const open = isSwapOpen(swap.phase)
   const needsExpire = Boolean(preflight?.has_due_matches)
-  const matchVersion = preflight?.match_version ?? "0"
   const matchNextAt = preflight?.match_next_at
     ? Number(preflight.match_next_at)
     : null
+  // Keep running match() until migration 0003 seeds `match_version` and installs
+  // its triggers, so deploying the Worker before applying the migration is safe.
   let needsMatch =
     open &&
-    (preflight?.match_clean_version !== matchVersion ||
+    (preflight?.match_version == null ||
+      preflight.match_clean_version !== preflight.match_version ||
       (matchNextAt !== null && matchNextAt <= now))
   const needsPurge =
     preflight?.purged_at == null ||
@@ -185,12 +192,14 @@ export async function runSwapJob(
     Boolean(preflight?.has_live_requests)
   ) {
     try {
+      // Unary `+sem` keeps SQLite on `vacancy_latest_at` (1 index entry) rather
+      // than scanning the semester's PK rows when sqlite_stat1 is absent.
       const latest = await deps.data
         .prepare(
-          "SELECT MAX(at) AS at FROM vacancy_latest WHERE sem = ?1 AND at > ?2"
+          "SELECT at FROM vacancy_latest WHERE at > ?2 AND +sem = ?1 ORDER BY at DESC LIMIT 1"
         )
         .bind(swap.sem, Number(preflight?.vacancy_cursor ?? 0))
-        .first<{ at: number | null }>()
+        .first<{ at: number }>()
       latestVacancyAt = latest?.at ?? null
       needsVacancy = latestVacancyAt !== null
     } catch {
@@ -544,7 +553,7 @@ async function match(
     db.prepare(CONTACTS_SQL).bind(now - DAY_MS),
     db.prepare("SELECT value FROM swap_state WHERE key = 'match_version'")
   ])
-  const seenVersion = rowsOf<{ value: string }>(version)[0]?.value ?? "0"
+  const seenVersion = rowsOf<{ value: string }>(version)[0]?.value ?? null
   const requests = new Map<string, Candidate>()
   let last: { id: string; choice: number } | null = null
   for (const { want, choice, ...rest } of rowsOf<
@@ -593,9 +602,11 @@ async function match(
     }
     return [crypto.randomUUID(), a, b]
   })
+  let claimed = 0
   for (let i = 0; i < claims.length; i += CLAIM_CHUNK) {
     const chunk = claims.slice(i, i + CLAIM_CHUNK)
     const done = await claimMatches(db, sem, chunk, window, now)
+    claimed += done.matched
     result.matched += done.matched
     result.auto_released += done.autoReleased
   }
@@ -606,18 +617,19 @@ async function match(
   const activeStudents = new Set([...requests.values()].map((r) => r.student))
   for (const student of activeStudents) {
     const row = byStudent.get(student)
-    const day = (row?.day ?? 0) + (claimedByStudent.get(student) ?? 0)
-    if (day < SWAP_LIMITS.contactsPerDay) continue
+    const newlyClaimed = claimedByStudent.get(student) ?? 0
+    const semester = (row?.semester ?? 0) + newlyClaimed
+    const effectiveDay = (row?.day ?? 0) + (row?.waiting ?? 0) + newlyClaimed
+    if (
+      semester >= SWAP_LIMITS.contactsPerSemester ||
+      effectiveDay < SWAP_LIMITS.contactsPerDay ||
+      (row?.oldest_day == null && newlyClaimed === 0)
+    )
+      continue
     const rollover = (row?.oldest_day ?? now) + DAY_MS
     if (nextAt === null || rollover < nextAt) nextAt = rollover
   }
-  await db.batch([
-    db
-      .prepare(
-        `INSERT INTO swap_state (key, value) VALUES ('match_clean_version', ?1)
-         ON CONFLICT (key) DO UPDATE SET value = excluded.value`
-      )
-      .bind(seenVersion),
+  const stateWrites: D1PreparedStatement[] = [
     nextAt !== null
       ? db
           .prepare(
@@ -626,7 +638,20 @@ async function match(
           )
           .bind(String(nextAt))
       : db.prepare("DELETE FROM swap_state WHERE key = 'match_next_at'")
-  ])
+  ]
+  // Only mark the version clean if triggers are installed (seenVersion != null)
+  // and every picked pair claimed; a lost claim race may leave another pair open.
+  if (seenVersion !== null && claimed === claims.length) {
+    stateWrites.unshift(
+      db
+        .prepare(
+          `INSERT INTO swap_state (key, value) VALUES ('match_clean_version', ?1)
+           ON CONFLICT (key) DO UPDATE SET value = excluded.value`
+        )
+        .bind(seenVersion)
+    )
+  }
+  await db.batch(stateWrites)
 }
 
 interface WantedIndex {
@@ -783,7 +808,9 @@ async function vacancyAlerts(
         `INSERT INTO swap_state (key, value) VALUES ('vacancy_cursor', ?1)
          ON CONFLICT (key) DO UPDATE SET value = excluded.value`
       )
-      .bind(String(Math.max(...rows.map((row) => row.at))))
+      .bind(
+        String(Math.max(latestVacancyAt ?? 0, ...rows.map((row) => row.at)))
+      )
   ]
   const results = await db.batch(writes)
   result.vacancy_alerts = results[1].meta?.changes ?? 0

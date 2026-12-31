@@ -1019,4 +1019,110 @@ describe("runSwapJob", () => {
     // Once the oldest 24h contact rolls off, matching wakes up without a write.
     expect((await run(ADD_DROP + 22 * 3_600_000 + MIN)).matched).toBe(1)
   })
+
+  it("wakes up when capped by daily contacts plus waiting proposed matches", async () => {
+    addPair(dbs.swaps)
+    // Student a has 3 daily contacts and 2 proposed matches waiting (= 5 total).
+    for (let i = 0; i < 3; i++) {
+      dbs.swaps
+        .prepare("INSERT INTO contact_log VALUES ('a', ?, ?, 'contact', ?)")
+        .run(`other${i}`, `m${i}`, ADD_DROP - 2 * 3_600_000 + i * MIN)
+    }
+    for (let i = 0; i < 2; i++) {
+      addStudent(dbs.swaps, `w${i}`)
+      addRequest(
+        dbs.swaps,
+        `ra_w${i}`,
+        "a",
+        "10001",
+        ["10002"],
+        EARLY,
+        `SC200${i + 2}`
+      )
+      addRequest(
+        dbs.swaps,
+        `rw${i}`,
+        `w${i}`,
+        "10002",
+        ["10001"],
+        EARLY,
+        `SC200${i + 2}`
+      )
+      dbs.swaps.exec(
+        `UPDATE requests SET status = 'matched' WHERE id IN ('ra_w${i}', 'rw${i}');
+         INSERT INTO matches (id, sem, a_request, b_request, status, created_at, expires_at)
+         VALUES ('mw${i}', '${SEM}', 'ra_w${i}', 'rw${i}', 'proposed', ${ADD_DROP}, ${ADD_DROP + 10 * DAY_MS})`
+      )
+    }
+    expect((await run(ADD_DROP)).matched).toBe(0)
+    // Once the oldest daily contact rolls off, day drops to 2 (2 + 2 waiting < 5).
+    expect((await run(ADD_DROP + 22 * 3_600_000 + MIN)).matched).toBe(1)
+  })
+
+  it("keeps matching if migration 0003 has not seeded match_version yet", async () => {
+    dbs.swaps.exec("DELETE FROM swap_state WHERE key = 'match_version'")
+    await run(ADD_DROP)
+    addPair(dbs.swaps)
+    dbs.swaps.exec("DELETE FROM swap_state WHERE key = 'match_version'")
+    expect((await run(ADD_DROP + MIN)).matched).toBe(1)
+  })
+
+  it("stays idle when outbox only has permanently failed or future rows", async () => {
+    addStudent(dbs.swaps, "a")
+    dbs.swaps
+      .prepare(
+        `INSERT INTO outbox (student_id, kind, dedupe_key, payload, send_after, attempts)
+         VALUES ('a', 'match_accepted', 'k1', '{}', ?1, 3),
+                ('a', 'vacancy_open', 'k2', ?2, ?3, 0)`
+      )
+      .run(
+        ADD_DROP,
+        JSON.stringify({ queuedAt: ADD_DROP }),
+        ADD_DROP + 3_600_000
+      )
+    await run(ADD_DROP)
+
+    let swapsQueries = 0
+    const countingDb: D1Database = {
+      prepare: (sql) => {
+        swapsQueries++
+        return dbs.db.prepare(sql)
+      },
+      batch: (statements) => dbs.db.batch(statements)
+    }
+    await runSwapJob(
+      {
+        db: countingDb,
+        data: dbs.data,
+        send,
+        secret: "s",
+        checkVacancies: false
+      },
+      ADD_DROP + MIN
+    )
+    expect(swapsQueries).toBe(1)
+  })
+
+  it("advances vacancy_cursor when only unrequested modules updated", async () => {
+    addStudent(dbs.swaps, "a")
+    addRequest(dbs.swaps, "ra", "a", "10001", ["10002"], EARLY, "SC2001")
+    dbs.course.exec(
+      `INSERT INTO vacancy_latest VALUES ('${SEM}', 'SC2009', ${ADD_DROP}, '{"10002":[1,0]}')`
+    )
+    await run(ADD_DROP)
+
+    let swapsQueries = 0
+    const countingDb: D1Database = {
+      prepare: (sql) => {
+        swapsQueries++
+        return dbs.db.prepare(sql)
+      },
+      batch: (statements) => dbs.db.batch(statements)
+    }
+    await runSwapJob(
+      { db: countingDb, data: dbs.data, send, secret: "s" },
+      ADD_DROP + MIN
+    )
+    expect(swapsQueries).toBe(1)
+  })
 })

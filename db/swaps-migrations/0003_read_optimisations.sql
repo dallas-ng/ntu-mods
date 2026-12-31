@@ -5,6 +5,10 @@
 CREATE INDEX idx_matches_sem ON matches(sem);
 CREATE INDEX idx_contact_log_kind ON contact_log(kind, student_id, at);
 
+-- Signals to runSwapJob that the match_dirty_* triggers are installed; until
+-- this migration is applied, a NULL match_version keeps matching running.
+INSERT OR IGNORE INTO swap_state (key, value) VALUES ('match_version', '1');
+
 CREATE TRIGGER match_dirty_request_insert AFTER INSERT ON requests
 WHEN NEW.status = 'open'
 BEGIN
