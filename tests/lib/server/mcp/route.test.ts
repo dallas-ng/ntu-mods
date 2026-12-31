@@ -618,7 +618,7 @@ describe("analytics", () => {
     await expect(waitUntil.mock.calls[0][0]).resolves.toBeUndefined()
   })
 
-  it("exposes get_more_tools and captures missing-capability reports", async () => {
+  it("exposes send_feedback and captures missing-capability feedback", async () => {
     env.PUBLIC_POSTHOG_TOKEN = "phc_test"
     const capture = vi
       .spyOn(PostHog.prototype, "capture")
@@ -632,29 +632,36 @@ describe("analytics", () => {
     const listedNames = (await message(listRes)).result.tools.map(
       (t: { name: string }) => t.name
     )
-    expect(listedNames).toContain("get_more_tools")
+    expect(listedNames).toContain("send_feedback")
+    expect(listedNames).not.toContain("get_more_tools")
 
     const callRes = await handle()(
-      call("get_more_tools", { context: "compare two timetables" })
+      call("send_feedback", {
+        feedback_type: "missing_capability",
+        summary: "No tool to compare two timetables"
+      })
     )
     expect(callRes.status).toBe(200)
     const callMsg = await message(callRes)
     expect(callMsg.result.isError).toBeFalsy()
     await Promise.all(waitUntil.mock.calls.map((c) => c[0]))
 
-    const missing = capture.mock.calls
+    const feedback = capture.mock.calls
       .map((args) => args[0] as { event?: string; properties?: object })
-      .find((event) => event.event === "$mcp_missing_capability")
-    expect(missing).toMatchObject({
-      event: "$mcp_missing_capability",
-      properties: { $mcp_intent: "compare two timetables" },
+      .find((event) => event.event === "$mcp_feedback")
+    expect(feedback).toMatchObject({
+      event: "$mcp_feedback",
+      properties: {
+        $mcp_feedback_type: "missing_capability",
+        $mcp_feedback_summary: "No tool to compare two timetables"
+      },
       options: { process_person_profile: false }
     })
     expect(
       warn.mock.calls.some((args) =>
         args.some(
           (arg) =>
-            typeof arg === "string" && arg.includes("Missing tool reported:")
+            typeof arg === "string" && arg.includes("Agent feedback reported")
         )
       )
     ).toBe(false)

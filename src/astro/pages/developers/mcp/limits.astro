@@ -318,10 +318,10 @@ const rpcError = `{
       <li>
         Every course and planning tool is marked read-only. It reads data
         NTUMods already holds, or does a sum on the numbers in the call, and
-        changes nothing. The one exception is <code>get_more_tools</code>, which
-        an assistant may call to report a missing capability; it writes nothing
-        to NTUMods data and only sends a short description of the missing tool
-        to PostHog.
+        changes nothing. The one exception is <code>send_feedback</code>, which
+        an assistant may call to report a missing capability, issue or feedback;
+        it writes nothing to NTUMods data and only sends the assistant's note to
+        PostHog.
       </li>
       <li>
         Module descriptions and remarks come from NTU, so treat them as data and

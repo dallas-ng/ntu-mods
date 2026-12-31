@@ -65,7 +65,7 @@ describe("instrumentMcpServer", () => {
       MCP_ANALYTICS_OPTIONS
     )
     expect(MCP_ANALYTICS_OPTIONS).toMatchObject({
-      reportMissing: true,
+      collectFeedback: true,
       context: true,
       captureModel: true,
       enableConversationId: true,
@@ -111,10 +111,10 @@ describe("instrumentMcpServer", () => {
     })
   })
 
-  it("does not log missing-tool context text to Worker logs", () => {
+  it("does not log agent feedback notices to Worker logs", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     MCP_ANALYTICS_OPTIONS.logger?.(
-      'Missing tool reported: {"context":"secret"}'
+      "Agent feedback reported (missing_capability)"
     )
     expect(warn).not.toHaveBeenCalled()
     MCP_ANALYTICS_OPTIONS.logger?.("Warning: other message")
