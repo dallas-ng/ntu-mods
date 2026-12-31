@@ -975,4 +975,48 @@ describe("runSwapJob", () => {
     expect(result.errors).toEqual([expect.stringContaining("purge:")])
     expect(result).toMatchObject({ matched: 1, emails_sent: 2 })
   })
+
+  it("uses a single read and no writes on an idle run", async () => {
+    addStudent(dbs.swaps, "a")
+    addRequest(dbs.swaps, "ra", "a", "10001", ["10002"])
+    await run(ADD_DROP)
+
+    let swapsQueries = 0
+    let dataQueries = 0
+    const countQueries = (db: D1Database, inc: () => void): D1Database => ({
+      prepare: (sql) => {
+        inc()
+        return db.prepare(sql)
+      },
+      batch: (statements) => db.batch(statements)
+    })
+
+    const result = await runSwapJob(
+      {
+        db: countQueries(dbs.db, () => swapsQueries++),
+        data: countQueries(dbs.data, () => dataQueries++),
+        send,
+        secret: "s",
+        checkVacancies: false
+      },
+      ADD_DROP + MIN
+    )
+    expect(result).toMatchObject({ status: "done", matched: 0, errors: [] })
+    expect(swapsQueries).toBe(1)
+    expect(dataQueries).toBe(0)
+  })
+
+  it("re-runs matching when a daily contact cap rolls off", async () => {
+    addPair(dbs.swaps)
+    for (let i = 0; i < 5; i++) {
+      dbs.swaps
+        .prepare("INSERT INTO contact_log VALUES ('a', ?, ?, 'contact', ?)")
+        .run(`other${i}`, `m${i}`, ADD_DROP - 2 * 3_600_000 + i * MIN)
+    }
+    expect((await run(ADD_DROP)).matched).toBe(0)
+    // Still capped 1 minute later: stays skipped.
+    expect((await run(ADD_DROP + MIN)).matched).toBe(0)
+    // Once the oldest 24h contact rolls off, matching wakes up without a write.
+    expect((await run(ADD_DROP + 22 * 3_600_000 + MIN)).matched).toBe(1)
+  })
 })
