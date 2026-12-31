@@ -219,8 +219,8 @@ importers:
         specifier: ^0.20.3
         version: 0.20.3
       '@posthog/mcp':
-        specifier: ^1.17.0
-        version: 1.17.0(@modelcontextprotocol/server@2.3.1)(posthog-node@6.13.5)
+        specifier: ^1.17.1
+        version: 1.17.1(@modelcontextprotocol/server@2.3.1)(posthog-node@6.13.5)
       '@resvg/resvg-wasm':
         specifier: 2.6.2
         version: 2.6.2
@@ -1588,8 +1588,11 @@ packages:
   '@posthog/core@1.74.6':
     resolution: {integrity: sha512-+tpaqs6mOoyaDfxw9N7Jm0VNL5TOaPvyyDQQ/KdqOScZ7sXkZLsz7oRKlRYllEEt6+dTNGckhHBVy1WQ7G8xtA==}
 
-  '@posthog/mcp@1.17.0':
-    resolution: {integrity: sha512-zJjev1wAUVDwK0zVH2FvFDRNGftDZTlpqd0JGvvIrTiMEeH0O0f/QjJ+f0MZRnNj1VXImz6Uuub3aSdUfMOTZA==}
+  '@posthog/core@1.74.9':
+    resolution: {integrity: sha512-MHAstsYhYJDsxaJcllIucMouC4Ral9aixowUVoV8qX8xIQaqAYc/9PXxYNUoudcsonPdr+SVgZEjVixoRfVfzA==}
+
+  '@posthog/mcp@1.17.1':
+    resolution: {integrity: sha512-8c5C3iMyS4Uv+BH5+rQEGmAqgwcUrhAV35bLhAC+N1RBrCjDh82HF5Z4ojUO0zPSaAywMR1iMNkQ9AJkTPI4kQ==}
     engines: {node: '>=22.22.0'}
     peerDependencies:
       '@modelcontextprotocol/sdk': '>=1.26.0'
@@ -5746,9 +5749,13 @@ snapshots:
     dependencies:
       '@posthog/types': 1.430.2
 
-  '@posthog/mcp@1.17.0(@modelcontextprotocol/server@2.3.1)(posthog-node@6.13.5)':
+  '@posthog/core@1.74.9':
     dependencies:
-      '@posthog/core': 1.74.6
+      '@posthog/types': 1.430.2
+
+  '@posthog/mcp@1.17.1(@modelcontextprotocol/server@2.3.1)(posthog-node@6.13.5)':
+    dependencies:
+      '@posthog/core': 1.74.9
       posthog-node: 6.13.5
     optionalDependencies:
       '@modelcontextprotocol/server': 2.3.1

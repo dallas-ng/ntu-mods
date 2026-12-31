@@ -29,7 +29,10 @@ const post = (body: unknown, headers: Record<string, string> = {}) =>
 
 const META = {
   "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-  "io.modelcontextprotocol/clientInfo": { name: "modern-client", version: "1" },
+  "io.modelcontextprotocol/clientInfo": {
+    name: "test-modern-client",
+    version: "1"
+  },
   "io.modelcontextprotocol/clientCapabilities": {}
 }
 
@@ -244,7 +247,7 @@ describe("protocol", () => {
         params: {
           protocolVersion: "2025-06-18",
           capabilities: {},
-          clientInfo: { name: "legacy-client", version: "1" }
+          clientInfo: { name: "test-legacy-client", version: "1" }
         }
       })
     )
@@ -336,7 +339,7 @@ describe("logging", () => {
       tool: "search_modules",
       status: "ok",
       ms: expect.any(Number),
-      client: "modern-client"
+      client: "test-modern-client"
     })
   })
 
@@ -486,8 +489,8 @@ describe("metrics", () => {
     const blobs = points()
     await handle()(call("search_modules", { query: "secret-text-123" }))
     expect(blobs()).toEqual([
-      ["mcp", "search_modules", "ok", "modern-client", "", "1"],
-      ["mcp_http", "tools/call", "ok", "modern-client", "", "1"]
+      ["mcp", "search_modules", "ok", "test-modern-client", "", "1"],
+      ["mcp_http", "tools/call", "ok", "test-modern-client", "", "1"]
     ])
     expect(JSON.stringify(blobs())).not.toContain("secret-text-123")
   })
@@ -543,8 +546,8 @@ describe("analytics", () => {
 
     const res = await handle()(
       call("list_semesters", {
-        context: "Check available semesters",
-        llm_model: "claude-sonnet-4-6"
+        context: "test-check available semesters",
+        llm_model: "test-claude-sonnet-4-6"
       })
     )
     expect(res.status).toBe(200)
@@ -554,7 +557,7 @@ describe("analytics", () => {
     const secondRes = await handle()(
       call("get_module", {
         code: "AB1000",
-        context: "Inspect AB1000",
+        context: "test-inspect AB1000",
         conversation_id: firstResult.conversation_id
       })
     )
@@ -572,8 +575,8 @@ describe("analytics", () => {
       properties: {
         $mcp_tool_name: "list_semesters",
         $mcp_tool_category: "catalog",
-        $mcp_intent: "Check available semesters",
-        $mcp_llm_model: "claude-sonnet-4-6",
+        $mcp_intent: "test-check available semesters",
+        $mcp_llm_model: "test-claude-sonnet-4-6",
         $mcp_conversation_id: firstResult.conversation_id
       },
       options: { process_person_profile: false }
@@ -593,6 +596,72 @@ describe("analytics", () => {
     expect(shutdown.mock.invocationCallOrder[0]).toBeGreaterThan(
       flush.mock.invocationCallOrder[0]
     )
+  })
+
+  it("advertises llm_model on every tool schema", async () => {
+    env.PUBLIC_POSTHOG_TOKEN = "phc_test"
+    vi.spyOn(PostHog.prototype, "capture").mockImplementation(
+      () => ({}) as never
+    )
+    vi.spyOn(PostHog.prototype, "flush").mockResolvedValue(undefined)
+    vi.spyOn(PostHog.prototype, "shutdown").mockResolvedValue(undefined)
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+
+    const res = await handle()(modern("tools/list"))
+    expect(res.status).toBe(200)
+    const listed = (await message(res)).result.tools as {
+      name: string
+      inputSchema: { properties?: Record<string, unknown> }
+    }[]
+    expect(listed.length).toBeGreaterThan(0)
+    for (const tool of listed) {
+      expect(tool.inputSchema.properties, tool.name).toHaveProperty("llm_model")
+    }
+    await Promise.all(waitUntil.mock.calls.map((c) => c[0]))
+  })
+
+  it("prefers client metadata over the llm_model argument", async () => {
+    env.PUBLIC_POSTHOG_TOKEN = "phc_test"
+    const capture = vi
+      .spyOn(PostHog.prototype, "capture")
+      .mockImplementation(() => ({}) as never)
+    vi.spyOn(PostHog.prototype, "flush").mockResolvedValue(undefined)
+    vi.spyOn(PostHog.prototype, "shutdown").mockResolvedValue(undefined)
+    vi.spyOn(console, "log").mockImplementation(() => {})
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+
+    const res = await handle()(
+      post(
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "list_semesters",
+            arguments: { llm_model: "test-self-reported-model" },
+            _meta: {
+              ...META,
+              "x-codex-turn-metadata": { model: "test-codex-metadata-model" }
+            }
+          }
+        },
+        {
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/call",
+          "mcp-name": "list_semesters"
+        }
+      )
+    )
+    expect(res.status).toBe(200)
+    await Promise.all(waitUntil.mock.calls.map((c) => c[0]))
+
+    const toolCall = capture.mock.calls
+      .map((args) => args[0] as { event?: string; properties?: object })
+      .find((event) => event.event === "$mcp_tool_call")
+    expect(toolCall?.properties).toMatchObject({
+      $mcp_llm_model: "test-codex-metadata-model",
+      $mcp_llm_model_source: "client_metadata"
+    })
   })
 
   it("still serves the tool call if PostHog capture, flush, and shutdown fail", async () => {
@@ -638,7 +707,7 @@ describe("analytics", () => {
     const callRes = await handle()(
       call("send_feedback", {
         feedback_type: "missing_capability",
-        summary: "No tool to compare two timetables"
+        summary: "test-no tool to compare two timetables"
       })
     )
     expect(callRes.status).toBe(200)
@@ -653,7 +722,7 @@ describe("analytics", () => {
       event: "$mcp_feedback",
       properties: {
         $mcp_feedback_type: "missing_capability",
-        $mcp_feedback_summary: "No tool to compare two timetables"
+        $mcp_feedback_summary: "test-no tool to compare two timetables"
       },
       options: { process_person_profile: false }
     })
