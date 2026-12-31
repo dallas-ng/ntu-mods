@@ -65,6 +65,7 @@ describe("instrumentMcpServer", () => {
       MCP_ANALYTICS_OPTIONS
     )
     expect(MCP_ANALYTICS_OPTIONS).toMatchObject({
+      reportMissing: true,
       context: false,
       captureModel: false,
       enableConversationId: false,
@@ -76,6 +77,20 @@ describe("instrumentMcpServer", () => {
     expect(MCP_ANALYTICS_OPTIONS.eventOptions?.({} as never)).toEqual({
       process_person_profile: false
     })
+  })
+
+  it("does not log missing-tool context text to Worker logs", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    MCP_ANALYTICS_OPTIONS.logger?.(
+      'Missing tool reported: {"context":"secret"}'
+    )
+    expect(warn).not.toHaveBeenCalled()
+    MCP_ANALYTICS_OPTIONS.logger?.("Warning: other message")
+    expect(warn).toHaveBeenCalledWith(
+      "[mcp] analytics",
+      "Warning: other message"
+    )
+    warn.mockRestore()
   })
 
   it("returns undefined without throwing if instrument fails", () => {

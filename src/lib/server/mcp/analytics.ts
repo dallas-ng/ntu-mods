@@ -6,17 +6,19 @@ import {
 } from "@posthog/mcp"
 
 // PostHog MCP Analytics via @posthog/mcp.
-// Privacy: never arguments, results, error messages or a `context`/intent
-// argument. Search queries are free text typed by students, and every string
-// sent would need the guide's redaction pass first. `enableConversationId:
-// false` avoids injecting an extra tool argument that strict schemas or
-// JSON-parsed results could break.
+// Privacy: regular tool calls never send arguments, results, error messages or
+// a `context`/intent argument (search queries are free text typed by students).
+// `reportMissing: true` adds the `get_more_tools` virtual tool so agents can
+// report missing capabilities to PostHog. `enableConversationId: false` avoids
+// injecting an extra tool argument that strict schemas or JSON-parsed results
+// could break.
 
 export const MCP_SERVER_NAME = "ntumods"
 export const MCP_SERVER_VERSION = "1.1.0"
 export const POSTHOG_HOST = "https://us.i.posthog.com"
 
 export const MCP_ANALYTICS_OPTIONS: MCPAnalyticsOptions = {
+  reportMissing: true,
   context: false,
   captureModel: false,
   enableConversationId: false,
@@ -25,7 +27,10 @@ export const MCP_ANALYTICS_OPTIONS: MCPAnalyticsOptions = {
   captureErrorMessages: false,
   enableExceptionAutocapture: false,
   eventOptions: () => ({ process_person_profile: false }),
-  logger: (message) => console.warn("[mcp] analytics", message)
+  logger: (message) => {
+    if (message.startsWith("Missing tool reported:")) return
+    console.warn("[mcp] analytics", message)
+  }
 }
 
 export function createMcpPostHogClient(token: string): PostHog | undefined {

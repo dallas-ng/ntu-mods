@@ -581,6 +581,39 @@ describe("analytics", () => {
     expect(waitUntil).toHaveBeenCalledTimes(1)
     await expect(waitUntil.mock.calls[0][0]).resolves.toBeUndefined()
   })
+
+  it("exposes get_more_tools and captures missing-capability reports", async () => {
+    env.PUBLIC_POSTHOG_TOKEN = "phc_test"
+    const capture = vi
+      .spyOn(PostHog.prototype, "capture")
+      .mockImplementation(() => ({}) as never)
+    vi.spyOn(PostHog.prototype, "flush").mockResolvedValue(undefined)
+    vi.spyOn(PostHog.prototype, "shutdown").mockResolvedValue(undefined)
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+
+    const listRes = await handle()(modern("tools/list"))
+    expect(listRes.status).toBe(200)
+    const listedNames = (await message(listRes)).result.tools.map(
+      (t: { name: string }) => t.name
+    )
+    expect(listedNames).toContain("get_more_tools")
+
+    const callRes = await handle()(
+      call("get_more_tools", { context: "compare two timetables" })
+    )
+    expect(callRes.status).toBe(200)
+    const callMsg = await message(callRes)
+    expect(callMsg.result.isError).toBeFalsy()
+    await Promise.all(waitUntil.mock.calls.map((c) => c[0]))
+
+    const missing = capture.mock.calls
+      .map((args) => args[0] as { event?: string; properties?: object })
+      .find((event) => event.event === "$mcp_missing_capability")
+    expect(missing).toMatchObject({
+      event: "$mcp_missing_capability",
+      options: { process_person_profile: false }
+    })
+  })
 })
 
 describe("inputs through the tool schema", () => {
