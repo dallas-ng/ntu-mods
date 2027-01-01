@@ -92,12 +92,14 @@ function ArticleCard({
   article,
   showCategory,
   views,
-  loading
+  loading,
+  titleAs: Title = "h2"
 }: {
   article: ArticleListItem
   showCategory: boolean
   views?: number
   loading: boolean
+  titleAs?: "h2" | "h3"
 }) {
   return (
     <a
@@ -114,7 +116,7 @@ function ArticleCard({
           </span>
         )}
         <div className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
-          <span>{formatShortDate(article.date)}</span>
+          <time dateTime={article.date}>{formatShortDate(article.date)}</time>
           <span aria-hidden="true">·</span>
           <span>{article.readingTime}</span>
           {/* Last on the line, so the views arriving later move nothing. */}
@@ -136,9 +138,9 @@ function ArticleCard({
             )
           )}
         </div>
-        <h2 className="mt-2 line-clamp-2 font-semibold wrap-break-word transition-colors">
+        <Title className="mt-2 line-clamp-2 font-semibold wrap-break-word transition-colors">
           {article.title}
-        </h2>
+        </Title>
         <p className="text-foreground mt-2 line-clamp-3 text-sm leading-6 wrap-break-word">
           {article.summary}
         </p>
@@ -519,32 +521,35 @@ export default function ArticlesList({
             {groupedArticles.map(({ category, articles: groupArticles }) => (
               <section key={category}>
                 <SectionHeading className="mb-3">{category}</SectionHeading>
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {groupArticles.map((article) => (
-                    <ArticleCard
-                      key={article.slug}
-                      article={article}
-                      showCategory={false}
-                      views={views && (views[article.slug] ?? 0)}
-                      loading={!views && !viewsFailed}
-                    />
+                    <li key={article.slug} className="contents">
+                      <ArticleCard
+                        article={article}
+                        showCategory={false}
+                        views={views && (views[article.slug] ?? 0)}
+                        loading={!views && !viewsFailed}
+                        titleAs="h3"
+                      />
+                    </li>
                   ))}
-                </div>
+                </ul>
               </section>
             ))}
           </div>
         ) : (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {filteredArticles.map((article) => (
-              <ArticleCard
-                key={article.slug}
-                article={article}
-                showCategory={!hasCategory}
-                views={views && (views[article.slug] ?? 0)}
-                loading={!views && !viewsFailed}
-              />
+              <li key={article.slug} className="contents">
+                <ArticleCard
+                  article={article}
+                  showCategory={!hasCategory}
+                  views={views && (views[article.slug] ?? 0)}
+                  loading={!views && !viewsFailed}
+                />
+              </li>
             ))}
-          </div>
+          </ul>
         )
       ) : (
         <div

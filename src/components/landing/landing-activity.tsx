@@ -37,6 +37,9 @@ const RECENT = CHANGELOG.filter((release) =>
   release.items.some((item) => WORTH_SHOWING.includes(item.category))
 ).slice(0, 4)
 
+const releaseIsoDate = (date: string) =>
+  new Date(parseDisplayDateUtc(date)).toISOString().slice(0, 10)
+
 // Oldest first, for the chart.
 const MONTHS = countByMonth(LISTED_SITE_CHANGES).slice(0, 8).reverse()
 const BUSIEST = Math.max(...MONTHS.map((month) => month.total))
@@ -105,7 +108,7 @@ const LandingActivity = () => (
           </p>
           <div className="flex items-end justify-between gap-3">
             <div>
-              <p className="text-lg font-semibold">Last change to NTU data</p>
+              <h3 className="text-lg font-semibold">Last change to NTU data</h3>
               <p className="text-sm">See which courses changed</p>
             </div>
             <ChevronRight
@@ -125,9 +128,11 @@ const LandingActivity = () => (
                 <a
                   href={`/changelog#${getReleaseSlug(release)}`}
                   className="hover:bg-accent flex flex-col gap-0.5 rounded-xl px-3 py-2.5 transition-colors duration-150 sm:flex-row sm:items-baseline sm:gap-4">
-                  <span className="text-muted-foreground text-sm sm:w-24 sm:shrink-0">
+                  <time
+                    dateTime={releaseIsoDate(release.date)}
+                    className="text-muted-foreground text-sm sm:w-24 sm:shrink-0">
                     {release.date}
-                  </span>
+                  </time>
                   <span className="text-base leading-snug font-semibold">
                     {release.title}
                   </span>
