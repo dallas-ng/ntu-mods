@@ -477,13 +477,23 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
       noExam,
       noPrerequisites,
       passFail,
-      topic
+      topic,
+      allowedDays,
+      timeStart,
+      timeEnd
     } = searchFilters(args)
     const wantsDescriptions =
       topic !== undefined || (query !== "" && !CODE_QUERY_RE.test(query))
-    const [modules, descriptions] = await Promise.all([
+    const wantsSchedule =
+      Boolean(allowedDays?.length) ||
+      timeStart !== undefined ||
+      timeEnd !== undefined
+    const [modules, descriptions, indexes] = await Promise.all([
       loadModules(),
-      wantsDescriptions ? loadSearchDescriptions() : undefined
+      wantsDescriptions ? loadSearchDescriptions() : undefined,
+      wantsSchedule
+        ? orUnavailable("indexes", indexesFile.load(CURRENT_SEM))
+        : undefined
     ])
     return searchModuleList(
       modules,
@@ -497,6 +507,9 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
         noPrerequisites,
         passFail,
         topic,
+        allowedDays,
+        timeStart,
+        timeEnd,
         currentOnly: args.currentSemesterOnly !== false,
         limit: limitOf(
           args.limit,
@@ -505,7 +518,8 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
         )
       },
       "",
-      descriptions
+      descriptions,
+      indexes
     )
   },
 

@@ -251,7 +251,7 @@ export const WEBMCP_TOOLS = [
     name: "search_modules",
     title: "Search modules",
     description:
-      "Search and filter NTU modules. Use to find or recommend BDEs (Broadening and Deepening Electives), electives, minor modules, pass/fail courses, no-exam modules, or courses with no prerequisites; filters combine. Returns summary records including isBde (tagged GLOAD and offered as a BDE). Do not use when you already have an exact module code (use get_module) or need class times (use get_module_indexes).",
+      "Search and filter NTU modules. Use to find or recommend BDEs (Broadening and Deepening Electives), electives, minor modules, pass/fail courses, no-exam modules, or courses with no prerequisites; filters combine. Use allowedDays, timeStart and timeEnd to filter by current-semester class schedule. Returns summary records including isBde (tagged GLOAD and offered as a BDE). Do not use when you already have an exact module code (use get_module) or need class times (use get_module_indexes).",
     inputSchema: object({
       query: {
         type: "string",
@@ -294,6 +294,26 @@ export const WEBMCP_TOOLS = [
         type: "string",
         enum: MODULE_TOPICS.map((t) => t.slug),
         description: `Only modules in a curated topic.${BDE_TOPIC_NOTE}`
+      },
+      allowedDays: {
+        type: "array",
+        items: { type: "integer", minimum: 1, maximum: 7 },
+        minItems: 1,
+        maxItems: 7,
+        description:
+          "Only return modules with at least one current-semester index whose fixed classes all fall on these days (1 = Monday ... 7 = Sunday; online/TBA slots always pass)."
+      },
+      timeStart: {
+        type: "string",
+        pattern: "^\\s*([01]\\d|2[0-3])[0-5]\\d\\s*$",
+        description:
+          "Earliest allowed class start time in 24-hour HHMM format, e.g. 0930 (current semester only)."
+      },
+      timeEnd: {
+        type: "string",
+        pattern: "^\\s*([01]\\d|2[0-3])[0-5]\\d\\s*$",
+        description:
+          "Latest allowed class end time in 24-hour HHMM format, e.g. 1730 (current semester only)."
       },
       currentSemesterOnly: {
         type: "boolean",

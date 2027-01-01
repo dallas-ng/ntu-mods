@@ -1,6 +1,6 @@
 import SEMESTERS from "@/data/api/semesters.json"
 
-import type { SearchDescriptions } from "@/types/data"
+import type { SearchDescriptions, SeasonIndexes } from "@/types/data"
 import type { AllModule } from "@/types/mods"
 import { filterModules } from "@/lib/filter-modules"
 import { MCP_BATCH_MAX_BYTES } from "@/lib/mcp/limits"
@@ -75,6 +75,12 @@ export interface SearchArgs {
   passFail?: boolean
   /** A MODULE_TOPICS slug. */
   topic?: string
+  /** Days a current-semester index may use (1 = Monday ... 7 = Sunday). */
+  allowedDays?: number[]
+  /** Earliest allowed class start time as HHMM, e.g. 930. */
+  timeStart?: number
+  /** Latest allowed class end time as HHMM, e.g. 1730. */
+  timeEnd?: number
 }
 
 const labelFilter = (args: SearchArgs): string | undefined => {
@@ -96,15 +102,26 @@ export function searchModuleList(
   modules: AllModule[],
   args: SearchArgs,
   base = "",
-  descriptions?: SearchDescriptions
+  descriptions?: SearchDescriptions,
+  indexes?: SeasonIndexes
 ) {
+  const hasScheduleFilter = Boolean(
+    args.allowedDays?.length ||
+    args.timeStart !== undefined ||
+    args.timeEnd !== undefined
+  )
   let results = filterModules(modules, {
     searchTerm: args.query.trim(),
     moduleType: args.category,
     moduleFaculty: args.school,
     moduleLevel: args.level,
     moduleLabels: labelFilter(args),
-    currentOnly: args.currentOnly,
+    currentOnly: hasScheduleFilter || args.currentOnly,
+    allowedDays: args.allowedDays,
+    timeStart: args.timeStart,
+    timeEnd: args.timeEnd,
+    indexes,
+    requireSchedule: hasScheduleFilter,
     descriptions
   })
   if (args.au !== undefined) {

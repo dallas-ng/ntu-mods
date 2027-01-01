@@ -4,7 +4,15 @@ import { MCP_BATCH_MAX_BYTES, MCP_BATCH_MAX_CODES } from "@/lib/mcp/limits"
 import { currentSemester, currentYear } from "@/lib/semesters"
 import { ToolError } from "@/lib/webmcp/core"
 
-import { course, exam, LATEST, modules, setup, vacancyFeed } from "./fixtures"
+import {
+  course,
+  exam,
+  LATEST,
+  modules,
+  setup,
+  slot,
+  vacancyFeed
+} from "./fixtures"
 
 describe("list_semesters", () => {
   it("lists the current semester first", () => {
@@ -151,6 +159,125 @@ describe("search_modules", () => {
       "[mcp] search descriptions unavailable",
       expect.any(Error)
     )
+  })
+
+  it("does not load the current index file without a day or time filter", async () => {
+    const indexPaths: string[] = []
+    const loadAsset = vi.fn(async (path: string): Promise<unknown> => {
+      if (path.includes("/indexes/")) {
+        indexPaths.push(path)
+        return {}
+      }
+      return { modules }
+    })
+    const { handlers } = setup({ loadAsset })
+    await handlers.search_modules({})
+    expect(indexPaths).toHaveLength(0)
+  })
+
+  it.each([
+    ["allowedDays", { allowedDays: [1] }],
+    ["timeStart", { timeStart: "0900" }],
+    ["timeEnd", { timeEnd: "1700" }]
+  ])("loads the current index file for %s", async (_, filter) => {
+    const indexPaths: string[] = []
+    const loadAsset = vi.fn(async (path: string): Promise<unknown> => {
+      if (path.includes("/indexes/")) {
+        indexPaths.push(path)
+        return {}
+      }
+      return { modules }
+    })
+    const { handlers } = setup({ loadAsset })
+    await handlers.search_modules(filter)
+    expect(indexPaths).toEqual([`/data/api/indexes/${LATEST}.json`])
+  })
+
+  it("fails when a schedule filter needs an unavailable index file", async () => {
+    const loadAsset = vi.fn(async (path: string): Promise<unknown> => {
+      if (path.endsWith("/modules.json")) return { modules }
+      return null
+    })
+    const { handlers } = setup({ loadAsset })
+    await expect(handlers.search_modules({ allowedDays: [1] })).rejects.toThrow(
+      "The class index list is unavailable."
+    )
+  })
+
+  it("combines day and time filters on one index, keeps TBA slots and excludes modules without indexes", async () => {
+    const scheduleModules = [
+      {
+        code: "S1001",
+        title: "Mon morning",
+        au: 3,
+        faculty: "CSC",
+        categories: ["CORE"],
+        isCurrentSemester: true
+      },
+      {
+        code: "S1002",
+        title: "Mon afternoon",
+        au: 3,
+        faculty: "CSC",
+        categories: ["CORE"],
+        isCurrentSemester: true
+      },
+      {
+        code: "S1003",
+        title: "Split days",
+        au: 3,
+        faculty: "CSC",
+        categories: ["CORE"],
+        isCurrentSemester: true
+      },
+      {
+        code: "S1004",
+        title: "Online TBA",
+        au: 3,
+        faculty: "CSC",
+        categories: ["CORE"],
+        isCurrentSemester: true
+      },
+      {
+        code: "S1005",
+        title: "No indexes",
+        au: 3,
+        faculty: "CSC",
+        categories: ["CORE"],
+        isCurrentSemester: true
+      },
+      {
+        code: "S1006",
+        title: "Past semester",
+        au: 3,
+        faculty: "CSC",
+        categories: ["CORE"],
+        isCurrentSemester: false
+      }
+    ]
+    const scheduleIndexes = {
+      S1001: { "1": [slot({ day: 1, time: "0900-1000" })] },
+      S1002: { "1": [slot({ day: 1, time: "1400-1500" })] },
+      S1003: {
+        "1": [slot({ day: 1, time: "1400-1500" })],
+        "2": [slot({ day: 2, time: "0900-1000" })]
+      },
+      S1004: { "1": [slot({ day: 0, time: "" })] },
+      S1006: { "1": [slot({ day: 1, time: "0900-1000" })] }
+    }
+    const loadAsset = vi.fn(async (path: string): Promise<unknown> => {
+      if (path.includes("/indexes/")) return scheduleIndexes
+      if (path.endsWith("/modules.json")) return { modules: scheduleModules }
+      return null
+    })
+    const { handlers } = setup({ loadAsset })
+    const result = await handlers.search_modules({
+      allowedDays: [1],
+      timeStart: "0900",
+      timeEnd: "1000",
+      currentSemesterOnly: false
+    })
+    expect(result.modules.map((m) => m.code)).toEqual(["S1001", "S1004"])
   })
 })
 

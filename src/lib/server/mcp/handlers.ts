@@ -13,7 +13,8 @@ import type {
   CourseFile,
   ModulesFile,
   SearchFile,
-  SeasonExams
+  SeasonExams,
+  SeasonIndexes
 } from "@/types/data"
 import {
   capBatchResults,
@@ -106,6 +107,19 @@ export function createMcpHandlers(deps: McpDeps) {
       `/data/api/exams/${semKey(year, semester)}.json`
     )) ?? {}
 
+  const loadCurrentIndexes = async () => {
+    const data = await memo<SeasonIndexes | null>(
+      `/data/api/indexes/${CURRENT_SEM}.json`,
+      false
+    )
+    if (!data)
+      throw new ToolError(
+        "The class index list is unavailable.",
+        "upstream_unavailable"
+      )
+    return data
+  }
+
   // About 0.75 MB of descriptions. Loaded on the first call whose query is not
   // code-shaped or that filters by topic, never for a code query. Optional:
   // failure degrades to code + title search instead of failing the tool call.
@@ -166,14 +180,22 @@ export function createMcpHandlers(deps: McpDeps) {
         noExam,
         noPrerequisites,
         passFail,
-        topic
+        topic,
+        allowedDays,
+        timeStart,
+        timeEnd
       } = searchFilters(args)
       const query = queryOf(args.query)
       const wantsDescriptions =
         topic !== undefined || (query !== "" && !CODE_QUERY_RE.test(query))
-      const [modules, descriptions] = await Promise.all([
+      const wantsSchedule =
+        Boolean(allowedDays?.length) ||
+        timeStart !== undefined ||
+        timeEnd !== undefined
+      const [modules, descriptions, indexes] = await Promise.all([
         loadModules(),
-        wantsDescriptions ? loadDescriptions() : Promise.resolve(undefined)
+        wantsDescriptions ? loadDescriptions() : Promise.resolve(undefined),
+        wantsSchedule ? loadCurrentIndexes() : Promise.resolve(undefined)
       ])
       return searchModuleList(
         modules,
@@ -187,6 +209,9 @@ export function createMcpHandlers(deps: McpDeps) {
           noPrerequisites,
           passFail,
           topic,
+          allowedDays,
+          timeStart,
+          timeEnd,
           currentOnly: args.currentSemesterOnly !== false,
           limit: limitOf(
             args.limit,
@@ -195,7 +220,8 @@ export function createMcpHandlers(deps: McpDeps) {
           )
         },
         SITE,
-        descriptions
+        descriptions,
+        indexes
       )
     },
 

@@ -234,6 +234,41 @@ export function programmeAuArgs(
   }
 }
 
+const HHMM_TEXT = /^([01]\d|2[0-3])[0-5]\d$/
+
+function searchDayList(value: unknown): number[] | undefined {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value) || value.length < 1 || value.length > 7) {
+    throw new ToolError(
+      "allowedDays must be an array of 1 to 7 days (1 = Monday ... 7 = Sunday).",
+      "invalid_input"
+    )
+  }
+  const days = new Set<number>()
+  for (const day of value) {
+    if (!Number.isInteger(day) || (day as number) < 1 || (day as number) > 7) {
+      throw new ToolError(
+        "allowedDays must contain integers from 1 to 7 (1 = Monday ... 7 = Sunday).",
+        "invalid_input"
+      )
+    }
+    days.add(day as number)
+  }
+  return [...days]
+}
+
+function searchTime(value: unknown, name: string): number | undefined {
+  if (value === undefined) return undefined
+  const text = typeof value === "string" ? value.trim() : ""
+  if (!HHMM_TEXT.test(text)) {
+    throw new ToolError(
+      `${name} must be a 24-hour HHMM time such as 0930.`,
+      "invalid_input"
+    )
+  }
+  return Number(text)
+}
+
 /** Filters for search_modules. "all" means no filter. */
 export function searchFilters(args: Args) {
   let category = String(args.category ?? "all")
@@ -261,6 +296,19 @@ export function searchFilters(args: Args) {
     au = Number(args.au)
     if (!Number.isFinite(au)) throw new ToolError("au must be a number.")
   }
+  const allowedDays = searchDayList(args.allowedDays)
+  const timeStart = searchTime(args.timeStart, "timeStart")
+  const timeEnd = searchTime(args.timeEnd, "timeEnd")
+  if (
+    timeStart !== undefined &&
+    timeEnd !== undefined &&
+    timeEnd <= timeStart
+  ) {
+    throw new ToolError(
+      "timeEnd must be later than timeStart.",
+      "invalid_input"
+    )
+  }
   return {
     category,
     level,
@@ -269,6 +317,9 @@ export function searchFilters(args: Args) {
     noExam: flagOf(args.noExam, "noExam"),
     noPrerequisites: flagOf(args.noPrerequisites, "noPrerequisites"),
     passFail: flagOf(args.passFail, "passFail"),
-    topic: topicOf(args.topic)
+    topic: topicOf(args.topic),
+    allowedDays,
+    timeStart,
+    timeEnd
   }
 }

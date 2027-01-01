@@ -356,6 +356,125 @@ describe("data tools", () => {
     localStorage.removeItem("ntumods-consent")
   })
 
+  it("never fetches the current index file without a day or time filter", async () => {
+    vi.resetModules()
+    localStorage.setItem("ntumods-consent", "denied")
+    const fetchSpy = vi.fn(async (url: string) => {
+      if (url.endsWith("/modules.json")) return Response.json({ modules })
+      if (url.includes("/indexes/")) return Response.json(indexes)
+      return new Response("{}", { status: 404 })
+    })
+    vi.stubGlobal("fetch", fetchSpy)
+    const { webMcpHandlers: fresh } = await import("@/lib/webmcp/handlers")
+    await fresh.search_modules({})
+    expect(
+      fetchSpy.mock.calls.filter(([url]) => String(url).includes("/indexes/"))
+    ).toHaveLength(0)
+    localStorage.removeItem("ntumods-consent")
+  })
+
+  it.each([
+    ["allowedDays", { allowedDays: [3] }],
+    ["timeStart", { timeStart: "0900" }],
+    ["timeEnd", { timeEnd: "1100" }]
+  ])("fetches the current index file for %s", async (_, filter) => {
+    vi.resetModules()
+    localStorage.setItem("ntumods-consent", "denied")
+    const fetchSpy = vi.fn(async (url: string) => {
+      if (url.endsWith("/modules.json")) return Response.json({ modules })
+      if (url.includes("/indexes/")) return Response.json(indexes)
+      return new Response("{}", { status: 404 })
+    })
+    vi.stubGlobal("fetch", fetchSpy)
+    const { webMcpHandlers: fresh } = await import("@/lib/webmcp/handlers")
+    await fresh.search_modules(filter)
+    const indexCalls = fetchSpy.mock.calls.filter(([url]) =>
+      String(url).includes("/indexes/")
+    )
+    expect(indexCalls).toHaveLength(1)
+    expect(String(indexCalls[0][0])).toContain(
+      `/indexes/${currentYear}_${currentSemester}.json`
+    )
+    localStorage.removeItem("ntumods-consent")
+  })
+
+  it("combines day and time filters on one index, keeps TBA slots and excludes modules without indexes", async () => {
+    vi.resetModules()
+    localStorage.setItem("ntumods-consent", "denied")
+    const scheduleModules = [
+      {
+        code: "S1001",
+        title: "Mon morning",
+        au: 3,
+        categories: ["CORE"],
+        isCurrentSemester: true
+      },
+      {
+        code: "S1002",
+        title: "Mon afternoon",
+        au: 3,
+        categories: ["CORE"],
+        isCurrentSemester: true
+      },
+      {
+        code: "S1003",
+        title: "Split days",
+        au: 3,
+        categories: ["CORE"],
+        isCurrentSemester: true
+      },
+      {
+        code: "S1004",
+        title: "Online TBA",
+        au: 3,
+        categories: ["CORE"],
+        isCurrentSemester: true
+      },
+      {
+        code: "S1005",
+        title: "No indexes",
+        au: 3,
+        categories: ["CORE"],
+        isCurrentSemester: true
+      },
+      {
+        code: "S1006",
+        title: "Past semester",
+        au: 3,
+        categories: ["CORE"],
+        isCurrentSemester: false
+      }
+    ]
+    const scheduleIndexes = {
+      S1001: { "1": [slot("1", 1, "0900-1000")] },
+      S1002: { "1": [slot("1", 1, "1400-1500")] },
+      S1003: {
+        "1": [slot("1", 1, "1400-1500")],
+        "2": [slot("2", 2, "0900-1000")]
+      },
+      S1004: { "1": [slot("1", 0, "")] },
+      S1006: { "1": [slot("1", 1, "0900-1000")] }
+    }
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.endsWith("/modules.json"))
+          return Response.json({ modules: scheduleModules })
+        if (url.includes("/indexes/")) return Response.json(scheduleIndexes)
+        return new Response("{}", { status: 404 })
+      })
+    )
+    const { webMcpHandlers: fresh } = await import("@/lib/webmcp/handlers")
+    const result = (await fresh.search_modules({
+      allowedDays: [1],
+      timeStart: "0900",
+      timeEnd: "1000",
+      currentSemesterOnly: false
+    })) as { modules: { code: string }[] }
+    expect(result.modules.map((m) => m.code)).toEqual(["S1001", "S1004"])
+    localStorage.removeItem("ntumods-consent")
+  })
+
   it("clamps the search limit to 1..100", async () => {
     const codes = async (limit: unknown) =>
       (
