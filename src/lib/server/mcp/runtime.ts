@@ -23,16 +23,23 @@ export function handleMcpRequest(
       loadAsset: readBuiltFile,
       readCourse,
       readVacancies: async (code) => {
+        const now = Date.now()
         const copy =
-          (await cachedCourseVacancies(requestOrigin, code)) ??
-          (await freshCourseVacancies(env.DB, requestOrigin, code, Date.now()))
+          (await cachedCourseVacancies(requestOrigin, code, {
+            db: env.DB,
+            now
+          })) ?? (await freshCourseVacancies(env.DB, requestOrigin, code, now))
         return (await copy.json()) as VacancyFeed
       },
       readVacanciesBatch: async (codes) => {
+        const now = Date.now()
         const copies = await Promise.all(
           codes.map(async (code) => ({
             code,
-            copy: await cachedCourseVacancies(requestOrigin, code)
+            copy: await cachedCourseVacancies(requestOrigin, code, {
+              db: env.DB,
+              now
+            })
           }))
         )
         const feeds: VacancyFeed[] = []

@@ -7,7 +7,11 @@ import { json, NOINDEX_HEADER, PUBLIC_API_HEADERS } from "@/lib/server/json"
 import type { VacancyFeed } from "@/lib/vacancy/feed"
 import { type HistoryRow, timeToFull } from "@/lib/vacancy/history"
 import type { VacancyCounts } from "@/lib/vacancy/parse"
-import { VACANCY_INTERVAL_MINUTES, vacancyMode } from "@/lib/vacancy/schedule"
+import {
+  VACANCY_INTERVAL_MINUTES,
+  vacancyMode,
+  type VacancyMode
+} from "@/lib/vacancy/schedule"
 
 /** The cached HTTP response for `/api/vacancies`. */
 export const vacancyFeedResponse = (feed: VacancyFeed) =>
@@ -186,9 +190,9 @@ export async function readCourseVacancies(
 }
 
 // One key per course and code revision, whoever asks: the module page and the
-// MCP tool share it so a location reads D1 at most once a minute for a course,
-// while code deploys immediately move to a fresh key so caches.default never
-// re-poisons Workers Cache after a `vacancies` purge.
+// MCP tool share it so a location reads D1 at most once per sweep window for a
+// course, while code deploys immediately move to a fresh key so caches.default
+// never re-poisons Workers Cache after a `vacancies` purge.
 const courseKey = (origin: string, code: string) => {
   const version = import.meta.env.VACANCY_CACHE_VERSION
   return new Request(
@@ -198,11 +202,64 @@ const courseKey = (origin: string, code: string) => {
   )
 }
 
-/** This location's copy of a course's feed. `code` is in capitals. */
-export const cachedCourseVacancies = (origin: string, code: string) =>
-  caches.default.match(courseKey(origin, code))
+/**
+ * How long caches.default keeps one course's copy, by sweep cadence. The copy
+ * stays fresh for half the sweep interval (or a minute when off), then serves
+ * stale while revalidating in the background until the hard max-age.
+ */
+export const vacancyCourseCacheTtl = (
+  mode: VacancyMode
+): { freshSeconds: number; maxAgeSeconds: number } => {
+  switch (mode) {
+    case "registration":
+      return { freshSeconds: 300, maxAgeSeconds: 900 }
+    case "term":
+      return { freshSeconds: 1800, maxAgeSeconds: 3600 }
+    case "off":
+      return { freshSeconds: 60, maxAgeSeconds: 300 }
+  }
+}
 
-/** The same from D1, kept here for a minute. */
+export interface CourseVacanciesRefresh {
+  db: D1Database | undefined
+  now: number
+}
+
+/** This location's copy of a course's feed. `code` is in capitals. */
+export async function cachedCourseVacancies(
+  origin: string,
+  code: string,
+  refresh?: CourseVacanciesRefresh
+): Promise<Response | undefined> {
+  const hit = await caches.default.match(courseKey(origin, code))
+  if (!hit) return undefined
+  if (refresh) {
+    const rawFreshUntil = hit.headers.get("X-Vacancy-Fresh-Until")
+    const freshUntil =
+      rawFreshUntil === null ? Number.NaN : Number(rawFreshUntil)
+    if (Number.isFinite(freshUntil) && refresh.now >= freshUntil) {
+      waitUntil(
+        freshCourseVacancies(refresh.db, origin, code, refresh.now).catch(
+          (error) => console.error("[vacancy] swr refresh failed", error)
+        )
+      )
+    }
+  }
+  const headers = new Headers(hit.headers)
+  headers.delete("X-Vacancy-Fresh-Until")
+  for (const [key, value] of Object.entries({
+    ...NOINDEX_HEADER,
+    ...VACANCY_CACHE_HEADERS
+  }))
+    headers.set(key, value)
+  return new Response(hit.body, {
+    status: hit.status,
+    statusText: hit.statusText,
+    headers
+  })
+}
+
+/** The same from D1, kept for its sweep-aligned TTL with background refresh. */
 export async function freshCourseVacancies(
   db: D1Database | undefined,
   origin: string,
@@ -217,7 +274,19 @@ export async function freshCourseVacancies(
     ...NOINDEX_HEADER,
     ...VACANCY_CACHE_HEADERS
   })
-  waitUntil(caches.default.put(courseKey(origin, code), response.clone()))
+  const { freshSeconds, maxAgeSeconds } = vacancyCourseCacheTtl(feed.mode)
+  const cacheHeaders = new Headers(response.headers)
+  cacheHeaders.set("Cache-Control", `public, max-age=${maxAgeSeconds}`)
+  cacheHeaders.set("X-Vacancy-Fresh-Until", String(now + freshSeconds * 1000))
+  waitUntil(
+    caches.default.put(
+      courseKey(origin, code),
+      new Response(response.clone().body, {
+        status: response.status,
+        headers: cacheHeaders
+      })
+    )
+  )
   return response
 }
 

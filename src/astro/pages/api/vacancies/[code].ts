@@ -46,7 +46,10 @@ async function serve(
     })
   }
 
-  const hit = await cachedCourseVacancies(url.origin, code)
+  const hit = await cachedCourseVacancies(url.origin, code, {
+    db: env.DB,
+    now: Date.now()
+  })
   metric.detail = hit ? "hit" : "miss"
   if (hit) return hit
 

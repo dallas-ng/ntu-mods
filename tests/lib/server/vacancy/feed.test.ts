@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { GET } from "@/astro/pages/api/vacancies/[code]"
 import { handleMcpRequest } from "@/lib/server/mcp/runtime"
 import {
+  cachedCourseVacancies,
+  freshCourseVacancies,
   readCourseVacancies,
   readCoursesVacancies,
   readVacancyFeed,
@@ -15,13 +17,21 @@ import {
 
 import { d1 } from "../../../fixtures/d1"
 
+const waitUntil = vi.hoisted(() => vi.fn())
+vi.mock("cloudflare:workers", async (original) => ({
+  ...(await original<typeof import("cloudflare:workers")>()),
+  waitUntil
+}))
+
 const NOW = Date.parse("2026-12-20T10:00:00+08:00")
+const TERM_NOW = Date.parse("2027-02-15T10:00:00+08:00")
 const EMPTY = { semester: null, mode: "off", intervalMinutes: 0, courses: {} }
 
 let sqlite: DatabaseSync
 let db: D1Database
 
 beforeEach(() => {
+  waitUntil.mockClear()
   sqlite = new DatabaseSync(":memory:")
   sqlite.exec(
     readFileSync(
@@ -259,6 +269,138 @@ describe("one course's edge copy", () => {
       expect(put).not.toHaveBeenCalled()
     } finally {
       delete env.DB
+      vi.unstubAllGlobals()
+    }
+  })
+
+  const stubCache = () => {
+    const copies = new Map<string, Response>()
+    const newest = () => [...copies.values()].at(-1)
+    vi.stubGlobal("caches", {
+      default: {
+        match: async (key: Request) =>
+          (copies.get(key.url) ?? newest())?.clone(),
+        put: async (key: Request, copy: Response) => {
+          copies.set(key.url, copy)
+        }
+      }
+    })
+    return copies
+  }
+
+  const cachedFeed = (freshUntil: number | null) =>
+    new Response(
+      JSON.stringify({
+        semester: "2026_2",
+        mode: "registration",
+        intervalMinutes: 10,
+        courses: { SC2002: { at: 300, indexes: { "10204": [41, 7] } } }
+      }),
+      {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "X-Robots-Tag": "noindex",
+          "Cache-Control": "public, max-age=900",
+          ...(freshUntil === null
+            ? {}
+            : { "X-Vacancy-Fresh-Until": String(freshUntil) })
+        }
+      }
+    )
+
+  it("serves max-age=60 to callers while caching sweep-aligned TTLs with a fresh marker", async () => {
+    const copies = stubCache()
+    latest("2026_2", "SC2002", 300, '{"10204":[41,7]}')
+    try {
+      const registration = await freshCourseVacancies(db, ORIGIN, "SC2002", NOW)
+      expect(registration.headers.get("cache-control")).toBe(
+        "public, max-age=60"
+      )
+      expect(registration.headers.get("x-vacancy-fresh-until")).toBeNull()
+      expect(await registration.json()).toMatchObject({
+        mode: "registration",
+        courses: { SC2002: { indexes: { "10204": [41, 7] } } }
+      })
+      await Promise.all(waitUntil.mock.calls.map((call) => call[0]))
+      const registrationCache = [...copies.values()][0]
+      expect(registrationCache.headers.get("cache-control")).toBe(
+        "public, max-age=900"
+      )
+      expect(registrationCache.headers.get("x-vacancy-fresh-until")).toBe(
+        String(NOW + 300_000)
+      )
+
+      copies.clear()
+      waitUntil.mockClear()
+      const term = await freshCourseVacancies(db, ORIGIN, "SC2002", TERM_NOW)
+      expect(term.headers.get("cache-control")).toBe("public, max-age=60")
+      await Promise.all(waitUntil.mock.calls.map((call) => call[0]))
+      const termCache = [...copies.values()][0]
+      expect(termCache.headers.get("cache-control")).toBe(
+        "public, max-age=3600"
+      )
+      expect(termCache.headers.get("x-vacancy-fresh-until")).toBe(
+        String(TERM_NOW + 1_800_000)
+      )
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("returns a fresh cached hit without D1 or waitUntil", async () => {
+    const copies = stubCache()
+    copies.set(
+      "https://ntumods.com/api/vacancies/SC2002",
+      cachedFeed(NOW + 100_000)
+    )
+    const batch = vi.spyOn(db, "batch")
+    try {
+      const hit = await cachedCourseVacancies(ORIGIN, "SC2002", {
+        db,
+        now: NOW
+      })
+      expect(hit).toBeInstanceOf(Response)
+      expect(hit?.headers.get("cache-control")).toBe("public, max-age=60")
+      expect(hit?.headers.get("x-vacancy-fresh-until")).toBeNull()
+      expect(hit?.headers.get("x-robots-tag")).toBe("noindex")
+      expect(await hit?.json()).toMatchObject({
+        courses: { SC2002: { indexes: { "10204": [41, 7] } } }
+      })
+      expect(batch).not.toHaveBeenCalled()
+      expect(waitUntil).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("serves a stale cached hit immediately and refreshes it in the background", async () => {
+    const copies = stubCache()
+    copies.set(
+      "https://ntumods.com/api/vacancies/SC2002",
+      cachedFeed(NOW - 1_000)
+    )
+    latest("2026_2", "SC2002", 300, '{"10204":[12,0]}')
+    try {
+      const stale = await cachedCourseVacancies(ORIGIN, "SC2002", {
+        db,
+        now: NOW
+      })
+      expect(await stale?.json()).toMatchObject({
+        courses: { SC2002: { indexes: { "10204": [41, 7] } } }
+      })
+      expect(waitUntil).toHaveBeenCalled()
+      await Promise.all(waitUntil.mock.calls.map((call) => call[0]))
+      const callsAfterRefresh = waitUntil.mock.calls.length
+      const refreshed = await cachedCourseVacancies(ORIGIN, "SC2002", {
+        db,
+        now: NOW
+      })
+      expect(await refreshed?.json()).toMatchObject({
+        courses: { SC2002: { indexes: { "10204": [12, 0] } } }
+      })
+      expect(waitUntil.mock.calls.length).toBe(callsAfterRefresh)
+    } finally {
       vi.unstubAllGlobals()
     }
   })
