@@ -274,16 +274,26 @@ export const addWants = (id: string, wants: IndexRef[]) =>
       })
   )
 
+/** Keeps "failed" in analytics for system errors, not a user-reported non-swap. */
+const trackedMatchAction = (action: MatchAction) =>
+  action === "failed" ? "did_not_swap" : action
+
 export const answerMatch = (id: string, action: MatchAction) =>
   change(`matches/${encodeURIComponent(id)}`, "POST", { action }, () =>
-    track("index_swap_match_answered", { action, source: "page" })
+    track("index_swap_match_answered", {
+      action: trackedMatchAction(action),
+      source: "page"
+    })
   )
 
 /** What an emailed link shows, and with `action`, answers. No sign-in. */
 export async function answerByLink(token: string, action?: OutcomeAction) {
   const reply = await send<SwapAnswer>("answer", "POST", { token, action })
   if (action && reply.error === null)
-    track("index_swap_match_answered", { action, source: "email" })
+    track("index_swap_match_answered", {
+      action: trackedMatchAction(action),
+      source: "email"
+    })
   return reply
 }
 

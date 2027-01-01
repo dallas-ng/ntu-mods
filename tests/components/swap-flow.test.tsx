@@ -1345,7 +1345,7 @@ describe("Answer page", () => {
     expect(calls.at(-1)!.body).toEqual({ token: "m1.a.sig", action: "failed" })
     expect(text()).toContain("Both requests are open again.")
     expect(track.mock.calls).toEqual([
-      ["index_swap_match_answered", { action: "failed", source: "email" }]
+      ["index_swap_match_answered", { action: "did_not_swap", source: "email" }]
     ])
   })
 
