@@ -288,11 +288,9 @@ async function main() {
     await write(path.join(PUBLIC_DATA, "courses", `${code}.json`), json.getCourse(code))
   console.log(`  Wrote ${modules.modules.length} courses/*.json`)
 
-  // Only courses with classes: NTU has no vacancies for the rest.
-  const vacancyCodes = Object.entries(json.readIndexes(current.sem))
-    .filter(([, indexes]) => Object.keys(indexes).length > 0)
-    .map(([code]) => code)
-    .sort()
+  // Every course, also one with no classes: NTU's vacancy page can list an
+  // index that its class schedule leaves out.
+  const vacancyCodes = Object.keys(json.readIndexes(current.sem)).sort()
   await write(path.join(PUBLIC_DATA, "vacancy-codes.json"), vacancyCodes)
 
   // The academic calendar, as open data (the /calendar page reads it from src).

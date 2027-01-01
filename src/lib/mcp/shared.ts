@@ -168,10 +168,15 @@ export function moduleIndexesResult(
     return {
       code,
       semester,
-      offered: false,
+      // Listed with no indexes is not the same as not offered.
+      offered: Boolean(moduleIndexes),
       indexCount: 0,
       indexes: [],
-      note: note ?? `${code} has no indexes in ${semester}.`
+      note:
+        note ??
+        (moduleIndexes
+          ? `${code} is offered in ${semester}, but no class times are listed.${semester === CURRENT_SEMESTER_CODE ? " get_vacancies shows any index NTU has open now." : ""}`
+          : `${code} has no indexes in ${semester}.`)
     }
   }
   return {

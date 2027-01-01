@@ -1,6 +1,6 @@
 import { MISS_CACHE_HEADERS } from "@/lib/edge-cache"
 import { MODULE_PAGE_PATH } from "@/lib/module-url"
-import { DAILY } from "@/lib/pipelines"
+import { DAILY, lastDue } from "@/lib/pipelines"
 import { SWAP_CRON } from "@/lib/swap/config"
 import { CURRENT_SEM } from "@/lib/semester-terms"
 import { readBuiltFile } from "@/lib/server/edge/built-file"
@@ -60,8 +60,10 @@ function withNosniff(response: Response): Response {
 }
 
 /** When the refreshes are due, then twice an hour while the page is open. */
-const isWatchdogTime = ({ cron, scheduledTime }: ScheduledController) =>
-  cron === DAILY || Math.floor(scheduledTime / 60_000) % 30 === 5
+const isWatchdogTime = ({ scheduledTime }: ScheduledController) => {
+  const minute = Math.floor(scheduledTime / 60_000)
+  return minute % 30 === 5 || lastDue(DAILY, scheduledTime) === minute * 60_000
+}
 
 // Built files are immutable for the lifetime of a deployed isolate; cache
 // resolved values (never in-flight promises, which could wedge if a run is
@@ -69,7 +71,7 @@ const isWatchdogTime = ({ cron, scheduledTime }: ScheduledController) =>
 let cachedVacancyCodes: string[] | undefined
 let cachedClassKeys: Record<string, Record<string, true>> | undefined
 
-/** The current semester's courses with classes (scripts/build-static-data.mts). */
+/** The current semester's courses (scripts/build-static-data.mts). */
 async function vacancyCodes(): Promise<string[]> {
   if (cachedVacancyCodes) return cachedVacancyCodes
   const codes = await readBuiltFile<string[]>("/data/api/vacancy-codes.json")
@@ -407,13 +409,11 @@ export default {
     env: WorkerEnv,
     ctx: ExecutionContext
   ) {
-    // The daily cron falls in one of the swap cron's minutes.
-    if (controller.cron !== DAILY)
-      ctx.waitUntil(
-        runSwapJob(env, controller.scheduledTime, {
-          checkVacancies: controller.cron !== SWAP_CRON
-        })
-      )
+    ctx.waitUntil(
+      runSwapJob(env, controller.scheduledTime, {
+        checkVacancies: controller.cron !== SWAP_CRON
+      })
+    )
     if (!env.DB || controller.cron === SWAP_CRON) return
     if (isWatchdogTime(controller)) {
       ctx.waitUntil(checkPipelines(env.DB, env, controller.scheduledTime))

@@ -212,6 +212,8 @@ const ModsIndexesTable = ({
                 {shown.map(([index]) => {
                   const counts = course?.indexes[index]
                   const fill = course?.timeToFull?.[index]
+                  // We have no classes for it yet, so a swap cannot name it.
+                  const scheduled = indexes[index].length > 0
                   const details = [
                     counts && counts[1] > 0 && `${counts[1]} waiting`,
                     fill !== undefined && fillLabel(fill)
@@ -247,12 +249,18 @@ const ModsIndexesTable = ({
                         )}
                       </td>
                       <td>
-                        <ClassSlots
-                          index={index}
-                          own={own[index] ?? []}
-                          sessions={indexes[index] ?? []}
-                        />
-                        {swaps && inPlace && (
+                        {scheduled ? (
+                          <ClassSlots
+                            index={index}
+                            own={own[index] ?? []}
+                            sessions={indexes[index]}
+                          />
+                        ) : (
+                          <p className="text-muted-foreground">
+                            No class times listed
+                          </p>
+                        )}
+                        {swaps && inPlace && scheduled && (
                           <div className="mt-1 sm:hidden">
                             <ModuleSwapCell {...swaps} index={index} />
                           </div>
@@ -295,7 +303,9 @@ const ModsIndexesTable = ({
                       )}
                       {swaps && (
                         <td className={cn("w-px", inPlace && "max-sm:hidden")}>
-                          <ModuleSwapCell {...swaps} index={index} />
+                          {scheduled && (
+                            <ModuleSwapCell {...swaps} index={index} />
+                          )}
                         </td>
                       )}
                     </tr>

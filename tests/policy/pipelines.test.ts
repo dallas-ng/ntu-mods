@@ -4,6 +4,7 @@ import path from "node:path"
 import { describe, expect, it } from "vitest"
 
 import { SWAP_CRON } from "@/lib/swap/config"
+import { NTU_VACANCY_HOURS } from "@/lib/vacancy/schedule"
 
 import {
   DAILY,
@@ -219,13 +220,14 @@ describe("the pipeline registry", () => {
 
   it("lists the site's own schedules", () => {
     const [, list] = /"crons": (\[[^\]]*\])/.exec(read("wrangler.jsonc")) ?? []
-    // WEEKLY runs from the DAILY cron: Cloudflare reads weekday 1 as Sunday,
-    // GitHub as Monday, so there is no weekly cron.
+    // DAILY and WEEKLY run from the vacancy cron, which has to cover them.
     const listed = PIPELINES.filter(
       (p) => p.runsOn === "worker" && p.schedule !== WEEKLY
     ).flatMap((p) => p.schedule ?? [])
-    // DAILY wakes the site when the refreshes are due, so they start on time.
-    expect(JSON.parse(list ?? "[]")).toEqual([...listed, DAILY, SWAP_CRON])
+    expect(JSON.parse(list ?? "[]")).toEqual([...listed, SWAP_CRON])
+    const hour = Number(DAILY.split(" ")[1])
+    expect(hour).toBeGreaterThanOrEqual(NTU_VACANCY_HOURS.open - 8)
+    expect(hour).toBeLessThan(NTU_VACANCY_HOURS.close - 8)
     expect(read("archive/wrangler.jsonc")).not.toContain('"crons"')
   })
 

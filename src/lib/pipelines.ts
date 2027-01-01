@@ -43,10 +43,13 @@ export const PIPELINES = (registry.pipelines as RegistryEntry[]).map(
   }
 )
 
-/** 8:30 am in Singapore, when every scheduled pipeline is due. */
-export const DAILY = "30 0 * * *"
+/**
+ * 9:15 am in Singapore, when every scheduled pipeline is due. NTU's vacancy
+ * page opens at 9, so each one starts with all of its sources open.
+ */
+export const DAILY = "15 1 * * *"
 /** The same time on Mondays. */
-export const WEEKLY = "30 0 * * 1"
+export const WEEKLY = "15 1 * * 1"
 
 /** A cron at one time of the day, every day or on one weekday. */
 const FIXED_TIME = /^(\d+) (\d+) \* \* (\*|[0-6])$/

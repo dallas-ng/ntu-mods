@@ -137,7 +137,9 @@ async function requireOffered(code: string) {
   const moduleIndexes = indexes[code]
   if (!moduleIndexes || Object.keys(moduleIndexes).length === 0) {
     throw new ToolError(
-      `${code} (${found.title}) is not offered in ${CURRENT_SEMESTER_LABEL}.`
+      moduleIndexes
+        ? `${code} (${found.title}) has no class times listed in ${CURRENT_SEMESTER_LABEL}, so it cannot go in a timetable. get_vacancies shows any index NTU has open now.`
+        : `${code} (${found.title}) is not offered in ${CURRENT_SEMESTER_LABEL}.`
     )
   }
   return { module: found, moduleIndexes, indexes }

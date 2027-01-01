@@ -16,6 +16,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { expect, test } from "@playwright/test"
 
+import { CURRENT_SEM } from "../src/lib/semester-terms"
 import { latestOfferings } from "../src/lib/server/db/json-source"
 import { sample, SITE, sitemapPaths } from "./lib/urls"
 
@@ -209,6 +210,17 @@ test.describe("machine-readable files", () => {
     expect(res.headers()["x-robots-tag"]).toContain("noindex")
     expect(res.headers()["accept-query"]).toBe("text/plain")
     expect(await res.text()).toContain("SC1003")
+  })
+
+  // Also courses with no classes: NTU's vacancy page can still list an index.
+  test("the vacancy sweep asks about every course of the semester", async ({
+    request
+  }) => {
+    const file = async (name: string) =>
+      (await request.get(`/data/api/${name}.json`)).json()
+    const codes: string[] = await file("vacancy-codes")
+    const indexes = await file(`indexes/${CURRENT_SEM}`)
+    expect(codes).toEqual(Object.keys(indexes).sort())
   })
 
   test("IndexNow key file is served and matches its name", async ({

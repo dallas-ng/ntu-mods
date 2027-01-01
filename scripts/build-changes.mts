@@ -75,7 +75,8 @@ function readFullHistory() {
       dir
     ])
     // Every version of the changelog in one request: git would otherwise fetch
-    // them one at a time while it compares them.
+    // them one at a time while it compares them. "noop" does not tell GitHub
+    // which commits are here: it can then leave out their files, which are not.
     const versions = git(
       [
         "log",
@@ -90,6 +91,8 @@ function readFullHistory() {
     ).match(/\b(?!0{40})[0-9a-f]{40}\b/g)
     git(
       [
+        "-c",
+        "fetch.negotiationAlgorithm=noop",
         "fetch",
         "--quiet",
         "--no-tags",

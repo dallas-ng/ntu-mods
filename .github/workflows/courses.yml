@@ -2,7 +2,7 @@ name: "Data: Courses and exams"
 
 on:
   schedule:
-    - cron: "30 0 * * *" # 08:30 SGT
+    - cron: "15 1 * * *" # 09:15 SGT
   workflow_dispatch:
     inputs:
       accept_drop:

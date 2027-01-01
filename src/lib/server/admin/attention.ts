@@ -1,6 +1,6 @@
 import type { PipelineStatus } from "@/lib/server/pipelines/status"
 
-/** The checks run from 8:30am to 10pm, so a night is not a missed check. */
+/** The checks run from 9am to 10pm, so a night is not a missed check. */
 const LATE_MS = 12 * 3_600_000
 
 export interface Attention {

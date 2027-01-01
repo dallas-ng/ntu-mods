@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest"
 
 import type { VacancyFeed } from "@/lib/vacancy/feed"
-import { withoutFullIndexes } from "@/lib/vacancy/filter"
+import {
+  withoutFullIndexes,
+  withUnscheduledIndexes
+} from "@/lib/vacancy/filter"
 
 const SEM = "2026_2"
+
+const counts = (vacancies: number): [number, number] => [vacancies, 0]
 
 const indexesOf = (keys: string[]): Indexes =>
   Object.fromEntries(keys.map((key) => [key, []]))
@@ -67,5 +72,30 @@ describe("withoutFullIndexes", () => {
       A: { at: 0, indexes: { "1": [0, 0], "2": [0, 1] } }
     })
     expect(withoutFullIndexes(allIndexes, feed, SEM, [])).toBe(allIndexes)
+  })
+})
+
+describe("withUnscheduledIndexes", () => {
+  const indexes = indexesOf(["23070", "23071"])
+
+  it("adds the indexes only the vacancy page lists, with no classes", () => {
+    const course = { indexes: { "23071": counts(0), "23397": counts(0) } }
+    expect(withUnscheduledIndexes(indexes, course)).toEqual({
+      ...indexes,
+      "23397": []
+    })
+  })
+
+  it("lists an index for a module with none in the class schedule", () => {
+    expect(
+      withUnscheduledIndexes({}, { indexes: { "00446": counts(9) } })
+    ).toEqual({ "00446": [] })
+  })
+
+  it("returns the input unchanged when nothing is missing", () => {
+    expect(withUnscheduledIndexes(indexes, null)).toBe(indexes)
+    expect(
+      withUnscheduledIndexes(indexes, { indexes: { "23070": counts(1) } })
+    ).toBe(indexes)
   })
 })

@@ -244,15 +244,48 @@ describe("get_module_indexes", () => {
     })
   })
 
-  it("returns a structured not-offered result for a module with no indexes", async () => {
+  it("says a module with no indexes is offered, and where to look", async () => {
     const { handlers } = setup()
     expect(await handlers.get_module_indexes({ code: "AB1001" })).toEqual({
       code: "AB1001",
       semester: LATEST.replace("_", ";"),
-      offered: false,
+      offered: true,
       indexCount: 0,
       indexes: [],
-      note: `AB1001 has no indexes in ${LATEST.replace("_", ";")}.`
+      note: `AB1001 is offered in ${LATEST.replace("_", ";")}, but no class times are listed. get_vacancies shows any index NTU has open now.`
+    })
+  })
+
+  it("returns a structured not-offered result for another semester", async () => {
+    const { handlers } = setup()
+    expect(
+      await handlers.get_module_indexes({
+        code: "AB1001",
+        year: "2021",
+        semester: "1"
+      })
+    ).toMatchObject({
+      offered: false,
+      indexes: [],
+      note: "AB1001 has no indexes in 2021;1."
+    })
+  })
+
+  it("omits the get_vacancies hint for a past semester with no class times", async () => {
+    const { handlers } = setup()
+    expect(
+      await handlers.get_module_indexes({
+        code: "AB1001",
+        year: "2025",
+        semester: "1"
+      })
+    ).toEqual({
+      code: "AB1001",
+      semester: "2025;1",
+      offered: true,
+      indexCount: 0,
+      indexes: [],
+      note: "AB1001 is offered in 2025;1, but no class times are listed."
     })
   })
 })
