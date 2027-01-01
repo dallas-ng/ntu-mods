@@ -231,6 +231,7 @@ export default function FgoOptimiser() {
     const attempt = ++attempts.current
     if (!file) {
       if (drop) track("upload_failed", { ...emptyDropProps(drop), attempt })
+      setBusy(false)
       setError(EMPTY_DROP_MESSAGE)
       return
     }
@@ -238,6 +239,7 @@ export default function FgoOptimiser() {
     setError("")
     try {
       const parsed = await readTranscriptPdf(file)
+      if (attempt !== attempts.current) return
       applyParsed(parsed, file.name)
       saveSessionTranscript(file.name, parsed)
       if (share) shareTranscript("fgo", parsed.mods)
@@ -249,6 +251,7 @@ export default function FgoOptimiser() {
         previously_fgo: parsed.mods.filter((m) => m.status === "fgo").length
       })
     } catch (e) {
+      if (attempt !== attempts.current) return
       const props = { ...transcriptErrorProps(e, file, drop), attempt }
       if (!isExpectedTranscriptError(e)) {
         reportError("transcript_upload", e, {
@@ -263,7 +266,7 @@ export default function FgoOptimiser() {
           : "Could not read that PDF. Use the official transcript from the NTU Self-Help Transcript System, a Degree Audit PDF, or the NIE Academic Progress Report."
       )
     } finally {
-      setBusy(false)
+      if (attempt === attempts.current) setBusy(false)
     }
   }
 

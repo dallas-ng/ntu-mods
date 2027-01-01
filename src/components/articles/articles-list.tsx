@@ -164,6 +164,9 @@ export default function ArticlesList({
   const [viewsFailed, setViewsFailed] = useState(false)
   const [searchQuery, setSearchQuery] = useState(queryParam)
   const debouncedSearchQuery = useDebounce(searchQuery, 250)
+  // The query the URL already reflects, whether from navigation or from our own
+  // debounced push. Kept in a ref so URL changes do not retrigger the push.
+  const syncedQuery = useRef(queryParam)
 
   const activeCategory =
     categories.find(
@@ -204,16 +207,22 @@ export default function ArticlesList({
       })
   }, [])
 
+  // External URL changes (initial load, Back/Forward, clearing filters) win over
+  // stale debounced input. Echoes of our own push are ignored so active typing
+  // is not overwritten.
   useEffect(() => {
+    if (queryParam === syncedQuery.current) return
+    syncedQuery.current = queryParam
     setSearchQuery(queryParam)
   }, [queryParam])
 
   useEffect(() => {
     const value = debouncedSearchQuery.trim()
-    if (value === queryParam) return
+    if (value === syncedQuery.current) return
+    syncedQuery.current = value
     updateParams({ q: value || null })
     if (value) track("articles_searched", { search_term: value })
-  }, [debouncedSearchQuery, queryParam, updateParams])
+  }, [debouncedSearchQuery, updateParams])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -312,6 +321,7 @@ export default function ArticlesList({
           <Input
             ref={inputRef}
             className={cn("pl-9", hasSearch && "ring-ring rounded-md ring-1")}
+            aria-label="Search articles"
             placeholder="Search articles…"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}

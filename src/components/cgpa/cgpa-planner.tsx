@@ -434,6 +434,7 @@ const CgpaPlanner = () => {
     const attempt = ++attempts.current
     if (!file) {
       if (drop) track("upload_failed", { ...emptyDropProps(drop), attempt })
+      setBusy(false)
       setError(EMPTY_DROP_MESSAGE)
       return
     }
@@ -441,6 +442,7 @@ const CgpaPlanner = () => {
     setError("")
     try {
       const parsed = await readTranscriptPdf(file)
+      if (attempt !== attempts.current) return
       const { mods } = applyParsed(parsed, file.name)
       saveSessionTranscript(file.name, parsed)
       track("transcript_loaded", {
@@ -449,6 +451,7 @@ const CgpaPlanner = () => {
       })
       if (share) shareTranscript("cgpa", mods)
     } catch (e) {
+      if (attempt !== attempts.current) return
       const props = { ...transcriptErrorProps(e, file, drop), attempt }
       if (!isExpectedTranscriptError(e)) {
         reportError("transcript_upload", e, {
@@ -463,7 +466,7 @@ const CgpaPlanner = () => {
           : "Could not read that PDF. Use the official transcript from the NTU Self-Help Transcript System, a Degree Audit PDF, or type your CGPA."
       )
     } finally {
-      setBusy(false)
+      if (attempt === attempts.current) setBusy(false)
     }
   }
 
