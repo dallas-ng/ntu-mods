@@ -5,7 +5,7 @@ name: "Data: Degree requirements"
 
 on:
   schedule:
-    - cron: "30 0 * * 1" # Mondays 08:30 SGT
+    - cron: "15 1 * * 1" # Mondays 09:15 SGT
   workflow_dispatch:
 
 permissions:

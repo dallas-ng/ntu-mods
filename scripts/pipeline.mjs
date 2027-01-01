@@ -21,7 +21,7 @@ const ROOT = path.resolve(import.meta.dirname, "..")
 const SITE = process.env.PIPELINES_ORIGIN || "https://ntumods.com"
 /** The scrapers' exit code for "NTU's site is down". */
 const NTU_DOWN = 75
-/** The watchdog stops from 9:35pm to 8:30am, a gap of 11 hours. */
+/** The watchdog stops from 9:35pm to 9:05am, a gap of 11.5 hours. */
 const WATCHDOG_MAX_AGE_MS = 13 * 3_600_000
 
 /** @type {{ pipelines: import("../src/lib/pipelines").RegistryEntry[] }} */

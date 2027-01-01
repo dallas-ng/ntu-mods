@@ -38,8 +38,8 @@ it("counts a good run only since the last due time, and only for refreshes", () 
   }
   const now = at("2030-12-04T12:00")
   const courses = find("courses")
-  expect(alreadyRan(courses, at("2030-12-04T09:05"), now)).toBe(true)
-  expect(alreadyRan(courses, at("2030-12-03T09:05"), now)).toBe(false)
+  expect(alreadyRan(courses, at("2030-12-04T09:30"), now)).toBe(true)
+  expect(alreadyRan(courses, at("2030-12-03T09:30"), now)).toBe(false)
   expect(alreadyRan(courses, null, now)).toBe(false)
   // GitHub starts this one, and its late run must not be skipped.
   expect(alreadyRan(find("live-check"), now, now)).toBe(false)

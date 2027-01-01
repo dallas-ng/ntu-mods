@@ -121,8 +121,8 @@ async function works(id: string): Promise<boolean> {
     const ctx = { waitUntil: (p: Promise<unknown>) => waiting.push(p) }
     await worker.scheduled(
       {
-        cron: "30 0 * * *",
-        scheduledTime: Date.parse("2030-12-04T04:00:00Z")
+        cron: "* 1-13 * * *",
+        scheduledTime: Date.parse("2030-12-04T01:15:00Z")
       } as never,
       env as never,
       ctx as never
@@ -199,5 +199,32 @@ describe("Run now", () => {
     expect(await press("run", { pipeline: "courses" })).toBe("action-failed")
     expect(await press("run", { pipeline: "vacancies" })).toBe("action-failed")
     expect(upstream).not.toHaveBeenCalled()
+  })
+})
+
+describe("the cron that starts the refreshes", () => {
+  // 01:15 UTC is 9:15 am in Singapore, when they are due.
+  it.each([
+    ["01:05", true],
+    ["01:14", false],
+    ["01:15", true],
+    ["01:16", false],
+    ["02:15", false],
+    ["02:35", true]
+  ])("at %s UTC checks the pipelines: %s", async (time, checked) => {
+    const waiting: Promise<unknown>[] = []
+    await worker.scheduled(
+      {
+        cron: "* 1-13 * * *",
+        scheduledTime: Date.parse(`2030-12-04T${time}:00Z`)
+      } as never,
+      env as never,
+      { waitUntil: (p: Promise<unknown>) => waiting.push(p) } as never
+    )
+    await Promise.all(waiting)
+    const row = sqlite
+      .prepare("SELECT 1 FROM vacancy_state WHERE key = 'watchdog'")
+      .get()
+    expect(row !== undefined).toBe(checked)
   })
 })

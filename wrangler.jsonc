@@ -40,12 +40,13 @@
   // The handler itself decides whether this minute has
   // work (cadence, opening hours, breaker, VACANCY_SWEEP_DISABLED). Keep the
   // hours in step with NTU_VACANCY_HOURS in src/lib/vacancy/schedule.ts.
-  // Once at 8:30am, when the refreshes in pipelines/registry.json are due.
+  // The refreshes in pipelines/registry.json are due in one of these minutes
+  // (DAILY in src/lib/pipelines.ts), so they need no cron of their own.
   // The last entry covers the other hours, so the index swap job
   // (src/lib/server/swap/job.ts) runs every minute of the day. src/worker.ts matches
-  // the daily and the last string: keep them in step.
+  // the last string: keep them in step.
   "triggers": {
-    "crons": ["* 1-13 * * *", "30 0 * * *", "* 0,14-23 * * *"]
+    "crons": ["* 1-13 * * *", "* 0,14-23 * * *"]
   },
   // Workers Cache is config-as-code only (no dashboard-only toggle) —
   // unset here means off, so the Cache-Control headers this app already

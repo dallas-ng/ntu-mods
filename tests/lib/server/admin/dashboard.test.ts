@@ -231,8 +231,8 @@ describe("words", () => {
       PIPELINES.map((pipeline) => [pipeline.id, describeSchedule(pipeline)])
     )
     expect(said).toMatchObject({
-      courses: "Daily, 8:30 am",
-      "academic-calendar": "Mondays, 8:30 am",
+      courses: "Daily, 9:15 am",
+      "academic-calendar": "Mondays, 9:15 am",
       vacancies: "Daily, 9:00 am to 10:00 pm",
       terrain: "By hand"
     })
