@@ -44,11 +44,11 @@ Anything you would pencil into a physical planner can go here.
 5. Add more sessions if the commitment recurs on several days.
 6. Click **Save**.
 
-![The Add custom block dialog in the NTUMods timetable planner, filled in for a block named Gym with a custom Workout label on Monday, Wednesday and Friday from 08:00 to 09:00 at the Sports Hall](/articles/ntumods-add-custom-block-dialog.webp "The Add custom block dialog: name the block, pick a type or your own label, choose the days, then set the venue and times.")
+![Add custom block dialog in NTUMods timetable planner filled in for Gym Workout at Sports Hall](/articles/ntumods-add-custom-block-dialog.webp "The Add custom block dialog: name the block, pick a type or your own label, choose the days, then set the venue and times.")
 
 The block appears on the timetable grid immediately.
 
-![An NTU timetable on NTUMods with Gym Workout blocks at 8am on Monday, Wednesday and Friday beside SC1007, SC2002, SC2005, SC2008 and HP1000 classes, with the Wednesday block sitting side by side with an SC2002 lab it overlaps](/articles/ntumods-timetable-custom-gym-blocks.webp "Custom blocks sit on the grid beside your modules. On Wednesday the gym overlaps an SC2002 lab, so the two share the column.")
+![NTU timetable on NTUMods showing Gym custom blocks beside SC1007, SC2002, SC2005 and SC2008 classes](/articles/ntumods-timetable-custom-gym-blocks.webp "Custom blocks sit on the grid beside your modules. On Wednesday the gym overlaps an SC2002 lab, so the two share the column.")
 
 ## Options: letting the generator choose the timing
 

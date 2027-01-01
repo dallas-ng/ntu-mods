@@ -107,7 +107,7 @@ Then build the timetable in that order. After that, check prerequisites, restric
 
 [NTUMods](/timetable) has a built-in timetable planner that lets you add modules, pick indexes, and see clashes before STARS opens. You do not need to commit to anything: it is a planning tool, not a registration system.
 
-![The NTUMods NTU timetable planner with SC1007, SC2002, SC2005, SC2008 and HP1000 registered: lectures, tutorials and labs colour-coded by type on a Monday to Friday grid with Friday left free, and the registered modules, custom blocks, generator and walking map in the side panel](/articles/ntumods-timetable-planner-week-view.webp "A semester plan in the NTUMods module planner: the full week on the left, registered modules and planning tools on the right.")
+![NTU semester module plan on NTUMods showing five courses on a clash-free weekly grid with Friday free](/articles/ntumods-timetable-planner-week-view.webp "A semester plan in the NTUMods module planner: the full week on the left, registered modules and planning tools on the right.")
 
 A few things it helps with:
 
