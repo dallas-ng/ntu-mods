@@ -6,7 +6,6 @@ import {
   withFallback
 } from "@/lib/assistant-links"
 import { CLAUDE_COLOUR, ClaudeIcon, OpenAIIcon } from "@/components/brand-icons"
-import { SectionHeading } from "@/components/header"
 import { cardVariants, controlOnCard } from "@/components/ui/card"
 import { CopyButton } from "@/components/ui/copy-button"
 import { TextLink } from "@/components/ui/text-link"
@@ -43,13 +42,15 @@ const button = [
 ]
 ---
 
-<section
+<aside
   class:list={[cardVariants(), "space-y-4 p-5", className]}
   aria-labelledby="assistant-cta">
   <div class="space-y-1">
-    <SectionHeading id="assistant-cta">
+    <p
+      id="assistant-cta"
+      class="scroll-mt-28 text-xl font-semibold tracking-tight">
       Prefer to ask ChatGPT or Claude?
-    </SectionHeading>
+    </p>
     <p class="text-muted-foreground text-sm leading-relaxed text-pretty">
       Works best after you add NTUMods to <TextLink
         href={siteConfig.links.claudeDirectory}
@@ -94,4 +95,4 @@ const button = [
       <span><span class="max-sm:sr-only">Open in </span>ChatGPT</span>
     </a>
   </div>
-</section>
+</aside>

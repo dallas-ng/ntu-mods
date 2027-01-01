@@ -54,9 +54,9 @@ const LandingStats = ({ stats }: Props) => {
     <section
       aria-labelledby="landing-stats-heading"
       className="mx-auto max-w-7xl px-4">
-      <h2 id="landing-stats-heading" className="mb-4 text-lg font-semibold">
+      <p id="landing-stats-heading" className="mb-4 text-lg font-semibold">
         What is in {formatSemesterSlash(currentYear, currentSemester)}
-      </h2>
+      </p>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {tiles.map((t) => (
           <li key={t.label} className="contents">
