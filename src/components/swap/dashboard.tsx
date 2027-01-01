@@ -40,6 +40,7 @@ import OutcomeQuestion from "./outcome-question"
 import { AutoAcceptField, NameField } from "./onboarding"
 import { ShareButton } from "./share-swap"
 import TelegramField from "./telegram-field"
+import { useNow } from "./use-now"
 import { betterChoices, owesAnswer } from "./utils"
 
 const statusText = (status: MyRequest["status"], phase: SwapPhase | null) => {
@@ -371,7 +372,8 @@ const Dashboard = ({
         Number(b.status !== "proposed" || b.iAccepted)
     )
   // The server accepts reports for a week after a match closes.
-  const [now] = useState(Date.now)
+  const [mountedAt] = useState(Date.now)
+  const now = useNow() ?? mountedAt
   const closed = me.matches.filter(
     (m) => m.closedAt !== null && m.closedAt > now - 7 * 86_400_000
   )
