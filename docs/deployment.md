@@ -64,6 +64,7 @@ UPDATE students SET blocked_at = NULL WHERE email = 'x@e.ntu.edu.sg';
 ## Cloudflare zone
 
 - AI agents or crawlers blocked? The cause is bot handling, not `robots.txt`. Keep Bot Fight Mode and "Block AI bots" off, with no WAF rule challenging `cf.client.bot`.
+- Keep **Speed Brain** off (Speed > Optimization > Content Optimization). Speed Brain injects `Speculation-Rules: "/cdn-cgi/speculation"`, which makes Chrome send `Sec-Purpose: prefetch` on link click, and Cloudflare refuses every one for Workers requests with `503` (`cf-speculation-refused`), stalling or slowing navigations.
 - `Accept: text/markdown` on a page URL is served by two URL Rewrite Rules (`/` to `/index.md`, other pages to `<path>.md`) plus a `Vary: Accept` response header rule. When adding a page with no `.md` file, or a redirect, exclude its path in the second rule.
 
 ## Public logs
