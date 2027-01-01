@@ -11,7 +11,7 @@ import {
   type McpToolName
 } from "@/lib/mcp/tools"
 
-import { getToolResultErrorCode } from "./server"
+import { getToolResultErrorCode } from "@/lib/webmcp/core"
 
 // PostHog MCP Analytics via @posthog/mcp.
 // Privacy: tool arguments, responses and error messages are never sent
