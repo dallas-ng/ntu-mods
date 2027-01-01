@@ -6,10 +6,10 @@ name: "Publish: MCP registry"
 # registry rejects re-publishing an existing version, so a push that did not
 # change the version increments the patch part in server.json and
 # MCP_SERVER_VERSION in src/lib/server/mcp/analytics.ts (or the minor part,
-# resetting the patch, when MCP_TOOL_NAMES gained a tool) and commits it before
-# publishing. The automated commit is pushed with GITHUB_TOKEN (which GitHub
-# does not use to trigger another workflow run) and carries [skip ci] so it
-# still cannot re-trigger this workflow if the push token is ever changed.
+# resetting the patch, when MCP_TOOL_NAMES gained a tool) and opens or updates
+# a pull request on chore/mcp-version-bump instead of pushing directly to
+# protected main. Merging that PR triggers this workflow again and publishes
+# the new version.
 # HTTP domain auth needs the MCP_REGISTRY_PRIVATE_KEY secret; the matching
 # public key is public/.well-known/mcp-registry-auth.
 
@@ -26,7 +26,9 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write # dispatch CI on the bot PR
   contents: write
+  pull-requests: write
 
 concurrency:
   group: mcp-publish
@@ -57,8 +59,11 @@ jobs:
         id: bump
         if: github.event_name == 'push'
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          branch="chore/mcp-version-bump"
           before='${{ github.event.before }}'
           if [[ "$before" =~ ^0+$ ]]; then
             before=""
@@ -66,7 +71,7 @@ jobs:
           current=$(jq -r .version server.json)
 
           # A queued run checks out its own push, which can be behind main when
-          # an earlier run already bumped the version on top of it. That run
+          # a newer version bump was already merged on top of it. That run
           # published a version covering this push, so skip bumping and
           # publishing again.
           git fetch --no-tags origin main
@@ -77,42 +82,39 @@ jobs:
             exit 0
           fi
 
+          number=$(gh pr list --head "$branch" --base main --state open --json number --jq '.[0].number // empty')
           bump_args=()
           if [ -n "$before" ] && git cat-file -e "$before^{commit}" 2>/dev/null; then
             previous=$(git show "$before:server.json" | jq -r .version)
             if [ "$previous" != "$current" ]; then
               echo "Version changed in this push: $previous -> $current"
+              if [ -n "$number" ]; then
+                gh pr close "$number" --delete-branch --comment "Closed automatically: main is already at $current." || true
+              fi
               exit 0
             fi
             bump_args=(--from "$before")
           fi
 
+          git checkout -q -B "$branch" FETCH_HEAD
           node scripts/bump-mcp-version.mjs "${bump_args[@]}"
           next=$(jq -r .version server.json)
+          title="chore(mcp): bump server version to $next (automated)"
+          body="Automated MCP server version bump ($current -> $next) triggered by a push to \`main\`. Merging this PR publishes \`$next\` to the MCP registry."
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add server.json src/lib/server/mcp/analytics.ts
-          git commit -q -m "chore(mcp): bump server version to $next (automated) [skip ci]"
-          for attempt in 1 2 3; do
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-            git rebase --abort 2>/dev/null || true
-            if [ "$attempt" -eq 3 ]; then break; fi
-            git fetch --no-tags origin main
-            live=$(git show FETCH_HEAD:server.json | jq -r .version)
-            if [ "$live" != "$current" ]; then
-              echo "main changed to $live while bumping; skipping this publish."
-              echo "skip=true" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            if ! git rebase FETCH_HEAD; then
-              git rebase --abort 2>/dev/null || true
-              echo "::error::Could not rebase the MCP version bump onto main."
-              exit 1
-            fi
-          done
-          exit 1
+          git commit -q -m "$title"
+          git push --force origin "$branch"
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "$title" --body "$body"
+          else
+            gh pr create --base main --head "$branch" --title "$title" --body "$body"
+          fi
+          # A PR opened with GITHUB_TOKEN does not trigger pull_request CI.
+          gh workflow run ci.yml --ref "$branch"
+          echo "Opened/updated bump PR for $next; skipping publish until merged."
+          echo "skip=true" >> "$GITHUB_OUTPUT"
 
       - name: Login to MCP registry
         if: steps.bump.outputs.skip != 'true'
