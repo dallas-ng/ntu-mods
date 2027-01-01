@@ -43,10 +43,16 @@ let astroEntry:
       ) => Promise<Response>
     }>
   | undefined
-const loadAstro = () =>
-  (astroEntry ??= import("@astrojs/cloudflare/entrypoints/server").then(
-    (m) => m.default
-  ))
+const loadAstro = () => {
+  astroEntry ??= import("@astrojs/cloudflare/entrypoints/server").then(
+    (m) => m.default,
+    (error) => {
+      astroEntry = undefined
+      throw error
+    }
+  )
+  return astroEntry
+}
 
 function withNosniff(response: Response): Response {
   if (response.headers.has("X-Content-Type-Options")) return response
@@ -375,6 +381,7 @@ export default {
     if (
       env.ASSETS &&
       (request.method === "GET" || request.method === "HEAD") &&
+      !pathname.includes("%") &&
       !isDynamicAstroPath(pathname)
     ) {
       const modPage = MODULE_PAGE_PATH.exec(pathname)

@@ -63,7 +63,7 @@ export async function hasCourseAsset(
       })
     )
     void res.body?.cancel?.()
-    return res.ok
+    return res.status !== 404
   } catch {
     return true
   }

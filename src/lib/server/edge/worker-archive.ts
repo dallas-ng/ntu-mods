@@ -29,7 +29,9 @@ export async function proxyArchiveRequest(
   let res: Response | undefined
   let err: unknown
   try {
-    res = await archive.fetch(request)
+    res = await archive.fetch(request, {
+      signal: AbortSignal.timeout(10_000)
+    })
     if (res.ok || res.status === 304) {
       const headers = new Headers(res.headers)
       headers.set("X-Archive-Hit", "1")

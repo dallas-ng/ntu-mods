@@ -66,6 +66,9 @@ async function serve(url: URL, request: Request, metric: MetricContext) {
   // Two venues at the same point: MazeMap has no zero-length route.
   if (pointKey(a) === pointKey(b)) return reply(pointWalk(s))
 
+  const limited = await rateLimit("WALK_LIMITER", request)
+  if (limited) return limited
+
   // Permanent D1 copy: outlives edge eviction and is shared by every location.
   // A missing table or binding just means no copy.
   const saved = await env.DB?.prepare(
@@ -94,9 +97,6 @@ async function serve(url: URL, request: Request, metric: MetricContext) {
     }))
   )
     return jsonError("Walking routes are paused", 503, NOINDEX_HEADER)
-
-  const limited = await rateLimit("WALK_LIMITER", request)
-  if (limited) return limited
 
   let result: WalkResult | null
   try {
