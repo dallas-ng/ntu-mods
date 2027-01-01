@@ -113,6 +113,10 @@ const ModsIndexes = ({
     [filtered]
   )
   const offGrid = Object.keys(filtered).length - Object.keys(onGrid).length
+  const offGridNote =
+    offGrid === 1
+      ? "1 index has no class times. It is in the table."
+      : `${offGrid} indexes have no class times. They are in the table.`
 
   // The panels sit outside <Tabs> (the filters go between them), so the
   // triggers point at them by these ids rather than Radix's own, which would
@@ -180,25 +184,34 @@ const ModsIndexes = ({
             and state that static HTML never gets. */}
         {mounted && scheduled > 0 ? (
           Object.keys(onGrid).length > 0 ? (
-            <ModsIndexTable
-              indexes={onGrid}
-              vacancySemester={showVacancies ? semester : undefined}
-              course={moduleKey}
-            />
+            <>
+              <ModsIndexTable
+                indexes={onGrid}
+                vacancySemester={showVacancies ? semester : undefined}
+                course={moduleKey}
+              />
+              {offGrid > 0 && (
+                <p className="text-muted-foreground mt-3 text-sm">
+                  {offGridNote}
+                </p>
+              )}
+            </>
+          ) : offGrid > 0 ? (
+            <p className="border-border text-muted-foreground rounded-xl border border-dashed p-4 text-center text-sm">
+              {offGridNote}
+            </p>
           ) : (
-            offGrid === 0 && (
-              <NoMatchingIndexes hasVacancies={Boolean(course)} />
-            )
+            <NoMatchingIndexes hasVacancies={Boolean(course)} />
           )
         ) : (
-          children
-        )}
-        {offGrid > 0 && (
-          <p className="text-muted-foreground mt-3 text-sm">
-            {offGrid === 1
-              ? "1 index has no class times. It is in the table."
-              : `${offGrid} indexes have no class times. They are in the table.`}
-          </p>
+          <>
+            {children}
+            {offGrid > 0 && (
+              <p className="text-muted-foreground mt-3 text-sm">
+                {offGridNote}
+              </p>
+            )}
+          </>
         )}
       </div>
     </div>

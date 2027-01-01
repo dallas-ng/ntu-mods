@@ -175,7 +175,7 @@ export function moduleIndexesResult(
       note:
         note ??
         (moduleIndexes
-          ? `${code} is offered in ${semester}, but no class times are listed. get_vacancies shows any index NTU has open now.`
+          ? `${code} is offered in ${semester}, but no class times are listed.${semester === CURRENT_SEMESTER_CODE ? " get_vacancies shows any index NTU has open now." : ""}`
           : `${code} has no indexes in ${semester}.`)
     }
   }

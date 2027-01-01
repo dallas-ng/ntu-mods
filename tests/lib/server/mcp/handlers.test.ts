@@ -270,6 +270,24 @@ describe("get_module_indexes", () => {
       note: "AB1001 has no indexes in 2021;1."
     })
   })
+
+  it("omits the get_vacancies hint for a past semester with no class times", async () => {
+    const { handlers } = setup()
+    expect(
+      await handlers.get_module_indexes({
+        code: "AB1001",
+        year: "2025",
+        semester: "1"
+      })
+    ).toEqual({
+      code: "AB1001",
+      semester: "2025;1",
+      offered: true,
+      indexCount: 0,
+      indexes: [],
+      note: "AB1001 is offered in 2025;1, but no class times are listed."
+    })
+  })
 })
 
 describe("get_vacancies", () => {

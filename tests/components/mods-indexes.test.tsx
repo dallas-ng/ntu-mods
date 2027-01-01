@@ -36,6 +36,7 @@ const mount = async (
         : new Response(null, { status: 404 })
     )
   )
+  const { fetchModulePageVacancies } = await import("@/hooks/use-vacancies")
   const { default: ModsIndexes } =
     await import("@/components/mods/mods-indexes")
   const root = document.createElement("div")
@@ -56,9 +57,9 @@ const mount = async (
     )
   )
   const before = root.textContent ?? ""
-  await act(
-    async () => void (await new Promise((done) => setTimeout(done, 20)))
-  )
+  await act(async () => {
+    await fetchModulePageVacancies(code)
+  })
   const rows = [...root.querySelectorAll("[data-index-panel=table] tbody tr")]
   const grid = root.querySelector("[data-index-panel=timetable]")
   return {
