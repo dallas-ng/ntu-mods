@@ -12,6 +12,7 @@ import { withUnscheduledIndexes } from "@/lib/vacancy/filter"
 import { cn } from "@/lib/utils"
 
 import { cardVariants } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import { SectionHeading } from "@/components/header"
 
 import ModsIndexTable from "./mods-index-table"
@@ -103,7 +104,7 @@ const ModsIndexes = ({
     () => filterIndexes(listed, own, filters, course),
     [listed, own, filters, course]
   )
-  // The grid has nowhere to put an index with no classes.
+  // The grid has nowhere to put an index with no classes, so it counts them.
   const onGrid = useMemo(
     () =>
       Object.fromEntries(
@@ -111,6 +112,7 @@ const ModsIndexes = ({
       ),
     [filtered]
   )
+  const offGrid = Object.keys(filtered).length - Object.keys(onGrid).length
 
   // The panels sit outside <Tabs> (the filters go between them), so the
   // triggers point at them by these ids rather than Radix's own, which would
@@ -155,9 +157,14 @@ const ModsIndexes = ({
           />
         ) : (
           <div className={cn(cardVariants(), "p-5 text-center text-sm")}>
-            <p className="text-muted-foreground">
-              NTU's class schedule lists no indexes for this semester
-            </p>
+            {/* The vacancies can still bring an index. */}
+            {vacanciesLoading ? (
+              <Skeleton className="mx-auto h-5 w-60" />
+            ) : (
+              <p className="text-muted-foreground">
+                No class times listed for this semester
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -179,10 +186,19 @@ const ModsIndexes = ({
               course={moduleKey}
             />
           ) : (
-            <NoMatchingIndexes hasVacancies={Boolean(course)} />
+            offGrid === 0 && (
+              <NoMatchingIndexes hasVacancies={Boolean(course)} />
+            )
           )
         ) : (
           children
+        )}
+        {offGrid > 0 && (
+          <p className="text-muted-foreground mt-3 text-sm">
+            {offGrid === 1
+              ? "1 index has no class times. It is in the table."
+              : `${offGrid} indexes have no class times. They are in the table.`}
+          </p>
         )}
       </div>
     </div>

@@ -98,7 +98,7 @@ export function newClassesText({ newClasses }: Starts): string | undefined {
   if (!keys.length) return undefined
   const codes = [...new Set(keys.map((key) => key.split(":")[0]))]
   const more = codes.length > 5 ? ` and ${codes.length - 5} more` : ""
-  return `NTU's vacancy page lists indexes the site does not have yet, in ${codes.slice(0, 5).join(", ")}${more}.`
+  return `NTU's vacancy page lists indexes the site has no class times for, in ${codes.slice(0, 5).join(", ")}${more}.`
 }
 
 export async function startPipelines(

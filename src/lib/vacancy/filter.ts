@@ -38,9 +38,10 @@ export function withoutFullIndexes(
 }
 
 /**
- * A module's indexes, with the ones only NTU's vacancy page lists added at the
- * end with no classes. NTU's class schedule leaves some out. Returns the input
- * as-is when there are none.
+ * A module's indexes, with the ones on NTU's vacancy page that we have no
+ * classes for added at the end. NTU's class schedule leaves some out, and a new
+ * one is here only after the next data update. Returns the input as-is when
+ * there are none.
  */
 export function withUnscheduledIndexes(
   indexes: Indexes,

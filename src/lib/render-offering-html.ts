@@ -194,7 +194,7 @@ const FADE_ICON_SVG =
 function renderIndexTable(indexes: Record<string, Index[]>): string {
   const hasIndexes = Object.values(indexes).length > 0
   if (!hasIndexes) {
-    return `<div class="${escapeAttr(CLASSES.emptyIndexes)}"><p class="${escapeAttr(CLASSES.emptyIndexesText)}">NTU's class schedule lists no indexes for this semester</p></div>`
+    return `<div class="${escapeAttr(CLASSES.emptyIndexes)}"><p class="${escapeAttr(CLASSES.emptyIndexesText)}">No class times listed for this semester</p></div>`
   }
 
   const moduleKeyByIndexKey = new Map<string, string>()

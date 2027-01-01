@@ -212,7 +212,7 @@ const ModsIndexesTable = ({
                 {shown.map(([index]) => {
                   const counts = course?.indexes[index]
                   const fill = course?.timeToFull?.[index]
-                  // Only the vacancy page lists it, so a swap cannot name it.
+                  // We have no classes for it yet, so a swap cannot name it.
                   const scheduled = indexes[index].length > 0
                   const details = [
                     counts && counts[1] > 0 && `${counts[1]} waiting`,
@@ -257,7 +257,7 @@ const ModsIndexesTable = ({
                           />
                         ) : (
                           <p className="text-muted-foreground">
-                            Not in NTU's class schedule
+                            No class times listed
                           </p>
                         )}
                         {swaps && inPlace && scheduled && (

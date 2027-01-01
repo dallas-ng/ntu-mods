@@ -111,7 +111,7 @@ export function renderModuleMarkdown(data: ModuleMarkdownData) {
           ["Index", "Type", "Group", "Day", "Time", "Venue", "Remarks"],
           classes
         )
-      : "NTU's class schedule lists no indexes for this semester.",
+      : "No class times listed for this semester.",
     otherOfferings.length &&
       `## Other offerings\n\n${otherOfferings.join("\n")}`
   ]
