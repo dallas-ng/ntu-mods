@@ -19,14 +19,18 @@ import { MONTHS, shortDayName } from "@/lib/format"
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/ // e.g. "2026-11-03"
 const WRITTEN_DATE = /^(\d{1,2}) +([a-z]{3,9}) +(\d{4})$/ // e.g. "3 nov 2026"
 
-export const describeSlot = (slot: Index) => ({
-  type: slot.isCustom ? slot.remarks : slot.type,
-  group: slot.group,
-  day: shortDayName(slot.day) || "Online/TBA",
-  time: slot.day ? slot.time : "no fixed time",
-  venue: slot.venue,
-  remarks: slot.isCustom ? "" : slot.remarks
-})
+export const describeSlot = (slot: Index) => {
+  const type = slot.isCustom ? slot.remarks : slot.type
+  const remarks = slot.isCustom ? "" : slot.remarks
+  return {
+    type,
+    ...(slot.group.trim().length > 0 ? { group: slot.group } : {}),
+    day: shortDayName(slot.day) || "Online/TBA",
+    time: slot.day ? slot.time : "no fixed time",
+    ...(slot.venue.trim().length > 0 ? { venue: slot.venue } : {}),
+    ...(remarks.trim().length > 0 ? { remarks } : {})
+  }
+}
 
 const MONTH_NAMES = MONTHS.map((month) => month.toLowerCase())
 
@@ -198,16 +202,54 @@ export function moduleIndexesResult(
           : `${code} has no indexes in ${semester}.`)
     }
   }
-  return {
+  const formatted = entries.map(([index, slots]) => ({
+    index,
+    slots: slots.map(describeSlot)
+  }))
+  const base = {
     code,
     semester,
     offered: true,
-    indexCount: entries.length,
-    indexes: entries.map(([index, slots]) => ({
-      index,
-      slots: slots.map(describeSlot)
-    }))
+    indexCount: entries.length
   }
+  if (entries.length >= 3) {
+    const serialised = formatted.map((entry) =>
+      entry.slots.map((slot) => JSON.stringify(slot))
+    )
+    const commonKeys: string[] = []
+    const commonSlots: ReturnType<typeof describeSlot>[] = []
+    const seen = new Set<string>()
+    for (let i = 0; i < formatted[0].slots.length; i++) {
+      const key = serialised[0][i]
+      if (seen.has(key)) continue
+      seen.add(key)
+      if (serialised.every((keys) => keys.includes(key))) {
+        commonKeys.push(key)
+        commonSlots.push(formatted[0].slots[i])
+      }
+    }
+    if (commonKeys.length > 0) {
+      const indexes = formatted.map((entry) => {
+        const keysLeft = new Set(commonKeys)
+        return {
+          index: entry.index,
+          slots: entry.slots.filter((slot) => {
+            const key = JSON.stringify(slot)
+            if (!keysLeft.has(key)) return true
+            keysLeft.delete(key)
+            return false
+          })
+        }
+      })
+      return {
+        ...base,
+        commonSlots,
+        indexes,
+        note: note ?? "Slots in commonSlots apply to every index listed."
+      }
+    }
+  }
+  return { ...base, indexes: formatted }
 }
 
 /**

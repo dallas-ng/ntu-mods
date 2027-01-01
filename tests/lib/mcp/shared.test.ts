@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import type { AllModule } from "@/types/mods"
-import { describeSlot, normaliseDate, searchModuleList } from "@/lib/mcp/shared"
+import {
+  describeSlot,
+  moduleIndexesResult,
+  normaliseDate,
+  searchModuleList
+} from "@/lib/mcp/shared"
 import type { SearchArgs } from "@/lib/mcp/shared"
 
 import { testModule } from "../../fixtures/module"
@@ -35,6 +40,91 @@ describe("describeSlot", () => {
       day: "Online/TBA",
       time: "no fixed time"
     })
+  })
+
+  it("omits empty group, venue and remarks", () => {
+    expect(
+      describeSlot(slot({ group: "  ", venue: "", remarks: " " }))
+    ).toEqual({
+      type: "LEC",
+      day: "Tue",
+      time: "0830-0920"
+    })
+  })
+})
+
+describe("moduleIndexesResult", () => {
+  const lecture = slot({
+    type: "LEC",
+    group: "",
+    day: 2,
+    time: "0830-0920",
+    venue: "LT1",
+    remarks: ""
+  })
+  const tutorial = (group: string) =>
+    slot({
+      type: "TUT",
+      group,
+      day: 4,
+      time: "1030-1120",
+      venue: "TR1",
+      remarks: ""
+    })
+
+  it("hoists slots shared by every index when there are at least three", () => {
+    const result = moduleIndexesResult("AB1000", "2026;1", {
+      "1001": [lecture, tutorial("T1")],
+      "1002": [lecture, tutorial("T2")],
+      "1003": [lecture, tutorial("T3")]
+    })
+    expect(result).toEqual({
+      code: "AB1000",
+      semester: "2026;1",
+      offered: true,
+      indexCount: 3,
+      commonSlots: [describeSlot(lecture)],
+      indexes: [
+        { index: "1001", slots: [describeSlot(tutorial("T1"))] },
+        { index: "1002", slots: [describeSlot(tutorial("T2"))] },
+        { index: "1003", slots: [describeSlot(tutorial("T3"))] }
+      ],
+      note: "Slots in commonSlots apply to every index listed."
+    })
+  })
+
+  it("does not add commonSlots for fewer than three indexes", () => {
+    const result = moduleIndexesResult("AB1000", "2026;1", {
+      "1001": [lecture, tutorial("T1")],
+      "1002": [lecture, tutorial("T2")]
+    })
+    expect(result).not.toHaveProperty("commonSlots")
+    expect(result).not.toHaveProperty("note")
+    expect(result.indexes).toEqual([
+      {
+        index: "1001",
+        slots: [describeSlot(lecture), describeSlot(tutorial("T1"))]
+      },
+      {
+        index: "1002",
+        slots: [describeSlot(lecture), describeSlot(tutorial("T2"))]
+      }
+    ])
+  })
+
+  it("does not add commonSlots when no slot is shared by every index", () => {
+    const result = moduleIndexesResult("AB1000", "2026;1", {
+      "1001": [tutorial("T1")],
+      "1002": [tutorial("T2")],
+      "1003": [tutorial("T3")]
+    })
+    expect(result).not.toHaveProperty("commonSlots")
+    expect(result).not.toHaveProperty("note")
+    expect(result.indexes.map((entry) => entry.index)).toEqual([
+      "1001",
+      "1002",
+      "1003"
+    ])
   })
 })
 
