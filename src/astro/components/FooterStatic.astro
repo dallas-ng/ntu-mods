@@ -115,7 +115,9 @@ const LEGAL_LINKS = [
   <div
     class="border-border/60 container flex flex-col gap-2 border-t pt-6 pb-24 text-xs sm:flex-row sm:items-center sm:justify-between">
     <p class="text-muted-foreground">
-      &copy; <time datetime={String(singaporeYear())}>{singaporeYear()}</time>
+      &copy; <time datetime={String(singaporeYear())}>{singaporeYear()}</time>{
+        " "
+      }
       NTUMods.com. Not affiliated with Nanyang Technological University.
     </p>
     <ul class="text-muted-foreground flex flex-wrap gap-x-4 gap-y-2">
