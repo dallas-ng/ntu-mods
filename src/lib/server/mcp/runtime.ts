@@ -1,6 +1,10 @@
 import { env } from "cloudflare:workers"
 
-import { readBuiltFile, readCourse } from "@/lib/server/edge/built-file"
+import {
+  readBuiltFile,
+  readCourse,
+  readLatestCourse
+} from "@/lib/server/edge/built-file"
 import { createMcpEndpoint } from "@/lib/server/mcp/endpoint"
 import { createMcpHandlers } from "@/lib/server/mcp/handlers"
 import {
@@ -22,6 +26,7 @@ export function handleMcpRequest(
     createMcpHandlers({
       loadAsset: readBuiltFile,
       readCourse,
+      readLatestCourse,
       readVacancies: async (code) => {
         const now = Date.now()
         const copy =
