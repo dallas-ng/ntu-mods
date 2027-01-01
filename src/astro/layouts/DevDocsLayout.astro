@@ -77,7 +77,7 @@ const showOnThisPage = headings.length >= 2
 
   <div
     class="grid gap-6 lg:grid-cols-[12rem_minmax(0,48rem)] lg:justify-center xl:grid-cols-[12rem_minmax(0,48rem)_14rem] xl:gap-10 [&>*]:min-w-0">
-    <aside class="hidden lg:block">
+    <aside aria-label="Developer docs navigation" class="hidden lg:block">
       <DevNav path={path} class="sticky top-24 space-y-5" />
     </aside>
 
@@ -93,7 +93,11 @@ const showOnThisPage = headings.length >= 2
           side="left"
           title="Developer docs"
           label={currentLabel}>
-          <DevNav path={path} class="space-y-5" />
+          <DevNav
+            path={path}
+            class="space-y-5"
+            label="Developer docs (mobile)"
+          />
         </SideNavDrawer>
         {
           showOnThisPage && (
@@ -110,39 +114,39 @@ const showOnThisPage = headings.length >= 2
       <div class="flex flex-col gap-3">
         {
           breadcrumbs.length > 1 && (
-            <nav
-              aria-label="Breadcrumb"
-              data-doc-chrome
-              class="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
-              {breadcrumbs.map((crumb, index) => {
-                const isLast = index === breadcrumbs.length - 1
-                return (
-                  <Fragment>
-                    {index > 0 && (
-                      <ChevronRight
-                        className="size-3 shrink-0"
-                        aria-hidden="true"
-                      />
-                    )}
-                    {crumb.href && !isLast ? (
-                      <a
-                        href={crumb.href}
-                        class="hover:text-foreground min-w-0 truncate transition-colors">
-                        {crumb.label}
-                      </a>
-                    ) : (
-                      <span
-                        class:list={[
-                          isLast
-                            ? "text-foreground shrink-0"
-                            : "min-w-0 truncate"
-                        ]}>
-                        {crumb.label}
-                      </span>
-                    )}
-                  </Fragment>
-                )
-              })}
+            <nav aria-label="Breadcrumb" data-doc-chrome class="min-w-0">
+              <ol class="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
+                {breadcrumbs.map((crumb, index) => {
+                  const isLast = index === breadcrumbs.length - 1
+                  return (
+                    <li class="flex min-w-0 items-center gap-1.5">
+                      {index > 0 && (
+                        <ChevronRight
+                          className="size-3 shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                      {crumb.href && !isLast ? (
+                        <a
+                          href={crumb.href}
+                          class="hover:text-foreground min-w-0 truncate transition-colors">
+                          {crumb.label}
+                        </a>
+                      ) : (
+                        <span
+                          aria-current={isLast ? "page" : undefined}
+                          class:list={[
+                            isLast
+                              ? "text-foreground shrink-0"
+                              : "min-w-0 truncate"
+                          ]}>
+                          {crumb.label}
+                        </span>
+                      )}
+                    </li>
+                  )
+                })}
+              </ol>
             </nav>
           )
         }
@@ -154,50 +158,51 @@ const showOnThisPage = headings.length >= 2
         />
       </div>
 
-      <div class="dev-docs space-y-8">
+      <article class="dev-docs space-y-8">
         <Fragment set:html={body} />
-      </div>
+      </article>
 
       {
         (prev || next) && (
-          <nav
-            aria-label="Developer docs pages"
-            data-doc-chrome
-            class="grid gap-3 sm:grid-cols-2">
-            {prev && (
-              <a
-                href={prev.href}
-                class:list={[
-                  cardVariants({ interactive: true }),
-                  "flex flex-col gap-1 p-4",
-                  !next && "sm:col-span-2"
-                ]}>
-                <span class="text-muted-foreground flex items-center gap-1 text-xs">
-                  <ChevronLeft className="size-3" aria-hidden="true" />
-                  Previous
-                </span>
-                <span class="text-foreground text-sm font-medium">
-                  {prev.label}
-                </span>
-              </a>
-            )}
-            {next && (
-              <a
-                href={next.href}
-                class:list={[
-                  cardVariants({ interactive: true }),
-                  "flex flex-col items-end gap-1 p-4 text-right",
-                  !prev && "sm:col-start-2"
-                ]}>
-                <span class="text-muted-foreground flex items-center gap-1 text-xs">
-                  Next
-                  <ChevronRight className="size-3" aria-hidden="true" />
-                </span>
-                <span class="text-foreground text-sm font-medium">
-                  {next.label}
-                </span>
-              </a>
-            )}
+          <nav aria-label="Developer docs pages" data-doc-chrome>
+            <ul class="grid list-none gap-3 pl-0 sm:grid-cols-2">
+              {prev && (
+                <li class:list={[!next && "sm:col-span-2"]}>
+                  <a
+                    href={prev.href}
+                    class:list={[
+                      cardVariants({ interactive: true }),
+                      "flex h-full w-full flex-col gap-1 p-4"
+                    ]}>
+                    <span class="text-muted-foreground flex items-center gap-1 text-xs">
+                      <ChevronLeft className="size-3" aria-hidden="true" />
+                      Previous
+                    </span>
+                    <span class="text-foreground text-sm font-medium">
+                      {prev.label}
+                    </span>
+                  </a>
+                </li>
+              )}
+              {next && (
+                <li class:list={[!prev && "sm:col-start-2"]}>
+                  <a
+                    href={next.href}
+                    class:list={[
+                      cardVariants({ interactive: true }),
+                      "flex h-full w-full flex-col items-end gap-1 p-4 text-right"
+                    ]}>
+                    <span class="text-muted-foreground flex items-center gap-1 text-xs">
+                      Next
+                      <ChevronRight className="size-3" aria-hidden="true" />
+                    </span>
+                    <span class="text-foreground text-sm font-medium">
+                      {next.label}
+                    </span>
+                  </a>
+                </li>
+              )}
+            </ul>
           </nav>
         )
       }
