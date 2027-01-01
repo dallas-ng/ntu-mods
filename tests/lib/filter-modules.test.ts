@@ -336,4 +336,54 @@ describe("filterModules", () => {
     })
     expect(result.map((m) => m.code)).toEqual(["A"])
   })
+
+  it("requires one index to match both the day and time filters", () => {
+    const modules = [mod({ code: "A" }), mod({ code: "B" })]
+    const indexes = {
+      A: {
+        A1: [{ day: 1, time: "1200-1300" }],
+        A2: [{ day: 2, time: "0900-1000" }]
+      },
+      B: { B1: [{ day: 1, time: "0900-1000" }] }
+    } as unknown as import("@/types/data").SeasonIndexes
+    const result = filterModules(modules, {
+      ...baseOpts,
+      allowedDays: [1],
+      timeStart: 800,
+      timeEnd: 1000,
+      indexes
+    })
+    expect(result.map((m) => m.code)).toEqual(["B"])
+  })
+
+  it("keeps online/TBA slots that pass the day and time filters", () => {
+    const modules = [mod({ code: "A" }), mod({ code: "B" })]
+    const indexes = {
+      A: { A1: [{ day: 0, time: "" }] },
+      B: { B1: [{ day: 6, time: "0700-0800" }] }
+    } as unknown as import("@/types/data").SeasonIndexes
+    const result = filterModules(modules, {
+      ...baseOpts,
+      allowedDays: [1],
+      timeStart: 800,
+      timeEnd: 1800,
+      indexes
+    })
+    expect(result.map((m) => m.code)).toEqual(["A"])
+  })
+
+  it("excludes modules without schedule data when requireSchedule is set", () => {
+    const modules = [mod({ code: "A" }), mod({ code: "B" }), mod({ code: "C" })]
+    const indexes = {
+      A: { A1: [{ day: 1, time: "0900-1000" }] },
+      B: {}
+    } as unknown as import("@/types/data").SeasonIndexes
+    const result = filterModules(modules, {
+      ...baseOpts,
+      allowedDays: [1],
+      requireSchedule: true,
+      indexes
+    })
+    expect(result.map((m) => m.code)).toEqual(["A"])
+  })
 })

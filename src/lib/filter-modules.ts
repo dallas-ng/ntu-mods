@@ -94,6 +94,8 @@ export interface FilterModulesOptions {
   timeStart?: number
   timeEnd?: number
   indexes?: SeasonIndexes
+  /** Exclude modules with no schedule data instead of keeping them. */
+  requireSchedule?: boolean
   /**
    * Code to [title, description] for the current semester, from the lazy search
    * file. Without it, search covers codes and titles only.
@@ -147,30 +149,34 @@ export function filterModulesWithMatches(
     filtered = filtered.filter((m) => levels.includes(getModuleLevel(m.code)))
   }
 
-  if (opts.allowedDays && opts.allowedDays.length > 0 && opts.indexes) {
+  const hasDayFilter = !!opts.allowedDays && opts.allowedDays.length > 0
+  const hasTimeFilter =
+    opts.timeStart !== undefined || opts.timeEnd !== undefined
+  if ((hasDayFilter || hasTimeFilter) && opts.indexes) {
     filtered = filtered.filter((m) => {
       const mi = opts.indexes![m.code]
-      if (!mi) return true
-      return Object.values(mi).some((slots) =>
-        slots.every((s) => opts.allowedDays!.includes(s.day))
-      )
-    })
-  }
-
-  if (
-    (opts.timeStart !== undefined || opts.timeEnd !== undefined) &&
-    opts.indexes
-  ) {
-    filtered = filtered.filter((m) => {
-      const mi = opts.indexes![m.code]
-      if (!mi) return true
-      return Object.values(mi).some((slots) =>
+      const indexList = mi ? Object.values(mi) : []
+      if (indexList.length === 0) return !opts.requireSchedule
+      return indexList.some((slots) =>
         slots.every((s) => {
-          const { startTime, endTime } = parseTimeNumber(s)
-          return (
-            (opts.timeStart === undefined || startTime >= opts.timeStart) &&
-            (opts.timeEnd === undefined || endTime <= opts.timeEnd)
+          if (
+            hasDayFilter &&
+            s.day != null &&
+            s.day !== 0 &&
+            !opts.allowedDays!.includes(s.day)
           )
+            return false
+          if (hasTimeFilter && s.time) {
+            const { startTime, endTime } = parseTimeNumber(s)
+            if (!Number.isNaN(startTime) && !Number.isNaN(endTime)) {
+              if (
+                (opts.timeStart !== undefined && startTime < opts.timeStart) ||
+                (opts.timeEnd !== undefined && endTime > opts.timeEnd)
+              )
+                return false
+            }
+          }
+          return true
         })
       )
     })
