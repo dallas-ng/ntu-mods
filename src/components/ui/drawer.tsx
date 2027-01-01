@@ -79,6 +79,10 @@ function useKeyboard() {
     if (!vv) return
     let rafId: number | null = null
     const update = () => {
+      if (vv.scale > 1.01) {
+        setKb((prev) => (prev === null ? prev : null))
+        return
+      }
       const inset = Math.round(window.innerHeight - vv.height - vv.offsetTop)
       const height = Math.round(vv.height)
       setKb((prev) => {
