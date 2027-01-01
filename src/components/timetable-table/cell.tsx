@@ -216,10 +216,12 @@ export const TimetableTableCell = memo(function TimetableTableCell(
     .join(" ")
   const rawSessions = variations.length > 0 ? variations : [index]
 
+  const hasTooltip = Boolean(remarkScope || vacancyCounts) && !pickerDimmed
   const cellContent = (
     <CellBlock
       type={handleClick ? "button" : undefined}
       disabled={handleClick && pickerDimmed ? true : undefined}
+      tabIndex={!handleClick && hasTooltip ? 0 : undefined}
       className={cn(
         // Mobile always renders compact (0.25rem, matching the "Compact"
         // density preset) regardless of the user's chosen density — cells

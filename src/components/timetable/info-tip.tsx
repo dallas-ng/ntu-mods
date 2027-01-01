@@ -22,26 +22,26 @@ const InfoTip = ({
   children: React.ReactNode
 }) => {
   const [open, setOpen] = useState(false)
-  const Trigger = tap ? "button" : "span"
   return (
     <TooltipProvider delayDuration={200}>
       <Tooltip open={open} onOpenChange={setOpen}>
         <TooltipTrigger asChild>
-          <Trigger
-            {...(tap
-              ? {
-                  type: "button",
-                  // The tooltip itself closes on a click.
-                  onClick: (event: React.MouseEvent) => {
-                    event.preventDefault()
-                    setOpen(true)
-                  }
-                }
-              : { role: "img" })}
+          <button
+            type="button"
             aria-label={title ? `About ${title}` : "More information"}
-            className="text-muted-foreground hover:text-foreground pointer-events-auto ml-1.5 inline-flex cursor-help transition-colors">
+            onClick={(event) => {
+              if (tap) {
+                // The tooltip itself closes on a click.
+                event.preventDefault()
+                setOpen(true)
+              } else {
+                // Not a tap target: it may sit inside a clickable header.
+                event.stopPropagation()
+              }
+            }}
+            className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground pointer-events-auto ml-1.5 inline-flex cursor-help rounded-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2">
             <Info className="size-3" />
-          </Trigger>
+          </button>
         </TooltipTrigger>
         <TooltipContent side="top" className="max-w-56 text-center">
           {title && <p className="font-medium">{title}</p>}

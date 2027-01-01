@@ -71,8 +71,16 @@ const ModuleRow = ({
 
   const rowDiv = (
     <div
+      role="button"
+      tabIndex={0}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return
+        if (event.key !== "Enter" && event.key !== " ") return
+        event.preventDefault()
+        event.currentTarget.click()
+      }}
       className={cn(
-        "hover:bg-accent cursor-pointer pr-3 pl-4 text-sm transition-colors",
+        "hover:bg-accent focus-visible:outline-foreground cursor-pointer pr-3 pl-4 text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2",
         isActive && "bg-muted"
       )}>
       <div className="flex w-full items-center justify-between">

@@ -163,6 +163,11 @@ const TimetableModulesSelect = () => {
                         e.stopPropagation()
                         setCustomCourseOpen(true)
                       }}
+                      onClick={(e) => {
+                        // Keyboard activation has no pointerdown; pointer
+                        // clicks were already handled above.
+                        if (e.detail === 0) setCustomCourseOpen(true)
+                      }}
                       className={cn(
                         textLinkVariants({ variant: "muted" }),
                         "text-foreground mt-2 text-xs"
