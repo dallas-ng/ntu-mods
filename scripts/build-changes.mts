@@ -116,13 +116,17 @@ function readFullHistory() {
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ntumods-history-"))
     try {
+      // Include small blobs (up to 100 KB) in one pack so every version of
+      // changelog-data.tsx is already local for `git log --patch`, while still
+      // skipping large data/asset blobs. Fetching raw blob OIDs via
+      // `git fetch --stdin` fails with `bad revision` on newer Git versions.
       git(
         [
           "clone",
           "--quiet",
           "--bare",
           "--single-branch",
-          "--filter=blob:none",
+          "--filter=blob:limit=100k",
           url,
           dir
         ],
@@ -130,39 +134,6 @@ function readFullHistory() {
         undefined,
         authEnv
       )
-      // Every version of the changelog in one request: git would otherwise fetch
-      // them one at a time while it compares them. "noop" does not tell GitHub
-      // which commits are here: it can then leave out their files, which are not.
-      const versions =
-        git(
-          [
-            "log",
-            "--raw",
-            "--no-abbrev",
-            "--no-renames",
-            "--format=",
-            "--",
-            CHANGELOG_FILE
-          ],
-          dir
-        ).match(/\b(?!0{40})[0-9a-f]{40}\b/g) ?? []
-      if (versions.length > 0) {
-        git(
-          [
-            "-c",
-            "fetch.negotiationAlgorithm=noop",
-            "fetch",
-            "--quiet",
-            "--no-tags",
-            "--filter=blob:none",
-            "--stdin",
-            "origin"
-          ],
-          dir,
-          [...new Set(versions)].join("\n"),
-          authEnv
-        )
-      }
       return readHistory(dir)
     } catch (error) {
       lastError = error
