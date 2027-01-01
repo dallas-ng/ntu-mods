@@ -218,10 +218,14 @@ const TimetableBlacklistEditor = () => {
           onDragStart={(e) => e.preventDefault()}>
           <thead>
             <tr>
-              <th className="text-muted-foreground w-12 pr-2 pb-1 text-right font-normal" />
+              <th
+                scope="col"
+                className="text-muted-foreground w-12 pr-2 pb-1 text-right font-normal"
+              />
               {WEEKDAYS.map((d) => (
                 <th
                   key={d}
+                  scope="col"
                   className="text-muted-foreground pb-1 text-center font-normal">
                   {shortDayName(d)}
                 </th>
@@ -231,9 +235,11 @@ const TimetableBlacklistEditor = () => {
           <tbody>
             {timeLabels.map((t, rowIdx) => (
               <tr key={t.start}>
-                <td className="text-muted-foreground pr-2 text-right tabular-nums">
+                <th
+                  scope="row"
+                  className="text-muted-foreground pr-2 text-right font-normal tabular-nums">
                   {t.label}
-                </td>
+                </th>
                 {WEEKDAYS.map((day, colIdx) => {
                   const isUserBlocked = activeKeys.has(toKey(day, t.start))
                   const isConstraint = constraintKeys.has(toKey(day, t.start))

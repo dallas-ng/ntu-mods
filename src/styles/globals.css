@@ -434,14 +434,20 @@ table td {
   border-right: 0;
 }
 
-.data-table tbody tr:last-child td {
+.data-table tbody tr:last-child td,
+.data-table tbody tr:last-child th {
   border-bottom: 0;
 }
 
-.data-table th {
+.data-table thead th {
   @apply text-foreground font-semibold;
   background: hsl(var(--muted));
   border-bottom: 2px solid hsl(var(--border));
+}
+
+.data-table tbody th {
+  @apply text-foreground font-medium;
+  background: hsl(var(--background));
 }
 
 .data-table td {
@@ -449,7 +455,8 @@ table td {
 }
 
 /* Totals row: tinted like the header, no trailing rule. */
-.data-table tfoot td {
+.data-table tfoot td,
+.data-table tfoot th {
   @apply border-b-0 font-medium;
   background: hsl(var(--muted));
   border-top: 2px solid hsl(var(--border));

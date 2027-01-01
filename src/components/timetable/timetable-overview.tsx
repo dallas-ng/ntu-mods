@@ -74,11 +74,13 @@ const TimetableOverview = ({
         <table className="data-table border-border! w-full rounded-lg! border-2! text-xs! [&_td]:px-2.5! [&_td]:py-1.5! [&_th]:px-2.5! [&_th]:py-1.5!">
           <thead>
             <tr>
-              <th>Index</th>
-              <th>Module</th>
-              <th className="hidden lg:table-cell">Title</th>
-              <th>AU</th>
-              <th>Exam</th>
+              <th scope="col">Index</th>
+              <th scope="col">Module</th>
+              <th scope="col" className="hidden lg:table-cell">
+                Title
+              </th>
+              <th scope="col">AU</th>
+              <th scope="col">Exam</th>
             </tr>
           </thead>
 
@@ -116,9 +118,12 @@ const TimetableOverview = ({
 
           <tfoot>
             <tr>
-              <td className="font-medium" colSpan={2}>
+              <th
+                scope="row"
+                colSpan={2}
+                className="border-border! border-t-2! border-b-0! font-medium!">
                 Total
-              </td>
+              </th>
               <td className="hidden lg:table-cell"></td>
               <td className="font-medium tabular-nums">{formatAu(totalAu)}</td>
               <td></td>

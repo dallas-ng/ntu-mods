@@ -292,19 +292,24 @@ const ogImage = article
             <article class="prose dark:prose-invert max-w-full min-w-0">
               <MobileSectionDropdown client:idle headings={articleHeadings} />
 
-              <div class:list={[cardVariants(), "not-prose mb-5 p-4 sm:mb-6"]}>
-                <div class="bg-background overflow-hidden rounded-xl">
-                  <div class="mx-auto max-w-sm [&_svg]:overflow-visible">
-                    <ArticleThumb article={article} />
+              <header>
+                <div
+                  class:list={[cardVariants(), "not-prose mb-5 p-4 sm:mb-6"]}>
+                  <div class="bg-background overflow-hidden rounded-xl">
+                    <div class="mx-auto max-w-sm [&_svg]:overflow-visible">
+                      <ArticleThumb article={article} />
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div class="text-muted-foreground not-prose mb-6 border-b pb-4 text-sm sm:mb-8 sm:pb-5">
-                {formatLongDate(article.date)} · {article.readingTime} ·{" "}
-                {article.author}
-                <ArticleViewTracker client:idle slug={slug} />
-              </div>
+                <div class="text-muted-foreground not-prose mb-6 border-b pb-4 text-sm sm:mb-8 sm:pb-5">
+                  <time datetime={article.date}>
+                    {formatLongDate(article.date)}
+                  </time>{" "}
+                  · {article.readingTime} · {article.author}
+                  <ArticleViewTracker client:idle slug={slug} />
+                </div>
+              </header>
 
               {ArticleContent && <ArticleContent />}
             </article>
@@ -320,11 +325,13 @@ const ogImage = article
                   View all articles
                 </TextLink>
               </div>
-              <div class="mt-4 grid gap-3 sm:grid-cols-3">
+              <ul class="mt-4 grid gap-3 sm:grid-cols-3">
                 {moreArticles.map((item) => (
-                  <ArticleCard article={item} />
+                  <li class="contents">
+                    <ArticleCard article={item} />
+                  </li>
                 ))}
-              </div>
+              </ul>
             </section>
           )}
         </>

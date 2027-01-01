@@ -89,18 +89,19 @@ const LinksContent = ({ children }: Props) => {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <ul className="grid list-none grid-cols-1 gap-3 pl-0 md:grid-cols-2">
                   {links.map(({ name, href, desc }) => (
-                    <LinkCard
-                      key={name}
-                      name={name}
-                      href={href}
-                      desc={desc}
-                      external={type === "external"}
-                      category={title}
-                    />
+                    <li key={name}>
+                      <LinkCard
+                        name={name}
+                        href={href}
+                        desc={desc}
+                        external={type === "external"}
+                        category={title}
+                      />
+                    </li>
                   ))}
-                </div>
+                </ul>
               </section>
             ))}
           </div>

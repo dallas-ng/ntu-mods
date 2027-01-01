@@ -122,11 +122,12 @@ const ModsIndexes = ({
   // triggers point at them by these ids rather than Radix's own, which would
   // name panels that are never rendered.
   const panelId = useId()
+  const headingId = `${panelId}-heading`
 
   return (
-    <div className="space-y-4">
+    <section aria-labelledby={headingId} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <SectionHeading>Available indexes</SectionHeading>
+        <SectionHeading id={headingId}>Available indexes</SectionHeading>
         <IndexViewTabs view={view} onChange={changeView} panelId={panelId} />
       </div>
 
@@ -214,7 +215,7 @@ const ModsIndexes = ({
           </>
         )}
       </div>
-    </div>
+    </section>
   )
 }
 

@@ -10,6 +10,7 @@ import {
 } from "react"
 import { ChevronDown, Search } from "lucide-react"
 
+import { toIsoDate } from "@/lib/academic-calendar-events"
 import { track } from "@/lib/analytics"
 import {
   compareCodePoints,
@@ -495,22 +496,34 @@ export default function ExamsList({
         </p>
       ) : (
         <div className="space-y-8">
-          {groups.map(({ key, items }) => (
-            <section key={key} className="space-y-3">
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 className="text-lg font-bold tracking-tight">
-                  {key}
-                  <span className="text-muted-foreground ml-2 text-sm font-medium tracking-normal">
-                    {weekday(key)}
+          {groups.map(({ key, items }) => {
+            const ms = parseDisplayDateUtc(key)
+            const iso = Number.isFinite(ms)
+              ? toIsoDate(new Date(ms))
+              : undefined
+            const headingId = `exam-date-${iso ?? key.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`
+            return (
+              <section
+                key={key}
+                aria-labelledby={headingId}
+                className="space-y-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h2
+                    id={headingId}
+                    className="text-lg font-bold tracking-tight">
+                    {iso ? <time dateTime={iso}>{key}</time> : key}
+                    <span className="text-muted-foreground ml-2 text-sm font-medium tracking-normal">
+                      {weekday(key)}
+                    </span>
+                  </h2>
+                  <span className="text-muted-foreground shrink-0 text-xs whitespace-nowrap tabular-nums">
+                    {items.length} exam{items.length !== 1 ? "s" : ""}
                   </span>
-                </h2>
-                <span className="text-muted-foreground shrink-0 text-xs whitespace-nowrap tabular-nums">
-                  {items.length} exam{items.length !== 1 ? "s" : ""}
-                </span>
-              </div>
-              <ExamTable items={items} />
-            </section>
-          ))}
+                </div>
+                <ExamTable items={items} />
+              </section>
+            )
+          })}
         </div>
       )}
 

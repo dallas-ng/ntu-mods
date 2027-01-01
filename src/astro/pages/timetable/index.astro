@@ -204,26 +204,28 @@ const GUIDES = [
       </p>
     </div>
 
-    <div class="grid gap-3 sm:grid-cols-2">
+    <ul class="grid list-none gap-3 p-0 sm:grid-cols-2">
       {
         GUIDES.map(({ href, title, description }) => (
-          <a
-            href={href}
-            class:list={[
-              cardVariants({ interactive: true }),
-              "group flex flex-col gap-2 p-5"
-            ]}>
-            <SectionHeading as="h3" className="leading-snug">
-              {title}
-            </SectionHeading>
-            <p class="text-muted-foreground text-sm leading-relaxed text-pretty">
-              {description}
-            </p>
-            <CardCta className="mt-auto pt-1">Read the guide</CardCta>
-          </a>
+          <li>
+            <a
+              href={href}
+              class:list={[
+                cardVariants({ interactive: true }),
+                "group flex h-full flex-col gap-2 p-5"
+              ]}>
+              <SectionHeading as="h3" className="leading-snug">
+                {title}
+              </SectionHeading>
+              <p class="text-muted-foreground text-sm leading-relaxed text-pretty">
+                {description}
+              </p>
+              <CardCta className="mt-auto pt-1">Read the guide</CardCta>
+            </a>
+          </li>
         ))
       }
-    </div>
+    </ul>
   </section>
 </BaseLayout>
 

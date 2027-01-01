@@ -23,15 +23,16 @@ const DebugContent = () => {
 
   return (
     <>
-      <a href="/timetable">
-        <Button
-          variant="outline"
-          size="sm"
-          className="flex w-fit items-center gap-1 text-sm">
+      <Button
+        asChild
+        variant="outline"
+        size="sm"
+        className="flex w-fit items-center gap-1 text-sm">
+        <a href="/timetable">
           <ArrowLeft className="size-4" />
           Go Back to Timetable
-        </Button>
-      </a>
+        </a>
+      </Button>
 
       <div className="my-5">
         <p className="text-muted-foreground mb-2">

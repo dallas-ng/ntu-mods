@@ -170,8 +170,12 @@ export default function ModsPrerequisiteGraph({
   if (!hasRequires && !hasRequiredBy) return null
 
   return (
-    <div className="bg-muted rounded-2xl p-5">
-      <SectionHeading className="mb-6">Prerequisite graph</SectionHeading>
+    <section
+      aria-labelledby="prerequisite-graph-heading"
+      className="bg-muted rounded-2xl p-5">
+      <SectionHeading id="prerequisite-graph-heading" className="mb-6">
+        Prerequisite graph
+      </SectionHeading>
 
       <div ref={containerRef} className="relative">
         {svgSize.w > 0 && (
@@ -265,6 +269,6 @@ export default function ModsPrerequisiteGraph({
           </div>
         </div>
       </div>
-    </div>
+    </section>
   )
 }

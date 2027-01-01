@@ -183,7 +183,10 @@ const ModsIndexesTable = ({
             <table className="data-table w-full tabular-nums">
               <thead>
                 <tr>
-                  <th aria-sort={ariaSort("index")} className="w-px">
+                  <th
+                    scope="col"
+                    aria-sort={ariaSort("index")}
+                    className="w-px">
                     <SortHeader
                       label="Index"
                       active={sort.key === "index"}
@@ -191,9 +194,11 @@ const ModsIndexesTable = ({
                       onClick={() => toggleSort("index")}
                     />
                   </th>
-                  <th>Classes</th>
+                  <th scope="col">Classes</th>
                   {showVacancies && (
-                    <th aria-sort={course ? ariaSort("vacancies") : "none"}>
+                    <th
+                      scope="col"
+                      aria-sort={course ? ariaSort("vacancies") : "none"}>
                       <SortHeader
                         label="Vacancies"
                         active={sort.key === "vacancies"}
@@ -204,12 +209,14 @@ const ModsIndexesTable = ({
                     </th>
                   )}
                   {swaps && (
-                    <th className={cn(inPlace && "max-sm:hidden")}>Swaps</th>
+                    <th scope="col" className={cn(inPlace && "max-sm:hidden")}>
+                      Swaps
+                    </th>
                   )}
                 </tr>
               </thead>
               <tbody>
-                {shown.map(([index]) => {
+                {shown.map(([index], rowIndex) => {
                   const counts = course?.indexes[index]
                   const fill = course?.timeToFull?.[index]
                   // We have no classes for it yet, so a swap cannot name it.
@@ -222,7 +229,14 @@ const ModsIndexesTable = ({
                   )
                   return (
                     <tr key={index}>
-                      <td className="w-px font-medium">
+                      <th
+                        scope="row"
+                        className={cn(
+                          "!bg-background w-px !font-medium",
+                          rowIndex === shown.length - 1
+                            ? "!border-b-0"
+                            : "!border-b"
+                        )}>
                         <Tooltip>
                           {/* The index number opens the same details for the
                             whole index, shared lectures included. */}
@@ -247,7 +261,7 @@ const ModsIndexesTable = ({
                             Yours
                           </span>
                         )}
-                      </td>
+                      </th>
                       <td>
                         {scheduled ? (
                           <ClassSlots

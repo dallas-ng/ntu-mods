@@ -250,9 +250,9 @@ const LandingShowcase = () => {
               className={`col-start-1 row-start-1 transition-opacity duration-300 motion-reduce:transition-none ${
                 i === selected ? "opacity-100" : "pointer-events-none opacity-0"
               }`}>
-              <h2 className="text-xl leading-tight font-bold tracking-tight md:text-2xl">
+              <p className="text-xl leading-tight font-bold tracking-tight md:text-2xl">
                 {x.title}
-              </h2>
+              </p>
               <p className="mt-2 max-w-md text-sm md:text-base">{x.body}</p>
             </div>
           ))}

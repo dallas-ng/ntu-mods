@@ -21,7 +21,7 @@ const LinkCard = ({ name, href, desc, external, category }: LinkCardProps) => {
   const inner = (
     <>
       <div className="min-w-0 space-y-1">
-        <p className="leading-none font-semibold">{name}</p>
+        <h3 className="leading-none font-semibold">{name}</h3>
         <p className="text-muted-foreground line-clamp-3 text-sm">{desc}</p>
       </div>
       {external && <ExternalLinkIcon className="mt-0.5" />}

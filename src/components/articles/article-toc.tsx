@@ -253,6 +253,7 @@ const ArticleToc = ({ headings, nested, desktopFrom = "lg" }: Props) => {
         <p className={sideNavLabel}>On this page</p>
         <nav
           ref={navRef}
+          aria-label="On this page"
           className="relative max-h-[calc(100vh-8rem)] space-y-0.5 overflow-y-auto text-sm">
           {indicator && (
             <span

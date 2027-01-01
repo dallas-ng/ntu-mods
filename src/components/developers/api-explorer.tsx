@@ -79,12 +79,12 @@ const Operation = ({ op }: { op: ApiOp }) => {
       )}
       {op.params.length > 0 && (
         <div className="space-y-1.5">
-          <SectionHeading as="h3">Parameters</SectionHeading>
+          <h4 className="scroll-mt-28 text-base font-semibold">Parameters</h4>
           <table className="data-table text-sm!">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Description</th>
+                <th scope="col">Name</th>
+                <th scope="col">Description</th>
               </tr>
             </thead>
             <tbody>
@@ -160,8 +160,8 @@ const Operation = ({ op }: { op: ApiOp }) => {
             <table className="data-table text-sm!">
               <thead>
                 <tr>
-                  <th>Field</th>
-                  <th>Description</th>
+                  <th scope="col">Field</th>
+                  <th scope="col">Description</th>
                 </tr>
               </thead>
               <tbody>
@@ -226,7 +226,10 @@ const ApiExplorer = ({ groups }: { groups: ApiGroup[] }) => {
   return (
     <div className="space-y-8">
       {groups.map((g) => (
-        <section key={g.name} className="space-y-3">
+        <section
+          key={g.name}
+          aria-labelledby={slug(g.name)}
+          className="space-y-3">
           <div className="space-y-1">
             <SectionHeading id={slug(g.name)}>
               {g.name}

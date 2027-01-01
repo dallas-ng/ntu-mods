@@ -137,28 +137,29 @@ const TopicHubList = ({ topics }: { topics: HubTopicCard[] }) => {
           </div>
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((topic) => (
-            <a
-              key={topic.path}
-              href={topic.path}
-              className={cn(
-                cardVariants({ interactive: true }),
-                "group flex flex-col p-4"
-              )}>
-              <span className="text-base font-semibold">{topic.name}</span>
-              <span className="text-muted-foreground mt-1 text-sm text-pretty">
-                {topic.summary}
-              </span>
-              <span className="text-muted-foreground mt-3 text-xs tabular-nums">
-                {formatCount(topic.count)} modules
-              </span>
-              <span className="mt-auto pt-3">
-                <CardCta>{topic.cta}</CardCta>
-              </span>
-            </a>
+            <li key={topic.path} className="contents">
+              <a
+                href={topic.path}
+                className={cn(
+                  cardVariants({ interactive: true }),
+                  "group flex flex-col p-4"
+                )}>
+                <h3 className="text-base font-semibold">{topic.name}</h3>
+                <span className="text-muted-foreground mt-1 text-sm text-pretty">
+                  {topic.summary}
+                </span>
+                <span className="text-muted-foreground mt-3 text-xs tabular-nums">
+                  {formatCount(topic.count)} modules
+                </span>
+                <span className="mt-auto pt-3">
+                  <CardCta>{topic.cta}</CardCta>
+                </span>
+              </a>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   )

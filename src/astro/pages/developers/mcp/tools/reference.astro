@@ -22,7 +22,9 @@ export const prerender = true
       mcpTools.map((tool) => {
         const note = mcpToolNotes[tool.name]
         return (
-          <section class={`${cardVariants()} space-y-3 p-5`}>
+          <article
+            aria-labelledby={tool.name}
+            class={`${cardVariants()} space-y-3 p-5`}>
             <h3 id={tool.name}>
               <code>{tool.name}</code>
               <HeadingAnchor id={tool.name} label={tool.name} />
@@ -35,10 +37,10 @@ export const prerender = true
               <table class="data-table text-sm!">
                 <thead>
                   <tr>
-                    <th>Input</th>
-                    <th>Type</th>
-                    <th>Required</th>
-                    <th>Description</th>
+                    <th scope="col">Input</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Required</th>
+                    <th scope="col">Description</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -68,7 +70,7 @@ export const prerender = true
                 <strong>Tip.</strong> {note.tip}
               </p>
             )}
-          </section>
+          </article>
         )
       })
     }

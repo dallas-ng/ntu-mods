@@ -1,7 +1,7 @@
 "use client"
 
 import { CURRENT_SEM } from "@/lib/semester-terms"
-import { sgtDay } from "@/lib/singapore-time"
+import { sgtDay, singaporeDateParts } from "@/lib/singapore-time"
 import { SWAP_TIMING } from "@/lib/swap/config"
 import { choiceLabels, orList, type Choice } from "@/lib/swap/choices"
 import type { SignedIn, SwapBoard } from "@/lib/swap/types"
@@ -88,17 +88,34 @@ const RequestPosted = ({
             ) : (
               <li className="break-words">
                 We email {me?.email ?? "you"} when we find a match.{" "}
-                {me?.autoAccept && !me.autoAcceptPaused
-                  ? "We accept it for you."
-                  : early?.addDropAt
-                    ? `You then have ${SWAP_TIMING.earlyAcceptHours} hours to accept, or ${SWAP_TIMING.acceptHours} for a match found from ${sgtDay(early.addDropAt)}.`
-                    : `You then have ${SWAP_TIMING.acceptHours} hours to accept.`}
+                {me?.autoAccept && !me.autoAcceptPaused ? (
+                  "We accept it for you."
+                ) : early?.addDropAt ? (
+                  <>
+                    You then have {SWAP_TIMING.earlyAcceptHours} hours to
+                    accept, or {SWAP_TIMING.acceptHours} for a match found from{" "}
+                    <time
+                      dateTime={
+                        singaporeDateParts(new Date(early.addDropAt)).iso
+                      }>
+                      {sgtDay(early.addDropAt)}
+                    </time>
+                    .
+                  </>
+                ) : (
+                  `You then have ${SWAP_TIMING.acceptHours} hours to accept.`
+                )}
               </li>
             )}
             {early?.addDropAt && (
               <li>
                 You can agree a swap now, then swap when the add/drop period
-                starts on {sgtDay(early.addDropAt)}.
+                starts on{" "}
+                <time
+                  dateTime={singaporeDateParts(new Date(early.addDropAt)).iso}>
+                  {sgtDay(early.addDropAt)}
+                </time>
+                .
               </li>
             )}
           </ul>
