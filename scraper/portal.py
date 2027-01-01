@@ -331,7 +331,9 @@ def parse_content_html(html: str) -> list[dict]:
             rest = " ".join(c.get_text(" ", strip=True) for c in cells[1:]).strip()
             if not label_raw and tag:
                 if rest:
-                    fields[tag] = f"{fields[tag]} {rest}".strip()
+                    fields[tag] = (
+                        f"{fields[tag]} {rest}".strip() if tag in fields else rest
+                    )
                 continue
             if len(cells) < 2 or not label_raw.endswith(":"):
                 tag = None

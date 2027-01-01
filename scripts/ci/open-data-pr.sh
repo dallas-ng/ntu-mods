@@ -46,7 +46,7 @@ git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 git checkout -q -B "$branch"
 git commit -q -m "$title" -- "${files[@]}"
-git push --force origin "$branch"
+git push --force-with-lease origin "$branch"
 if [ -n "$number" ]; then
   gh pr edit "$number" --title "$title" --body-file "$text"
 else

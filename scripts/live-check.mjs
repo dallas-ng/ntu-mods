@@ -54,7 +54,11 @@ function check(name, ok, detail = "") {
 async function fetchWithCheck(name, url, init) {
   let res
   try {
-    res = await fetch(url, init)
+    const timeout = AbortSignal.timeout(15_000)
+    const signal = init?.signal
+      ? AbortSignal.any([init.signal, timeout])
+      : timeout
+    res = await fetch(url, { ...init, signal })
   } catch (error) {
     check(name, false, `request failed: ${String(error)}`)
     return null
@@ -87,7 +91,9 @@ async function verifyData(origin, archive) {
     console.log("SKIP  course data: main changed within the hour")
     return
   }
-  const res = await fetch(`${origin}/semester-versions.json`)
+  const res = await fetch(`${origin}/semester-versions.json`, {
+    signal: AbortSignal.timeout(15_000)
+  })
   const website = res.ok ? await res.json() : null
   for (const [name, built] of [
     ["website", website],

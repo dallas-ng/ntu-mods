@@ -89,7 +89,7 @@ async function sendPurgeBatch(token, batch) {
         response.status === 429 ||
         response.status === 404 ||
         response.status >= 500
-      if (!retryable) throw lastError
+      if (!retryable) break
     } catch (error) {
       lastError = error
     }
