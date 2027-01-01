@@ -18,7 +18,7 @@ The [NTUMods timetable planner](/timetable) lets you add modules, pick indexes, 
 
 The planner always uses the current semester or special term on NTUMods. For the module and index changes in one semester, see [what changed in AY2026/2027 Semester 2](/articles/ntu-ay2026-semester-2-whats-new).
 
-![The NTUMods NTU timetable planner with SC1007, SC2002, SC2005, SC2008 and HP1000 registered: lectures, tutorials and labs colour-coded by type on a Monday to Friday grid with Friday left free, and the registered modules, custom blocks, generator and walking map in the side panel](/articles/ntumods-timetable-planner-week-view.webp "The NTUMods timetable planner: every registered module and its chosen index on one weekly grid, with the tools in the side panel.")
+![NTUMods weekly timetable planner displaying five NTU modules, index controls, custom blocks and walking map](/articles/ntumods-timetable-planner-week-view.webp "The NTUMods timetable planner: every registered module and its chosen index on one weekly grid, with the tools in the side panel.")
 
 ## What the NTUMods timetable planner does
 
