@@ -81,13 +81,13 @@ export const HUMAN_TOOL_SUMMARIES: Record<string, string> = {
   get_module:
     "Shows the full record for one module, including its description, prerequisites, restrictions and semesters offered.",
   get_module_indexes:
-    "Lists every class index for a module with its timeslots and venues.",
+    "Lists every class index for one or more modules with its timeslots and venues.",
   get_vacancies:
-    "Shows NTU's latest vacancy and waitlist counts for each class index of a module.",
+    "Shows NTU's latest vacancy and waitlist counts for each class index of one or more modules.",
   find_compatible_indexes:
     "Shows which indexes of a module fit your saved plan and which clash.",
   get_exam:
-    "Gives the exam date, start time, end time and duration for one module.",
+    "Gives the exam date, start time, end time and duration for one or more modules.",
   list_exams: "Lists exams for a semester by search text or date.",
   get_programme_au:
     "Shows NTU programme AU requirements by cohort, with totals and year-by-year breakdowns, including an option for students without A Level Physics.",

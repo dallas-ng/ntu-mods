@@ -3,6 +3,7 @@ import SEMESTERS from "@/data/api/semesters.json"
 import type { SearchDescriptions } from "@/types/data"
 import type { AllModule } from "@/types/mods"
 import { filterModules } from "@/lib/filter-modules"
+import { MCP_BATCH_MAX_BYTES } from "@/lib/mcp/limits"
 import { VACANCY_INFO } from "@/lib/vacancy/format"
 import type { VacancyFeed } from "@/lib/vacancy/feed"
 import { getModuleLabels, isBde } from "@/lib/module-labels"
@@ -227,6 +228,72 @@ export function vacancyToolResult(feed: VacancyFeed, code: string) {
         waitlist
       }))
   }
+}
+
+/** A bad code inside a batch result, without failing the other codes. */
+export const invalidCodeResult = (code: string, message: string) => ({
+  code,
+  error: message,
+  errorCode: "invalid_code" as const
+})
+
+const BATCH_OMITTED_NOTE = `The response reached the ${MCP_BATCH_MAX_BYTES / 1024} KB limit. Codes in omitted were left out; request them with a smaller batch.`
+
+/**
+ * Caps a batch response to MCP_BATCH_MAX_BYTES of UTF-8 JSON. Always keeps the
+ * first item; remaining codes are listed in `omitted` with a note.
+ */
+export function capBatchResults<T extends { code: string }>(results: T[]) {
+  if (results.length === 0) return { results: [] as T[] }
+  const encoder = new TextEncoder()
+  const bytes = (value: unknown) => encoder.encode(JSON.stringify(value)).length
+  const response = (kept: T[], omitted: string[]) => ({
+    results: kept,
+    ...(omitted.length > 0 ? { omitted, note: BATCH_OMITTED_NOTE } : {})
+  })
+  let kept = [results[0]]
+  let omitted = results.slice(1).map((item) => item.code)
+  for (let i = 1; i < results.length; i++) {
+    const nextKept = [...kept, results[i]]
+    const nextOmitted = results.slice(i + 1).map((item) => item.code)
+    if (bytes(response(nextKept, nextOmitted)) > MCP_BATCH_MAX_BYTES) break
+    kept = nextKept
+    omitted = nextOmitted
+  }
+  return response(kept, omitted)
+}
+
+export const VACANCY_UNAVAILABLE_NOTE =
+  "Vacancy data is temporarily unavailable; class times are still shown."
+
+/**
+ * Adds vacancy info to a get_module_indexes result. Never returns numbers for a
+ * semester other than the one the feed was swept for; a failed read keeps the
+ * class times with a note.
+ */
+export function withVacancies<T extends { code: string }>(
+  result: T,
+  requestedSemester: string,
+  feed: VacancyFeed | null
+) {
+  const sweptSemester = feed?.semester ? semToCode(feed.semester) : null
+  if (!feed || sweptSemester !== requestedSemester) {
+    return {
+      ...result,
+      vacancies: null,
+      vacanciesNote: feed
+        ? sweptSemester
+          ? `Vacancy data is only available for the last-swept semester (${sweptSemester}), not ${requestedSemester}.`
+          : "Vacancy data is only available for the last-swept semester, and no sweep has run yet."
+        : VACANCY_UNAVAILABLE_NOTE
+    }
+  }
+  const {
+    code: _code,
+    semester: _semester,
+    ...vacancies
+  } = vacancyToolResult(feed, result.code)
+  return { ...result, vacancies }
 }
 
 /** Get_exam result shared by /mcp and WebMCP. */

@@ -7,6 +7,7 @@ import SEMESTERS from "@/data/api/semesters.json"
 import {
   MAX_PROGRAMME_ID_LENGTH,
   MAX_QUERY_LENGTH,
+  MCP_BATCH_MAX_CODES,
   MCP_PROGRAMME_AU_DEFAULT_LIMIT,
   MCP_PROGRAMME_AU_MAX_LIMIT
 } from "@/lib/mcp/limits"
@@ -38,10 +39,13 @@ const preview = (raw: unknown, max = MAX_ECHO) => {
   return text.length > max ? `${text.slice(0, max)}…` : text
 }
 
-export function moduleCode(args: Args): string {
-  const value = String(args.code ?? "")
+const normaliseModuleCode = (raw: unknown) =>
+  String(raw ?? "")
     .trim()
     .toUpperCase()
+
+export function moduleCode(args: Args): string {
+  const value = normaliseModuleCode(args.code)
   if (!MODULE_CODE_INPUT.test(value)) {
     throw new ToolError(
       `"${preview(args.code)}" is not a valid module code.`,
@@ -49,6 +53,58 @@ export function moduleCode(args: Args): string {
     )
   }
   return value
+}
+
+export type ModuleCodeEntry =
+  { raw: string; code: string } | { raw: string; error: string }
+
+/**
+ * One code with `code`, or a batch with `codes` (never both). A batch entry
+ * that is not a module code becomes an error entry, so one bad code cannot fail
+ * the rest of the batch; valid duplicates collapse case-insensitively in
+ * first-seen order.
+ */
+export function moduleCodes(
+  args: Args,
+  maxCodes = MCP_BATCH_MAX_CODES
+):
+  | { mode: "single"; code: string }
+  | { mode: "batch"; entries: ModuleCodeEntry[] } {
+  const hasCode = args.code !== undefined
+  const hasCodes = args.codes !== undefined
+  if (hasCode === hasCodes) {
+    throw new ToolError("Pass either code or codes, not both.", "invalid_input")
+  }
+  if (hasCode) return { mode: "single", code: moduleCode(args) }
+  if (
+    !Array.isArray(args.codes) ||
+    args.codes.length < 1 ||
+    args.codes.length > maxCodes
+  ) {
+    throw new ToolError(
+      `codes must be an array of 1 to ${maxCodes} module codes.`,
+      "invalid_input"
+    )
+  }
+  const seen = new Set<string>()
+  const entries: ModuleCodeEntry[] = []
+  for (const entry of args.codes) {
+    const value = typeof entry === "string" ? normaliseModuleCode(entry) : ""
+    if (!MODULE_CODE_INPUT.test(value)) {
+      entries.push({
+        raw: preview(entry),
+        error: `"${preview(entry)}" is not a valid module code.`
+      })
+      continue
+    }
+    if (seen.has(value)) continue
+    seen.add(value)
+    entries.push({
+      raw: typeof entry === "string" ? entry : preview(entry),
+      code: value
+    })
+  }
+  return { mode: "batch", entries }
 }
 
 /**

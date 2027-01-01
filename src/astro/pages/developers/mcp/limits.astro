@@ -5,6 +5,8 @@ import {
   MAX_BODY_KB,
   MAX_PROGRAMME_ID_LENGTH,
   MAX_QUERY_LENGTH,
+  MCP_BATCH_MAX_BYTES,
+  MCP_BATCH_MAX_CODES,
   MCP_DISABLED_RETRY_AFTER,
   MCP_EXAMS_DEFAULT_LIMIT,
   MCP_EXAMS_MAX_LIMIT,
@@ -65,9 +67,10 @@ const limits = [
     "One question per call."
   ],
   ["`query`", `At most ${MAX_QUERY_LENGTH} characters.`],
+  ["`get_module`", "One module per call."],
   [
-    "`get_module`, `get_module_indexes`, `get_vacancies`, `get_exam`",
-    "One module per call. To cover many modules, search first, then call once per module."
+    "`get_module_indexes`, `get_vacancies`, `get_exam`",
+    `One module with \`code\`, or up to ${MCP_BATCH_MAX_CODES} modules with \`codes\`. Batch responses are capped at ${MCP_BATCH_MAX_BYTES / 1024} KB; codes that do not fit are listed in \`omitted\`.`
   ],
   [
     "Module code",

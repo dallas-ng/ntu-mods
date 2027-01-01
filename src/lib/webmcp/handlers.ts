@@ -25,19 +25,24 @@ import {
   MCP_SEARCH_MAX_LIMIT
 } from "@/lib/mcp/limits"
 import {
+  capBatchResults,
   describeSlot,
   examResult,
   filterExams,
   findExamClashes,
+  invalidCodeResult,
   listSemestersResult,
   moduleIndexesResult,
   moduleNotFound,
   searchModuleList,
-  vacancyToolResult
+  vacancyToolResult,
+  withVacancies
 } from "@/lib/mcp/shared"
 import {
+  flagOf,
   limitOf,
   moduleCode,
+  moduleCodes,
   queryOf,
   searchFilters,
   semesterOf,
@@ -151,6 +156,24 @@ async function fetchModuleRecord(code: string) {
   if (!res.ok)
     throw new ToolError("The module service is unavailable. Try again shortly.")
   return res.json()
+}
+
+async function fetchVacancyFeed(code: string): Promise<VacancyFeed> {
+  const res = await fetch(`/api/vacancies/${encodeURIComponent(code)}`)
+  if (!res.ok) {
+    throw new ToolError(
+      "The vacancy service is unavailable. Try again shortly."
+    )
+  }
+  return (await res.json()) as VacancyFeed
+}
+
+async function tryFetchVacancyFeed(code: string): Promise<VacancyFeed | null> {
+  try {
+    return await fetchVacancyFeed(code)
+  } catch {
+    return null
+  }
 }
 
 // ─── plan model ─────────────────────────────────────────────────────────────
@@ -495,21 +518,72 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
   },
 
   get_module_indexes: async (args) => {
-    const code = moduleCode(args)
+    const selected = moduleCodes(args)
     const { year, semester } = semesterOf(args)
+    const semesterLabel = semCode(year, semester)
+    const includeVacancies =
+      flagOf(args.includeVacancies, "includeVacancies") === true
     const all = await loadIndexes(year, semester)
-    return moduleIndexesResult(code, semCode(year, semester), all[code])
+
+    if (selected.mode === "single") {
+      const result = moduleIndexesResult(
+        selected.code,
+        semesterLabel,
+        all[selected.code]
+      )
+      if (!includeVacancies) return result
+      const feed = await tryFetchVacancyFeed(selected.code)
+      return withVacancies(result, semesterLabel, feed)
+    }
+
+    const base = selected.entries.map((entry) =>
+      "code" in entry
+        ? moduleIndexesResult(entry.code, semesterLabel, all[entry.code])
+        : invalidCodeResult(entry.raw, entry.error)
+    )
+    if (!includeVacancies) return capBatchResults(base)
+    const validCodes = selected.entries.flatMap((entry) =>
+      "code" in entry ? [entry.code] : []
+    )
+    const feeds = new Map(
+      await Promise.all(
+        validCodes.map(
+          async (code) => [code, await tryFetchVacancyFeed(code)] as const
+        )
+      )
+    )
+    const results = base.map((result) =>
+      "errorCode" in result
+        ? result
+        : withVacancies(result, semesterLabel, feeds.get(result.code) ?? null)
+    )
+    return capBatchResults(results)
   },
 
   get_vacancies: async (args) => {
-    const code = moduleCode(args)
-    const res = await fetch(`/api/vacancies/${encodeURIComponent(code)}`)
-    if (!res.ok) {
-      throw new ToolError(
-        "The vacancy service is unavailable. Try again shortly."
+    const selected = moduleCodes(args)
+    if (selected.mode === "single") {
+      return vacancyToolResult(
+        await fetchVacancyFeed(selected.code),
+        selected.code
       )
     }
-    return vacancyToolResult((await res.json()) as VacancyFeed, code)
+    const validCodes = selected.entries.flatMap((entry) =>
+      "code" in entry ? [entry.code] : []
+    )
+    const feeds = new Map(
+      await Promise.all(
+        validCodes.map(
+          async (code) => [code, await fetchVacancyFeed(code)] as const
+        )
+      )
+    )
+    const results = selected.entries.map((entry) =>
+      "code" in entry
+        ? vacancyToolResult(feeds.get(entry.code)!, entry.code)
+        : invalidCodeResult(entry.raw, entry.error)
+    )
+    return capBatchResults(results)
   },
 
   find_compatible_indexes: async (args) => {
@@ -555,10 +629,21 @@ const handlers: Record<WebMcpToolName, ToolHandler> = {
   },
 
   get_exam: async (args) => {
-    const code = moduleCode(args)
+    const selected = moduleCodes(args)
     const { year, semester } = semesterOf(args)
-    const all = await loadExams(year, semester)
-    return examResult(code, semCode(year, semester), all[code])
+    const semesterLabel = semCode(year, semester)
+    if (selected.mode === "single") {
+      const all = await loadExams(year, semester)
+      return examResult(selected.code, semesterLabel, all[selected.code])
+    }
+    const hasValid = selected.entries.some((entry) => "code" in entry)
+    const all = hasValid ? await loadExams(year, semester) : {}
+    const results = selected.entries.map((entry) =>
+      "code" in entry
+        ? examResult(entry.code, semesterLabel, all[entry.code])
+        : invalidCodeResult(entry.raw, entry.error)
+    )
+    return capBatchResults(results)
   },
 
   list_exams: async (args) => {

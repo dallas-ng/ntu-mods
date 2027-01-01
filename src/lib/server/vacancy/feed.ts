@@ -131,6 +131,32 @@ export async function readVacancyFeed(
 }
 
 /**
+ * The newest readings for several courses in one D1 statement, without history.
+ * The semester still comes back when none of the codes are listed.
+ */
+export async function readCoursesVacancies(
+  db: D1Database | undefined,
+  codes: string[],
+  now: number
+): Promise<VacancyFeed> {
+  if (!db || codes.length === 0) return toFeed([], now)
+  const placeholders = codes.map((_, i) => `?${i + 1}`).join(", ")
+  const sql = `SELECT newest.sem, l.code, l.at, l.data
+  FROM (${NEWEST}) newest
+  LEFT JOIN vacancy_latest l ON l.sem = newest.sem AND l.code IN (${placeholders})`
+  try {
+    const { results } = await readSession(db)
+      .prepare(sql)
+      .bind(...codes)
+      .all<LatestRow>()
+    return toFeed(results ?? [], now)
+  } catch (error) {
+    if (noTable(error)) return toFeed([], now)
+    throw error
+  }
+}
+
+/**
  * The same feed with one course in it, plus how long its indexes took to fill.
  * One trip to D1, and only that course's rows are read.
  */

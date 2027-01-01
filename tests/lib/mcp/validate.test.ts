@@ -4,6 +4,7 @@ import {
   flagOf,
   limitOf,
   moduleCode,
+  moduleCodes,
   queryOf,
   searchFilters,
   semesterOf,
@@ -36,6 +37,59 @@ describe("moduleCode", () => {
     expect(message).toContain(`${"x".repeat(64)}…`)
     expect(message).not.toContain("x".repeat(65))
     expect(message.length).toBeLessThan(120)
+  })
+})
+
+describe("moduleCodes", () => {
+  it("accepts a single code", () => {
+    expect(moduleCodes({ code: " sc1003 " })).toEqual({
+      mode: "single",
+      code: "SC1003"
+    })
+  })
+
+  it("rejects both or neither", () => {
+    for (const args of [{}, { code: "SC1003", codes: ["SC1003"] }]) {
+      expect(() => moduleCodes(args)).toThrow(ToolError)
+      try {
+        moduleCodes(args)
+      } catch (error) {
+        expect((error as ToolError).code).toBe("invalid_input")
+        expect((error as Error).message).toBe(
+          "Pass either code or codes, not both."
+        )
+      }
+    }
+  })
+
+  it("requires an array of 1 to max codes", () => {
+    for (const codes of [[], "SC1003", Array(21).fill("SC1003")]) {
+      expect(() => moduleCodes({ codes })).toThrow(ToolError)
+    }
+    expect(() => moduleCodes({ codes: ["SC1003", "SC1004"] }, 1)).toThrow(
+      ToolError
+    )
+  })
+
+  it("dedupes valid codes case-insensitively in order and keeps bad entries", () => {
+    const result = moduleCodes({
+      codes: [" sc1003 ", "SC1003", "!!", 123, "mh1810"]
+    })
+    expect(result).toEqual({
+      mode: "batch",
+      entries: [
+        { raw: " sc1003 ", code: "SC1003" },
+        {
+          raw: "!!",
+          error: '"!!" is not a valid module code.'
+        },
+        {
+          raw: "123",
+          error: '"123" is not a valid module code.'
+        },
+        { raw: "mh1810", code: "MH1810" }
+      ]
+    })
   })
 })
 

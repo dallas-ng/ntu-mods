@@ -8,6 +8,7 @@ import { GET } from "@/astro/pages/api/vacancies/[code]"
 import { handleMcpRequest } from "@/lib/server/mcp/runtime"
 import {
   readCourseVacancies,
+  readCoursesVacancies,
   readVacancyFeed,
   readVacancyFeedResponse
 } from "@/lib/server/vacancy/feed"
@@ -99,6 +100,45 @@ describe("readCourseVacancies", () => {
   })
 })
 
+describe("readCoursesVacancies", () => {
+  it("reads only the requested codes in one statement, without history", async () => {
+    latest("2026_1", "SC2002", 100, '{"10204":[9,0]}')
+    latest("2026_2", "SC2002", 300, '{"10204":[0,7]}')
+    latest("2026_2", "SC1003", 310, '{"10300":[52,8]}')
+    latest("2026_2", "XX1000", 320, '{"20000":[1,0]}')
+    const prepare = vi.spyOn(db, "prepare")
+    const feed = await readCoursesVacancies(db, ["SC2002", "SC1003"], NOW)
+    expect(prepare).toHaveBeenCalledTimes(1)
+    expect(feed).toMatchObject({
+      semester: "2026_2",
+      courses: {
+        SC2002: { at: 300, indexes: { "10204": [0, 7] } },
+        SC1003: { at: 310, indexes: { "10300": [52, 8] } }
+      }
+    })
+    expect(Object.keys(feed.courses).sort()).toEqual(["SC1003", "SC2002"])
+    expect(feed.courses.SC2002).not.toHaveProperty("timeToFull")
+  })
+
+  it("names the semester when none of the codes are listed", async () => {
+    latest("2026_2", "SC2002", 200, "{}")
+    const feed = await readCoursesVacancies(db, ["ZZ9999", "YY1000"], NOW)
+    expect(feed.semester).toBe("2026_2")
+    expect(feed.courses).toEqual({})
+  })
+
+  it("is empty before the first sweep, without a database, without tables, or with no codes", async () => {
+    const bare = d1(new DatabaseSync(":memory:"))
+    expect(await readCoursesVacancies(db, ["SC2002"], NOW)).toEqual(EMPTY)
+    expect(await readCoursesVacancies(undefined, ["SC2002"], NOW)).toEqual(
+      EMPTY
+    )
+    expect(await readCoursesVacancies(bare, ["SC2002"], NOW)).toEqual(EMPTY)
+    latest("2026_2", "SC2002", 300, '{"10204":[0,7]}')
+    expect(await readCoursesVacancies(db, [], NOW)).toEqual(EMPTY)
+  })
+})
+
 describe("readVacancyFeedResponse", () => {
   it("matches readVacancyFeed and skips malformed rows", async () => {
     latest("2026_2", "SC2002", 300, '{"10204":[0,7]}')
@@ -171,6 +211,52 @@ describe("one course's edge copy", () => {
       await page("SC1003")
       expect(await tool("SC1003")).toContain("52")
       expect(batch).toHaveBeenCalledTimes(2)
+    } finally {
+      delete env.DB
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("reads cached courses and one D1 query for batch misses without writing cache", async () => {
+    const copies = new Map<string, Response>()
+    const put = vi.fn(async (key: Request, copy: Response) => {
+      copies.set(key.url, copy)
+    })
+    vi.stubGlobal("caches", {
+      default: {
+        match: async (key: Request) => copies.get(key.url)?.clone(),
+        put
+      }
+    })
+    latest("2026_2", "SC2002", 300, '{"10204":[41,7]}')
+    latest("2026_2", "SC1003", 310, '{"10300":[52,8]}')
+    const prepare = vi.spyOn(db, "prepare")
+    env.DB = db
+    try {
+      const response = await handleMcpRequest(
+        new Request(`${ORIGIN}/mcp`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            accept: "application/json, text/event-stream"
+          },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: {
+              name: "get_vacancies",
+              arguments: { codes: ["SC2002", "SC1003"] }
+            }
+          })
+        }),
+        ORIGIN
+      )
+      const body = await response.text()
+      expect(body).toContain("41")
+      expect(body).toContain("52")
+      expect(prepare).toHaveBeenCalledTimes(1)
+      expect(put).not.toHaveBeenCalled()
     } finally {
       delete env.DB
       vi.unstubAllGlobals()
