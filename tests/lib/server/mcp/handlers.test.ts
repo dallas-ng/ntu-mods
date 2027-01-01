@@ -516,7 +516,7 @@ describe("get_module_indexes", () => {
     })
     expect(result.results[1]).toMatchObject({
       code: "AB1001",
-      offered: false,
+      offered: true,
       indexCount: 0
     })
     expect(result.results[2]).toEqual({
