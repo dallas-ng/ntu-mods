@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
+import { slimCourse } from "@/lib/course-file"
 import { MCP_BATCH_MAX_BYTES, MCP_BATCH_MAX_CODES } from "@/lib/mcp/limits"
 import { currentSemester, currentYear } from "@/lib/semesters"
 import { ToolError } from "@/lib/webmcp/core"
@@ -302,6 +303,46 @@ describe("get_module", () => {
     })
   })
 
+  it("reads the slim latest file when available without the full course file", async () => {
+    const readLatestCourse = vi.fn(async (code: string) =>
+      code === "AB1000"
+        ? slimCourse(
+            course(code, {
+              "10001": [slot()],
+              "10002": [slot({ day: 3 })]
+            })
+          )
+        : null
+    )
+    const readCourse = vi.fn(async () => null)
+    const { handlers } = setup({ readLatestCourse, readCourse })
+    expect(await handlers.get_module({ code: "AB1000" })).toMatchObject({
+      code: "AB1000",
+      latestOffering: { indexCount: 2 }
+    })
+    expect(readLatestCourse).toHaveBeenCalledWith("AB1000")
+    expect(readCourse).not.toHaveBeenCalled()
+    expect(await handlers.get_module({ code: "ZZ9999" })).toMatchObject({
+      code: "ZZ9999",
+      found: false
+    })
+  })
+
+  it("retries a failed slim read once", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    let calls = 0
+    const readLatestCourse = vi.fn(async (code: string) => {
+      if (++calls === 1) throw new Error("transient")
+      return slimCourse(course(code))
+    })
+    const { handlers } = setup({ readLatestCourse })
+    expect(await handlers.get_module({ code: "AB1000" })).toMatchObject({
+      code: "AB1000"
+    })
+    expect(readLatestCourse).toHaveBeenCalledTimes(2)
+    error.mockRestore()
+  })
+
   it("retries a failed read once and turns persistent failures into ToolError", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {})
     let calls = 0
@@ -340,6 +381,42 @@ describe("get_module_indexes", () => {
     })
     expect(deps.readCourse).toHaveBeenCalledTimes(1)
     expect(deps.loadAsset).not.toHaveBeenCalled()
+  })
+
+  it("reads current-semester indexes from the slim file when available", async () => {
+    const readLatestCourse = vi.fn(async (code: string) =>
+      code === "AB1000"
+        ? slimCourse(
+            course(code, {
+              "10001": [slot()],
+              "10002": [slot({ day: 3 })]
+            })
+          )
+        : null
+    )
+    const readCourse = vi.fn(async () => null)
+    const { handlers } = setup({ readLatestCourse, readCourse })
+    const result = (await handlers.get_module_indexes({
+      code: "AB1000"
+    })) as { indexCount: number }
+    expect(result.indexCount).toBe(2)
+    expect(readLatestCourse).toHaveBeenCalledWith("AB1000")
+    expect(readCourse).not.toHaveBeenCalled()
+  })
+
+  it("reads a historical offering from the full course file", async () => {
+    const readLatestCourse = vi.fn(async (code: string) =>
+      slimCourse(course(code))
+    )
+    const { deps, handlers } = setup({ readLatestCourse })
+    const result = (await handlers.get_module_indexes({
+      code: "AB1000",
+      year: "2025",
+      semester: "1"
+    })) as { indexes: { index: string }[] }
+    expect(result.indexes[0].index).toBe("20001")
+    expect(deps.readCourse).toHaveBeenCalledWith("AB1000")
+    expect(readLatestCourse).not.toHaveBeenCalled()
   })
 
   it("returns indexes for the requested historical offering", async () => {
@@ -602,6 +679,24 @@ describe("get_module_indexes includeVacancies", () => {
       errorCode: "invalid_code"
     })
     error.mockRestore()
+  })
+})
+
+describe("plan_timetable", () => {
+  it("plans the current semester from the slim file", async () => {
+    const readLatestCourse = vi.fn(async (code: string) =>
+      code === "AB1000" ? slimCourse(course(code, { "10001": [slot()] })) : null
+    )
+    const { deps, handlers } = setup({ readLatestCourse })
+    const result = await handlers.plan_timetable({
+      modules: [{ code: "AB1000" }]
+    })
+    expect(result).toMatchObject({
+      semester: LATEST.replace("_", ";"),
+      found: 1
+    })
+    expect(readLatestCourse).toHaveBeenCalledWith("AB1000")
+    expect(deps.readCourse).not.toHaveBeenCalled()
   })
 })
 

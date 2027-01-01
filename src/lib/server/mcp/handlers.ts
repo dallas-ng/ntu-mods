@@ -11,6 +11,7 @@ import {
 } from "@/lib/mcp/limits"
 import type {
   CourseFile,
+  CourseLatestFile,
   ModulesFile,
   SearchFile,
   SeasonExams,
@@ -45,20 +46,32 @@ import {
   semesterOf,
   type Args
 } from "@/lib/mcp/validate"
-import { latestOffering, moduleOffering } from "@/lib/course-file"
+import {
+  latestOfferingFromSlim,
+  moduleOffering,
+  offeringFromLatest,
+  slimCourse
+} from "@/lib/course-file"
 import { toModuleJson } from "@/lib/module-json"
 import { CODE_QUERY_RE } from "@/lib/module-search"
 import { currentSemester, currentYear } from "@/lib/semesters"
 import { mergeVacancyFeeds, type VacancyFeed } from "@/lib/vacancy/feed"
 import { ToolError } from "@/lib/webmcp/core"
 import { optimiseFgo } from "@/lib/webmcp/optimise-fgo"
-import { CURRENT_SEM, semCode, semKey } from "@/lib/semester-terms"
+import {
+  CURRENT_SEM,
+  isCurrentSemester,
+  semCode,
+  semKey
+} from "@/lib/semester-terms"
 
 export interface McpDeps {
   /** Parsed JSON of a static file under /data/api, or null if it does not exist. */
   loadAsset(path: string): Promise<unknown | null>
   /** Everything about one course, or null for a code that does not exist. */
   readCourse(code: string): Promise<CourseFile | null>
+  /** One course's latest offering only, or null for a code that does not exist. */
+  readLatestCourse?(code: string): Promise<CourseLatestFile | null>
   /** The newest vacancy reading for every course, from D1. */
   readVacancies(code: string): Promise<VacancyFeed>
   /** The newest vacancy readings for several courses, in one D1 query. */
@@ -150,6 +163,11 @@ export function createMcpHandlers(deps: McpDeps) {
   const readCourse = (code: string) =>
     retryOnce(() => deps.readCourse(code), "course read")
 
+  const readLatest = (code: string) =>
+    deps.readLatestCourse
+      ? retryOnce(() => deps.readLatestCourse!(code), "course read")
+      : readCourse(code).then((file) => (file ? slimCourse(file) : null))
+
   const readVacancies = (code: string) =>
     retryOnce(() => deps.readVacancies(code), "vacancy read")
 
@@ -227,9 +245,9 @@ export function createMcpHandlers(deps: McpDeps) {
 
     get_module: async (args: Args) => {
       const code = moduleCode(args)
-      const course = await readCourse(code)
+      const course = await readLatest(code)
       return course
-        ? toModuleJson(latestOffering(course))
+        ? toModuleJson(latestOfferingFromSlim(course))
         : moduleNotFound(code)
     },
 
@@ -239,8 +257,18 @@ export function createMcpHandlers(deps: McpDeps) {
       const semesterLabel = semCode(year, semester)
       const includeVacancies =
         flagOf(args.includeVacancies, "includeVacancies") === true
+      const isCurrent = isCurrentSemester(year, semester)
 
       const indexesFor = async (code: string) => {
+        if (isCurrent) {
+          const latest = await readLatest(code)
+          return moduleIndexesResult(
+            code,
+            semesterLabel,
+            latest && offeringFromLatest(latest, year, semester)?.indexes,
+            latest ? undefined : moduleNotFound(code).note
+          )
+        }
         const course = await readCourse(code)
         return moduleIndexesResult(
           code,
@@ -345,10 +373,10 @@ export function createMcpHandlers(deps: McpDeps) {
     plan_timetable: (args: Args) =>
       planTimetableResult(args, {
         loadIndexes: async (code) => {
-          const course = await readCourse(code)
+          const latest = await readLatest(code)
           return (
-            course &&
-            moduleOffering(course, currentYear, currentSemester)?.indexes
+            latest &&
+            offeringFromLatest(latest, currentYear, currentSemester)?.indexes
           )
         },
         loadExams: () => loadExams(currentYear, currentSemester)

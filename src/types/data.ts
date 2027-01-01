@@ -33,6 +33,19 @@ export interface CourseFile {
   related: { code: string; title: string }[]
 }
 
+/**
+ * `courses-latest/{code}.json`: one course's latest offering and links, without
+ * the older semesters' offerings, for current-semester reads.
+ */
+export interface CourseLatestFile {
+  latest: CourseOffering
+  otherSemesters: { year: string; semester: string }[]
+  requires: string[]
+  requiredBy: string[]
+  titles: Record<string, string>
+  related: { code: string; title: string }[]
+}
+
 /** `exams/{semester}.json`: every course's exam. */
 export type SeasonExams = Record<string, Exam>
 

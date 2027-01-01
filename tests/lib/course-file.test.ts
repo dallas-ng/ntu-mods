@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { latestOffering, moduleOffering } from "@/lib/course-file"
+import {
+  latestOffering,
+  latestOfferingFromSlim,
+  moduleOffering,
+  offeringFromLatest,
+  slimCourse
+} from "@/lib/course-file"
 import { getCourse, latestOfferings } from "@/lib/server/db/json-source"
 
 import { testCourse, testOffering } from "../fixtures/course-file"
@@ -53,6 +59,36 @@ describe("latestOffering", () => {
       titles: { SC2101: "Dependent module" },
       related: [{ code: "SC2101", title: "Dependent module" }]
     })
+  })
+})
+
+describe("the slim latest-only course file", () => {
+  const file = testCourse(
+    [{ ...now, faculty: "CSC", indexes: { "10001": [] } }, past("Old")],
+    {
+      requires: ["SC1002"],
+      requiredBy: ["SC2101"],
+      titles: { SC2101: "Dependent module" },
+      related: [{ code: "SC2101", title: "Dependent module" }]
+    }
+  )
+  const slim = slimCourse(file)
+
+  it("drops the older offerings and keeps what /mods/CODE shows", () => {
+    expect(slim).toEqual({
+      latest: file.offerings[0],
+      otherSemesters: [{ year: "2024", semester: "1" }],
+      requires: file.requires,
+      requiredBy: file.requiredBy,
+      titles: file.titles,
+      related: file.related
+    })
+    expect(latestOfferingFromSlim(slim)).toEqual(latestOffering(file))
+  })
+
+  it("finds only the latest offering's own semester", () => {
+    expect(offeringFromLatest(slim, "2025", "1")).toBe(slim.latest)
+    expect(offeringFromLatest(slim, "2024", "1")).toBeUndefined()
   })
 })
 
