@@ -36,7 +36,9 @@ function CompareRow({
 }) {
   return (
     <tr>
-      <td className="font-medium">{label}</td>
+      <th scope="row" className="bg-background! border-b! font-medium!">
+        {label}
+      </th>
       {values.map((value, index) => (
         <td key={index} className="text-right tabular-nums">
           {value}
@@ -111,6 +113,7 @@ export default function AuCompare({
             <table
               className={cn(
                 "data-table w-full table-fixed border text-sm tabular-nums",
+                "[&_tbody_tr:last-child_th]:border-b-0!",
                 entries.length === 1 && "min-w-[22rem]",
                 entries.length === 2 && "min-w-[32rem]",
                 entries.length >= 3 && "min-w-[42rem]"
@@ -124,9 +127,9 @@ export default function AuCompare({
               </colgroup>
               <thead>
                 <tr>
-                  <th>Requirement</th>
+                  <th scope="col">Requirement</th>
                   {entries.map((entry) => (
-                    <th key={entry.id} className="align-top">
+                    <th scope="col" key={entry.id} className="align-top">
                       <span className="block">{entry.name}</span>
                       {entry.group && (
                         <span className="text-muted-foreground mt-0.5 block text-xs font-normal">

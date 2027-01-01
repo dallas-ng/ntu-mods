@@ -151,7 +151,9 @@ function ProgrammeDetail({
       <div className={cn(cardVariants(), "space-y-5 p-5")}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
-            <SectionHeading as="h3">{entry.name}</SectionHeading>
+            <SectionHeading as="h2" className="text-base">
+              {entry.name}
+            </SectionHeading>
             {entry.group && (
               <p className="text-muted-foreground text-sm">{entry.group}</p>
             )}
@@ -208,9 +210,11 @@ function ProgrammeDetail({
       </div>
 
       <div className="space-y-3">
-        <SectionHeading as="h3">Year-by-year breakdown</SectionHeading>
+        <SectionHeading as="h2" className="text-base">
+          Year-by-year breakdown
+        </SectionHeading>
         <div className="overflow-x-auto">
-          <table className="data-table w-full min-w-[40rem] table-fixed border text-sm tabular-nums">
+          <table className="data-table w-full min-w-[40rem] table-fixed border text-sm tabular-nums [&_tbody_tr:last-child_th]:border-b-0!">
             <colgroup>
               <col className="w-24" />
               {columns.map((key) => (
@@ -220,12 +224,16 @@ function ProgrammeDetail({
             </colgroup>
             <thead>
               <tr>
-                <th>Year</th>
+                <th scope="col">Year</th>
                 {columns.map((key) => {
                   const column = YEAR_COLUMNS.find((c) => c.key === key)
-                  return <th key={key}>{column?.label}</th>
+                  return (
+                    <th key={key} scope="col">
+                      {column?.label}
+                    </th>
+                  )
                 })}
-                <th>Total</th>
+                <th scope="col">Total</th>
               </tr>
             </thead>
             <tbody>
@@ -240,7 +248,11 @@ function ProgrammeDetail({
               ) : (
                 entry.years.map((year) => (
                   <tr key={year.year}>
-                    <td className="font-medium">Year {year.year}</td>
+                    <th
+                      scope="row"
+                      className="bg-background! border-b! font-medium!">
+                      Year {year.year}
+                    </th>
                     {columns.map((key) => cell(year[key], key))}
                     {cell(year.total, "total", true)}
                   </tr>
@@ -249,7 +261,11 @@ function ProgrammeDetail({
             </tbody>
             <tfoot>
               <tr>
-                <td className="font-semibold">Total</td>
+                <th
+                  scope="row"
+                  className="border-border! border-t-2! border-b-0! font-medium!">
+                  Total
+                </th>
                 {columns.map((key) => cell(buckets[key], key, true))}
                 <td className="font-semibold tabular-nums">
                   {formatAu(targets.total)}
