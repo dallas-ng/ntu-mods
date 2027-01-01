@@ -88,8 +88,9 @@ function clientName(params: unknown): string | undefined {
 /**
  * POST /mcp. Checks run cheapest first and each rejects before any later work,
  * so a caller without a valid-looking request costs the worker almost nothing.
- * There is no sign-in: the only limiter is a high per-IP flood ceiling, and
- * every tool is cheap by construction.
+ * There is no sign-in: the only limiter is a high per-IP flood ceiling, every
+ * tool is cheap by construction, and batch module lookups are bounded by
+ * MCP_BATCH_MAX_CODES.
  */
 export function createMcpEndpoint(handlers: McpHandlers) {
   const reportError = (error: unknown, properties: Record<string, unknown>) =>

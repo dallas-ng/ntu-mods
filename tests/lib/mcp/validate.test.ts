@@ -4,6 +4,7 @@ import {
   flagOf,
   limitOf,
   moduleCode,
+  moduleCodes,
   queryOf,
   searchFilters,
   semesterOf,
@@ -36,6 +37,59 @@ describe("moduleCode", () => {
     expect(message).toContain(`${"x".repeat(64)}…`)
     expect(message).not.toContain("x".repeat(65))
     expect(message.length).toBeLessThan(120)
+  })
+})
+
+describe("moduleCodes", () => {
+  it("accepts a single code", () => {
+    expect(moduleCodes({ code: " sc1003 " })).toEqual({
+      mode: "single",
+      code: "SC1003"
+    })
+  })
+
+  it("rejects both or neither", () => {
+    for (const args of [{}, { code: "SC1003", codes: ["SC1003"] }]) {
+      expect(() => moduleCodes(args)).toThrow(ToolError)
+      try {
+        moduleCodes(args)
+      } catch (error) {
+        expect((error as ToolError).code).toBe("invalid_input")
+        expect((error as Error).message).toBe(
+          "Pass either code or codes, not both."
+        )
+      }
+    }
+  })
+
+  it("requires an array of 1 to max codes", () => {
+    for (const codes of [[], "SC1003", Array(21).fill("SC1003")]) {
+      expect(() => moduleCodes({ codes })).toThrow(ToolError)
+    }
+    expect(() => moduleCodes({ codes: ["SC1003", "SC1004"] }, 1)).toThrow(
+      ToolError
+    )
+  })
+
+  it("dedupes valid codes case-insensitively in order and keeps bad entries", () => {
+    const result = moduleCodes({
+      codes: [" sc1003 ", "SC1003", "!!", 123, "mh1810"]
+    })
+    expect(result).toEqual({
+      mode: "batch",
+      entries: [
+        { raw: " sc1003 ", code: "SC1003" },
+        {
+          raw: "!!",
+          error: '"!!" is not a valid module code.'
+        },
+        {
+          raw: "123",
+          error: '"123" is not a valid module code.'
+        },
+        { raw: "mh1810", code: "MH1810" }
+      ]
+    })
   })
 })
 
@@ -147,7 +201,10 @@ describe("searchFilters", () => {
       noExam: undefined,
       noPrerequisites: undefined,
       passFail: undefined,
-      topic: undefined
+      topic: undefined,
+      allowedDays: undefined,
+      timeStart: undefined,
+      timeEnd: undefined
     })
   })
 
@@ -190,6 +247,59 @@ describe("searchFilters", () => {
       searchFilters({ category: " ALL ", level: " All ", school: " ALL " })
     ).toMatchObject({ category: "all", level: "all", school: "all" })
     expect(searchFilters({ category: " bde " }).category).toBe("GLOAD")
+  })
+
+  it("parses and dedupes allowedDays and converts HHMM times to numbers", () => {
+    expect(
+      searchFilters({
+        allowedDays: [3, 1, 3],
+        timeStart: " 0930 ",
+        timeEnd: "1730"
+      })
+    ).toMatchObject({
+      allowedDays: [3, 1],
+      timeStart: 930,
+      timeEnd: 1730
+    })
+  })
+
+  it("accepts midnight and the last minute of the day", () => {
+    expect(searchFilters({ timeStart: "0000", timeEnd: "2359" })).toMatchObject(
+      { timeStart: 0, timeEnd: 2359 }
+    )
+  })
+
+  it.each([
+    { allowedDays: [] },
+    { allowedDays: [0] },
+    { allowedDays: [8] },
+    { allowedDays: [1.5] },
+    { allowedDays: [1, 2, 3, 4, 5, 6, 7, 1] },
+    { allowedDays: "1" },
+    { timeStart: "930" },
+    { timeStart: "2400" },
+    { timeStart: "0960" },
+    { timeStart: 930 },
+    { timeEnd: "17:30" },
+    { timeEnd: "12345" }
+  ])("rejects %j for schedule filters", (args) => {
+    expect(() => searchFilters(args)).toThrow(ToolError)
+  })
+
+  it("rejects a timeEnd that is not later than timeStart", () => {
+    for (const args of [
+      { timeStart: "1000", timeEnd: "1000" },
+      { timeStart: "1200", timeEnd: "1100" }
+    ]) {
+      expect(() => searchFilters(args)).toThrow(
+        "timeEnd must be later than timeStart."
+      )
+      try {
+        searchFilters(args)
+      } catch (error) {
+        expect((error as ToolError).code).toBe("invalid_input")
+      }
+    }
   })
 
   it.each([

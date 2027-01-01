@@ -15,6 +15,7 @@
  *   public/data/api/random-samples.json  the settings preview
  *   public/data/api/status.json          the menus
  *   public/data/api/courses/{code}.json  everything on one course, for the Worker (edge/built-file.ts)
+ *   public/data/api/courses-latest/{code}.json  its latest offering only, for current-semester reads
  *   public/data/api/vacancy-codes.json   the vacancy sweep only
  *   public/data/api/calendar.json        open data only (/developers/api/files)
  *   public/data/api/programme-au/*.json  open data only (/developers/api/files)
@@ -37,6 +38,7 @@ import path from "path"
 
 import { writeSiteChanges } from "./build-changes.mts"
 import { getLastDataUpdate } from "../src/lib/server/data-updates.ts"
+import { slimCourse } from "../src/lib/course-file.ts"
 import { deriveCategories, deriveFaculty } from "../src/lib/course-rules.ts"
 import * as json from "../src/lib/server/db/json-source.ts"
 import { shownCategories } from "../src/lib/module-labels.ts"
@@ -268,8 +270,15 @@ async function main() {
 
   // From nothing, so a file for a course or semester that is gone cannot stay.
   await fs.rm(PUBLIC_DATA, { recursive: true, force: true })
-  for (const folder of ["indexes", "exams", "search", "courses"])
+  for (const folder of [
+    "indexes",
+    "exams",
+    "search",
+    "courses",
+    "courses-latest"
+  ]) {
     await fs.mkdir(path.join(PUBLIC_DATA, folder), { recursive: true })
+  }
 
   for (const sem of allSems) {
     // Not a straight file copy: src/data/api is space-formatted (Python's
@@ -284,9 +293,18 @@ async function main() {
   await write(path.join(PUBLIC_DATA, "modules.json"), modules)
   console.log(`  Built modules.json (${modules.modules.length} modules)`)
 
-  for (const { code } of modules.modules)
-    await write(path.join(PUBLIC_DATA, "courses", `${code}.json`), json.getCourse(code))
-  console.log(`  Wrote ${modules.modules.length} courses/*.json`)
+  for (const { code } of modules.modules) {
+    const course = json.getCourse(code)
+    if (!course) continue
+    await write(path.join(PUBLIC_DATA, "courses", `${code}.json`), course)
+    await write(
+      path.join(PUBLIC_DATA, "courses-latest", `${code}.json`),
+      slimCourse(course)
+    )
+  }
+  console.log(
+    `  Wrote ${modules.modules.length} courses/*.json and courses-latest/*.json`
+  )
 
   // Every course, also one with no classes: NTU's vacancy page can list an
   // index that its class schedule leaves out.

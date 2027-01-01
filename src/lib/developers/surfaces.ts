@@ -423,6 +423,8 @@ export const INTERNAL_API_ROUTES: Readonly<Record<string, string>> = {
  */
 export const INTERNAL_DATA_FILES: Readonly<Record<string, string>> = {
   courses: "Each course's own record, which the Worker reads for one module.",
+  "courses-latest":
+    "Each course's latest offering and links, for current-semester MCP reads.",
   "random-samples.json": "Sampled timetable slots for the settings preview.",
   search: "Lazy non-code module search descriptions for /mods and MCP.",
   "status.json": "Site coverage counts for the navbar semester status popover.",

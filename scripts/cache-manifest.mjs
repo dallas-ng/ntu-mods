@@ -487,6 +487,8 @@ export async function hashPublicHeadersByGroup(root) {
       addTo(["static-data", "static-courses"], blockText)
     } else if (pattern === "/data/api/courses/*") {
       addTo(["static-courses"], blockText)
+    } else if (pattern === "/data/api/courses-latest/*") {
+      addTo(["static-courses"], blockText)
     } else if (pattern === "/mods/*") {
       addTo(["static-mods"], blockText)
     } else if (pattern === "/articles/*") {
@@ -566,7 +568,12 @@ export function staticGroupForPath(urlPath) {
   if (urlPath in EXACT_INDEX_TAGS) return EXACT_INDEX_TAGS[urlPath]
   if (urlPath.startsWith("/articles/")) return "static-articles"
   if (urlPath.startsWith("/mods/")) return "static-mods"
-  if (urlPath.startsWith("/data/api/courses/")) return "static-courses"
+  if (
+    urlPath.startsWith("/data/api/courses/") ||
+    urlPath.startsWith("/data/api/courses-latest/")
+  ) {
+    return "static-courses"
+  }
   if (urlPath.startsWith("/data/api/")) return "static-data"
   if (urlPath.startsWith("/og/fonts/")) return "static-fonts"
   if (

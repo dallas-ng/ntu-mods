@@ -224,6 +224,10 @@
   ! Cache-Tag
   Cache-Tag: static-courses
 
+/data/api/courses-latest/*
+  ! Cache-Tag
+  Cache-Tag: static-courses
+
 # What data this build holds, for the live site check and deploy diffs.
 /data-version.json
   ! Cache-Control

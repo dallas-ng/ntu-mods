@@ -89,7 +89,10 @@
       "minItems": 1,
       "items": { "type": "string", "pattern": "^[A-Z0-9]+$" }
     },
-    "public/data/api/courses/*.json": { "$ref": "#/$defs/CourseFile" }
+    "public/data/api/courses/*.json": { "$ref": "#/$defs/CourseFile" },
+    "public/data/api/courses-latest/*.json": {
+      "$ref": "#/$defs/CourseLatestFile"
+    }
   },
   "$defs": {
     "SemesterCode": {
@@ -837,6 +840,60 @@
           "type": "array",
           "minItems": 1,
           "items": { "$ref": "#/$defs/CourseOffering" }
+        },
+        "requires": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Z0-9]+$" }
+        },
+        "requiredBy": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Z0-9]+$" }
+        },
+        "titles": {
+          "description": "Course code to title, for the two lists above.",
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Z0-9]+$" },
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        },
+        "related": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["code", "title"],
+            "additionalProperties": false,
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z0-9]+$" },
+              "title": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "CourseLatestFile": {
+      "description": "One course's latest offering and links, without older offerings.",
+      "type": "object",
+      "required": [
+        "latest",
+        "otherSemesters",
+        "requires",
+        "requiredBy",
+        "titles",
+        "related"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "latest": { "$ref": "#/$defs/CourseOffering" },
+        "otherSemesters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["year", "semester"],
+            "additionalProperties": false,
+            "properties": {
+              "year": { "type": "string", "pattern": "^[0-9]{4}$" },
+              "semester": { "type": "string", "pattern": "^[0-9A-Z]$" }
+            }
+          }
         },
         "requires": {
           "type": "array",

@@ -19,7 +19,11 @@ import {
 } from "@/lib/mcp/topics"
 import type { Args } from "@/lib/mcp/validate"
 import { recordApiMetric, uaProduct } from "@/lib/server/metrics"
-import { isToolError } from "@/lib/webmcp/core"
+import {
+  isToolError,
+  tagToolResultErrorCode,
+  type ToolErrorCode
+} from "@/lib/webmcp/core"
 
 import {
   MCP_SERVER_NAME,
@@ -141,7 +145,15 @@ export function createMcpServer(
         } catch (error) {
           if (isToolError(error)) {
             finish("tool_error")
-            return text(error.message, true)
+            const result = text(error.message, true)
+            const code = (error as { code?: unknown }).code
+            tagToolResultErrorCode(
+              result,
+              typeof code === "string"
+                ? (code as ToolErrorCode)
+                : "invalid_input"
+            )
+            return result
           }
           if (reportError) {
             reportError(error, {

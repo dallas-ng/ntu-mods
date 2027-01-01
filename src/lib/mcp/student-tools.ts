@@ -46,7 +46,8 @@ function cgpaInputs(args: Args) {
     remaining <= 0
   ) {
     throw new ToolError(
-      "currentCgpa must be 0-5, auCompleted >= 0 and auRemaining > 0."
+      "currentCgpa must be 0-5, auCompleted >= 0 and auRemaining > 0.",
+      "invalid_input"
     )
   }
   return { cgpa, done, remaining }
@@ -133,7 +134,11 @@ export function academicCalendarResult(now = new Date()) {
   const calendars = getAllAcademicYearCalendars()
   const today = singaporeToday(now)
   const calendar = calendars.find((c) => String(c.academicYear) === currentYear)
-  if (!calendar) throw new ToolError("The academic calendar is unavailable.")
+  if (!calendar)
+    throw new ToolError(
+      "The academic calendar is unavailable.",
+      "upstream_unavailable"
+    )
   const { headline, detail, nextDayOff } = semesterNow(calendars, today)
   return {
     today,
@@ -219,7 +224,8 @@ export async function planTimetableResult(args: Args, data: PlanData) {
   const semester = CURRENT_SEMESTER_CODE
   if (notOffered.length > 0)
     throw new ToolError(
-      `No class indexes in ${semester} for ${notOffered.join(", ")}. Leave them out or check the codes with search_modules.`
+      `No class indexes in ${semester} for ${notOffered.join(", ")}. Leave them out or check the codes with search_modules.`,
+      "not_offered"
     )
   for (const [code, index] of Object.entries(locked)) {
     if (!Object.hasOwn(all[code], index))

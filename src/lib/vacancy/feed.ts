@@ -21,3 +21,16 @@ export interface VacancyFeed {
   intervalMinutes: number
   courses: Record<string, CourseVacancies>
 }
+
+/** Merges per-course feeds into one feed, keeping the first usable metadata. */
+export function mergeVacancyFeeds(feeds: VacancyFeed[]): VacancyFeed {
+  const base = feeds.find((feed) => feed.semester !== null) ?? feeds[0]
+  const courses: VacancyFeed["courses"] = {}
+  for (const feed of feeds) Object.assign(courses, feed.courses)
+  return {
+    semester: base?.semester ?? null,
+    mode: base?.mode ?? "off",
+    intervalMinutes: base?.intervalMinutes ?? 0,
+    courses
+  }
+}

@@ -356,6 +356,125 @@ describe("data tools", () => {
     localStorage.removeItem("ntumods-consent")
   })
 
+  it("never fetches the current index file without a day or time filter", async () => {
+    vi.resetModules()
+    localStorage.setItem("ntumods-consent", "denied")
+    const fetchSpy = vi.fn(async (url: string) => {
+      if (url.endsWith("/modules.json")) return Response.json({ modules })
+      if (url.includes("/indexes/")) return Response.json(indexes)
+      return new Response("{}", { status: 404 })
+    })
+    vi.stubGlobal("fetch", fetchSpy)
+    const { webMcpHandlers: fresh } = await import("@/lib/webmcp/handlers")
+    await fresh.search_modules({})
+    expect(
+      fetchSpy.mock.calls.filter(([url]) => String(url).includes("/indexes/"))
+    ).toHaveLength(0)
+    localStorage.removeItem("ntumods-consent")
+  })
+
+  it.each([
+    ["allowedDays", { allowedDays: [3] }],
+    ["timeStart", { timeStart: "0900" }],
+    ["timeEnd", { timeEnd: "1100" }]
+  ])("fetches the current index file for %s", async (_, filter) => {
+    vi.resetModules()
+    localStorage.setItem("ntumods-consent", "denied")
+    const fetchSpy = vi.fn(async (url: string) => {
+      if (url.endsWith("/modules.json")) return Response.json({ modules })
+      if (url.includes("/indexes/")) return Response.json(indexes)
+      return new Response("{}", { status: 404 })
+    })
+    vi.stubGlobal("fetch", fetchSpy)
+    const { webMcpHandlers: fresh } = await import("@/lib/webmcp/handlers")
+    await fresh.search_modules(filter)
+    const indexCalls = fetchSpy.mock.calls.filter(([url]) =>
+      String(url).includes("/indexes/")
+    )
+    expect(indexCalls).toHaveLength(1)
+    expect(String(indexCalls[0][0])).toContain(
+      `/indexes/${currentYear}_${currentSemester}.json`
+    )
+    localStorage.removeItem("ntumods-consent")
+  })
+
+  it("combines day and time filters on one index, keeps TBA slots and excludes modules without indexes", async () => {
+    vi.resetModules()
+    localStorage.setItem("ntumods-consent", "denied")
+    const scheduleModules = [
+      {
+        code: "S1001",
+        title: "Mon morning",
+        au: 3,
+        categories: ["CORE"],
+        isCurrentSemester: true
+      },
+      {
+        code: "S1002",
+        title: "Mon afternoon",
+        au: 3,
+        categories: ["CORE"],
+        isCurrentSemester: true
+      },
+      {
+        code: "S1003",
+        title: "Split days",
+        au: 3,
+        categories: ["CORE"],
+        isCurrentSemester: true
+      },
+      {
+        code: "S1004",
+        title: "Online TBA",
+        au: 3,
+        categories: ["CORE"],
+        isCurrentSemester: true
+      },
+      {
+        code: "S1005",
+        title: "No indexes",
+        au: 3,
+        categories: ["CORE"],
+        isCurrentSemester: true
+      },
+      {
+        code: "S1006",
+        title: "Past semester",
+        au: 3,
+        categories: ["CORE"],
+        isCurrentSemester: false
+      }
+    ]
+    const scheduleIndexes = {
+      S1001: { "1": [slot("1", 1, "0900-1000")] },
+      S1002: { "1": [slot("1", 1, "1400-1500")] },
+      S1003: {
+        "1": [slot("1", 1, "1400-1500")],
+        "2": [slot("2", 2, "0900-1000")]
+      },
+      S1004: { "1": [slot("1", 0, "")] },
+      S1006: { "1": [slot("1", 1, "0900-1000")] }
+    }
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.endsWith("/modules.json"))
+          return Response.json({ modules: scheduleModules })
+        if (url.includes("/indexes/")) return Response.json(scheduleIndexes)
+        return new Response("{}", { status: 404 })
+      })
+    )
+    const { webMcpHandlers: fresh } = await import("@/lib/webmcp/handlers")
+    const result = (await fresh.search_modules({
+      allowedDays: [1],
+      timeStart: "0900",
+      timeEnd: "1000",
+      currentSemesterOnly: false
+    })) as { modules: { code: string }[] }
+    expect(result.modules.map((m) => m.code)).toEqual(["S1001", "S1004"])
+    localStorage.removeItem("ntumods-consent")
+  })
+
   it("clamps the search limit to 1..100", async () => {
     const codes = async (limit: unknown) =>
       (
@@ -430,6 +549,139 @@ describe("data tools", () => {
       indexes: [{ index: "100", vacancies: 5, waitlist: 2 }]
     })
     expect(result.refresh).toContain("STARS has the final say")
+  })
+
+  it("supports batch codes on indexes, vacancies and exams", async () => {
+    const indexesResult = (await h.get_module_indexes({
+      codes: ["AA1001", "BB1002", "!!"]
+    })) as { results: Array<Record<string, unknown>> }
+    expect(indexesResult.results.map((r) => r.code)).toEqual([
+      "AA1001",
+      "BB1002",
+      "!!"
+    ])
+    expect(indexesResult.results[0]).toMatchObject({
+      offered: true,
+      indexCount: 1
+    })
+    expect(indexesResult.results[1]).toMatchObject({
+      offered: true,
+      indexCount: 2
+    })
+    expect(indexesResult.results[2]).toEqual({
+      code: "!!",
+      error: '"!!" is not a valid module code.',
+      errorCode: "invalid_code"
+    })
+
+    const withVacanciesResult = (await h.get_module_indexes({
+      codes: ["AA1001", "BB1002"],
+      includeVacancies: true
+    })) as { results: Array<Record<string, unknown>> }
+    expect(withVacanciesResult.results[0]).toMatchObject({
+      code: "AA1001",
+      vacancies: {
+        available: true,
+        indexes: [{ index: "100", vacancies: 5, waitlist: 2 }]
+      }
+    })
+    expect(withVacanciesResult.results[1]).toMatchObject({
+      code: "BB1002",
+      vacancies: { available: false, updatedAt: null, indexes: [] }
+    })
+
+    const vacanciesResult = (await h.get_vacancies({
+      codes: ["AA1001", "BB1002"]
+    })) as { results: Array<Record<string, unknown>> }
+    expect(vacanciesResult.results[0]).toMatchObject({
+      code: "AA1001",
+      available: true,
+      indexes: [{ index: "100", vacancies: 5, waitlist: 2 }]
+    })
+    expect(vacanciesResult.results[1]).toMatchObject({
+      code: "BB1002",
+      available: false
+    })
+
+    const examsResult = (await h.get_exam({
+      codes: ["AA1001", "!!"]
+    })) as { results: Array<Record<string, unknown>> }
+    expect(examsResult.results[0]).toMatchObject({
+      code: "AA1001",
+      hasExam: false
+    })
+    expect(examsResult.results[1]).toMatchObject({
+      code: "!!",
+      errorCode: "invalid_code"
+    })
+  })
+
+  it("attaches vacancies to get_module_indexes only when requested and the semester matches", async () => {
+    const without = (await h.get_module_indexes({
+      code: "AA1001"
+    })) as Record<string, unknown>
+    expect(without).not.toHaveProperty("vacancies")
+
+    const result = (await h.get_module_indexes({
+      code: "AA1001",
+      includeVacancies: true
+    })) as {
+      vacancies?: Record<string, unknown>
+      vacanciesNote?: string
+    }
+    expect(result.vacancies).toMatchObject({
+      available: true,
+      updatedAt: new Date(1_790_000_000_000).toISOString(),
+      indexes: [{ index: "100", vacancies: 5, waitlist: 2 }]
+    })
+    expect(result.vacancies?.refresh).toContain("STARS has the final say")
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/api/vacancies/AA1001"))
+          return Response.json({ ...vacancies, semester: "2024_1" })
+        if (url.endsWith("/modules.json")) return Response.json({ modules })
+        if (url.includes("/indexes/")) return Response.json(indexes)
+        if (url.includes("/exams/")) return Response.json({})
+        return new Response("{}", { status: 404 })
+      })
+    )
+    const mismatch = (await h.get_module_indexes({
+      code: "AA1001",
+      includeVacancies: true
+    })) as { vacancies?: unknown; vacanciesNote?: string }
+    expect(mismatch.vacancies).toBeNull()
+    expect(mismatch.vacanciesNote).toMatch(/last-swept semester/)
+  })
+
+  it("keeps class times when the vacancy fetch fails during get_module_indexes", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/api/vacancies/"))
+          return new Response("error", { status: 503 })
+        if (url.endsWith("/modules.json")) return Response.json({ modules })
+        if (url.includes("/indexes/")) return Response.json(indexes)
+        if (url.includes("/exams/")) return Response.json({})
+        return new Response("{}", { status: 404 })
+      })
+    )
+    const result = (await h.get_module_indexes({
+      code: "AA1001",
+      includeVacancies: true
+    })) as {
+      offered: boolean
+      vacancies?: unknown
+      vacanciesNote?: string
+    }
+    expect(result).toMatchObject({
+      code: "AA1001",
+      offered: true,
+      vacancies: null,
+      vacanciesNote:
+        "Vacancy data is temporarily unavailable; class times are still shown."
+    })
   })
 
   it("returns a structured not-found result for missing vacancies, exams, indexes and modules", async () => {

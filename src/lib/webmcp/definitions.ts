@@ -7,6 +7,7 @@ import {
   GENERATION_LIST_LIMITS,
   MAX_PROGRAMME_ID_LENGTH,
   MAX_QUERY_LENGTH,
+  MCP_BATCH_MAX_CODES,
   MCP_EXAMS_DEFAULT_LIMIT,
   MCP_EXAMS_MAX_LIMIT,
   MCP_PLAN_DEFAULT_RESULTS,
@@ -29,6 +30,14 @@ const CODE = {
   type: "string",
   pattern: MODULE_CODE_RAW_INPUT.source,
   description: "NTU module code, e.g. SC1003. Case-insensitive."
+} as const
+
+const CODES = {
+  type: "array",
+  minItems: 1,
+  maxItems: MCP_BATCH_MAX_CODES,
+  items: CODE,
+  description: `Up to ${MCP_BATCH_MAX_CODES} NTU module codes. Pass either code or codes, not both.`
 } as const
 
 const PLAN = {
@@ -242,7 +251,7 @@ export const WEBMCP_TOOLS = [
     name: "search_modules",
     title: "Search modules",
     description:
-      "Search and filter NTU modules. Use to find or recommend BDEs (Broadening and Deepening Electives), electives, minor modules, pass/fail courses, no-exam modules, or courses with no prerequisites; filters combine. Returns summary records including isBde (tagged GLOAD and offered as a BDE). Do not use when you already have an exact module code (use get_module) or need class times (use get_module_indexes).",
+      "Search and filter NTU modules. Use to find or recommend BDEs (Broadening and Deepening Electives), electives, minor modules, pass/fail courses, no-exam modules, or courses with no prerequisites; filters combine. Use allowedDays, timeStart and timeEnd to filter by current-semester class schedule. Returns summary records including isBde (tagged GLOAD and offered as a BDE). Do not use when you already have an exact module code (use get_module) or need class times (use get_module_indexes).",
     inputSchema: object({
       query: {
         type: "string",
@@ -286,6 +295,26 @@ export const WEBMCP_TOOLS = [
         enum: MODULE_TOPICS.map((t) => t.slug),
         description: `Only modules in a curated topic.${BDE_TOPIC_NOTE}`
       },
+      allowedDays: {
+        type: "array",
+        items: { type: "integer", minimum: 1, maximum: 7 },
+        minItems: 1,
+        maxItems: 7,
+        description:
+          "Only return modules with at least one current-semester index whose fixed classes all fall on these days (1 = Monday ... 7 = Sunday; online/TBA slots always pass)."
+      },
+      timeStart: {
+        type: "string",
+        pattern: "^\\s*([01]\\d|2[0-3])[0-5]\\d\\s*$",
+        description:
+          "Earliest allowed class start time in 24-hour HHMM format, e.g. 0930 (current semester only)."
+      },
+      timeEnd: {
+        type: "string",
+        pattern: "^\\s*([01]\\d|2[0-3])[0-5]\\d\\s*$",
+        description:
+          "Latest allowed class end time in 24-hour HHMM format, e.g. 1730 (current semester only)."
+      },
       currentSemesterOnly: {
         type: "boolean",
         description:
@@ -312,17 +341,24 @@ export const WEBMCP_TOOLS = [
   {
     name: "get_module_indexes",
     title: "Get class indexes",
-    description:
-      "Retrieve every STARS class index and timeslot (type, group, day, time, venue, odd/even teaching weeks) for one NTU module, defaulting to the current semester. Use for lecture/tutorial/lab/seminar schedules and venues. Do not use for vacancy/waitlist counts (use get_vacancies) or fitting multiple modules together (use plan_timetable).",
-    inputSchema: object({ code: CODE, ...SEMESTER_PROPS }, ["code"]),
+    description: `Retrieve every STARS class index and timeslot (type, group, day, time, venue, odd/even teaching weeks) for one NTU module or up to ${MCP_BATCH_MAX_CODES} modules with codes, defaulting to the current semester. Use for lecture/tutorial/lab/seminar schedules and venues. Set includeVacancies: true only when open seats matter; omit it for timetable-only lookups. Do not use for vacancy/waitlist counts alone (use get_vacancies) or fitting multiple modules together (use plan_timetable).`,
+    inputSchema: object({
+      code: CODE,
+      codes: CODES,
+      ...SEMESTER_PROPS,
+      includeVacancies: {
+        type: "boolean",
+        description:
+          "Include vacancy and waitlist counts per index when the requested semester matches the last-swept semester. Use only when open seats matter; omit it for timetable-only lookups."
+      }
+    }),
     readOnly: true
   },
   {
     name: "get_vacancies",
     title: "Get vacancies",
-    description:
-      "Check current vacancies and waitlist length for each STARS class index of an NTU module. Use during course registration or add/drop when asked if a module or index has slots left or is full. Refreshed about every 10 minutes during registration/add-drop and hourly during term, so numbers can lag STARS; STARS has the final say. Do not use for class times or venues (use get_module_indexes).",
-    inputSchema: object({ code: CODE }, ["code"]),
+    description: `Check current vacancies and waitlist length for each STARS class index of one NTU module or up to ${MCP_BATCH_MAX_CODES} modules with codes. Use during course registration or add/drop when asked if a module or index has slots left or is full. Refreshed about every 10 minutes during registration/add-drop and hourly during term, so numbers can lag STARS; STARS has the final say. Do not use for class times or venues (use get_module_indexes).`,
+    inputSchema: object({ code: CODE, codes: CODES }),
     readOnly: true
   },
   {
@@ -336,9 +372,8 @@ export const WEBMCP_TOOLS = [
   {
     name: "get_exam",
     title: "Get exam",
-    description:
-      "Retrieve the final exam date, start/end time and duration for one NTU module (defaults to the current semester), or hasExam: false when unlisted. Venues are not published in this data. Do not use to search exams by date or keyword (use list_exams) or for exam week dates (use get_academic_calendar).",
-    inputSchema: object({ code: CODE, ...SEMESTER_PROPS }, ["code"]),
+    description: `Retrieve the final exam date, start/end time and duration for one NTU module or up to ${MCP_BATCH_MAX_CODES} modules with codes (defaults to the current semester), or hasExam: false when unlisted. Venues are not published in this data. Do not use to search exams by date or keyword (use list_exams) or for exam week dates (use get_academic_calendar).`,
+    inputSchema: object({ code: CODE, codes: CODES, ...SEMESTER_PROPS }),
     readOnly: true
   },
   {

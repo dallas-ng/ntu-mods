@@ -1,8 +1,9 @@
 import SEMESTERS from "@/data/api/semesters.json"
 
-import type { SearchDescriptions } from "@/types/data"
+import type { SearchDescriptions, SeasonIndexes } from "@/types/data"
 import type { AllModule } from "@/types/mods"
 import { filterModules } from "@/lib/filter-modules"
+import { MCP_BATCH_MAX_BYTES } from "@/lib/mcp/limits"
 import { VACANCY_INFO } from "@/lib/vacancy/format"
 import type { VacancyFeed } from "@/lib/vacancy/feed"
 import { getModuleLabels, isBde } from "@/lib/module-labels"
@@ -18,14 +19,18 @@ import { MONTHS, shortDayName } from "@/lib/format"
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/ // e.g. "2026-11-03"
 const WRITTEN_DATE = /^(\d{1,2}) +([a-z]{3,9}) +(\d{4})$/ // e.g. "3 nov 2026"
 
-export const describeSlot = (slot: Index) => ({
-  type: slot.isCustom ? slot.remarks : slot.type,
-  group: slot.group,
-  day: shortDayName(slot.day) || "Online/TBA",
-  time: slot.day ? slot.time : "no fixed time",
-  venue: slot.venue,
-  remarks: slot.isCustom ? "" : slot.remarks
-})
+export const describeSlot = (slot: Index) => {
+  const type = slot.isCustom ? slot.remarks : slot.type
+  const remarks = slot.isCustom ? "" : slot.remarks
+  return {
+    type,
+    ...(slot.group.trim().length > 0 ? { group: slot.group } : {}),
+    day: shortDayName(slot.day) || "Online/TBA",
+    time: slot.day ? slot.time : "no fixed time",
+    ...(slot.venue.trim().length > 0 ? { venue: slot.venue } : {}),
+    ...(remarks.trim().length > 0 ? { remarks } : {})
+  }
+}
 
 const MONTH_NAMES = MONTHS.map((month) => month.toLowerCase())
 
@@ -53,7 +58,8 @@ export function normaliseDate(value: string): string {
     date.getUTCDate() !== day
   ) {
     throw new ToolError(
-      `"${value.trim().slice(0, 40)}" is not a date. Use YYYY-MM-DD or a written date with the year, such as 23 November 2026.`
+      `"${value.trim().slice(0, 40)}" is not a date. Use YYYY-MM-DD or a written date with the year, such as 23 November 2026.`,
+      "invalid_input"
     )
   }
   return `${day} ${MONTH_NAMES[month]} ${year}`
@@ -73,6 +79,12 @@ export interface SearchArgs {
   passFail?: boolean
   /** A MODULE_TOPICS slug. */
   topic?: string
+  /** Days a current-semester index may use (1 = Monday ... 7 = Sunday). */
+  allowedDays?: number[]
+  /** Earliest allowed class start time as HHMM, e.g. 930. */
+  timeStart?: number
+  /** Latest allowed class end time as HHMM, e.g. 1730. */
+  timeEnd?: number
 }
 
 const labelFilter = (args: SearchArgs): string | undefined => {
@@ -94,15 +106,26 @@ export function searchModuleList(
   modules: AllModule[],
   args: SearchArgs,
   base = "",
-  descriptions?: SearchDescriptions
+  descriptions?: SearchDescriptions,
+  indexes?: SeasonIndexes
 ) {
+  const hasScheduleFilter = Boolean(
+    args.allowedDays?.length ||
+    args.timeStart !== undefined ||
+    args.timeEnd !== undefined
+  )
   let results = filterModules(modules, {
     searchTerm: args.query.trim(),
     moduleType: args.category,
     moduleFaculty: args.school,
     moduleLevel: args.level,
     moduleLabels: labelFilter(args),
-    currentOnly: args.currentOnly,
+    currentOnly: hasScheduleFilter || args.currentOnly,
+    allowedDays: args.allowedDays,
+    timeStart: args.timeStart,
+    timeEnd: args.timeEnd,
+    indexes,
+    requireSchedule: hasScheduleFilter,
     descriptions
   })
   if (args.au !== undefined) {
@@ -179,16 +202,54 @@ export function moduleIndexesResult(
           : `${code} has no indexes in ${semester}.`)
     }
   }
-  return {
+  const formatted = entries.map(([index, slots]) => ({
+    index,
+    slots: slots.map(describeSlot)
+  }))
+  const base = {
     code,
     semester,
     offered: true,
-    indexCount: entries.length,
-    indexes: entries.map(([index, slots]) => ({
-      index,
-      slots: slots.map(describeSlot)
-    }))
+    indexCount: entries.length
   }
+  if (entries.length >= 3) {
+    const serialised = formatted.map((entry) =>
+      entry.slots.map((slot) => JSON.stringify(slot))
+    )
+    const commonKeys: string[] = []
+    const commonSlots: ReturnType<typeof describeSlot>[] = []
+    const seen = new Set<string>()
+    for (let i = 0; i < formatted[0].slots.length; i++) {
+      const key = serialised[0][i]
+      if (seen.has(key)) continue
+      seen.add(key)
+      if (serialised.every((keys) => keys.includes(key))) {
+        commonKeys.push(key)
+        commonSlots.push(formatted[0].slots[i])
+      }
+    }
+    if (commonKeys.length > 0) {
+      const indexes = formatted.map((entry) => {
+        const keysLeft = new Set(commonKeys)
+        return {
+          index: entry.index,
+          slots: entry.slots.filter((slot) => {
+            const key = JSON.stringify(slot)
+            if (!keysLeft.has(key)) return true
+            keysLeft.delete(key)
+            return false
+          })
+        }
+      })
+      return {
+        ...base,
+        commonSlots,
+        indexes,
+        note: note ?? "Slots in commonSlots apply to every index listed."
+      }
+    }
+  }
+  return { ...base, indexes: formatted }
 }
 
 /**
@@ -226,6 +287,72 @@ export function vacancyToolResult(feed: VacancyFeed, code: string) {
         waitlist
       }))
   }
+}
+
+/** A bad code inside a batch result, without failing the other codes. */
+export const invalidCodeResult = (code: string, message: string) => ({
+  code,
+  error: message,
+  errorCode: "invalid_code" as const
+})
+
+const BATCH_OMITTED_NOTE = `The response reached the ${MCP_BATCH_MAX_BYTES / 1024} KB limit. Codes in omitted were left out; request them with a smaller batch.`
+
+/**
+ * Caps a batch response to MCP_BATCH_MAX_BYTES of UTF-8 JSON. Always keeps the
+ * first item; remaining codes are listed in `omitted` with a note.
+ */
+export function capBatchResults<T extends { code: string }>(results: T[]) {
+  if (results.length === 0) return { results: [] as T[] }
+  const encoder = new TextEncoder()
+  const bytes = (value: unknown) => encoder.encode(JSON.stringify(value)).length
+  const response = (kept: T[], omitted: string[]) => ({
+    results: kept,
+    ...(omitted.length > 0 ? { omitted, note: BATCH_OMITTED_NOTE } : {})
+  })
+  let kept = [results[0]]
+  let omitted = results.slice(1).map((item) => item.code)
+  for (let i = 1; i < results.length; i++) {
+    const nextKept = [...kept, results[i]]
+    const nextOmitted = results.slice(i + 1).map((item) => item.code)
+    if (bytes(response(nextKept, nextOmitted)) > MCP_BATCH_MAX_BYTES) break
+    kept = nextKept
+    omitted = nextOmitted
+  }
+  return response(kept, omitted)
+}
+
+export const VACANCY_UNAVAILABLE_NOTE =
+  "Vacancy data is temporarily unavailable; class times are still shown."
+
+/**
+ * Adds vacancy info to a get_module_indexes result. Never returns numbers for a
+ * semester other than the one the feed was swept for; a failed read keeps the
+ * class times with a note.
+ */
+export function withVacancies<T extends { code: string }>(
+  result: T,
+  requestedSemester: string,
+  feed: VacancyFeed | null
+) {
+  const sweptSemester = feed?.semester ? semToCode(feed.semester) : null
+  if (!feed || sweptSemester !== requestedSemester) {
+    return {
+      ...result,
+      vacancies: null,
+      vacanciesNote: feed
+        ? sweptSemester
+          ? `Vacancy data is only available for the last-swept semester (${sweptSemester}), not ${requestedSemester}.`
+          : "Vacancy data is only available for the last-swept semester, and no sweep has run yet."
+        : VACANCY_UNAVAILABLE_NOTE
+    }
+  }
+  const {
+    code: _code,
+    semester: _semester,
+    ...vacancies
+  } = vacancyToolResult(feed, result.code)
+  return { ...result, vacancies }
 }
 
 /** Get_exam result shared by /mcp and WebMCP. */

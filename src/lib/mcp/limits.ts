@@ -11,6 +11,10 @@ export const MCP_DISABLED_RETRY_AFTER = 3600
 
 export const MCP_SEARCH_DEFAULT_LIMIT = 25
 export const MCP_SEARCH_MAX_LIMIT = 100
+/** Most module codes one batch tool call can ask for. */
+export const MCP_BATCH_MAX_CODES = 20
+/** Response size budget for batch results; remaining codes go in `omitted`. */
+export const MCP_BATCH_MAX_BYTES = 128 * 1024
 export const MCP_EXAMS_DEFAULT_LIMIT = 50
 export const MCP_EXAMS_MAX_LIMIT = 200
 export const MCP_PROGRAMME_AU_DEFAULT_LIMIT = 10

@@ -11,6 +11,8 @@ import {
   type McpToolName
 } from "@/lib/mcp/tools"
 
+import { getToolResultErrorCode } from "@/lib/webmcp/core"
+
 // PostHog MCP Analytics via @posthog/mcp.
 // Privacy: tool arguments, responses and error messages are never sent
 // (`captureParameters`, `captureResponses`, `captureErrorMessages` stay off).
@@ -24,6 +26,67 @@ export const MCP_SERVER_VERSION = "1.1.1"
 export const POSTHOG_HOST = "https://us.i.posthog.com"
 
 const MCP_TOOLS_BY_NAME = new Map(MCP_TOOLS.map((tool) => [tool.name, tool]))
+
+// Exact known automated crawler and liveness probe identities. Never a broad
+// "bot" match: real assistants can contain "bot" in their names.
+const PROBE_CLIENT_NAMES = new Set(
+  [
+    "toolhub-crawler",
+    "hostedmcp-liveness",
+    "mcpbeat",
+    "glimind-probe",
+    "alalanet-prober",
+    "histor",
+    "contextdog",
+    "glama",
+    "yozorai",
+    "brickbluebot",
+    "talaria-catalog",
+    "agent-collector",
+    "ps-mcp-tools-probe",
+    "ranksharkbot",
+    "reliability-bureau-spike",
+    "mcp-checkup-prober",
+    "probe",
+    "capture-probe",
+    "verify-cli"
+  ].map((name) => name.toLowerCase())
+)
+
+const PROBE_USER_AGENT_PREFIXES = [
+  "BrickBlueBot/",
+  "Toolhub-Crawler/",
+  "HostedMCPBot/",
+  "mcpbeat/",
+  "SentinelOracle/",
+  "alalanet-prober/",
+  "histor/",
+  "contextdogbot/",
+  "Glama/",
+  "YozorAI",
+  "yozorai-check/",
+  "AgentValCon-collector/",
+  "RankSharkBot/",
+  "reliability-bureau-spike/",
+  "MCPCheckup-Probe/",
+  "mcp-index/"
+].map((prefix) => prefix.toLowerCase())
+
+const isProbe = (properties: Record<string, unknown>): boolean => {
+  const clientName = properties.$mcp_client_name
+  if (
+    typeof clientName === "string" &&
+    PROBE_CLIENT_NAMES.has(clientName.toLowerCase())
+  ) {
+    return true
+  }
+  const userAgent = properties.$mcp_client_user_agent
+  if (typeof userAgent === "string") {
+    const lower = userAgent.toLowerCase()
+    return PROBE_USER_AGENT_PREFIXES.some((prefix) => lower.startsWith(prefix))
+  }
+  return false
+}
 
 const rawServerBuild =
   typeof import.meta.env?.SERVER_BUILD === "string"
@@ -50,26 +113,40 @@ export const MCP_ANALYTICS_OPTIONS: MCPAnalyticsOptions = {
       ? { inputSchema: tool.inputSchema as Record<string, unknown> }
       : undefined
   },
+  resultProperties: ({ result }) => {
+    const code = getToolResultErrorCode(result)
+    return code ? { tool_error_code: code } : undefined
+  },
   beforeSend: (event) => {
+    const eventName = event.event
     if (
-      event.event !== "$mcp_tool_call" ||
-      !event.properties ||
-      event.properties.$mcp_tool_category
+      typeof eventName !== "string" ||
+      !eventName.startsWith("$mcp_") ||
+      !event.properties
     ) {
       return event
     }
-    const toolName = event.properties.$mcp_tool_name
-    if (
-      typeof toolName !== "string" ||
-      !Object.hasOwn(MCP_TOOL_CATEGORIES, toolName)
-    ) {
-      return event
+    const properties = event.properties as Record<string, unknown>
+    const additions: Record<string, unknown> = {}
+    if (properties.is_probe !== true && isProbe(properties)) {
+      additions.is_probe = true
     }
+    if (eventName === "$mcp_tool_call" && !properties.$mcp_tool_category) {
+      const toolName = properties.$mcp_tool_name
+      if (
+        typeof toolName === "string" &&
+        Object.hasOwn(MCP_TOOL_CATEGORIES, toolName)
+      ) {
+        additions.$mcp_tool_category =
+          MCP_TOOL_CATEGORIES[toolName as McpToolName]
+      }
+    }
+    if (Object.keys(additions).length === 0) return event
     return {
       ...event,
       properties: {
-        ...event.properties,
-        $mcp_tool_category: MCP_TOOL_CATEGORIES[toolName as McpToolName]
+        ...properties,
+        ...additions
       }
     }
   },

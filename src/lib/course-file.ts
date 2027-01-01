@@ -1,6 +1,6 @@
 import { snapshotFingerprint } from "@/lib/sitemap-policy"
 import type { DbExam, DbModule } from "@/lib/server/db/types"
-import type { CourseFile, CourseOffering } from "@/types/data"
+import type { CourseFile, CourseLatestFile, CourseOffering } from "@/types/data"
 
 /**
  * What a page, a card or an API answer needs from one course's file. The build
@@ -39,9 +39,11 @@ export interface LatestOffering extends ModuleOffering {
   related: { code: string; title: string }[]
 }
 
-function shape(file: CourseFile, offering: CourseOffering): ModuleOffering {
+function shape(
+  latest: CourseOffering,
+  offering: CourseOffering
+): ModuleOffering {
   const { year, semester, course, faculty, categories, indexes } = offering
-  const [latest] = file.offerings
   return {
     moduleData: { ...course, faculty, categories },
     year,
@@ -63,18 +65,53 @@ export function moduleOffering(
   const offering = file.offerings.find(
     (o) => o.year === year && o.semester === semester
   )
-  return offering ? shape(file, offering) : null
+  return offering ? shape(file.offerings[0], offering) : null
 }
 
 export function latestOffering(file: CourseFile): LatestOffering {
   const { offerings, requires, requiredBy, titles, related } = file
   const [latest, ...others] = offerings
   return {
-    ...shape(file, latest),
+    ...shape(latest, latest),
     otherSemesters: others.map(({ year, semester }) => ({ year, semester })),
     requires,
     requiredBy,
     titles,
     related
   }
+}
+
+/** The slim `courses-latest/{code}.json` form of a course file. */
+export function slimCourse(file: CourseFile): CourseLatestFile {
+  const [latest, ...others] = file.offerings
+  return {
+    latest,
+    otherSemesters: others.map(({ year, semester }) => ({ year, semester })),
+    requires: file.requires,
+    requiredBy: file.requiredBy,
+    titles: file.titles,
+    related: file.related
+  }
+}
+
+export function latestOfferingFromSlim(file: CourseLatestFile): LatestOffering {
+  const { latest, otherSemesters, requires, requiredBy, titles, related } = file
+  return {
+    ...shape(latest, latest),
+    otherSemesters,
+    requires,
+    requiredBy,
+    titles,
+    related
+  }
+}
+
+export function offeringFromLatest(
+  file: CourseLatestFile,
+  year: string,
+  semester: string
+): CourseOffering | undefined {
+  return file.latest.year === year && file.latest.semester === semester
+    ? file.latest
+    : undefined
 }

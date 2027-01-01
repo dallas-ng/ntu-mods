@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers"
 
 import { MODULE_CODE_INPUT } from "@/lib/module-code"
-import type { CourseFile } from "@/types/data"
+import type { CourseFile, CourseLatestFile } from "@/types/data"
 
 /**
  * A JSON file from this deployment's static files, or null if there is none.
@@ -30,4 +30,13 @@ export async function readBuiltFile<T>(path: string): Promise<T | null> {
 export const readCourse = async (code: string) =>
   MODULE_CODE_INPUT.test(code)
     ? readBuiltFile<CourseFile>(`/data/api/courses/${code}.json`)
+    : null
+
+/**
+ * One course's latest offering and links, from the slim file the build writes
+ * for current-semester reads. Null for a code that does not exist.
+ */
+export const readLatestCourse = async (code: string) =>
+  MODULE_CODE_INPUT.test(code)
+    ? readBuiltFile<CourseLatestFile>(`/data/api/courses-latest/${code}.json`)
     : null
