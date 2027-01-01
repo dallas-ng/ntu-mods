@@ -274,7 +274,7 @@ export async function readSession(
   return db
     .prepare(
       `SELECT s.* FROM sessions x JOIN students s ON s.id = x.student_id
-       WHERE x.token_hash = ?1 AND x.expires_at > ?2`
+       WHERE x.token_hash = ?1 AND x.expires_at > ?2 AND s.expires_at > ?2`
     )
     .bind(await sha256(token), now)
     .first<Student>()

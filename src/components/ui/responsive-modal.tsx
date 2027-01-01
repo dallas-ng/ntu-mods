@@ -1,5 +1,7 @@
 "use client"
 
+import { useLayoutEffect, useRef } from "react"
+
 import { cn } from "@/lib/utils"
 import { useSettings } from "@/hooks/use-settings"
 import {
@@ -74,13 +76,32 @@ export const ResponsiveModal = ({
 }: Props) => {
   const { isMobile } = useSettings()
   const Root = nested ? DrawerNestedRoot : Drawer
+  const previousActiveElement = useRef<HTMLElement | null>(null)
+  const wasOpen = useRef(false)
+
+  useLayoutEffect(() => {
+    if (open && !wasOpen.current) {
+      previousActiveElement.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null
+    }
+    wasOpen.current = open
+  }, [open])
+
+  const restoreFocus = (event: Event) => {
+    if (onCloseAutoFocus) return onCloseAutoFocus(event)
+    event.preventDefault()
+    const el = previousActiveElement.current
+    if (el?.isConnected) el.focus()
+  }
 
   if (isMobile)
     return (
       <Root open={open} onOpenChange={onOpenChange} dismissible={!blocking}>
         <DrawerContent
           dismissible={!blocking}
-          onCloseAutoFocus={onCloseAutoFocus}
+          onCloseAutoFocus={restoreFocus}
           className={cn(
             "border-primary overflow-clip p-2 !duration-150 focus:outline-none data-[vaul-drawer-direction=bottom]:mt-24 data-[vaul-drawer-direction=bottom]:max-h-[calc(100svh-6rem)] data-[vaul-drawer-direction=bottom]:rounded-t-3xl data-[vaul-drawer-direction=bottom]:border-4 data-[vaul-drawer-direction=bottom]:border-b-0",
             fill && "h-[calc(100svh-6rem)]"
@@ -127,7 +148,7 @@ export const ResponsiveModal = ({
         }
         onEscapeKeyDown={blocking ? preventDefault : undefined}
         onInteractOutside={blocking ? preventDefault : undefined}
-        onCloseAutoFocus={onCloseAutoFocus}
+        onCloseAutoFocus={restoreFocus}
         className={cn(
           footer ? "flex flex-col overflow-hidden" : undefined,
           className

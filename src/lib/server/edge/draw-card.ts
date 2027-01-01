@@ -7,7 +7,10 @@ import { cardFonts, initRenderer, renderCard } from "@/lib/og/render"
 
 async function asset(origin: string, path: string) {
   const res = await env.ASSETS.fetch(`${origin}${path}`)
-  if (!res.ok) throw new Error(`${path} HTTP ${res.status}`)
+  if (!res.ok) {
+    void res.body?.cancel()
+    throw new Error(`${path} HTTP ${res.status}`)
+  }
   return res.arrayBuffer()
 }
 

@@ -13,29 +13,59 @@ const basePath = baseUrl.pathname.replace(/\/+$/, "")
 const base = `${baseUrl.origin}${basePath}`
 const concurrency = Number(arg("concurrency", 5))
 
-const sitemap = await (await fetch(`${base}/sitemap-0.xml`)).text()
-// Only same-origin URLs: a sitemap must not point the warmer at other hosts.
-const urls = [...sitemap.matchAll(/<loc>([^<]+)</g)].flatMap((m) => {
+const TIMEOUT_MS = 15_000
+
+const fetchSitemap = async (url) => {
+  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) })
+  return res.ok ? res.text() : null
+}
+
+const resolveLoc = (raw) => {
   try {
-    const loc = new URL(m[1])
+    const loc = new URL(raw)
     const target =
       loc.origin === "https://ntumods.com"
         ? new URL(`${base}${loc.pathname}${loc.search}${loc.hash}`)
         : loc
-    if (target.origin !== baseUrl.origin) return []
-    if (target.protocol !== "https:" && target.protocol !== "http:") return []
+    if (target.origin !== baseUrl.origin) return null
+    if (target.protocol !== "https:" && target.protocol !== "http:") return null
     if (
       basePath &&
       target.pathname !== basePath &&
       !target.pathname.startsWith(`${basePath}/`)
     ) {
-      return []
+      return null
     }
-    return [target.href]
+    return target
   } catch {
-    return []
+    return null
   }
-})
+}
+
+const indexXml = await fetchSitemap(`${base}/sitemap-index.xml`)
+let sitemaps
+if (indexXml) {
+  sitemaps = [...indexXml.matchAll(/<loc>([^<]+)</g)].flatMap((m) => {
+    const target = resolveLoc(m[1])
+    return target ? [target.href] : []
+  })
+} else {
+  sitemaps = [`${base}/sitemap-0.xml`]
+}
+const sitemapChunks = await Promise.all(sitemaps.map(fetchSitemap))
+// Only same-origin URLs: a sitemap must not point the warmer at other hosts.
+const urls = [
+  ...new Set(
+    sitemapChunks
+      .filter((xml) => xml !== null)
+      .flatMap((xml) =>
+        [...xml.matchAll(/<loc>([^<]+)</g)].flatMap((m) => {
+          const target = resolveLoc(m[1])
+          return target ? [target.href] : []
+        })
+      )
+  )
+]
 console.log(`Warming ${urls.length} URLs on ${base}`)
 
 let done = 0
@@ -45,7 +75,9 @@ await Promise.all(
   Array.from({ length: concurrency }, async () => {
     for (let url = queue.shift(); url; url = queue.shift()) {
       try {
-        const res = await fetch(url)
+        const res = await fetch(url, {
+          signal: AbortSignal.timeout(TIMEOUT_MS)
+        })
         await res.arrayBuffer()
         if (res.status !== 200) failed.push(`${res.status} ${url}`)
       } catch (e) {

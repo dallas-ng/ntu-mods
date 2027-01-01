@@ -55,6 +55,28 @@ describe("resolveBestIndex", () => {
     expect(result).toBe("A1")
   })
 
+  it("evaluates a whole index: all its slots must be clash-free", () => {
+    const moduleIndexes = {
+      A1: [idx("A1", 2, "0900-1000"), idx("A1", 1, "0900-1000")],
+      A2: [idx("A2", 3, "0900-1000")]
+    }
+    const result = resolveBestIndex(moduleIndexes, {}, {}, [
+      idx("gym", 1, "0900-1000")
+    ])
+    expect(result).toBe("A2")
+  })
+
+  it("does not treat classes in disjoint teaching weeks as clashing", () => {
+    const moduleIndexes = {
+      A1: [{ ...idx("A1", 1, "0900-1000"), remarks: "Teaching Wk1" }],
+      A2: [{ ...idx("A2", 1, "0900-1000"), remarks: "Teaching Wk2" }]
+    }
+    const result = resolveBestIndex(moduleIndexes, {}, {}, [
+      { ...idx("gym", 1, "0900-1000"), remarks: "Teaching Wk1" }
+    ])
+    expect(result).toBe("A2")
+  })
+
   it("flags a conflict when the new slot fully contains an existing one", () => {
     const moduleIndexes = {
       A: [idx("A1", 1, "0900-1100"), idx("A2", 2, "0900-1100")]

@@ -249,6 +249,7 @@ const TimetableBlacklistEditor = () => {
                             ? `${isUserBlocked ? "Unblock" : "Block"} ${shortDayName(day)} ${t.label}`
                             : undefined
                         }
+                        tabIndex={interactive ? 0 : undefined}
                         data-row={interactive ? rowIdx : undefined}
                         data-col={interactive ? colIdx : undefined}
                         onMouseDown={
@@ -259,6 +260,16 @@ const TimetableBlacklistEditor = () => {
                         onTouchStart={
                           interactive
                             ? (e) => handleTouchStart(rowIdx, colIdx, e)
+                            : undefined
+                        }
+                        onKeyDown={
+                          interactive
+                            ? (e) => {
+                                if (e.key !== "Enter" && e.key !== " ") return
+                                e.preventDefault()
+                                startDrag(rowIdx, colIdx)
+                                commitPending()
+                              }
                             : undefined
                         }
                         className={`h-5 w-full rounded-sm transition-colors ${

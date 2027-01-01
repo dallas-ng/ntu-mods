@@ -70,7 +70,11 @@ type Filter = "level" | "school" | "timetable"
 const NO_FILTERS: BoardFilters = { query: "", levels: [], schools: [] }
 
 const BrowseSkeleton = () => (
-  <div className="space-y-6" data-loading aria-label="Loading swaps">
+  <div
+    className="space-y-6"
+    data-loading
+    role="status"
+    aria-label="Loading swaps">
     <div className={TOOLBAR}>
       <Skeleton className="h-9 w-full sm:w-auto sm:flex-1" />
       <Skeleton className="h-8 w-20 rounded-full" />

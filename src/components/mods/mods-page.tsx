@@ -414,6 +414,7 @@ const ModsPage = ({ initialModules }: { initialModules?: AllModule[] }) => {
     moduleType,
     moduleFaculty,
     moduleLevel,
+    moduleLabels,
     currentOnly,
     favouritesOnly,
     modsGroupBy,

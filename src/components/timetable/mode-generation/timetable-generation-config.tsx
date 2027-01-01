@@ -119,6 +119,7 @@ const CollisionIgnoreSection = () => {
                   return (
                     <button
                       key={type}
+                      aria-pressed={active}
                       onClick={
                         globallyRelaxed
                           ? undefined
@@ -306,6 +307,7 @@ const SettingsForm = ({
             {(["spread", "compact"] as const).map((pref) => (
               <button
                 key={pref}
+                aria-pressed={config.loadPreference === pref}
                 onClick={() => updateConfig({ loadPreference: pref })}
                 className={`focus-visible:ring-ring/50 flex h-8 flex-1 items-center justify-center rounded-md border text-xs font-medium transition-colors outline-none focus-visible:ring-[3px] ${
                   config.loadPreference === pref
@@ -390,6 +392,7 @@ const SettingsForm = ({
             return (
               <button
                 key={type}
+                aria-pressed={active}
                 onClick={() => toggleSkippable(type)}
                 className={`focus-visible:ring-ring/50 h-7 rounded-md border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px] ${
                   active

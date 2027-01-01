@@ -438,6 +438,7 @@ export default function ExamsList({
             placeholder="Search by module code or name"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search exams"
             className="pl-9"
           />
         </div>

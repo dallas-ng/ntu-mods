@@ -10,8 +10,14 @@ import type { CourseFile } from "@/types/data"
  */
 export async function readBuiltFile<T>(path: string): Promise<T | null> {
   const res = await env.ASSETS.fetch(`https://assets${path}`)
-  if (res.status === 404) return null
-  if (!res.ok) throw new Error(`${path} HTTP ${res.status}`)
+  if (res.status === 404) {
+    void res.body?.cancel()
+    return null
+  }
+  if (!res.ok) {
+    void res.body?.cancel()
+    throw new Error(`${path} HTTP ${res.status}`)
+  }
   return (await res.json()) as T
 }
 

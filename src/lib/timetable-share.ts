@@ -165,15 +165,18 @@ const decodeCourses = (raw: unknown): CustomCourse[] => {
     const parsedName = str(name, MAX_NAME_LENGTH).trim()
     if (!parsedName || indexes.length === 0) continue
 
-    const selectedPos = num(rawSelected, 0)
+    const rawSelectedPos = num(rawSelected, 0)
+    const selectedPos =
+      Number.isInteger(rawSelectedPos) &&
+      rawSelectedPos >= 0 &&
+      rawSelectedPos < indexes.length
+        ? rawSelectedPos
+        : 0
     courses.push({
       id: crypto.randomUUID(),
       name: parsedName,
       indexes,
-      selectedIndexId:
-        indexes[
-          selectedPos >= 0 && selectedPos < indexes.length ? selectedPos : 0
-        ].id
+      selectedIndexId: indexes[selectedPos].id
     })
   }
 
@@ -249,7 +252,10 @@ export const decodeTextBundle = (input: string): DecodedBundle | undefined => {
 
   if (trimmed.includes("/share?") || trimmed.startsWith("?")) {
     try {
-      const query = trimmed.slice(trimmed.indexOf("?") + 1)
+      const afterQuestion = trimmed.slice(trimmed.indexOf("?") + 1)
+      const hashIndex = afterQuestion.indexOf("#")
+      const query =
+        hashIndex === -1 ? afterQuestion : afterQuestion.slice(0, hashIndex)
       const params = new URLSearchParams(query)
       const customCourses = decodeCustomBlocksParam(
         params.get(CUSTOM_BLOCKS_PARAM)

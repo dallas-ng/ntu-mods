@@ -49,8 +49,12 @@ const ModsSearchInput = ({
   const trackedSearchTerm = useDebounce(currSearchTerm, 1000)
   const inputRef = useRef<HTMLInputElement>(null)
   const trackedTerm = useRef<string | null>(null)
+  // The last term this input sent to the URL. Params matching it are our own
+  // echo, so they must not overwrite what the user is still typing.
+  const pushedTerm = useRef(paramsValue)
 
   useEffect(() => {
+    pushedTerm.current = dbSearchTerm
     setValue(dbSearchTerm)
   }, [dbSearchTerm, setValue])
 
@@ -73,10 +77,12 @@ const ModsSearchInput = ({
     })
   }, [trackedSearchTerm, value, resultsReady, resultCount, matchedBy])
 
+  // URL changes from Back/Forward or clearing filters update the input even
+  // while it is focused, unless they are just the echo of our own debounced push.
   useEffect(() => {
-    if (document.activeElement !== inputRef.current) {
-      setCurrSearchTerm(paramsValue)
-    }
+    if (paramsValue === pushedTerm.current) return
+    pushedTerm.current = paramsValue
+    setCurrSearchTerm(paramsValue)
   }, [paramsValue])
 
   useFocusOnSlash(inputRef)

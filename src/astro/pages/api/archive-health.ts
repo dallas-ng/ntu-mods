@@ -52,7 +52,12 @@ async function fetchFromArchive(
   url: string
 ): Promise<{ response: Response | null; error: string | null }> {
   try {
-    return { response: await archive.fetch(url), error: null }
+    return {
+      response: await archive.fetch(url, {
+        signal: AbortSignal.timeout(10_000)
+      }),
+      error: null
+    }
   } catch (error) {
     console.error("[api/archive-health] fetch failed", error)
     return { response: null, error: "archive fetch failed" }
@@ -160,6 +165,7 @@ export async function checkArchiveHealth(
     htmlProbe = { path: samplePath, status: 0, ok: false }
   } else {
     const ok = htmlResult.response.status === 200
+    void htmlResult.response.body?.cancel()
     htmlProbe = { path: samplePath, status: htmlResult.response.status, ok }
     if (!ok)
       issues.push(
@@ -204,6 +210,7 @@ export async function checkArchiveHealth(
       cssProbe = { path: cssHref, status: 0, ok: false }
     } else {
       const ok = cssResult.response.status === 200
+      void cssResult.response.body?.cancel()
       cssProbe = { path: cssHref, status: cssResult.response.status, ok }
       if (!ok)
         issues.push(

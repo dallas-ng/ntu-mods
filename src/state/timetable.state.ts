@@ -307,6 +307,11 @@ export const createTimetableSlice: StateCreator<TimetableSlice> = (set) => ({
           state.hiddenModules,
           state.timetableIndex,
           () => []
+        ),
+        acceptedClasses: setAcceptedForPlan(
+          state.acceptedClasses,
+          state.timetableIndex,
+          {}
         )
       }
     })

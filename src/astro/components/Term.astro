@@ -12,9 +12,10 @@ const term = DEV_GLOSSARY[id]
 const tooltipId = `term-${id}-${crypto.randomUUID().slice(0, 8)}`
 ---
 
-<span class="group relative inline-block">
+<span class="group relative inline-block" data-term>
   <span
     tabindex="0"
+    data-term-trigger
     aria-describedby={tooltipId}
     class="decoration-muted-foreground focus-visible:ring-ring/50 rounded-sm underline decoration-dotted underline-offset-4 outline-none focus-visible:ring-[3px]"
     ><slot>{label ?? term.label}</slot></span
@@ -27,3 +28,43 @@ const tooltipId = `term-${id}-${crypto.randomUUID().slice(0, 8)}`
     >{term.tip}</span
   >
 </span>
+
+<script>
+  // A term inside a link must not add a second Tab stop (or nested interactive
+  // control) beside the link itself. Escape dismisses a focused or hovered tip.
+  const initTerms = () => {
+    const root = document.documentElement
+    if (root.dataset.termsInit) return
+    root.dataset.termsInit = "true"
+
+    for (const trigger of document.querySelectorAll<HTMLElement>(
+      "[data-term-trigger]"
+    )) {
+      if (trigger.closest("a")) trigger.removeAttribute("tabindex")
+    }
+
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      const active = document.activeElement
+      if (!(active instanceof Element)) return
+      const term = active.closest<HTMLElement>("[data-term]")
+      if (!term) return
+      term.setAttribute("data-term-dismissed", "")
+      if (active instanceof HTMLElement) active.blur()
+    }
+
+    const show = (event: Event) => {
+      const target = event.target
+      if (!(target instanceof Element)) return
+      target
+        .closest<HTMLElement>("[data-term]")
+        ?.removeAttribute("data-term-dismissed")
+    }
+
+    document.addEventListener("keydown", dismiss)
+    document.addEventListener("focusin", show)
+    document.addEventListener("pointerover", show)
+  }
+
+  initTerms()
+</script>

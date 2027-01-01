@@ -46,6 +46,8 @@ interface RouteOptions {
   open?: boolean | ((body: Body) => boolean)
   /** Allowed before the student has opted in. */
   anyConsent?: boolean
+  /** Still allowed while Index Marketplace is paused. */
+  allowDisabled?: boolean
 }
 
 interface StudentOptions extends RouteOptions {
@@ -98,7 +100,7 @@ export async function mutation(
     }
     const limited = await limit(options.limiter ?? "SWAP_LIMITER", request)
     if (limited) return limited
-    if (env.INDEX_SWAP_DISABLED)
+    if (env.INDEX_SWAP_DISABLED && !options.allowDisabled)
       throw new SwapHttpError(
         503,
         "Index Marketplace is paused. Try again later."

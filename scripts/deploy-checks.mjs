@@ -31,10 +31,10 @@ export function pendingMigrations(files, applied) {
  * Rows from the live database. Wrangler prints a banner before the JSON and can
  * print warnings after it.
  */
-function queryLive(sql) {
+function queryLive(database, sql) {
   const out = execFileSync(
     "npx",
-    ["wrangler", "d1", "execute", "ntu-mods", "--remote", "--yes", "--json", "--command", sql],
+    ["wrangler", "d1", "execute", database, "--remote", "--yes", "--json", "--command", sql],
     { encoding: "utf-8" }
   )
   const start = out.indexOf("[")
@@ -49,11 +49,15 @@ function queryLive(sql) {
 }
 
 /** Throws when the deploy should stop; only warns when it can still go ahead. */
-export function runDeployChecks({
-  env = process.env,
-  files = fs.readdirSync("db/migrations"),
-  query = queryLive
-} = {}) {
+export function runDeployChecks(options = {}) {
+  const { env = process.env, query = queryLive } = options
+  const files = options.files ?? fs.readdirSync("db/migrations")
+  // A caller supplying only `files` (the old single-database signature) uses
+  // that list for both checks; production reads each database's directory.
+  const swapsFiles =
+    options.swapsFiles ??
+    options.files ??
+    fs.readdirSync("db/swaps-migrations")
   // A deploy from a laptop has none of these, so check them in Workers Builds only.
   if (env.WORKERS_CI === "1") {
     const { required, optional } = missingVariables(env)
@@ -65,26 +69,33 @@ export function runDeployChecks({
     }
   }
 
-  // Reads the table rather than `wrangler d1 migrations list`, which creates it.
-  let applied
-  try {
-    applied = query("SELECT name FROM d1_migrations")
-  } catch (error) {
-    console.warn(
-      "[Deploy] Could not check D1 migrations (the API token needs D1 read access):",
-      error.message
+  const targets = [
+    { database: "ntu-mods", binding: "DB", files },
+    { database: "ntu-mods-swaps", binding: "SWAPS_DB", files: swapsFiles }
+  ]
+  for (const target of targets) {
+    // Reads the table rather than `wrangler d1 migrations list`, which creates it.
+    let applied
+    try {
+      applied = query(target.database, "SELECT name FROM d1_migrations")
+    } catch (error) {
+      // The same credential reads both databases, so one warning is enough.
+      console.warn(
+        `[Deploy] Could not check ${target.binding} D1 migrations (the API token needs D1 read access):`,
+        error.message
+      )
+      return
+    }
+    const pending = pendingMigrations(
+      target.files,
+      applied.map((row) => row.name)
     )
-    return
-  }
-  const pending = pendingMigrations(
-    files,
-    applied.map((row) => row.name)
-  )
-  if (pending.length > 0) {
-    throw new Error(
-      `Production D1 is missing ${pending.join(", ")}. This writes to production, so ask first, then run: ` +
-        "npx wrangler d1 migrations apply DB --remote"
-    )
+    if (pending.length > 0) {
+      throw new Error(
+        `Production ${target.database} D1 is missing ${pending.join(", ")}. This writes to production, so ask first, then run: ` +
+          `npx wrangler d1 migrations apply ${target.binding} --remote`
+      )
+    }
   }
 }
 

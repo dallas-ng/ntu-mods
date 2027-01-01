@@ -250,6 +250,7 @@ export default function AuProgress({
           ...emptyDropProps(drop),
           attempt
         })
+      setBusy(false)
       setError(EMPTY_DROP_MESSAGE)
       return
     }
@@ -257,6 +258,7 @@ export default function AuProgress({
     setError("")
     try {
       const next = await readTranscriptPdf(file)
+      if (attempt !== attempts.current) return
       saveSessionTranscript(file.name, next)
       const programmeMatched = applyParsed(next, file.name)
       // Counts and flags only: never the programme, module codes or grades.
@@ -268,6 +270,7 @@ export default function AuProgress({
         programme_matched: programmeMatched
       })
     } catch (e) {
+      if (attempt !== attempts.current) return
       const props = { ...transcriptErrorProps(e, file, drop), attempt }
       if (!isExpectedTranscriptError(e)) {
         reportError("transcript_upload", e, {
@@ -282,7 +285,7 @@ export default function AuProgress({
           : "Could not read that PDF. Use the official Degree Audit or transcript PDF from NTU."
       )
     } finally {
-      setBusy(false)
+      if (attempt === attempts.current) setBusy(false)
     }
   }
 

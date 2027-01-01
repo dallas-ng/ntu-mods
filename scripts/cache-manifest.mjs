@@ -594,14 +594,16 @@ async function scanClientAssets({ root, clientDir, coursesDir }) {
       .catch(() => false)
     if (exists) {
       const files = (await listClientFiles(clientDir)).sort()
-      await Promise.all(
-        files.map(async (rel) => {
+      let next = 0
+      const worker = async () => {
+        while (next < files.length) {
+          const rel = files[next++]
           const full = path.join(clientDir, rel)
           const courseJson = COURSE_JSON_REL.exec(rel)
           if (courseJson) {
             const code = courseJson[1].toUpperCase()
             courseDataHashes.set(code, shortHash(await fs.readFile(full)))
-            return
+            continue
           }
           const coursePage = COURSE_PAGE_REL.exec(rel)
           if (coursePage) {
@@ -620,12 +622,15 @@ async function scanClientAssets({ root, clientDir, coursesDir }) {
                 moduleAstroRefs.add(match[0])
               }
             }
-            return
+            continue
           }
           staticFiles[clientFileToUrlPath(rel)] = shortHash(
             await fs.readFile(full)
           )
-        })
+        }
+      }
+      await Promise.all(
+        Array.from({ length: Math.min(64, files.length) }, worker)
       )
     }
   }

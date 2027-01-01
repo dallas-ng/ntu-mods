@@ -79,6 +79,10 @@ function useKeyboard() {
     if (!vv) return
     let rafId: number | null = null
     const update = () => {
+      if (vv.scale > 1.01) {
+        setKb((prev) => (prev === null ? prev : null))
+        return
+      }
       const inset = Math.round(window.innerHeight - vv.height - vv.offsetTop)
       const height = Math.round(vv.height)
       setKb((prev) => {
@@ -113,26 +117,55 @@ function DrawerContent({
   style,
   onOpenAutoFocus,
   dismissible = true,
+  ref,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Content> & {
   /** Set it to match the root, which cannot reach the overlay below. */
   dismissible?: boolean
 }) {
   const kb = useKeyboard()
+  const contentRef = React.useRef<HTMLDivElement | null>(null)
+  const overlayBlocked = React.useRef(false)
+  const setContentRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      contentRef.current = node
+      if (typeof ref === "function") ref(node)
+      else if (ref) ref.current = node
+    },
+    [ref]
+  )
   return (
     <DrawerPortal data-slot="drawer-portal">
       {/* A close control, not just a backdrop: on touch, Radix waits for the
           click after a tap, and iOS Safari sends none from an element with
           no click handler, so tapping the mask did nothing. It would close
-          even a dismissible={false} drawer, which gets a plain overlay. */}
+          even a dismissible={false} drawer, which gets a plain overlay. When a
+          higher modal layer (e.g. a Select popover) disables pointer events on
+          this drawer's content, taps fall through to the overlay; ignore them
+          so closing the inner popover does not also dismiss the drawer. */}
       {dismissible ? (
         <DrawerPrimitive.Close asChild>
-          <DrawerOverlay />
+          <DrawerOverlay
+            onPointerDown={() => {
+              overlayBlocked.current =
+                contentRef.current?.style.pointerEvents === "none"
+            }}
+            onClick={(event) => {
+              if (
+                overlayBlocked.current ||
+                contentRef.current?.style.pointerEvents === "none"
+              ) {
+                overlayBlocked.current = false
+                event.preventDefault()
+              }
+            }}
+          />
         </DrawerPrimitive.Close>
       ) : (
         <DrawerOverlay />
       )}
       <DrawerPrimitive.Content
+        ref={setContentRef}
         data-slot="drawer-content"
         className={cn(
           "group/drawer-content bg-background fixed z-50 flex h-auto flex-col outline-none data-[vaul-drawer-direction=bottom]:pt-0!",

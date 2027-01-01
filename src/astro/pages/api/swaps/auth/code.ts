@@ -55,10 +55,10 @@ export const POST: APIRoute = ({ request }) =>
         if (error instanceof SwapHttpError) throw error
         const reason = emailErrorCode(error)
         console.error(`[swaps] code email failed: ${reason}`)
+        // Nothing went out, so it does not use up the day.
+        await addEmails(db, now, -1)
         // An earlier email to it bounced, so Cloudflare no longer sends there.
         if (reason === "E_RECIPIENT_SUPPRESSED") {
-          // Nothing went out, so it does not use up the day.
-          await addEmails(db, now, -1)
           throw new SwapHttpError(
             400,
             "We cannot email this address. Check it for typos."

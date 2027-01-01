@@ -70,6 +70,7 @@ const RenameDialog = ({
         <div className="space-y-1.5">
           <Input
             autoFocus
+            aria-label="Plan name"
             value={value}
             maxLength={MAX_PLAN_NAME}
             placeholder={`Plan ${timetableIndex + 1}`}

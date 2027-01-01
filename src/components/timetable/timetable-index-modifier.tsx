@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useId, useRef, useState } from "react"
 import { useBoundState } from "@/state/bound.state"
 import { useIndexHover } from "@/state/index-hover.state"
 
@@ -65,6 +65,7 @@ const TimetableIndexNote = ({
   const setModuleRemark = useBoundState((s) => s.setModuleRemark)
   const setIndexRemark = useBoundState((s) => s.setIndexRemark)
 
+  const noteId = useId()
   const [scope, setScope] = useState<"index" | "module">(
     moduleRemark && !indexRemark ? "module" : "index"
   )
@@ -118,7 +119,9 @@ const TimetableIndexNote = ({
             aria-hidden
             className={cn("mr-1.5", REMARK_SCOPE_ICON_CLASS[scope])}
           />
-          <label className="text-muted-foreground text-xs">Note</label>
+          <label htmlFor={noteId} className="text-muted-foreground text-xs">
+            Note
+          </label>
           <InfoTip>
             Add a reminder for this class, like &quot;bring laptop&quot;. Only
             you see it, and it is saved on this device.
@@ -150,6 +153,7 @@ const TimetableIndexNote = ({
       </div>
 
       <Textarea
+        id={noteId}
         value={value}
         onChange={(e) => handleChange(e.target.value)}
         maxLength={200}

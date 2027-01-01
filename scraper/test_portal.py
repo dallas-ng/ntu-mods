@@ -52,6 +52,17 @@ class RealPages(unittest.TestCase):
         self.assertEqual([c["course_code"] for c in portal.parse_schedule_html(fixture("schedule"))], ["HW0001", "SP0061"])
         self.assertEqual([c["course_code"] for c in portal.parse_content_html(fixture("content"))], ["HW0001", "SP0061"])
 
+    def test_a_continuation_row_for_an_empty_label_does_not_fail(self):
+        html = """
+        <table>
+          <tr><td>HW0001</td><td>Course Title</td><td>AU</td></tr>
+          <tr><td>Prerequisite:</td><td></td></tr>
+          <tr><td></td><td>None</td></tr>
+        </table>
+        """
+        courses = portal.parse_content_html(html)
+        self.assertEqual(courses[0]["fields"]["Prerequisite"], "None")
+
 
 class ExamPages(unittest.TestCase):
     def test_fixtures_are_real(self):

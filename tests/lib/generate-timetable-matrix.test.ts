@@ -116,6 +116,27 @@ describe("generateTimetableMatrix", () => {
     expect(allCells).toHaveLength(0)
   })
 
+  it("skips invalid timeslots and days instead of throwing", () => {
+    const { TABLE_MATRIX } = generateTimetableMatrix({
+      A: [
+        idx({ time: "0750-0900" }), // start not in STARS_TIMESLOTS
+        idx({ day: 8 }),
+        idx({ day: -1 }),
+        idx({ day: 1.5 })
+      ]
+    })
+    const allCells = Object.values(TABLE_MATRIX).flat().flat()
+    expect(allCells).toHaveLength(0)
+  })
+
+  it("clamps a duration that would run past the last timeslot row", () => {
+    const { TABLE_MATRIX } = generateTimetableMatrix({
+      A: [idx({ time: "2330-2359", duration: 4 })]
+    })
+    const allCells = Object.values(TABLE_MATRIX).flat().flat()
+    expect(allCells).toHaveLength(1)
+  })
+
   it("drops Saturday/Sunday columns when nothing is scheduled on them", () => {
     const { TABLE_MAX_DAY_COLUMNS } = generateTimetableMatrix({
       A: [idx({ day: 1 })]

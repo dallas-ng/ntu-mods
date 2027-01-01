@@ -30,16 +30,22 @@ const InfoTip = ({
           <Trigger
             {...(tap
               ? {
-                  type: "button",
+                  type: "button" as const,
                   // The tooltip itself closes on a click.
                   onClick: (event: React.MouseEvent) => {
                     event.preventDefault()
                     setOpen(true)
                   }
                 }
-              : { role: "img" })}
+              : {
+                  tabIndex: 0,
+                  onClick: (event: React.MouseEvent) => {
+                    // Not a tap target: it may sit inside a clickable header.
+                    event.stopPropagation()
+                  }
+                })}
             aria-label={title ? `About ${title}` : "More information"}
-            className="text-muted-foreground hover:text-foreground pointer-events-auto ml-1.5 inline-flex cursor-help transition-colors">
+            className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground pointer-events-auto ml-1.5 inline-flex cursor-help rounded-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2">
             <Info className="size-3" />
           </Trigger>
         </TooltipTrigger>

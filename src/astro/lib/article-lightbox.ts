@@ -31,6 +31,9 @@ export const createLightbox = (doc: Document = document): ArticleLightbox => {
   const image = doc.createElement("img")
   image.className = IMAGE_CLASS
   image.alt = ""
+  image.tabIndex = 0
+  image.setAttribute("role", "button")
+  image.setAttribute("aria-label", "Zoom image to actual size")
 
   // A modal <dialog> lives in the top layer, above the page's own toolbar strip,
   // so it needs its own copy to tint the status bar over the black backdrop.
@@ -54,8 +57,19 @@ export const createLightbox = (doc: Document = document): ArticleLightbox => {
     if (event.target === dialog) close()
   })
 
-  image.addEventListener("click", () => {
-    image.classList.toggle(ZOOMED_CLASS)
+  const toggleZoom = () => {
+    const zoomed = image.classList.toggle(ZOOMED_CLASS)
+    image.setAttribute(
+      "aria-label",
+      zoomed ? "Fit image to screen" : "Zoom image to actual size"
+    )
+  }
+
+  image.addEventListener("click", toggleZoom)
+  image.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return
+    event.preventDefault()
+    toggleZoom()
   })
 
   // Fires for every way out: the button, the backdrop or Escape.
@@ -68,6 +82,7 @@ export const createLightbox = (doc: Document = document): ArticleLightbox => {
     image.src = source.src
     image.alt = source.alt
     image.classList.remove(ZOOMED_CLASS)
+    image.setAttribute("aria-label", "Zoom image to actual size")
     // Stop the article scrolling underneath the fixed overlay.
     doc.body.style.overflow = "hidden"
     dialog.showModal()
@@ -84,6 +99,17 @@ export const initArticleLightbox = (doc: Document = document) => {
   if (images.length === 0) return
 
   const lightbox = createLightbox(doc)
-  for (const image of images)
+  for (const image of images) {
+    const alt = image.alt.trim()
+    image.tabIndex = 0
+    image.setAttribute("role", "button")
+    image.setAttribute("aria-haspopup", "dialog")
+    image.setAttribute("aria-label", alt ? `Zoom image: ${alt}` : "Zoom image")
     image.addEventListener("click", () => lightbox.open(image))
+    image.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return
+      event.preventDefault()
+      lightbox.open(image)
+    })
+  }
 }
