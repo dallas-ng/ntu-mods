@@ -85,6 +85,33 @@ describe("share link + text bundle roundtrip", () => {
     expect(decodeTextBundle("https://x.test/share?")).toBeUndefined()
   })
 
+  it("falls back to the first index when selectedIndex is not an integer", () => {
+    const encoded = Buffer.from(
+      JSON.stringify([
+        [
+          "Gym",
+          [
+            ["A", [["Gym", 1, 700, 800, "Hall"]]],
+            ["B", [["Gym", 2, 700, 800, "Hall"]]]
+          ],
+          1.5
+        ]
+      ])
+    ).toString("base64url")
+    const decoded = decodeCustomBlocksParam(encoded)
+    expect(decoded).toHaveLength(1)
+    expect(decoded[0].selectedIndexId).toBe(decoded[0].indexes[0].id)
+  })
+
+  it("ignores a URL fragment after the query string", () => {
+    const link = buildShareLink("https://x.test", { CZ2001: "A1" }, [
+      customCourse()
+    ])
+    const decoded = decodeTextBundle(`${link}#section-2`)
+    expect(decoded?.timetable).toEqual({ CZ2001: "A1" })
+    expect(decoded?.customCourses).toHaveLength(1)
+  })
+
   it("decodeCustomBlocksParam returns [] for null/undefined and for corrupt data", () => {
     expect(decodeCustomBlocksParam(null)).toEqual([])
     expect(decodeCustomBlocksParam(undefined)).toEqual([])

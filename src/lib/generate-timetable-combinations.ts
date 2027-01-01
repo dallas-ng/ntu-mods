@@ -1,4 +1,5 @@
 import { isCustomCourseKey } from "@/lib/custom-course-colors"
+import { parseTeachingWeeks, weeksOverlap } from "@/lib/teaching-weeks"
 import {
   hhmmToMinutes,
   parseTimeNumber,
@@ -261,7 +262,10 @@ export interface GenerateOptions {
 
 function timeslotShape(slots: Index[]): string {
   return slots
-    .map((s) => `${s.day}|${s.time}|${s.type}`)
+    .map(
+      (s) =>
+        `${s.day}|${s.time}|${s.type}|${parseTeachingWeeks(s.remarks ?? "").join(",")}`
+    )
     .sort()
     .join(",")
 }
@@ -410,7 +414,15 @@ export function generateCombinations(
 
     for (const newSlot of collisionSlots) {
       for (const existing of chosenSlots) {
-        if (timeslotsOverlap(newSlot, existing)) return
+        if (
+          timeslotsOverlap(newSlot, existing) &&
+          weeksOverlap(
+            parseTeachingWeeks(newSlot.remarks ?? ""),
+            parseTeachingWeeks(existing.remarks ?? "")
+          )
+        ) {
+          return
+        }
       }
     }
 

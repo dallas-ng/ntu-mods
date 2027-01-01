@@ -1,4 +1,5 @@
-import { parseTimeNumber } from "./parse-time"
+import { timeslotsOverlap } from "./generate-timetable-combinations"
+import { parseTeachingWeeks, weeksOverlap } from "./teaching-weeks"
 
 export function resolveBestIndex(
   moduleIndexes: Record<string, Index[]>,
@@ -14,38 +15,35 @@ export function resolveBestIndex(
     if (slots) existingSlots.push(...slots)
   }
 
-  let selectedIndexKey = moduleIndexes[Object.keys(moduleIndexes)[0]][0].key
-  let hasConflict = false
+  const clashes = (slot: Index) =>
+    slot.day > 0 &&
+    existingSlots.some(
+      (ext) =>
+        timeslotsOverlap(slot, ext) &&
+        weeksOverlap(
+          parseTeachingWeeks(slot.remarks ?? ""),
+          parseTeachingWeeks(ext.remarks ?? "")
+        )
+    )
 
-  Object.values(moduleIndexes).every((newModuleIndex) => {
-    newModuleIndex.forEach((newIndex) => {
-      existingSlots.forEach((extIndex) => {
-        if (extIndex.day === newIndex.day) {
-          const { startTime: newStart, endTime: newEnd } =
-            parseTimeNumber(newIndex)
-          const { startTime: extStart, endTime: extEnd } =
-            parseTimeNumber(extIndex)
+  // Group slots by index key, preserving the order indexes first appear.
+  const indexesByKey = new Map<string, Index[]>()
+  for (const slots of Object.values(moduleIndexes)) {
+    for (const slot of slots) {
+      const group = indexesByKey.get(slot.key)
+      if (group) group.push(slot)
+      else indexesByKey.set(slot.key, [slot])
+    }
+  }
 
-          if (
-            (newStart >= extStart && newStart < extEnd) ||
-            (newEnd > extStart && newEnd <= extEnd) ||
-            (newStart <= extStart && newEnd >= extEnd)
-          ) {
-            hasConflict = true
-          }
-        }
-      })
+  const keys = [...indexesByKey.keys()]
+  if (keys.length === 0) {
+    return Object.keys(moduleIndexes)[0] ?? ""
+  }
 
-      if (!hasConflict) {
-        selectedIndexKey = newIndex.key
-        return false
-      } else {
-        hasConflict = false
-      }
-    })
+  for (const [key, slots] of indexesByKey) {
+    if (!slots.some(clashes)) return key
+  }
 
-    return true
-  })
-
-  return selectedIndexKey
+  return keys[0]
 }

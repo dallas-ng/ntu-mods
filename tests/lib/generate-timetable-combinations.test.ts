@@ -52,6 +52,40 @@ describe("generateCombinations", () => {
     expect(combinations).toHaveLength(0)
   })
 
+  it("does not clash classes that run in disjoint teaching weeks", () => {
+    const allIndexes: Record<string, Indexes> = {
+      A: {
+        A1: [{ ...idx(1, "0900-1000"), remarks: "Teaching Wk1" }]
+      },
+      B: {
+        B1: [{ ...idx(1, "0900-1000"), remarks: "Teaching Wk2" }]
+      }
+    }
+    const { combinations } = generateCombinations(
+      ["A", "B"],
+      allIndexes,
+      DEFAULT_GENERATION_CONFIG
+    )
+    expect(combinations).toHaveLength(1)
+    expect(combinations[0].timetable).toEqual({ A: "A1", B: "B1" })
+  })
+
+  it("keeps indexes differing only by teaching weeks in unique mode", () => {
+    const allIndexes: Record<string, Indexes> = {
+      A: {
+        A1: [{ ...idx(1, "0900-1000"), remarks: "Teaching Wk1" }],
+        A2: [{ ...idx(1, "0900-1000"), remarks: "Teaching Wk2" }]
+      }
+    }
+    const { combinations } = generateCombinations(
+      ["A"],
+      allIndexes,
+      DEFAULT_GENERATION_CONFIG,
+      { uniqueTimeslotsOnly: true }
+    )
+    expect(combinations.map((c) => c.timetable.A).sort()).toEqual(["A1", "A2"])
+  })
+
   it("respects a locked module's current selection", () => {
     const allIndexes: Record<string, Indexes> = {
       A: { A1: [idx(1, "0900-1000")], A2: [idx(3, "0900-1000")] },

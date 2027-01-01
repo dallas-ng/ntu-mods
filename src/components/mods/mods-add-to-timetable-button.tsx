@@ -9,6 +9,7 @@ import { resolveBestIndex } from "@/lib/resolve-best-index"
 import { cn } from "@/lib/utils"
 import { useBoundState } from "@/state/bound.state"
 import { acceptClass } from "@/lib/accepted-classes"
+import { customCoursesToIndexMap } from "@/lib/custom-course-to-index"
 import { usePlanNames } from "@/hooks/use-plan-names"
 import { useSeasonIndexes } from "@/hooks/use-season-indexes"
 import { Button } from "@/components/ui/button"
@@ -101,9 +102,10 @@ const ModsAddToTimetableButton = ({
   // useTimetable() also subscribes to the timetable encoded in the URL, so on
   // /mods every button re-rendered on each search keystroke. These two fields
   // are all this button reads; select them shallowly instead.
-  const { timetables, updateTimetable } = useBoundState(
+  const { timetables, customCourses, updateTimetable } = useBoundState(
     useShallow((s) => ({
       timetables: s.timetables,
+      customCourses: s.customCourses,
       updateTimetable: s.updateTimetable
     }))
   )
@@ -141,7 +143,15 @@ const ModsAddToTimetableButton = ({
         source: "mods_page"
       })
     } else {
-      const bestIndex = resolveBestIndex(moduleIndexes, plan, seasonIndexes)
+      const occupiedSlots = Object.values(
+        customCoursesToIndexMap(customCourses[planIndex] ?? [])
+      ).flat()
+      const bestIndex = resolveBestIndex(
+        moduleIndexes,
+        plan,
+        seasonIndexes,
+        occupiedSlots
+      )
       updateTimetable({ ...plan, [moduleKey]: bestIndex }, planIndex)
       // The timetable page may not be opened for days, and must still be able
       // to tell what has moved since.

@@ -105,7 +105,13 @@ export const generateTimetableMatrix = (
     const tsIndex = STARS_TIMESLOTS.findIndex((ts) => ts.start === startTime)
 
     // @TODO For modules with day null
-    if (!index.day) {
+    if (
+      tsIndex < 0 ||
+      tsIndex >= STARS_TIMESLOTS.length ||
+      !Number.isInteger(index.day) ||
+      index.day < 1 ||
+      index.day > 7
+    ) {
       return
     }
 
@@ -115,6 +121,7 @@ export const generateTimetableMatrix = (
     // If the index has a duration of more than 1, append to the rest of the rows
     // This is used to do offsets of the table cell
     for (let i = 1; i < index.duration; i++) {
+      if (tsIndex + i >= STARS_TIMESLOTS.length) break
       TABLE_MATRIX[tsIndex + i][index.day - 1].push(index)
     }
   })

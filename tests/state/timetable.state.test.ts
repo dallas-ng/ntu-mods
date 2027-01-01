@@ -132,6 +132,27 @@ describe("timetable slice: plan semester", () => {
     expect(store.getState().timetableIndex).toBe(1)
   })
 
+  it("startFreshPlan clears the current plan's accepted classes only", () => {
+    const store = makeStore()
+    store.getState().updateTimetableIndex(1)
+    store.getState().addItemToTimetable("CZ2001", "A1")
+    store.getState().acceptAddedClass(1, "CZ2001", {
+      semester: CURRENT_SEMESTER_CODE,
+      index: "A1",
+      slots: null
+    })
+    store.getState().acceptAddedClass(0, "CZ2002", {
+      semester: CURRENT_SEMESTER_CODE,
+      index: "B1",
+      slots: null
+    })
+
+    store.getState().startFreshPlan()
+
+    expect(store.getState().acceptedClasses[1]).toEqual({})
+    expect(store.getState().acceptedClasses[0].CZ2002).toBeDefined()
+  })
+
   it("filling or replacing a plan tags it current; editing a stale one does not", () => {
     const store = makeStore()
     store.setState({ planSemesters: STALE })
