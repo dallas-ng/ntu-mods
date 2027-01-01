@@ -69,7 +69,7 @@ const isWatchdogTime = ({ cron, scheduledTime }: ScheduledController) =>
 let cachedVacancyCodes: string[] | undefined
 let cachedClassKeys: Record<string, Record<string, true>> | undefined
 
-/** The current semester's courses with classes (scripts/build-static-data.mts). */
+/** The current semester's courses (scripts/build-static-data.mts). */
 async function vacancyCodes(): Promise<string[]> {
   if (cachedVacancyCodes) return cachedVacancyCodes
   const codes = await readBuiltFile<string[]>("/data/api/vacancy-codes.json")

@@ -116,7 +116,7 @@ export function retryAfterMs(header: string | null, now: number): number {
 
 export interface SweepDeps {
   db: D1Database
-  /** The courses with classes in that semester. */
+  /** The courses in that semester. */
   codes: () => Promise<string[]>
   /** Semester to read, as "2026_2". Default: the site's current one. */
   sem?: string

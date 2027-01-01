@@ -1,4 +1,4 @@
-import type { VacancyFeed } from "./feed"
+import type { CourseVacancies, VacancyFeed } from "./feed"
 
 /**
  * Removes the indexes NTU's vacancy page reports as full (zero vacancies) for
@@ -35,4 +35,23 @@ export function withoutFullIndexes(
   }
 
   return filtered ?? allIndexes
+}
+
+/**
+ * A module's indexes, with the ones only NTU's vacancy page lists added at the
+ * end with no classes. NTU's class schedule leaves some out. Returns the input
+ * as-is when there are none.
+ */
+export function withUnscheduledIndexes(
+  indexes: Indexes,
+  course: Pick<CourseVacancies, "indexes"> | null
+): Indexes {
+  const missing = Object.keys(course?.indexes ?? {}).filter(
+    (index) => !(index in indexes)
+  )
+  if (!missing.length) return indexes
+  return {
+    ...indexes,
+    ...Object.fromEntries(missing.map((index) => [index, []]))
+  }
 }

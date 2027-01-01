@@ -23,7 +23,7 @@ const ModsIndexTable = ({
     return (
       <div className={cn(cardVariants(), "p-5 text-center text-sm")}>
         <p className="text-muted-foreground">
-          No indexes available for this semester
+          NTU's class schedule lists no indexes for this semester
         </p>
       </div>
     )

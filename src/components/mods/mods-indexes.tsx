@@ -8,6 +8,7 @@ import {
 } from "@/hooks/use-vacancies"
 import { INDEX_SWAP_LIVE } from "@/lib/swap/config"
 import { ownSessions } from "@/lib/own-sessions"
+import { withUnscheduledIndexes } from "@/lib/vacancy/filter"
 import { cn } from "@/lib/utils"
 
 import { cardVariants } from "@/components/ui/card"
@@ -87,13 +88,28 @@ const ModsIndexes = ({
     document.documentElement.dataset.indexView = next
   }
 
-  const hasIndexes = Object.keys(indexes).length > 0
+  const scheduled = Object.keys(indexes).length
+  // With the indexes that only the vacancy page lists, once it has loaded.
+  const listed = useMemo(
+    () => withUnscheduledIndexes(indexes, course),
+    [indexes, course]
+  )
+  const hasIndexes = Object.keys(listed).length > 0
   // Own classes come from the unfiltered indexes, so a filter that leaves one
-  // index does not make its lectures look like its own classes.
+  // index does not make its lectures look like its own classes. Nor from
+  // `listed`: an index with no classes would leave none shared.
   const own = useMemo(() => ownSessions(indexes), [indexes])
   const filtered = useMemo(
-    () => filterIndexes(indexes, own, filters, course),
-    [indexes, own, filters, course]
+    () => filterIndexes(listed, own, filters, course),
+    [listed, own, filters, course]
+  )
+  // The grid has nowhere to put an index with no classes.
+  const onGrid = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(filtered).filter(([, classes]) => classes.length > 0)
+      ),
+    [filtered]
   )
 
   // The panels sit outside <Tabs> (the filters go between them), so the
@@ -132,7 +148,7 @@ const ModsIndexes = ({
             showVacancies={showVacancies}
             vacanciesLoading={vacanciesLoading}
             swaps={
-              SWAPS_ENABLED && showVacancies && Object.keys(indexes).length >= 2
+              SWAPS_ENABLED && showVacancies && scheduled >= 2
                 ? { code: moduleKey, semester }
                 : undefined
             }
@@ -140,7 +156,7 @@ const ModsIndexes = ({
         ) : (
           <div className={cn(cardVariants(), "p-5 text-center text-sm")}>
             <p className="text-muted-foreground">
-              No indexes available for this semester
+              NTU's class schedule lists no indexes for this semester
             </p>
           </div>
         )}
@@ -155,10 +171,10 @@ const ModsIndexes = ({
             and the first client render, then swap in the live grid: its scroll
             fades, hover highlighting and tooltips need client-side measurement
             and state that static HTML never gets. */}
-        {mounted && hasIndexes ? (
-          Object.keys(filtered).length > 0 ? (
+        {mounted && scheduled > 0 ? (
+          Object.keys(onGrid).length > 0 ? (
             <ModsIndexTable
-              indexes={filtered}
+              indexes={onGrid}
               vacancySemester={showVacancies ? semester : undefined}
               course={moduleKey}
             />
