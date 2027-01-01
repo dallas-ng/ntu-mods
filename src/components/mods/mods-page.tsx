@@ -740,16 +740,25 @@ function ModuleResults({
               </Button>
             ) : undefined
 
+          const headingId = `mods-group-${key
+            .replace(/[^a-z0-9]+/gi, "-")
+            .toLowerCase()}`
           return (
-            <div key={key} className="space-y-2">
-              <SectionHeading as="h3">
+            <section
+              key={key}
+              aria-labelledby={headingId}
+              className="space-y-2">
+              <SectionHeading
+                as="h2"
+                id={headingId}
+                className="text-base tracking-normal">
                 {label}{" "}
                 <span className="text-muted-foreground">
                   ({modules.length})
                 </span>
               </SectionHeading>
               {renderModules(visible, footer)}
-            </div>
+            </section>
           )
         })}
       </div>

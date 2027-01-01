@@ -1459,11 +1459,17 @@ const CampusMap = ({
             {levelLabel(data, level)}
           </span>
           <span className="flex items-center gap-1.5">
-            <i className="bg-foreground/30 inline-block size-2.5 rounded-sm" />
+            <span
+              aria-hidden="true"
+              className="bg-foreground/30 inline-block size-2.5 rounded-sm"
+            />
             Stairs
           </span>
           <span className="flex items-center gap-1.5">
-            <i className="bg-primary/50 inline-block size-2.5 rounded-sm" />
+            <span
+              aria-hidden="true"
+              className="bg-primary/50 inline-block size-2.5 rounded-sm"
+            />
             Lift
           </span>
         </div>
