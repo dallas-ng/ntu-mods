@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react"
 
 import { saveProfile, signOut } from "@/hooks/use-swap-me"
-import { sgtDay } from "@/lib/singapore-time"
+import { sgtDay, singaporeDateParts } from "@/lib/singapore-time"
 import { NAME_MAX } from "@/lib/swap/config"
 import type { SignedIn } from "@/lib/swap/types"
 import { cn } from "@/lib/utils"
@@ -107,7 +107,15 @@ const dataUse = (expiresAt: number) => [
   },
   {
     title: "Account",
-    text: `Deleted automatically on ${sgtDay(expiresAt)}.`
+    text: (
+      <>
+        Deleted automatically on{" "}
+        <time dateTime={singaporeDateParts(new Date(expiresAt)).iso}>
+          {sgtDay(expiresAt)}
+        </time>
+        .
+      </>
+    )
   },
   {
     title: "Activity log",
@@ -163,7 +171,11 @@ const Onboarding = ({
         if (consent) void run(() => saveProfile(profile, "onboarding"))
       }}>
       <div ref={introRef} tabIndex={-1} className="space-y-1 outline-none">
-        {!bare && <SectionHeading as="h3">{SET_UP_TITLE}</SectionHeading>}
+        {!bare && (
+          <SectionHeading as="h2" className="text-base tracking-normal">
+            {SET_UP_TITLE}
+          </SectionHeading>
+        )}
         <p className="text-muted-foreground text-sm break-words">
           Signed in as {me.email}.{" "}
           <button

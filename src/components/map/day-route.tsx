@@ -252,10 +252,10 @@ export const StopRow = ({
           {place}
         </span>
         {clashWith && (
-          <span className="text-destructive mt-0.5 flex items-center gap-1 text-xs font-medium">
+          <strong className="text-destructive mt-0.5 flex items-center gap-1 text-xs font-medium">
             <AlertTriangle className="size-3 shrink-0" />
             Clashes with {clashWith.join(", ")}
-          </span>
+          </strong>
         )}
       </span>
     </button>

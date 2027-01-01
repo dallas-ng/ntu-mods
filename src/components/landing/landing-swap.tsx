@@ -4,12 +4,16 @@ import SwapVideo from "@/components/swap/swap-video"
 
 /** In place of the timetable showcase while Index Marketplace is open. */
 const LandingSwap = () => (
-  <section className="bg-muted rounded-3xl p-5 md:p-6">
+  <aside
+    aria-labelledby="landing-swap-heading"
+    className="bg-muted rounded-3xl p-5 md:p-6">
     <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h2 className="text-xl leading-tight font-bold tracking-tight md:text-2xl">
+        <p
+          id="landing-swap-heading"
+          className="text-xl leading-tight font-bold tracking-tight md:text-2xl">
           Got the wrong index?
-        </h2>
+        </p>
         <p className="mt-2 text-sm md:text-base">
           Swap it with a student who wants yours.
         </p>
@@ -21,7 +25,7 @@ const LandingSwap = () => (
       </Button>
     </div>
     <SwapVideo className="bg-background rounded-2xl" />
-  </section>
+  </aside>
 )
 
 export default LandingSwap

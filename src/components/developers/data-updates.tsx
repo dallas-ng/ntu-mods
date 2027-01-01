@@ -27,7 +27,7 @@ const DataUpdates = ({ limit = 3 }: { limit?: number }) => {
                   href={ofDay[0].href}
                   variant="subtle"
                   className="text-muted-foreground tabular-nums">
-                  {formatUpdatedDate(date)}
+                  <time dateTime={date}>{formatUpdatedDate(date)}</time>
                 </TextLink>
               </dt>
               <dd className="min-w-0 space-y-1">

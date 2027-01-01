@@ -61,7 +61,11 @@ const OutcomeQuestion = ({
         !inModal && "sm:flex-row"
       )}>
       <div className="space-y-1">
-        {heading && <SectionHeading as="h3">Did you swap?</SectionHeading>}
+        {heading && (
+          <SectionHeading as="h2" className="text-base tracking-normal">
+            Did you swap?
+          </SectionHeading>
+        )}
         <p className="text-sm font-medium">{swapLabel(give, get)}</p>
       </div>
       {deadline !== undefined && (

@@ -21,7 +21,8 @@ const POPULAR_ARTICLE_SLUGS: string[] = [
 
 const Meta = ({ a }: { a: Article }) => (
   <p className="text-foreground text-sm">
-    {a.category} · {formatShortDate(a.date)} · {a.readingTime}
+    {a.category} · <time dateTime={a.date}>{formatShortDate(a.date)}</time> ·{" "}
+    {a.readingTime}
   </p>
 )
 

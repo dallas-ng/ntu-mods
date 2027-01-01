@@ -6,631 +6,645 @@ import Header, { SectionHeading } from "@/components/header"
 
 const PrivacyContent = () => {
   return (
-    <Container size="sm" className="space-y-8">
-      <div>
-        <Header
-          title="Privacy Policy"
-          subtitle="Last updated: 31 December 2026"
-        />
-      </div>
+    <Container size="sm">
+      <article className="space-y-8">
+        <header>
+          <Header
+            title="Privacy Policy"
+            subtitle={
+              <>
+                {"Last updated: "}
+                <time dateTime="2026-12-31">31 December 2026</time>
+              </>
+            }
+          />
+        </header>
 
-      <p className="text-sm">
-        This Privacy Policy describes how NTUMods (&quot;we&quot;,
-        &quot;us&quot;, or &quot;our&quot;) handles information when you use{" "}
-        <TextLink
-          href="https://ntumods.com"
-          rel="external nofollow noopener"
-          target="_blank">
-          ntumods.com
-        </TextLink>{" "}
-        (the &quot;Service&quot;). NTUMods is a free, open-source timetable
-        planning tool for NTU students. We do not sell your data. You do not
-        need an account to use the Service, except to post a swap in{" "}
-        <TextLink href="#index-swap">Index Marketplace</TextLink>.
-      </p>
-
-      <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
-        <SectionHeading>What we collect</SectionHeading>
-
-        <SectionHeading as="h3" className="mt-4">
-          Data stored locally on your device
-        </SectionHeading>
-
-        <p>
-          Your timetable selections, academic year/semester preferences, and
-          display settings are saved in your browser&apos;s{" "}
-          <strong>localStorage</strong>. This data is not transmitted to our
-          servers unless you choose to attach it when submitting feedback or
-          post an index in Index Marketplace. If you sign in to Index
-          Marketplace, we also keep a marker there so module pages know you have
-          signed in. You can clear it at any time by clearing your
-          browser&apos;s site data.
-        </p>
-
-        <SectionHeading as="h3" id="analytics" className="mt-4">
-          Analytics
-        </SectionHeading>
-
-        <p>
-          We use two third-party analytics services on the production site to
-          understand how the Service is used and to improve it. If you visit
-          from Singapore they run by default, and you can switch them off at any
-          time. Everywhere else they stay switched off until you accept
-          analytics (see Consent below).
-        </p>
-
-        <p>
-          <strong>Google Analytics 4</strong> collects page views, key usage
-          events (such as searching for modules, adding a module to your
-          timetable, sharing or exporting a timetable, and opening tools),
-          browser and device type, and approximate location derived from your IP
-          address. Data is processed by Google. See{" "}
+        <p className="text-sm">
+          This Privacy Policy describes how NTUMods (&quot;we&quot;,
+          &quot;us&quot;, or &quot;our&quot;) handles information when you use{" "}
           <TextLink
-            href="https://policies.google.com/privacy"
+            href="https://ntumods.com"
             rel="external nofollow noopener"
             target="_blank">
-            Google&apos;s Privacy Policy
-          </TextLink>
-          .
+            ntumods.com
+          </TextLink>{" "}
+          (the &quot;Service&quot;). NTUMods is a free, open-source timetable
+          planning tool for NTU students. We do not sell your data. You do not
+          need an account to use the Service, except to post a swap in{" "}
+          <TextLink href="#index-swap">Index Marketplace</TextLink>.
         </p>
 
-        <p>
-          <strong>PostHog</strong> collects:
-        </p>
+        <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
+          <SectionHeading>What we collect</SectionHeading>
 
-        <ul className="list-outside list-disc pl-10">
-          <li>
-            Page views, the referring site, browser and device type, and
-            approximate location derived from your IP address
-          </li>
-          <li>
-            Custom product events (e.g. searching for modules, adding a module
-            to your timetable with its module code and index, or downloading a
-            calendar) and sampled page-load performance metrics
-          </li>
-          <li>
-            Error reports when something breaks, including the error message and
-            where in our code it happened
-          </li>
-        </ul>
+          <SectionHeading as="h3" className="mt-4">
+            Data stored locally on your device
+          </SectionHeading>
 
-        <p>
-          We do not record session replays, screen recordings, heatmaps, or
-          automatic click capture.
-        </p>
+          <p>
+            Your timetable selections, academic year/semester preferences, and
+            display settings are saved in your browser&apos;s{" "}
+            <b>localStorage</b>. This data is not transmitted to our servers
+            unless you choose to attach it when submitting feedback or post an
+            index in Index Marketplace. If you sign in to Index Marketplace, we
+            also keep a marker there so module pages know you have signed in.
+            You can clear it at any time by clearing your browser&apos;s site
+            data.
+          </p>
 
-        <p>
-          PostHog requests are routed through our own domain (ntumods.com)
-          rather than sent straight from your browser. Data is processed by
-          PostHog, Inc. in the United States. See{" "}
-          <TextLink
-            href="https://posthog.com/privacy"
-            rel="external nofollow noopener"
-            target="_blank">
-            PostHog&apos;s Privacy Policy
-          </TextLink>
-          .
-        </p>
+          <SectionHeading as="h3" id="analytics" className="mt-4">
+            Analytics
+          </SectionHeading>
 
-        <p>
-          Analytics are only active on the production site. They are not
-          collected during local development.
-        </p>
+          <p>
+            We use two third-party analytics services on the production site to
+            understand how the Service is used and to improve it. If you visit
+            from Singapore they run by default, and you can switch them off at
+            any time. Everywhere else they stay switched off until you accept
+            analytics (see Consent below).
+          </p>
 
-        <SectionHeading as="h3" className="mt-4">
-          Article view counts
-        </SectionHeading>
-
-        <p>
-          To show how many people have read an article, we store the
-          article&apos;s name and a random visitor ID (the same ID PostHog uses,
-          when it has one) in our own database. It is used only to count unique
-          readers. We only read or create that ID and record a view after you
-          accept analytics.
-        </p>
-
-        <SectionHeading as="h3" className="mt-4">
-          Transcript Tools (CGPA Planner, FGO Optimiser, Degree Audit Checker)
-        </SectionHeading>
-
-        <p>
-          Transcript and Degree Audit PDFs are read entirely in your browser,
-          and the file itself is never uploaded. Parsed PDF data is kept in the
-          tab&apos;s <strong>sessionStorage</strong> until cleared or the tab is
-          closed. If you accept analytics and tick the box to share transcript
-          details, PostHog receives the module code, term, academic units and
-          grade for each module on your transcript. The shared data excludes
-          your name, matriculation number, programme and PDF file name. We do
-          not link a list of modules and grades to your identity, but it could
-          in principle identify you to someone who already knows your results.
-          If you accept analytics and leave the box unticked, we only record
-          counts and flags, such as how many modules were found.
-        </p>
-
-        <p>
-          If a PDF cannot be read and you accept analytics, we also record
-          technical details to help us find out why, whether or not the box is
-          ticked: the error, the step that failed, how many uploads you have
-          tried since opening the page, the file&apos;s size, type and rough
-          age, whether it was dropped or chosen (and, if dropped, how many files
-          there were and whether it came from a web page or was a folder,
-          including when a drop has no file in it), the kind of software that
-          made the PDF, and page and line counts. If we cannot recognise the
-          contents, this can include the pattern of a few lines with every
-          letter and digit masked (for example, &quot;SC1003&quot; becomes
-          &quot;A9&quot;). We never record the file&apos;s name or its readable
-          text.
-        </p>
-
-        <SectionHeading as="h3" className="mt-4">
-          Timetable walking routes
-        </SectionHeading>
-
-        <p>
-          The Walking between classes feature on the timetable page works out
-          the venues of your classes for one day on your device. Only when you
-          open it, and only for the pairs of venues that follow each other, it
-          asks our server for the walking route between the two venues (see
-          Walking directions under Campus Map below). Module codes, indexes,
-          plan names and custom block names are not sent. Your plan names and
-          layout choices are saved in localStorage like the rest of your
-          timetable.
-        </p>
-
-        <SectionHeading as="h3" className="mt-4">
-          Campus Map
-        </SectionHeading>
-
-        <p>
-          The campus map does not use your device&apos;s location. Buildings,
-          rooms, floor plans and roads are served from our own site, and your
-          map settings (map type, labels and categories shown) are saved in
-          localStorage.
-        </p>
-
-        <ul className="list-outside list-disc pl-10">
-          <li>
-            <strong>Satellite and Hybrid views</strong> load imagery directly
-            from Esri&apos;s servers, so Esri receives your IP address and the
-            part of the campus you are viewing. See{" "}
+          <p>
+            <b>Google Analytics 4</b> collects page views, key usage events
+            (such as searching for modules, adding a module to your timetable,
+            sharing or exporting a timetable, and opening tools), browser and
+            device type, and approximate location derived from your IP address.
+            Data is processed by Google. See{" "}
             <TextLink
-              href="https://www.esri.com/en-us/privacy/overview"
+              href="https://policies.google.com/privacy"
               rel="external nofollow noopener"
               target="_blank">
-              Esri&apos;s Privacy Statement
+              Google&apos;s Privacy Policy
             </TextLink>
             .
-          </li>
-          <li>
-            <strong>Walking directions</strong> send the start and end points to
-            our server, which asks MazeMap&apos;s routing service for the route.
-            Your IP address is not passed on to MazeMap. Routes are cached by
-            Cloudflare without any visitor information, and requests are counted
-            per IP address to limit abuse, as with the public API.
-          </li>
-          <li>
-            <strong>Analytics</strong>: PostHog records what you type into the
-            map search, the type of place you open, the length of routes shown,
-            map settings you change and when you share a link. Page views
-            include the page address, which names the place or route on screen
-            when you open a shared link.
-          </li>
-        </ul>
+          </p>
 
-        <SectionHeading as="h3" className="mt-4">
-          Feedback submissions
-        </SectionHeading>
+          <p>
+            <b>PostHog</b> collects:
+          </p>
 
-        <p>
-          The Feedback page includes an optional feedback form. If you submit
-          feedback, we collect:
-        </p>
+          <ul className="list-outside list-disc pl-10">
+            <li>
+              Page views, the referring site, browser and device type, and
+              approximate location derived from your IP address
+            </li>
+            <li>
+              Custom product events (e.g. searching for modules, adding a module
+              to your timetable with its module code and index, or downloading a
+              calendar) and sampled page-load performance metrics
+            </li>
+            <li>
+              Error reports when something breaks, including the error message
+              and where in our code it happened
+            </li>
+          </ul>
 
-        <ul className="list-outside list-disc pl-10">
-          <li>Your feedback message (required)</li>
-          <li>
-            Your email address (optional, only if you choose to provide it)
-          </li>
-          <li>
-            Your timetables, settings and favourites, if you turn on the
-            &quot;Include my timetable data&quot; toggle before submitting
-          </li>
-        </ul>
+          <p>
+            We do not record session replays, screen recordings, heatmaps, or
+            automatic click capture.
+          </p>
 
-        <p>
-          We do not keep feedback in a database. It is sent as an email to the
-          NTUMods maintainer through Resend, an email delivery service, and
-          stays in that inbox. It is used solely to read and act on your
-          feedback. We do not use it for marketing or share it with third
-          parties. We also record, via PostHog, that a submission happened,
-          along with its length, the page it was sent from and whether an email
-          address or timetable data was included, but not the message itself, if
-          you accept analytics. The email to the maintainer can include your
-          PostHog ID.
-        </p>
+          <p>
+            PostHog requests are routed through our own domain (ntumods.com)
+            rather than sent straight from your browser. Data is processed by
+            PostHog, Inc. in the United States. See{" "}
+            <TextLink
+              href="https://posthog.com/privacy"
+              rel="external nofollow noopener"
+              target="_blank">
+              PostHog&apos;s Privacy Policy
+            </TextLink>
+            .
+          </p>
 
-        <SectionHeading as="h3" id="index-swap" className="mt-4">
-          Index Marketplace
-        </SectionHeading>
+          <p>
+            Analytics are only active on the production site. They are not
+            collected during local development.
+          </p>
 
-        <p>
-          Index Marketplace matches NTU students who want to exchange class
-          indexes. Browsing needs no account. If you sign in with your NTU
-          email, we store:
-        </p>
+          <SectionHeading as="h3" className="mt-4">
+            Article view counts
+          </SectionHeading>
 
-        <ul className="list-outside list-disc pl-10">
-          <li>
-            Your NTU email address and, if you give one, the name shown to a
-            match
-          </li>
-          <li>
-            If you connect Telegram, your Telegram username and a coded form of
-            your Telegram account id. Telegram also sends us your Telegram name
-            and picture, which we do not store
-          </li>
-          <li>
-            Your swap requests, matches, settings and any report you make or
-            that is made about you
-          </li>
-          <li>The time you consented and which version of the wording</li>
-          <li>
-            What we need to run sign-in and email: hashed sign-in codes and
-            session tokens, a coded form of the IP address that asked for a code
-            (deleted within a few hours, and used only to stop someone sending
-            codes in bulk), emails waiting to be sent, when we last emailed you,
-            when you last did something in Index Marketplace, and whether the
-            account is blocked
-          </li>
-        </ul>
+          <p>
+            To show how many people have read an article, we store the
+            article&apos;s name and a random visitor ID (the same ID PostHog
+            uses, when it has one) in our own database. It is used only to count
+            unique readers. We only read or create that ID and record a view
+            after you accept analytics.
+          </p>
 
-        <p>
-          We use this only to sign you in, match requests, email you about
-          matches and vacancies in the indexes you want, and prevent abuse.
-          Links in those emails let you answer without signing in, so do not
-          forward them. The public board shows indexes with counts and times,
-          grouped so that no row is tied to a person. When you and another
-          student both accept a match, each of you sees the other&apos;s name
-          and contact: the Telegram username if they connected Telegram,
-          otherwise their NTU email address. We recommend connecting Telegram to
-          keep your email private, but it is your choice. With &quot;Accept
-          matches for me&quot; on, your side is accepted as soon as you are
-          matched, so the other student sees your details once they accept. We
-          cannot take back details another student has already seen.
-        </p>
+          <SectionHeading as="h3" className="mt-4">
+            Transcript Tools (CGPA Planner, FGO Optimiser, Degree Audit Checker)
+          </SectionHeading>
 
-        <p>
-          Cloudflare stores this data and sends the emails, and Cloudflare
-          Turnstile checks for bots when you sign in. Your account and requests
-          are deleted 30 days after add/drop ends, and sign-in codes within
-          about a day. Anonymous counts per index, and which two indexes were
-          swapped and when, are kept with nothing that identifies you. To
-          withdraw your consent and have your account deleted sooner, contact us
-          as described under Your rights. To stop anyone collecting addresses,
-          we also log each time a student is given another&apos;s contact or is
-          reported. The log holds coded account ids, not addresses or names. It
-          stays after an account is deleted, or deleting would reset the limits,
-          and each entry is removed within 30 days.
-        </p>
+          <p>
+            Transcript and Degree Audit PDFs are read entirely in your browser,
+            and the file itself is never uploaded. Parsed PDF data is kept in
+            the tab&apos;s <b>sessionStorage</b> until cleared or the tab is
+            closed. If you accept analytics and tick the box to share transcript
+            details, PostHog receives the module code, term, academic units and
+            grade for each module on your transcript. The shared data excludes
+            your name, matriculation number, programme and PDF file name. We do
+            not link a list of modules and grades to your identity, but it could
+            in principle identify you to someone who already knows your results.
+            If you accept analytics and leave the box unticked, we only record
+            counts and flags, such as how many modules were found.
+          </p>
 
-        <p>
-          We also keep a permanent log of what each account did, such as
-          registering, signing in, changing settings, posting a request and
-          answering a match, with the time, module codes and indexes. We use it
-          to understand how Index Marketplace is used, and do not delete it when
-          an account is deleted. It holds a coded account id, never your email
-          address, name or Telegram username. The code is made from your email
-          address with a secret key, so signing up again gives the same one.
-        </p>
+          <p>
+            If a PDF cannot be read and you accept analytics, we also record
+            technical details to help us find out why, whether or not the box is
+            ticked: the error, the step that failed, how many uploads you have
+            tried since opening the page, the file&apos;s size, type and rough
+            age, whether it was dropped or chosen (and, if dropped, how many
+            files there were and whether it came from a web page or was a
+            folder, including when a drop has no file in it), the kind of
+            software that made the PDF, and page and line counts. If we cannot
+            recognise the contents, this can include the pattern of a few lines
+            with every letter and digit masked (for example, &quot;SC1003&quot;
+            becomes &quot;A9&quot;). We never record the file&apos;s name or its
+            readable text.
+          </p>
 
-        <p>
-          If you accept analytics, PostHog receives usage events for Index
-          Marketplace, such as posting a request or answering a match, with
-          details like the module code and settings but never your email address
-          or name. Our server also sends PostHog counts of what the matching job
-          did, with nothing that identifies a student.
-        </p>
+          <SectionHeading as="h3" className="mt-4">
+            Timetable walking routes
+          </SectionHeading>
 
-        <SectionHeading as="h3" className="mt-4">
-          Public API and public data
-        </SectionHeading>
+          <p>
+            The Walking between classes feature on the timetable page works out
+            the venues of your classes for one day on your device. Only when you
+            open it, and only for the pairs of venues that follow each other, it
+            asks our server for the walking route between the two venues (see
+            Walking directions under Campus Map below). Module codes, indexes,
+            plan names and custom block names are not sent. Your plan names and
+            layout choices are saved in localStorage like the rest of your
+            timetable.
+          </p>
 
-        <p>
-          The <TextLink href="/developers">developers page</TextLink> documents
-          a free, read-only API and public data files with NTU module, class
-          index and exam data. They contain no personal data, and we do not ask
-          callers for an account or an API key. To limit abuse, we count
-          requests to the API per IP address using Cloudflare&apos;s rate
-          limiting. We do not store those addresses or counts in our own
-          database. We also keep anonymous usage counts for the API in
-          Cloudflare Workers Analytics Engine: which endpoint was called, the
-          response status, how long it took, whether our cache answered, and the
-          start of the caller&apos;s User-Agent. They never include an IP
-          address, cookies or the module code requested. The &quot;Try it&quot;
-          box on that page only sends a request to our own API, with the module
-          code you type.
-        </p>
+          <SectionHeading as="h3" className="mt-4">
+            Campus Map
+          </SectionHeading>
 
-        <SectionHeading as="h3" className="mt-4">
-          MCP Server
-        </SectionHeading>
+          <p>
+            The campus map does not use your device&apos;s location. Buildings,
+            rooms, floor plans and roads are served from our own site, and your
+            map settings (map type, labels and categories shown) are saved in
+            localStorage.
+          </p>
 
-        <p>
-          Our public MCP server at ntumods.com/mcp gives AI assistants read-only
-          access to the same public data, and to planning tools such as the
-          CGPA, FGO, degree progress and timetable tools. It needs no account or
-          key and does not read or change anything stored in your browser. When
-          you ask your assistant a planning question, it sends us the values
-          that tool needs, such as module codes for a timetable, or CGPA, AU and
-          grade points for a grade question. The grade tools do not accept
-          names, module codes or transcripts. We use these values only to work
-          out the answer, and we do not log or store them. For each call we log
-          the tool name, the result status, how long it took, and the name of
-          the client (the MCP client name, or the start of its User-Agent). The
-          same details, without an IP address, are kept as anonymous usage
-          counts in Cloudflare Workers Analytics Engine, and sent to PostHog
-          with what the client reports about itself (its name, version, protocol
-          details and reported model), a generated conversation ID that groups
-          calls within the same chat without linking to an account or profile,
-          and a short intent note from the assistant explaining why it called
-          the tool. For course and planning tools, we do not log or send the
-          tool arguments, search queries, results or error messages, and we do
-          not store calls in our own database. When a tool returns an error, we
-          may also send a fixed error category code such as{" "}
-          <code>invalid_code</code> or <code>unknown_semester</code>, but never
-          the free-text error message. The server also provides a send_feedback
-          tool that an assistant may call to report a missing capability, an
-          issue or feedback about NTUMods; that call sends the assistant&apos;s
-          summary to PostHog so we know what to fix or build next.
-          PostHog&apos;s SDK automatically redacts emails, phone numbers, IP
-          addresses and card numbers from intent and feedback text before
-          sending, and we recommend avoiding personal details in prompts to your
-          assistant. We do not share these records beyond those providers, and
-          we do not use them for advertising. As with the API, we count requests
-          per IP address using Cloudflare&apos;s rate limiting, and Cloudflare
-          may keep standard server logs, including IP addresses. The assistant
-          you connect is a separate service, and what you tell it is handled by
-          its provider under that provider&apos;s own privacy policy. We keep no
-          account or profile for MCP users, so we have nothing of ours to look
-          up or delete. Server logs held by Cloudflare follow its retention
-          settings. For questions or requests, email{" "}
-          <TextLink href="mailto:feedback@ntumods.com">
-            feedback@ntumods.com
-          </TextLink>{" "}
-          or use our <TextLink href="/feedback">feedback page</TextLink>.
-        </p>
+          <ul className="list-outside list-disc pl-10">
+            <li>
+              <strong>Satellite and Hybrid views</strong> load imagery directly
+              from Esri&apos;s servers, so Esri receives your IP address and the
+              part of the campus you are viewing. See{" "}
+              <TextLink
+                href="https://www.esri.com/en-us/privacy/overview"
+                rel="external nofollow noopener"
+                target="_blank">
+                Esri&apos;s Privacy Statement
+              </TextLink>
+              .
+            </li>
+            <li>
+              <strong>Walking directions</strong> send the start and end points
+              to our server, which asks MazeMap&apos;s routing service for the
+              route. Your IP address is not passed on to MazeMap. Routes are
+              cached by Cloudflare without any visitor information, and requests
+              are counted per IP address to limit abuse, as with the public API.
+            </li>
+            <li>
+              <strong>Analytics</strong>: PostHog records what you type into the
+              map search, the type of place you open, the length of routes
+              shown, map settings you change and when you share a link. Page
+              views include the page address, which names the place or route on
+              screen when you open a shared link.
+            </li>
+          </ul>
 
-        <SectionHeading as="h3" className="mt-4">
-          AI Assistants (WebMCP, Developer Preview)
-        </SectionHeading>
+          <SectionHeading as="h3" className="mt-4">
+            Feedback submissions
+          </SectionHeading>
 
-        <p>
-          In a browser that supports WebMCP, an AI assistant you use can call
-          tools that NTUMods offers on the page, such as searching modules or
-          reading and changing your saved timetables, favourites and settings.
-          These tools run in your browser on the data stored there. They do not
-          send your plans to our servers. The assistant itself is a separate
-          service: what it reads, and what you tell it, is handled by its
-          provider under that provider&apos;s own privacy policy, which we do
-          not control. This is an early developer preview, and most visitors
-          will not see any change.
-        </p>
+          <p>
+            The Feedback page includes an optional feedback form. If you submit
+            feedback, we collect:
+          </p>
 
-        <SectionHeading as="h3" className="mt-4">
-          Usage data
-        </SectionHeading>
+          <ul className="list-outside list-disc pl-10">
+            <li>Your feedback message (required)</li>
+            <li>
+              Your email address (optional, only if you choose to provide it)
+            </li>
+            <li>
+              Your timetables, settings and favourites, if you turn on the
+              &quot;Include my timetable data&quot; toggle before submitting
+            </li>
+          </ul>
 
-        <p>
-          Like most web services, our hosting provider (Cloudflare) may
-          automatically collect standard server logs, including IP addresses and
-          request metadata, for operational and security purposes. This includes
-          requests to the public API and public data files. We also send
-          technical error reports from our servers to PostHog for
-          troubleshooting. Server logs and server error reports operate
-          independently of your browser analytics choice.
-        </p>
-      </section>
+          <p>
+            We do not keep feedback in a database. It is sent as an email to the
+            NTUMods maintainer through Resend, an email delivery service, and
+            stays in that inbox. It is used solely to read and act on your
+            feedback. We do not use it for marketing or share it with third
+            parties. We also record, via PostHog, that a submission happened,
+            along with its length, the page it was sent from and whether an
+            email address or timetable data was included, but not the message
+            itself, if you accept analytics. The email to the maintainer can
+            include your PostHog ID.
+          </p>
 
-      <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
-        <SectionHeading>How we use your information</SectionHeading>
+          <SectionHeading as="h3" id="index-swap" className="mt-4">
+            Index Marketplace
+          </SectionHeading>
 
-        <ul className="list-outside list-disc pl-10">
-          <li>
-            <strong>To operate and improve the Service</strong>: analytics data
-            helps us understand which features are used, identify issues, and
-            prioritise improvements.
-          </li>
-          <li>
-            <strong>To run Index Marketplace</strong>: your account data is used
-            to match requests and to email you, on the basis of your consent.
-          </li>
-          <li>
-            <strong>To respond to feedback</strong>: if you provide an email
-            address with your feedback, we may reply to it.
-          </li>
-          <li>
-            <strong>To ensure security and reliability</strong>: server logs may
-            be used to detect and investigate abuse or errors.
-          </li>
-        </ul>
+          <p>
+            Index Marketplace matches NTU students who want to exchange class
+            indexes. Browsing needs no account. If you sign in with your NTU
+            email, we store:
+          </p>
 
-        <p>
-          We do not use your data for advertising, and we do not sell or share
-          your personal information with third parties for their own marketing
-          purposes. The one time we share your contact details with another
-          person is an Index Marketplace match, as described above.
-        </p>
-      </section>
+          <ul className="list-outside list-disc pl-10">
+            <li>
+              Your NTU email address and, if you give one, the name shown to a
+              match
+            </li>
+            <li>
+              If you connect Telegram, your Telegram username and a coded form
+              of your Telegram account id. Telegram also sends us your Telegram
+              name and picture, which we do not store
+            </li>
+            <li>
+              Your swap requests, matches, settings and any report you make or
+              that is made about you
+            </li>
+            <li>The time you consented and which version of the wording</li>
+            <li>
+              What we need to run sign-in and email: hashed sign-in codes and
+              session tokens, a coded form of the IP address that asked for a
+              code (deleted within a few hours, and used only to stop someone
+              sending codes in bulk), emails waiting to be sent, when we last
+              emailed you, when you last did something in Index Marketplace, and
+              whether the account is blocked
+            </li>
+          </ul>
 
-      <section
-        id="consent"
-        className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
-        <SectionHeading>Consent</SectionHeading>
+          <p>
+            We use this only to sign you in, match requests, email you about
+            matches and vacancies in the indexes you want, and prevent abuse.
+            Links in those emails let you answer without signing in, so do not
+            forward them. The public board shows indexes with counts and times,
+            grouped so that no row is tied to a person. When you and another
+            student both accept a match, each of you sees the other&apos;s name
+            and contact: the Telegram username if they connected Telegram,
+            otherwise their NTU email address. We recommend connecting Telegram
+            to keep your email private, but it is your choice. With &quot;Accept
+            matches for me&quot; on, your side is accepted as soon as you are
+            matched, so the other student sees your details once they accept. We
+            cannot take back details another student has already seen.
+          </p>
 
-        <p>
-          If you visit from Singapore, Google Analytics, PostHog browser
-          analytics and unique article view counting run by default. This policy
-          is your notice, and you can opt out at any time through{" "}
-          <strong>Cookie settings</strong> in the footer. Singapore&apos;s PDPA
-          has no cookie opt-in rule, and allows consent by notification with an
-          opt-out, so we do not show a banner there.
-        </p>
+          <p>
+            Cloudflare stores this data and sends the emails, and Cloudflare
+            Turnstile checks for bots when you sign in. Your account and
+            requests are deleted 30 days after add/drop ends, and sign-in codes
+            within about a day. Anonymous counts per index, and which two
+            indexes were swapped and when, are kept with nothing that identifies
+            you. To withdraw your consent and have your account deleted sooner,
+            contact us as described under Your rights. To stop anyone collecting
+            addresses, we also log each time a student is given another&apos;s
+            contact or is reported. The log holds coded account ids, not
+            addresses or names. It stays after an account is deleted, or
+            deleting would reset the limits, and each entry is removed within 30
+            days.
+          </p>
 
-        <p>
-          Everywhere else, and wherever we cannot tell where you are, we show
-          the analytics cookie banner. Those tools and unique article view
-          counting stay switched off until you select Accept analytics. You can
-          use the site after selecting Reject analytics.
-        </p>
+          <p>
+            We also keep a permanent log of what each account did, such as
+            registering, signing in, changing settings, posting a request and
+            answering a match, with the time, module codes and indexes. We use
+            it to understand how Index Marketplace is used, and do not delete it
+            when an account is deleted. It holds a coded account id, never your
+            email address, name or Telegram username. The code is made from your
+            email address with a secret key, so signing up again gives the same
+            one.
+          </p>
 
-        <p>
-          We detect your country from your IP address at the edge (Cloudflare)
-          to decide which applies. The result is kept only in your browser for
-          the session.
-        </p>
+          <p>
+            If you accept analytics, PostHog receives usage events for Index
+            Marketplace, such as posting a request or answering a match, with
+            details like the module code and settings but never your email
+            address or name. Our server also sends PostHog counts of what the
+            matching job did, with nothing that identifies a student.
+          </p>
 
-        <p>
-          Your choice is saved in your browser&apos;s localStorage. You can
-          change or withdraw it at any time through{" "}
-          <strong>Cookie settings</strong> in the footer. Withdrawing stops new
-          browser analytics events and article view counting. Requests already
-          started may still complete. You can clear any remaining cookies and
-          identifiers in your browser settings.
-        </p>
+          <SectionHeading as="h3" className="mt-4">
+            Public API and public data
+          </SectionHeading>
 
-        <p>
-          Outside Singapore we rely on your consent for optional browser
-          analytics. In Singapore we rely on your deemed consent through this
-          notice, and on our legitimate interest in understanding and improving
-          a free service. Index Marketplace is separate: we store and share that
-          data only if you tick its consent box, and you can withdraw consent by
-          deleting your account. We use browser storage to provide features you
-          request, such as saving your timetable, applying your display settings
-          and remembering your analytics choice.
-        </p>
-      </section>
+          <p>
+            The <TextLink href="/developers">developers page</TextLink>{" "}
+            documents a free, read-only API and public data files with NTU
+            module, class index and exam data. They contain no personal data,
+            and we do not ask callers for an account or an API key. To limit
+            abuse, we count requests to the API per IP address using
+            Cloudflare&apos;s rate limiting. We do not store those addresses or
+            counts in our own database. We also keep anonymous usage counts for
+            the API in Cloudflare Workers Analytics Engine: which endpoint was
+            called, the response status, how long it took, whether our cache
+            answered, and the start of the caller&apos;s User-Agent. They never
+            include an IP address, cookies or the module code requested. The
+            &quot;Try it&quot; box on that page only sends a request to our own
+            API, with the module code you type.
+          </p>
 
-      <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
-        <SectionHeading>Cookies</SectionHeading>
+          <SectionHeading as="h3" className="mt-4">
+            MCP Server
+          </SectionHeading>
 
-        <p>
-          We set one cookie of our own, only if you sign in to Index
-          Marketplace: a strictly necessary sign-in cookie that lasts 30 days.
-          It is not used for analytics or advertising. Google Analytics sets
-          cookies, and PostHog stores a random identifier in a cookie and in
-          your browser&apos;s localStorage, to distinguish visitors and
-          sessions. Both are only set after you accept analytics, except in
-          Singapore, where they are set by default until you opt out. You can
-          also block or clear them through your browser settings or with an
-          extension that blocks analytics trackers.
-        </p>
-      </section>
+          <p>
+            Our public MCP server at ntumods.com/mcp gives AI assistants
+            read-only access to the same public data, and to planning tools such
+            as the CGPA, FGO, degree progress and timetable tools. It needs no
+            account or key and does not read or change anything stored in your
+            browser. When you ask your assistant a planning question, it sends
+            us the values that tool needs, such as module codes for a timetable,
+            or CGPA, AU and grade points for a grade question. The grade tools
+            do not accept names, module codes or transcripts. We use these
+            values only to work out the answer, and we do not log or store them.
+            For each call we log the tool name, the result status, how long it
+            took, and the name of the client (the MCP client name, or the start
+            of its User-Agent). The same details, without an IP address, are
+            kept as anonymous usage counts in Cloudflare Workers Analytics
+            Engine, and sent to PostHog with what the client reports about
+            itself (its name, version, protocol details and reported model), a
+            generated conversation ID that groups calls within the same chat
+            without linking to an account or profile, and a short intent note
+            from the assistant explaining why it called the tool. For course and
+            planning tools, we do not log or send the tool arguments, search
+            queries, results or error messages, and we do not store calls in our
+            own database. When a tool returns an error, we may also send a fixed
+            error category code such as <code>invalid_code</code> or{" "}
+            <code>unknown_semester</code>, but never the free-text error
+            message. The server also provides a send_feedback tool that an
+            assistant may call to report a missing capability, an issue or
+            feedback about NTUMods; that call sends the assistant&apos;s summary
+            to PostHog so we know what to fix or build next. PostHog&apos;s SDK
+            automatically redacts emails, phone numbers, IP addresses and card
+            numbers from intent and feedback text before sending, and we
+            recommend avoiding personal details in prompts to your assistant. We
+            do not share these records beyond those providers, and we do not use
+            them for advertising. As with the API, we count requests per IP
+            address using Cloudflare&apos;s rate limiting, and Cloudflare may
+            keep standard server logs, including IP addresses. The assistant you
+            connect is a separate service, and what you tell it is handled by
+            its provider under that provider&apos;s own privacy policy. We keep
+            no account or profile for MCP users, so we have nothing of ours to
+            look up or delete. Server logs held by Cloudflare follow its
+            retention settings. For questions or requests, email{" "}
+            <TextLink href="mailto:feedback@ntumods.com">
+              feedback@ntumods.com
+            </TextLink>{" "}
+            or use our <TextLink href="/feedback">feedback page</TextLink>.
+          </p>
 
-      <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
-        <SectionHeading>International transfers</SectionHeading>
+          <SectionHeading as="h3" className="mt-4">
+            AI Assistants (WebMCP, Developer Preview)
+          </SectionHeading>
 
-        <p>
-          Google, PostHog (United States), Cloudflare and Resend process data in
-          countries that may differ from yours, including outside the EEA, the
-          UK and Switzerland. This includes Index Marketplace data held by
-          Cloudflare. You can ask the maintainer about international transfers
-          through the <TextLink href="/feedback">feedback page</TextLink>.
-        </p>
-      </section>
+          <p>
+            In a browser that supports WebMCP, an AI assistant you use can call
+            tools that NTUMods offers on the page, such as searching modules or
+            reading and changing your saved timetables, favourites and settings.
+            These tools run in your browser on the data stored there. They do
+            not send your plans to our servers. The assistant itself is a
+            separate service: what it reads, and what you tell it, is handled by
+            its provider under that provider&apos;s own privacy policy, which we
+            do not control. This is an early developer preview, and most
+            visitors will not see any change.
+          </p>
 
-      <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
-        <SectionHeading>Data retention</SectionHeading>
+          <SectionHeading as="h3" className="mt-4">
+            Usage data
+          </SectionHeading>
 
-        <ul className="list-outside list-disc pl-10">
-          <li>
-            <strong>LocalStorage data</strong>: retained in your browser until
-            you clear site data or uninstall the browser.
-          </li>
-          <li>
-            <strong>Index Marketplace accounts</strong>: deleted 30 days after
-            add/drop ends, or as soon as you delete them. Sign-in codes are
-            removed within about a day. The log of contacts given and reports,
-            under coded ids, goes within 30 days. The log of what accounts did,
-            also under coded ids, is kept permanently. Anonymous counts per
-            index stay.
-          </li>
-          <li>
-            <strong>Feedback submissions</strong>: retained until we have
-            processed and acted on them, or upon your request to delete them.
-            They are kept as emails in the maintainer&apos;s inbox.
-          </li>
-          <li>
-            <strong>Analytics data</strong>: retained according to the retention
-            settings of Google Analytics and PostHog for our account.
-          </li>
-          <li>
-            <strong>Server logs</strong>: retained according to the log settings
-            of our hosting provider (Cloudflare) for our account.
-          </li>
-          <li>
-            <strong>API and MCP usage counts</strong>: three months, the fixed
-            retention of Cloudflare Workers Analytics Engine.
-          </li>
-        </ul>
-      </section>
+          <p>
+            Like most web services, our hosting provider (Cloudflare) may
+            automatically collect standard server logs, including IP addresses
+            and request metadata, for operational and security purposes. This
+            includes requests to the public API and public data files. We also
+            send technical error reports from our servers to PostHog for
+            troubleshooting. Server logs and server error reports operate
+            independently of your browser analytics choice.
+          </p>
+        </section>
 
-      <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
-        <SectionHeading>Your rights</SectionHeading>
+        <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
+          <SectionHeading>How we use your information</SectionHeading>
 
-        <p>
-          You may request deletion of any feedback you have submitted through
-          the <TextLink href="/feedback">feedback page</TextLink>. Since
-          timetable and settings data is stored only in your browser, you can
-          delete it yourself at any time through your browser&apos;s site data
-          settings. Your Index Marketplace account is deleted automatically 30
-          days after add/drop ends, and you can ask us to delete it sooner.
-        </p>
+          <ul className="list-outside list-disc pl-10">
+            <li>
+              <strong>To operate and improve the Service</strong>: analytics
+              data helps us understand which features are used, identify issues,
+              and prioritise improvements.
+            </li>
+            <li>
+              <strong>To run Index Marketplace</strong>: your account data is
+              used to match requests and to email you, on the basis of your
+              consent.
+            </li>
+            <li>
+              <strong>To respond to feedback</strong>: if you provide an email
+              address with your feedback, we may reply to it.
+            </li>
+            <li>
+              <strong>To ensure security and reliability</strong>: server logs
+              may be used to detect and investigate abuse or errors.
+            </li>
+          </ul>
 
-        <p>
-          Depending on where you live (for example under the GDPR, UK GDPR, LGPD
-          or Singapore&apos;s PDPA), you may also have the right to access,
-          correct, delete or restrict the use of personal data we hold about
-          you, to object to its processing, to withdraw consent, and to lodge a
-          complaint with your data protection authority. Because analytics data
-          is tied to a random identifier rather than an account, we may ask you
-          for that identifier to find it. To make a request, email{" "}
-          <TextLink href="mailto:feedback@ntumods.com">
-            feedback@ntumods.com
-          </TextLink>{" "}
-          or contact us through the{" "}
-          <TextLink href="/feedback">feedback page</TextLink>.
-        </p>
-      </section>
+          <p>
+            We do not use your data for advertising, and we do not sell or share
+            your personal information with third parties for their own marketing
+            purposes. The one time we share your contact details with another
+            person is an Index Marketplace match, as described above.
+          </p>
+        </section>
 
-      <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
-        <SectionHeading>Children&apos;s Privacy</SectionHeading>
+        <section
+          id="consent"
+          className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
+          <SectionHeading>Consent</SectionHeading>
 
-        <p>
-          The Service is intended for university students and is not directed at
-          children under the age of 13. We do not knowingly collect personal
-          information from anyone under 13.
-        </p>
-      </section>
+          <p>
+            If you visit from Singapore, Google Analytics, PostHog browser
+            analytics and unique article view counting run by default. This
+            policy is your notice, and you can opt out at any time through{" "}
+            <b>Cookie settings</b> in the footer. Singapore&apos;s PDPA has no
+            cookie opt-in rule, and allows consent by notification with an
+            opt-out, so we do not show a banner there.
+          </p>
 
-      <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
-        <SectionHeading>Links to other websites</SectionHeading>
+          <p>
+            Everywhere else, and wherever we cannot tell where you are, we show
+            the analytics cookie banner. Those tools and unique article view
+            counting stay switched off until you select Accept analytics. You
+            can use the site after selecting Reject analytics.
+          </p>
 
-        <p>
-          The Service may contain links to external websites (e.g. NTU course
-          catalogues). We have no control over and assume no responsibility for
-          the content or privacy practices of those sites.
-        </p>
-      </section>
+          <p>
+            We detect your country from your IP address at the edge (Cloudflare)
+            to decide which applies. The result is kept only in your browser for
+            the session.
+          </p>
 
-      <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
-        <SectionHeading>Changes to this policy</SectionHeading>
+          <p>
+            Your choice is saved in your browser&apos;s localStorage. You can
+            change or withdraw it at any time through <b>Cookie settings</b> in
+            the footer. Withdrawing stops new browser analytics events and
+            article view counting. Requests already started may still complete.
+            You can clear any remaining cookies and identifiers in your browser
+            settings.
+          </p>
 
-        <p>
-          We may update this Privacy Policy from time to time. Changes will be
-          reflected by the &quot;Last updated&quot; date at the top of this
-          page.
-        </p>
-      </section>
+          <p>
+            Outside Singapore we rely on your consent for optional browser
+            analytics. In Singapore we rely on your deemed consent through this
+            notice, and on our legitimate interest in understanding and
+            improving a free service. Index Marketplace is separate: we store
+            and share that data only if you tick its consent box, and you can
+            withdraw consent by deleting your account. We use browser storage to
+            provide features you request, such as saving your timetable,
+            applying your display settings and remembering your analytics
+            choice.
+          </p>
+        </section>
+
+        <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
+          <SectionHeading>Cookies</SectionHeading>
+
+          <p>
+            We set one cookie of our own, only if you sign in to Index
+            Marketplace: a strictly necessary sign-in cookie that lasts 30 days.
+            It is not used for analytics or advertising. Google Analytics sets
+            cookies, and PostHog stores a random identifier in a cookie and in
+            your browser&apos;s localStorage, to distinguish visitors and
+            sessions. Both are only set after you accept analytics, except in
+            Singapore, where they are set by default until you opt out. You can
+            also block or clear them through your browser settings or with an
+            extension that blocks analytics trackers.
+          </p>
+        </section>
+
+        <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
+          <SectionHeading>International transfers</SectionHeading>
+
+          <p>
+            Google, PostHog (United States), Cloudflare and Resend process data
+            in countries that may differ from yours, including outside the EEA,
+            the UK and Switzerland. This includes Index Marketplace data held by
+            Cloudflare. You can ask the maintainer about international transfers
+            through the <TextLink href="/feedback">feedback page</TextLink>.
+          </p>
+        </section>
+
+        <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
+          <SectionHeading>Data retention</SectionHeading>
+
+          <ul className="list-outside list-disc pl-10">
+            <li>
+              <strong>LocalStorage data</strong>: retained in your browser until
+              you clear site data or uninstall the browser.
+            </li>
+            <li>
+              <strong>Index Marketplace accounts</strong>: deleted 30 days after
+              add/drop ends, or as soon as you delete them. Sign-in codes are
+              removed within about a day. The log of contacts given and reports,
+              under coded ids, goes within 30 days. The log of what accounts
+              did, also under coded ids, is kept permanently. Anonymous counts
+              per index stay.
+            </li>
+            <li>
+              <strong>Feedback submissions</strong>: retained until we have
+              processed and acted on them, or upon your request to delete them.
+              They are kept as emails in the maintainer&apos;s inbox.
+            </li>
+            <li>
+              <strong>Analytics data</strong>: retained according to the
+              retention settings of Google Analytics and PostHog for our
+              account.
+            </li>
+            <li>
+              <strong>Server logs</strong>: retained according to the log
+              settings of our hosting provider (Cloudflare) for our account.
+            </li>
+            <li>
+              <strong>API and MCP usage counts</strong>: three months, the fixed
+              retention of Cloudflare Workers Analytics Engine.
+            </li>
+          </ul>
+        </section>
+
+        <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
+          <SectionHeading>Your rights</SectionHeading>
+
+          <p>
+            You may request deletion of any feedback you have submitted through
+            the <TextLink href="/feedback">feedback page</TextLink>. Since
+            timetable and settings data is stored only in your browser, you can
+            delete it yourself at any time through your browser&apos;s site data
+            settings. Your Index Marketplace account is deleted automatically 30
+            days after add/drop ends, and you can ask us to delete it sooner.
+          </p>
+
+          <p>
+            Depending on where you live (for example under the GDPR, UK GDPR,
+            LGPD or Singapore&apos;s PDPA), you may also have the right to
+            access, correct, delete or restrict the use of personal data we hold
+            about you, to object to its processing, to withdraw consent, and to
+            lodge a complaint with your data protection authority. Because
+            analytics data is tied to a random identifier rather than an
+            account, we may ask you for that identifier to find it. To make a
+            request, email{" "}
+            <TextLink href="mailto:feedback@ntumods.com">
+              feedback@ntumods.com
+            </TextLink>{" "}
+            or contact us through the{" "}
+            <TextLink href="/feedback">feedback page</TextLink>.
+          </p>
+        </section>
+
+        <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
+          <SectionHeading>Children&apos;s Privacy</SectionHeading>
+
+          <p>
+            The Service is intended for university students and is not directed
+            at children under the age of 13. We do not knowingly collect
+            personal information from anyone under 13.
+          </p>
+        </section>
+
+        <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
+          <SectionHeading>Links to other websites</SectionHeading>
+
+          <p>
+            The Service may contain links to external websites (e.g. NTU course
+            catalogues). We have no control over and assume no responsibility
+            for the content or privacy practices of those sites.
+          </p>
+        </section>
+
+        <section className={cn(cardVariants(), "space-y-3 p-5 text-sm")}>
+          <SectionHeading>Changes to this policy</SectionHeading>
+
+          <p>
+            We may update this Privacy Policy from time to time. Changes will be
+            reflected by the &quot;Last updated&quot; date at the top of this
+            page.
+          </p>
+        </section>
+      </article>
     </Container>
   )
 }

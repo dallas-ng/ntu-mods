@@ -57,7 +57,7 @@ Check first. Every [module page](/mods) on NTUMods lists the vacancies in each i
 
 Students usually ask in Telegram groups and class chats, and hope the right person reads the message in time. [Index Marketplace](/index-marketplace) checks every request against the others instead.
 
-![Index Marketplace on NTUMods, with a search box for a module or index, a New swap request button, and a list of modules such as SC2001, SC1006 and MH1810 showing how many students want to swap in each](/articles/ntu-swap-index/board.webp "Browse swaps by module without signing in. The requests shown here are examples.")
+![NTUMods Index Marketplace listing active swap requests for SC2001, SC1006 and MH1810 with search](/articles/ntu-swap-index/board.webp "Browse swaps by module without signing in. The requests shown here are examples.")
 
 ### 1. Post the index you have and the ones you want
 
@@ -69,7 +69,7 @@ Before you add an index, try it in the [timetable planner](/timetable) to make s
 
 We email you when a student has an index you want and wants yours. We also email you if an index you want gets a vacancy, since you can then take it without a swap.
 
-![A match in Index Marketplace for SC1008: you give index 10141, with a Tuesday 0830 tutorial, and get index 10143, with a Thursday 1430 tutorial, above Decline and Accept buttons](/articles/ntu-swap-index/match.webp "A match shows the class times you give and the ones you get.")
+![NTU Index Marketplace swap match for SC1008 comparing index 10141 and 10143 tutorials with Accept button](/articles/ntu-swap-index/match.webp "A match shows the class times you give and the ones you get.")
 
 You have 24 hours to accept a match during add/drop, or 48 hours before it starts. If you do not answer, your request is paused.
 
@@ -77,7 +77,7 @@ You have 24 hours to accept a match during add/drop, or 48 hours before it start
 
 Once you both accept, you see each other's contact: a Telegram username, or your NTU email if you did not add one. Nobody sees it before that.
 
-![The same SC1008 match after both students accept, showing the other student's name and Telegram username, a Message on Telegram button and a Swap done button](/articles/ntu-swap-index/accepted.webp "Contacts appear only after both students accept. Alex is an example.")
+![Accepted SC1008 index swap on NTUMods revealing Telegram contact and Swap done button](/articles/ntu-swap-index/accepted.webp "Contacts appear only after both students accept. Alex is an example.")
 
 ### 4. Swap in STARS
 

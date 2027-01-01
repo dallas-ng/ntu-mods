@@ -28,7 +28,9 @@ const { closesAt } = Astro.props
         <span class="max-sm:hidden">with other students. Available now</span>{
           " "
         }
-        till {sgtDay(closesAt - 1)}.
+        till <time datetime={new Date(closesAt - 1).toISOString().slice(0, 10)}
+          >{sgtDay(closesAt - 1)}</time
+        >.
       </span>
     </span>
     <span

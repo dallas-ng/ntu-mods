@@ -32,11 +32,11 @@ This post covers what changed and what you can now do that you could not do befo
 
 > **Quick summary:** The planner now shows the walk between your classes on the campus map, with a warning when a gap is too short. Plans can be named. A toolbar holds every tool in one place, the side panel can sit beside or below the grid, and the whole page can be restyled from an Appearance dialog. Everything still runs in your browser with no login.
 
-![The redesigned NTUMods timetable planner with the toolbar on top, the weekly grid on the left and the side panel with modules, custom blocks, generation settings and walking preview on the right](/articles/ntu-timetable-redesign/overview.webp "The redesigned planner: toolbar on top, grid on the left, side panel on the right.")
+![NTUMods redesigned timetable planner with top toolbar, weekly class grid and right-hand side panel](/articles/ntu-timetable-redesign/overview.webp "The redesigned planner: toolbar on top, grid on the left, side panel on the right.")
 
 ## See the walk between your classes
 
-![The Walking between classes dialog showing a Wednesday with four classes as numbered stops on the campus map, with a clash and a close gap flagged in the list](/articles/ntu-timetable-redesign/walking.webp "Pick a day to see its classes in order, the walk between each pair of venues, and any gap that is too short.")
+![NTUMods Walking between classes dialog mapping Wednesday venues with clash and short-gap warnings](/articles/ntu-timetable-redesign/walking.webp "Pick a day to see its classes in order, the walk between each pair of venues, and any gap that is too short.")
 
 A timetable with no clashes can still be impossible. Two classes can be ten minutes apart on paper and a long walk apart on campus. The planner now checks this for you.
 
@@ -54,7 +54,7 @@ The walks are looked up only when you open the dialog, one day at a time, and ro
 
 ## Name your plans and switch between them
 
-![The plan menu open on the timetable page, listing a plan called Semester plan, a plan called Backup, no Fridays, three unnamed plans, and a Rename this plan option](/articles/ntu-timetable-redesign/plans.webp "Plans can carry a name of up to 20 characters. Unnamed plans keep their number.")
+![Timetable plan switcher menu on NTUMods listing named plans and the Rename this plan option](/articles/ntu-timetable-redesign/plans.webp "Plans can carry a name of up to 20 characters. Unnamed plans keep their number.")
 
 The planner has always held up to five plans, but they were only ever Plan 1 to Plan 5. You can now give each one a name, such as a main plan, a backup with no Friday classes, or a plan that assumes you win a particular BDE. Open the plan menu and choose Rename this plan.
 
@@ -64,7 +64,7 @@ Sharing, importing and duplicating all use the names too. When an action would r
 
 ## One toolbar for every tool
 
-![The timetable toolbar with the plan name on the left and icons for pick indexes, import, duplicate, share, calendar, wallpaper, layout, table settings and appearance on the right](/articles/ntu-timetable-redesign/toolbar.webp "Common tools sit in the middle and the rarer ones on the right. Hover any icon for its name and a short description.")
+![NTUMods timetable toolbar with plan name and icons for indexes, import, share, calendar and appearance](/articles/ntu-timetable-redesign/toolbar.webp "Common tools sit in the middle and the rarer ones on the right. Hover any icon for its name and a short description.")
 
 The old dropdown, with its separate Calendar, Generate and AI tabs, is gone. A single toolbar sits above the grid, open by default on desktop. The plan switcher is on the left, everyday tools such as pick indexes, import, duplicate, share and calendar are next, and settings-type tools are on the right. Hover an icon for its name and a short description. If you close the toolbar, the planner remembers that.
 
@@ -72,19 +72,19 @@ On a phone the toolbar becomes a drawer with an icon, a title and a one-line des
 
 Generation options are no longer hidden behind a tab. They are shown by default in the side panel, below your modules and custom blocks.
 
-![The Tools button and drawer on a phone, listing pick indexes, import, duplicate, share and calendar, each with a one-line description](/articles/ntu-timetable-redesign/phone-tools.webp "On a phone, the Tools button opens a drawer with every tool and what it does.")
+![Mobile Tools drawer in NTUMods timetable listing pick indexes, import, duplicate, share and calendar](/articles/ntu-timetable-redesign/phone-tools.webp "On a phone, the Tools button opens a drawer with every tool and what it does.")
 
 ## Put the panel where it suits you
 
 The side panel holds your registered modules, custom blocks, generation settings and the walking preview. On a wide screen it sits beside the grid, which is best when the timetable is narrow. When you have many classes in a week, the layout button in the toolbar moves the panel below the grid so the timetable gets the full width. The planner offers this itself when it detects that the grid is wide.
 
-![The timetable with the toolbar and grid at full width, and the search box, registered modules, custom blocks, generation settings and walking preview laid out in a row underneath](/articles/ntu-timetable-redesign/layout-below.webp "With the panel below the grid, the timetable gets the full width and the panel sections sit side by side.")
+![Full-width NTUMods timetable layout with search, modules, custom blocks and walking preview below](/articles/ntu-timetable-redesign/layout-below.webp "With the panel below the grid, the timetable gets the full width and the panel sections sit side by side.")
 
 Each section of the panel can be collapsed, has a short explanation behind its info icon, and uses the same row layout, so registered modules and custom blocks line up with each other.
 
 ## Change how it looks
 
-![The Appearance dialog showing a sticky preview of the six class types, sliders and toggles for radius, density and contrast, and six colour palettes](/articles/ntu-timetable-redesign/appearance.webp "The preview stays at the top while you scroll through the options.")
+![NTUMods timetable Appearance dialog showing class type preview, radius and density sliders and palettes](/articles/ntu-timetable-redesign/appearance.webp "The preview stays at the top while you scroll through the options.")
 
 The paint-palette icon in the toolbar opens Appearance. You can change the corner radius, the density and the contrast, and choose from six colour palettes for the class types: Classic, Soft, Vivid, Candy, 80s Terminal and Blueprint. The preview at the top shows each class type as you change things, and stays in place while the options scroll underneath it. On a phone it opens as a drawer.
 
@@ -100,13 +100,13 @@ Each registered module in the side panel has an eye button. A hidden module leav
 
 By default, a long class stretches the row it sits in, so rows end up with different heights. A new table setting, Standardised scale, gives every half-hour the same height, sized from the largest block in your timetable. Classes of the same length then look the same length, which makes gaps and clashes easier to judge at a glance. It is off by default.
 
-![The weekly grid with Standardised scale switched on, where every half-hour row has the same height and classes of the same length look the same length](/articles/ntu-timetable-redesign/standardised-scale.webp "Standardised scale: every half-hour is the same height, so a two-hour lab is visibly twice a one-hour lecture.")
+![NTUMods weekly timetable with Standardised scale enabled so equal-duration classes have equal height](/articles/ntu-timetable-redesign/standardised-scale.webp "Standardised scale: every half-hour is the same height, so a two-hour lab is visibly twice a one-hour lecture.")
 
 ## Save to calendar, with a preview
 
 The calendar button no longer downloads a file at once. It first shows what will be exported, so you can check the modules and the options before you download an .ics file for Google Calendar, Apple Calendar or Outlook.
 
-![The Add to your calendar dialog explaining what the .ics file contains, with Google, Apple and Outlook tabs, a note that the file is a snapshot, and a Download .ics button](/articles/ntu-timetable-redesign/calendar-preview.webp "The calendar dialog explains what you get and how to import it, with a tab for each calendar app.")
+![Add to your calendar dialog on NTUMods with Google, Apple and Outlook .ics import instructions](/articles/ntu-timetable-redesign/calendar-preview.webp "The calendar dialog explains what you get and how to import it, with a tab for each calendar app.")
 
 ## A cleaner shared timetable page
 

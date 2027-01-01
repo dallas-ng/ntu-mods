@@ -312,7 +312,10 @@ const FaqContent = ({ children, mobileNav, dataStatus = [] }: Props) => {
           />
 
           {FAQ_GROUPS.map((group) => (
-            <div key={group.id} className="space-y-3">
+            <section
+              key={group.id}
+              aria-labelledby={group.id}
+              className="space-y-3">
               <h2
                 id={group.id}
                 className="scroll-mt-20 pt-2 text-2xl font-semibold tracking-tight">
@@ -356,17 +359,18 @@ const FaqContent = ({ children, mobileNav, dataStatus = [] }: Props) => {
                   </section>
                 )
               )}
-            </div>
+            </section>
           ))}
 
-          <div
+          <section
             id="feedback"
+            aria-labelledby="feedback-heading"
             className={cn(
               cardVariants(),
               "flex scroll-mt-20 flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
             )}>
             <div>
-              <SectionHeading>
+              <SectionHeading id="feedback-heading">
                 Feedback
                 <HeadingAnchor id="feedback" label="Feedback" />
               </SectionHeading>
@@ -376,10 +380,10 @@ const FaqContent = ({ children, mobileNav, dataStatus = [] }: Props) => {
               </p>
             </div>
 
-            <a href="/feedback">
-              <Button>Share feedback</Button>
-            </a>
-          </div>
+            <Button asChild>
+              <a href="/feedback">Share feedback</a>
+            </Button>
+          </section>
         </div>
 
         {children}

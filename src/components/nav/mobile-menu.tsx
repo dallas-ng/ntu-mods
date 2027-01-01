@@ -266,7 +266,7 @@ const MobileMenu = ({ open, onOpenChange, returnFocusTo }: MobileMenuProps) => {
             <a href="/" className="flex items-center gap-2">
               <img
                 src="/logo.webp"
-                alt="Logo"
+                alt=""
                 width={24}
                 height={24}
                 className="size-6 object-contain"

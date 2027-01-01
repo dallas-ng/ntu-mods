@@ -55,7 +55,9 @@ export function CohortSourceMeta({
 }) {
   return (
     <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-      <span>Updated {formatShortDate(updatedOn)}</span>
+      <span>
+        Updated <time dateTime={updatedOn}>{formatShortDate(updatedOn)}</time>
+      </span>
       <TextLink
         href={sourceUrl}
         target="_blank"

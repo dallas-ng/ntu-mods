@@ -168,29 +168,31 @@ const breadcrumbs = [
           class="text-muted-foreground text-xs font-medium tracking-wide uppercase">
           Main guide
         </p>
-        <p class="text-xl leading-snug font-semibold tracking-tight">
+        <h3 class="text-xl leading-snug font-semibold tracking-tight">
           {MAIN_GUIDE.title}
-        </p>
+        </h3>
         <p class="text-muted-foreground text-sm leading-relaxed">
           {MAIN_GUIDE.description}
         </p>
         <CardCta className="pt-1">Read the guide</CardCta>
       </a>
 
-      <div class="grid gap-3 sm:grid-cols-3">
+      <ul class="grid gap-3 sm:grid-cols-3">
         {
           RELATED_GUIDES.map(({ href, title, description }) => (
-            <a
-              href={href}
-              class:list={[cardVariants({ interactive: true }), "group p-4"]}>
-              <p class="text-sm leading-snug font-medium">{title}</p>
-              <p class="text-muted-foreground mt-1 text-sm leading-relaxed">
-                {description}
-              </p>
-            </a>
+            <li class="contents">
+              <a
+                href={href}
+                class:list={[cardVariants({ interactive: true }), "group p-4"]}>
+                <h3 class="text-sm leading-snug font-medium">{title}</h3>
+                <p class="text-muted-foreground mt-1 text-sm leading-relaxed">
+                  {description}
+                </p>
+              </a>
+            </li>
           ))
         }
-      </div>
+      </ul>
     </div>
   </section>
 

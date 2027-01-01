@@ -33,7 +33,7 @@ const FeedbackSection = ({ newFeature }: { newFeature?: string }) => {
   const starters = newFeature ? NEW_FEATURE_STARTERS : STARTERS
 
   return (
-    <section
+    <aside
       data-nosnippet
       aria-labelledby="feedback-heading"
       className="mt-20 mb-4 px-4 lg:px-5">
@@ -44,11 +44,11 @@ const FeedbackSection = ({ newFeature }: { newFeature?: string }) => {
         )}>
         <div className="space-y-8">
           <div className="space-y-5">
-            <h2
+            <p
               id="feedback-heading"
               className="text-3xl leading-tight font-bold tracking-tighter text-balance md:text-4xl">
               {newFeature ? `${newFeature} is new` : "Found something wrong?"}
-            </h2>
+            </p>
             <p className="max-w-md text-base leading-relaxed text-pretty md:text-lg">
               {newFeature
                 ? "All feedback is welcome, good or bad. Tell me what works, what does not and what is missing, and I will look at it."
@@ -82,7 +82,7 @@ const FeedbackSection = ({ newFeature }: { newFeature?: string }) => {
 
         <FeedbackCard divClassName="bg-background sm:p-6" starter={starter} />
       </div>
-    </section>
+    </aside>
   )
 }
 

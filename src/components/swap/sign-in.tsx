@@ -173,7 +173,11 @@ const SignIn = ({
           void send(address)
         }}>
         <div className="space-y-1">
-          {!bare && <SectionHeading as="h3">{SIGN_IN_TITLE}</SectionHeading>}
+          {!bare && (
+            <SectionHeading as="h2" className="text-base tracking-normal">
+              {SIGN_IN_TITLE}
+            </SectionHeading>
+          )}
           <p className="text-muted-foreground text-sm">
             We email you a 6-digit code. There is no password. {purpose}
           </p>
@@ -226,7 +230,11 @@ const SignIn = ({
         else setError("Enter all 6 digits.")
       }}>
       <div className="space-y-1">
-        {!bare && <SectionHeading as="h3">Enter your code</SectionHeading>}
+        {!bare && (
+          <SectionHeading as="h2" className="text-base tracking-normal">
+            Enter your code
+          </SectionHeading>
+        )}
         <p
           className="text-muted-foreground text-sm break-words"
           aria-live="polite">

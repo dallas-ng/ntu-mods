@@ -138,27 +138,29 @@ const guides = articleLinks
         {isHub ? (
           <TopicHubList client:load topics={hubTopics} />
         ) : (
-          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul class="grid list-none gap-3 pl-0 sm:grid-cols-2 lg:grid-cols-3">
             {children.map(({ page: child, count }) => (
-              <a
-                href={child.path}
-                class:list={[
-                  cardVariants({ interactive: true }),
-                  "group flex flex-col p-4"
-                ]}>
-                <span class="text-base font-semibold">{child.name}</span>
-                <span class="text-muted-foreground mt-1 text-sm text-pretty">
-                  {child.summary}
-                </span>
-                <span class="text-muted-foreground mt-3 text-xs tabular-nums">
-                  {formatCount(count)} modules
-                </span>
-                <span class="mt-auto pt-3">
-                  <CardCta>{child.cardCta ?? "Browse the list"}</CardCta>
-                </span>
-              </a>
+              <li>
+                <a
+                  href={child.path}
+                  class:list={[
+                    cardVariants({ interactive: true }),
+                    "group flex h-full flex-col p-4"
+                  ]}>
+                  <h3 class="text-base font-semibold">{child.name}</h3>
+                  <span class="text-muted-foreground mt-1 text-sm text-pretty">
+                    {child.summary}
+                  </span>
+                  <span class="text-muted-foreground mt-3 text-xs tabular-nums">
+                    {formatCount(count)} modules
+                  </span>
+                  <span class="mt-auto pt-3">
+                    <CardCta>{child.cardCta ?? "Browse the list"}</CardCta>
+                  </span>
+                </a>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </section>
     )
@@ -207,11 +209,13 @@ const guides = articleLinks
             View all articles
           </TextLink>
         </div>
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <ul class="grid list-none grid-cols-1 gap-3 pl-0 md:grid-cols-2 lg:grid-cols-3">
           {guides.map((article) => (
-            <ArticleCard article={article} />
+            <li>
+              <ArticleCard article={article} />
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
     )
   }

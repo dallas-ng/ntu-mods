@@ -470,7 +470,7 @@ export default function AuProgress({
           <div className={cn(cardVariants(), "space-y-5 p-5")}>
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0 space-y-1">
-                <SectionHeading as="h3">
+                <SectionHeading as="h2" className="text-base">
                   {selected?.name ?? parsed.programme ?? "Your degree"}
                 </SectionHeading>
                 <p className="text-muted-foreground text-xs">

@@ -172,9 +172,10 @@ const delivery = PUBLIC_SURFACES.flatMap((s) =>
     <p>
       NTU publishes one programme AU requirements PDF for each intake. The {
         programmeAu.label
-      } figures come from the version dated {
-        formatUpdatedDate(programmeAu.updatedOn)
-      }.
+      } figures come from the version dated <time
+        datetime={programmeAu.updatedOn}
+        >{formatUpdatedDate(programmeAu.updatedOn)}</time
+      >.
     </p>
     <p>
       Index vacancies move faster, so they are not in the data files. They come
@@ -213,9 +214,9 @@ const delivery = PUBLIC_SURFACES.flatMap((s) =>
       <table class="data-table text-sm!">
         <thead>
           <tr>
-            <th>Surface</th>
-            <th>Reads from</th>
-            <th>How long a copy can last</th>
+            <th scope="col">Surface</th>
+            <th scope="col">Reads from</th>
+            <th scope="col">How long a copy can last</th>
           </tr>
         </thead>
         <tbody>

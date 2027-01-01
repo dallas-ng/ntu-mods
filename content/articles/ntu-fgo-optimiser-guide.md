@@ -23,7 +23,7 @@ If you are new to FGO itself, read [NTU FGO: What It Is and How It Works](/artic
 
 ## Step 1: Upload your transcript
 
-![NTUMods FGO optimiser upload box for an NTU transcript or Degree Audit PDF, with Choose PDF and Try with sample data buttons, an optional data sharing checkbox and three numbered steps](/articles/ntu-fgo-optimiser-guide/upload.webp "Upload your official NTU transcript PDF. It is read in your browser and never uploaded.")
+![NTUMods FGO optimiser upload box for an NTU transcript or Degree Audit PDF with sample data option](/articles/ntu-fgo-optimiser-guide/upload.webp "Upload your official NTU transcript PDF. It is read in your browser and never uploaded.")
 
 Download your official transcript PDF from the Self-Help Transcript System, or save your [Degree Audit](/articles/ntu-degree-audit-guide) as a PDF. The [NTU student portals guide](/articles/ntu-student-portal-links) links to both. NIE students can use the Academic Progress Report instead.
 
@@ -33,7 +33,7 @@ To explore first, choose **Try with sample data**. The screenshots below use tha
 
 ## Step 2: Check your modules and quota
 
-![NTU FGO optimiser module table grouped by semester with grade, AU, impact and type columns, beside the projected CGPA, FGO quota meters and the Auto-optimise button](/articles/ntu-fgo-optimiser-guide/transcript.webp "Every graded module with the CGPA change that using FGO on it would make.")
+![NTU FGO optimiser module table with grade, AU and CGPA impact columns beside quota meters](/articles/ntu-fgo-optimiser-guide/transcript.webp "Every graded module with the CGPA change that using FGO on it would make.")
 
 The optimiser lists every module from your transcript, grouped by semester. Before optimising, check three things.
 
@@ -49,7 +49,7 @@ The **Impact** column shows how much your CGPA would change if you Flexible-Grad
 
 ## Step 3: Auto-optimise
 
-![NTU FGO optimiser after Auto-optimise, with three modules ticked, projected CGPA rising from 3.21 to 3.81 and a Declare in the FGO portal list](/articles/ntu-fgo-optimiser-guide/optimised.webp "After Auto-optimise: three modules picked, projected CGPA up from 3.21 to 3.81, and a list to declare in the FGO portal.")
+![NTU FGO optimiser after Auto-optimise showing three selected modules and projected CGPA rise to 3.81](/articles/ntu-fgo-optimiser-guide/optimised.webp "After Auto-optimise: three modules picked, projected CGPA up from 3.21 to 3.81, and a list to declare in the FGO portal.")
 
 Press **Auto-optimise**. The tool tests the combinations of eligible modules that fit your remaining quota and the 12 AU cap, and ticks the set that gives the highest CGPA.
 

@@ -60,9 +60,9 @@ const ModsEmptyCard = ({
         {offered ? (
           <p className="text-sm">
             Not offered in {currentSemesterLabel}.{" "}
-            <span className="font-medium">
+            <b className="font-medium">
               {offered.code} {offered.title}
-            </span>{" "}
+            </b>{" "}
             {offeringText(offered)}.
           </p>
         ) : (

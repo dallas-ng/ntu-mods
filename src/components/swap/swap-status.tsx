@@ -23,6 +23,7 @@ const SwapStatus = ({
   if (!text && failed) return null
   return (
     <section
+      aria-label="Marketplace status"
       className={cn(
         // The most lines a phase's detail takes on a phone.
         "flex min-h-[5.25rem] items-center gap-3 rounded-2xl px-5 py-4 max-[20.5rem]:min-h-[6.25rem] sm:min-h-0",
