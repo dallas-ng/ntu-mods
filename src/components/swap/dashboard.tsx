@@ -8,7 +8,7 @@ import {
   saveProfile,
   signOut
 } from "@/hooks/use-swap-me"
-import { sgtDay, sgtDayTime } from "@/lib/singapore-time"
+import { sgtDay, sgtDayTime, singaporeDateParts } from "@/lib/singapore-time"
 import { parseName } from "@/lib/swap/config"
 import { choicesOf } from "@/lib/swap/choices"
 import type { SwapPhase } from "@/lib/swap/phase"
@@ -274,7 +274,11 @@ const Settings = ({ me }: { me: SignedIn }) => {
                   <span className="wrap-anywhere">{me.email}</span>
                   <span className="block">
                     Your account is deleted automatically on{" "}
-                    {sgtDay(me.expiresAt)}.
+                    <time
+                      dateTime={singaporeDateParts(new Date(me.expiresAt)).iso}>
+                      {sgtDay(me.expiresAt)}
+                    </time>
+                    .
                   </span>
                 </>
               }
@@ -401,7 +405,7 @@ const Dashboard = ({
   if (asked.length)
     return (
       <div ref={rootRef} tabIndex={-1} className="space-y-8 outline-none">
-        <section className="space-y-3">
+        <section aria-label="Matches to answer" className="space-y-3">
           <div className={HEADING_ROW}>
             <p className="text-sm">Answer this to get back to your swaps.</p>
             {settings}
@@ -487,14 +491,28 @@ const Dashboard = ({
               {!matches.length && settings}
             </div>
             <p className="text-muted-foreground text-sm">
-              {!open
-                ? `New requests are not open right now. ${closedNote}`
-                : !waiting.length
-                  ? "No requests yet. Post the index you have and the ones you want. We email you when there is a match."
-                  : me.contactLimit
-                    ? `You have been matched with as many students as we allow${me.contactLimit.until === null ? " this semester, so we are not looking for more." : ` in a day. We look for more from ${sgtDayTime(me.contactLimit.until)}.`}`
-                    : waiting.some(({ status }) => status === "open") &&
-                      `We are looking for a match${me.autoAccept && !me.autoAcceptPaused ? " and will accept it for you" : ""}. We email you when there is one, or when an index you want gets a vacancy.`}
+              {!open ? (
+                `New requests are not open right now. ${closedNote}`
+              ) : !waiting.length ? (
+                "No requests yet. Post the index you have and the ones you want. We email you when there is a match."
+              ) : me.contactLimit ? (
+                me.contactLimit.until === null ? (
+                  "You have been matched with as many students as we allow this semester, so we are not looking for more."
+                ) : (
+                  <>
+                    You have been matched with as many students as we allow in a
+                    day. We look for more from{" "}
+                    <time
+                      dateTime={new Date(me.contactLimit.until).toISOString()}>
+                      {sgtDayTime(me.contactLimit.until)}
+                    </time>
+                    .
+                  </>
+                )
+              ) : (
+                waiting.some(({ status }) => status === "open") &&
+                `We are looking for a match${me.autoAccept && !me.autoAcceptPaused ? " and will accept it for you" : ""}. We email you when there is one, or when an index you want gets a vacancy.`
+              )}
             </p>
           </div>
           {waiting.length > 0 && (

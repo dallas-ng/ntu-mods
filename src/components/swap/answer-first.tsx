@@ -4,7 +4,7 @@ import { useState } from "react"
 
 import { useStarsOpensAt } from "@/hooks/use-swap-board"
 import { answerMatch } from "@/hooks/use-swap-me"
-import { sgtDay } from "@/lib/singapore-time"
+import { sgtDay, singaporeDateParts } from "@/lib/singapore-time"
 import type { MatchAction, MyMatch } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
 import { ModalFooter, ModalSection } from "@/components/ui/modal-parts"
@@ -36,7 +36,20 @@ const AnswerFirst = ({
   const { busy, error, run } = useAction()
   const { give, get, asking, theyAccepted } = match
   const starsOpensAt = useStarsOpensAt()
-  const swap = `then swap${starsOpensAt === null ? "" : ` when the add/drop period starts on ${sgtDay(starsOpensAt)}`}`
+  const swap = (
+    <>
+      then swap
+      {starsOpensAt !== null && (
+        <>
+          {" "}
+          when the add/drop period starts on{" "}
+          <time dateTime={singaporeDateParts(new Date(starsOpensAt)).iso}>
+            {sgtDay(starsOpensAt)}
+          </time>
+        </>
+      )}
+    </>
+  )
   const answer = (action: MatchAction, done: string) =>
     void run(() => answerMatch(match.id, action), done).then(
       (ok) => ok && onAnswered?.()
@@ -84,9 +97,14 @@ const AnswerFirst = ({
           </ModalSection>
           <ul className="text-muted-foreground list-disc space-y-1 pl-5">
             <li>
-              {theyAccepted
-                ? `Accept: you get each other's contact, ${swap}.`
-                : `Accept: once they accept too, you get each other's contact, ${swap}.`}
+              {theyAccepted ? (
+                <>Accept: you get each other&apos;s contact, {swap}.</>
+              ) : (
+                <>
+                  Accept: once they accept too, you get each other&apos;s
+                  contact, {swap}.
+                </>
+              )}
             </li>
             <li>
               Decline: both requests open again and we look for someone else.

@@ -51,7 +51,8 @@ export const Deadline = ({
         {timeLeft(at, now)}
       </span>
       <span className="text-muted-foreground">
-        {label} {sgtDayTime(at)}
+        {label}{" "}
+        <time dateTime={new Date(at).toISOString()}>{sgtDayTime(at)}</time>
       </span>
     </div>
   )

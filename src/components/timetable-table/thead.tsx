@@ -9,10 +9,10 @@ interface Props {
 export const TimetableTableThead = ({ days, maxDayColumns }: Props) => (
   <thead>
     <tr>
-      <th className={TABLE_SETTINGS.TIMESLOT_CLASS}></th>
+      <th scope="col" className={TABLE_SETTINGS.TIMESLOT_CLASS}></th>
 
       {Array.from({ length: days }, (_, i) => (
-        <th key={i} colSpan={maxDayColumns[i + 1]}>
+        <th key={i} scope="col" colSpan={maxDayColumns[i + 1]}>
           {shortDayName(i + 1)}
         </th>
       ))}

@@ -2,7 +2,7 @@
 
 import { useRef } from "react"
 
-import { sgtDay } from "@/lib/singapore-time"
+import { sgtDay, singaporeDateParts } from "@/lib/singapore-time"
 import type { SwapBoard } from "@/lib/swap/types"
 import { Button } from "@/components/ui/button"
 import { ModalFooter } from "@/components/ui/modal-parts"
@@ -22,12 +22,21 @@ const steps = (board: SwapBoard | null) => [
   },
   {
     title: "Swap in the add/drop period",
-    body:
-      "You both accept, then swap in STARS" +
-      (board?.addDropAt && board.phase !== "add_drop"
-        ? ` from ${sgtDay(board.addDropAt)}`
-        : "") +
-      ". Never share your password."
+    body: (
+      <>
+        You both accept, then swap in STARS
+        {board?.addDropAt && board.phase !== "add_drop" ? (
+          <>
+            {" "}
+            from{" "}
+            <time dateTime={singaporeDateParts(new Date(board.addDropAt)).iso}>
+              {sgtDay(board.addDropAt)}
+            </time>
+          </>
+        ) : null}
+        . Never share your password.
+      </>
+    )
   }
 ]
 
