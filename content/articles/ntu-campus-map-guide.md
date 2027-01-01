@@ -24,13 +24,13 @@ The [NTUMods campus map](/maps) is built to answer that question quickly. It cov
 
 ## Find your lecture theatre or tutorial room
 
-![The NTUMods campus map search box showing LKC-LT and three related results with their level, above the popular walks list](/articles/ntu-campus-map-guide/search.webp "Type the venue exactly as it appears on your timetable. Results show the building and the level.")
+![NTU campus map search box on NTUMods showing LKC-LT results with building levels](/articles/ntu-campus-map-guide/search.webp "Type the venue exactly as it appears on your timetable. Results show the building and the level.")
 
 Use the search box at the top left. Type the venue from your timetable or from STARS, such as LKC-LT, LT19A, TR+3 or LHN-TR+12. Matches appear as you type, ranked so that an exact room code comes first.
 
 The search also understands the words students use. Type gym, hostel, canteen, toilet or carpark and the map finds the matching places even when their official names are different.
 
-![The NTUMods campus map with the Lee Kong Chian Lecture Theatre selected, showing a place card with its level, building and room code, and directions buttons](/articles/ntu-campus-map-guide/room-level.webp "A room card shows the level, the building and the room code, with buttons for directions and sharing.")
+![Lee Kong Chian Lecture Theatre selected on NTU campus map with level, room code and directions](/articles/ntu-campus-map-guide/room-level.webp "A room card shows the level, the building and the room code, with buttons for directions and sharing.")
 
 Selecting a result opens a card with the room name, the building, the level and the official room code. Tap the building name to see every classroom in it, or tap the level to open that floor plan.
 
@@ -49,7 +49,7 @@ A B before the number means a basement level, so B2 is two levels below ground. 
 
 ## See which level a room is on
 
-![The NTUMods campus map showing the indoor floor plan of North Spine level 4, with lecture theatres highlighted and stairs and lifts marked](/articles/ntu-campus-map-guide/floor-plan.webp "Level 4 of North Spine. Rooms with classes are highlighted, and stairs and lifts are marked on every level.")
+![Indoor floor plan of NTU North Spine level 4 on NTUMods with lecture theatres, stairs and lifts](/articles/ntu-campus-map-guide/floor-plan.webp "Level 4 of North Spine. Rooms with classes are highlighted, and stairs and lifts are marked on every level.")
 
 NTU buildings stack many floors, and the entrance you use is often not the level of your class. The Level button on the map shows any floor from Basement 7 up to Level 9. Rooms that hold classes are highlighted, and stairs and lifts are marked so you can plan the vertical part of the walk before you arrive.
 
@@ -57,7 +57,7 @@ The map has indoor floor plans for the {{venues.floor-plans}} buildings that hol
 
 ## Find halls, food, bus stops, car parks and toilets
 
-![The NTUMods campus map with the Food category selected, showing food outlets as icon markers on the map and a list of outlets with their level](/articles/ntu-campus-map-guide/browse-food.webp "Pick a category to see every place of that type on the map and in a list. Type in the search box to filter within it.")
+![NTU campus map filtered by Food category showing canteen markers and outlet levels](/articles/ntu-campus-map-guide/browse-food.webp "Pick a category to see every place of that type on the map and in a list. Type in the search box to filter within it.")
 
 The chips above the map open lists of the places students ask about most. The map currently knows about:
 
@@ -76,7 +76,7 @@ Pick a category and its places appear on the map as icon markers. Type in the se
 
 ## Work out the walk between classes
 
-![The NTUMods campus map showing a walking route from LT1 to LHN-LT with a 4 minute estimate and a step by step list of levels, stairs and lifts](/articles/ntu-campus-map-guide/directions.webp "Directions show the time, the distance and each step, including which levels to change between.")
+![NTU campus map walking directions from LT1 to LHN-LT with 4-minute estimate and level steps](/articles/ntu-campus-map-guide/directions.webp "Directions show the time, the distance and each step, including which levels to change between.")
 
 Back-to-back classes in different buildings are the most common reason for being late. Choose Directions, set a start and an end, and the map draws the route and lists each step with its distance. Steps that change level are marked, with the stairs or lift to take.
 
@@ -86,7 +86,7 @@ The times are estimates at an easy walking pace and include stairs and lifts. Al
 
 ## Switch to satellite or hybrid view
 
-![The NTUMods campus map in hybrid view, with satellite imagery of the NTU campus and dark blue building boxes labelled with their names](/articles/ntu-campus-map-guide/hybrid.webp "Hybrid view puts the building outlines and names over satellite imagery. Tap Hybrid again to change the colour of the buildings.")
+![NTU campus map hybrid view overlaying labelled building outlines on satellite imagery](/articles/ntu-campus-map-guide/hybrid.webp "Hybrid view puts the building outlines and names over satellite imagery. Tap Hybrid again to change the colour of the buildings.")
 
 The Map button changes how the campus is drawn. Standard is a clean street map with lawns, water and roads. Satellite shows the real campus from above, which helps when you are trying to match the map to what you can see around you. Hybrid draws the building outlines and names on top of the satellite imagery.
 

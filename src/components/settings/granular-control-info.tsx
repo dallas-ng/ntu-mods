@@ -102,7 +102,7 @@ const GranularControlInfo = ({ onOpen }: { onOpen?: () => void }) => {
             </p>
             <Shot
               name="granular-class"
-              alt="The Appearance preview with the LEC box open on a colour picker and an opacity slider"
+              alt="NTUMods timetable Appearance preview with the LEC class colour picker and opacity slider"
               caption="The LEC box, open on its colour and opacity."
               width={960}
               height={290}
@@ -118,7 +118,7 @@ const GranularControlInfo = ({ onOpen }: { onOpen?: () => void }) => {
             </p>
             <Shot
               name="granular-module"
-              alt="A module's palette button open on a row for each of its class types"
+              alt="Module palette popover in NTUMods timetable showing colour controls per class type"
               caption="A module's palette button, with one row per class type."
               className="mx-auto max-w-sm"
               width={410}
