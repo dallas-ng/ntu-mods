@@ -86,7 +86,11 @@ export function createMcpHandlers(deps: McpDeps) {
 
   const loadModules = async () => {
     const data = await memo<ModulesFile | null>("/data/api/modules.json", false)
-    if (!data) throw new ToolError("The module list is unavailable.")
+    if (!data)
+      throw new ToolError(
+        "The module list is unavailable.",
+        "upstream_unavailable"
+      )
     return data.modules
   }
 
@@ -117,7 +121,7 @@ export function createMcpHandlers(deps: McpDeps) {
         return await fn()
       } catch (error) {
         console.error(`[mcp] ${label} failed`, error)
-        throw new ToolError(UNAVAILABLE)
+        throw new ToolError(UNAVAILABLE, "upstream_unavailable")
       }
     }
   }

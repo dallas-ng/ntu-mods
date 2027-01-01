@@ -19,7 +19,7 @@ import {
 } from "@/lib/mcp/topics"
 import type { Args } from "@/lib/mcp/validate"
 import { recordApiMetric, uaProduct } from "@/lib/server/metrics"
-import { isToolError } from "@/lib/webmcp/core"
+import { isToolError, type ToolErrorCode } from "@/lib/webmcp/core"
 
 import {
   MCP_SERVER_NAME,
@@ -43,6 +43,15 @@ const text = (value: string, isError = false) => ({
   content: [{ type: "text" as const, text: value }],
   ...(isError ? { isError: true } : {})
 })
+
+const TOOL_RESULT_ERROR_CODES = new WeakMap<object, ToolErrorCode>()
+
+export const getToolResultErrorCode = (
+  result: unknown
+): ToolErrorCode | undefined =>
+  result !== null && typeof result === "object"
+    ? TOOL_RESULT_ERROR_CODES.get(result)
+    : undefined
 
 /**
  * One log line per call. Never the arguments: search queries are free text
@@ -141,7 +150,15 @@ export function createMcpServer(
         } catch (error) {
           if (isToolError(error)) {
             finish("tool_error")
-            return text(error.message, true)
+            const result = text(error.message, true)
+            const code = (error as { code?: unknown }).code
+            TOOL_RESULT_ERROR_CODES.set(
+              result,
+              typeof code === "string"
+                ? (code as ToolErrorCode)
+                : "invalid_input"
+            )
+            return result
           }
           if (reportError) {
             reportError(error, {

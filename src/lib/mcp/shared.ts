@@ -53,7 +53,8 @@ export function normaliseDate(value: string): string {
     date.getUTCDate() !== day
   ) {
     throw new ToolError(
-      `"${value.trim().slice(0, 40)}" is not a date. Use YYYY-MM-DD or a written date with the year, such as 23 November 2026.`
+      `"${value.trim().slice(0, 40)}" is not a date. Use YYYY-MM-DD or a written date with the year, such as 23 November 2026.`,
+      "invalid_input"
     )
   }
   return `${day} ${MONTH_NAMES[month]} ${year}`

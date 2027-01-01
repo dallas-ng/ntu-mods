@@ -375,12 +375,15 @@ const PrivacyContent = () => {
           and a short intent note from the assistant explaining why it called
           the tool. For course and planning tools, we do not log or send the
           tool arguments, search queries, results or error messages, and we do
-          not store calls in our own database. The server also provides a
-          send_feedback tool that an assistant may call to report a missing
-          capability, an issue or feedback about NTUMods; that call sends the
-          assistant&apos;s summary to PostHog so we know what to fix or build
-          next. PostHog&apos;s SDK automatically redacts emails, phone numbers,
-          IP addresses and card numbers from intent and feedback text before
+          not store calls in our own database. When a tool returns an error, we
+          may also send a fixed error category code such as{" "}
+          <code>invalid_code</code> or <code>unknown_semester</code>, but never
+          the free-text error message. The server also provides a send_feedback
+          tool that an assistant may call to report a missing capability, an
+          issue or feedback about NTUMods; that call sends the assistant&apos;s
+          summary to PostHog so we know what to fix or build next.
+          PostHog&apos;s SDK automatically redacts emails, phone numbers, IP
+          addresses and card numbers from intent and feedback text before
           sending, and we recommend avoiding personal details in prompts to your
           assistant. We do not share these records beyond those providers, and
           we do not use them for advertising. As with the API, we count requests

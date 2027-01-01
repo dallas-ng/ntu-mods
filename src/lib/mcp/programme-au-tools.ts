@@ -40,7 +40,8 @@ function findProgramme(
 ): ProgrammeAuEntry {
   // Ids and full names can be longer than a search query may be.
   const wanted = programmeAuArgs({ id: value }).id?.toLowerCase()
-  if (!wanted) throw new ToolError("programme needs an id or a name.")
+  if (!wanted)
+    throw new ToolError("programme needs an id or a name.", "invalid_input")
   const byId = programmes.find((p) => p.id === wanted)
   if (byId) return byId
   const byName = programmes.filter(
@@ -54,14 +55,16 @@ function findProgramme(
   if (matches.length === 1) return matches[0]
   if (matches.length === 0) {
     throw new ToolError(
-      `No programme matches "${query}". Use get_programme_au to search.`
+      `No programme matches "${query}". Use get_programme_au to search.`,
+      "not_found"
     )
   }
   throw new ToolError(
     `"${query}" matches ${matches.length} programmes. Pass one of these ids: ${matches
       .slice(0, 8)
       .map((p) => p.id)
-      .join(", ")}${matches.length > 8 ? ", ..." : ""}.`
+      .join(", ")}${matches.length > 8 ? ", ..." : ""}.`,
+    "ambiguous_programme"
   )
 }
 
@@ -85,7 +88,10 @@ export function degreeProgressResult(args: Args) {
   )
   const entry = findProgramme(file.programmes, args.programme)
   if (entry.flags.isTbc)
-    throw new ToolError(`${formatProgrammeDisplayName(entry)}: ${TBC_NOTE}`)
+    throw new ToolError(
+      `${formatProgrammeDisplayName(entry)}: ${TBC_NOTE}`,
+      "not_offered"
+    )
   const targets = computeBucketTargets(entry, { noPhysics })
   const buckets = PROGRESS_BUCKETS.map(([bucket, input]) => {
     const completed = args[input]
@@ -95,7 +101,10 @@ export function degreeProgressResult(args: Args) {
       completed < 0 ||
       completed > 300
     )
-      throw new ToolError(`${input} must be an AU count from 0 to 300.`)
+      throw new ToolError(
+        `${input} must be an AU count from 0 to 300.`,
+        "invalid_input"
+      )
     const required = targets[bucket]
     return {
       bucket,

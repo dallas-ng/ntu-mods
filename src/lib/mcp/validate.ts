@@ -43,7 +43,10 @@ export function moduleCode(args: Args): string {
     .trim()
     .toUpperCase()
   if (!MODULE_CODE_INPUT.test(value)) {
-    throw new ToolError(`"${preview(args.code)}" is not a valid module code.`)
+    throw new ToolError(
+      `"${preview(args.code)}" is not a valid module code.`,
+      "invalid_code"
+    )
   }
   return value
 }
@@ -57,7 +60,8 @@ export function semesterOf(args: Args) {
   const hasSemester = args.semester !== undefined
   if (hasYear !== hasSemester) {
     throw new ToolError(
-      "Pass both year and semester, or neither for the current semester."
+      "Pass both year and semester, or neither for the current semester.",
+      "invalid_semester"
     )
   }
   const year = String(args.year ?? currentYear).trim()
@@ -66,7 +70,8 @@ export function semesterOf(args: Args) {
     .toUpperCase()
   if (!KNOWN_SEMESTERS.has(semCode(year, semester))) {
     throw new ToolError(
-      `No data for ${preview(semCode(year, semester))}. Use list_semesters for the semesters that have data.`
+      `No data for ${preview(semCode(year, semester))}. Use list_semesters for the semesters that have data.`,
+      "unknown_semester"
     )
   }
   return { year, semester }

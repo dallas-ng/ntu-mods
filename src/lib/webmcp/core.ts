@@ -53,9 +53,26 @@ interface ModelContext {
   unregisterTool?: (name: string) => void
 }
 
+export type ToolErrorCode =
+  | "invalid_code"
+  | "unknown_semester"
+  | "invalid_semester"
+  | "invalid_input"
+  | "not_found"
+  | "ambiguous_programme"
+  | "not_offered"
+  | "upstream_unavailable"
+
 /** A failure the agent should read and act on, as opposed to a bug. */
 export class ToolError extends Error {
   name = "ToolError"
+
+  constructor(
+    message: string,
+    readonly code: ToolErrorCode = "invalid_input"
+  ) {
+    super(message)
+  }
 }
 
 // Matched by name as well as by class: a hot-reloaded or duplicated copy of

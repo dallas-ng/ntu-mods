@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@posthog/mcp", () => ({
   instrument: mocks.instrument,
+  newSessionId: () => "ses_test",
   PostHog: mocks.PostHog
 }))
 
@@ -109,6 +110,131 @@ describe("instrumentMcpServer", () => {
     expect(MCP_ANALYTICS_OPTIONS.eventOptions?.({} as never)).toEqual({
       process_person_profile: false
     })
+  })
+
+  it("tags known crawler probes on every $mcp_* event", () => {
+    const events = [
+      "$mcp_tool_call",
+      "$mcp_initialize",
+      "$mcp_tools_list",
+      "$mcp_unknown_tool"
+    ]
+    for (const eventName of events) {
+      const byName = {
+        event: eventName,
+        distinct_id: "ses_1",
+        properties: {
+          $mcp_tool_name: "get_module",
+          $mcp_client_name: "Toolhub-Crawler"
+        }
+      }
+      expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(byName as never)).toEqual({
+        ...byName,
+        properties: {
+          ...byName.properties,
+          is_probe: true,
+          ...(eventName === "$mcp_tool_call"
+            ? { $mcp_tool_category: "catalog" }
+            : {})
+        }
+      })
+
+      const byUserAgent = {
+        event: eventName,
+        distinct_id: "ses_1",
+        properties: {
+          $mcp_tool_name: "get_module",
+          $mcp_client_user_agent: "BrickBlueBot/2.1 (+https://example.com)"
+        }
+      }
+      expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(byUserAgent as never)).toEqual({
+        ...byUserAgent,
+        properties: {
+          ...byUserAgent.properties,
+          is_probe: true,
+          ...(eventName === "$mcp_tool_call"
+            ? { $mcp_tool_category: "catalog" }
+            : {})
+        }
+      })
+    }
+  })
+
+  it("does not tag real harnesses or other clients that contain bot", () => {
+    for (const clientName of [
+      "claude-code",
+      "openai-mcp",
+      "Anthropic/ClaudeAI",
+      "my-robotics-assistant"
+    ]) {
+      const event = {
+        event: "$mcp_tool_call",
+        distinct_id: "ses_1",
+        properties: {
+          $mcp_tool_name: "get_module",
+          $mcp_client_name: clientName
+        }
+      }
+      expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(event as never)).toEqual({
+        ...event,
+        properties: {
+          ...event.properties,
+          $mcp_tool_category: "catalog"
+        }
+      })
+    }
+    const byUserAgent = {
+      event: "$mcp_initialize",
+      distinct_id: "ses_1",
+      properties: {
+        $mcp_client_user_agent: "my-robotics-assistant/1.0"
+      }
+    }
+    expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(byUserAgent as never)).toBe(
+      byUserAgent
+    )
+  })
+
+  it("reports a fixed tool_error_code from ToolError results", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    const { createMcpServer } = await import("@/lib/server/mcp/server")
+    const { ToolError } = await import("@/lib/webmcp/core")
+    let fail = true
+    const { server } = createMcpServer({
+      get_module: () => {
+        if (fail) throw new ToolError("bad code", "invalid_code")
+        return { code: "AB1000" }
+      }
+    } as never)
+    const handler = (
+      server as unknown as {
+        _registeredTools: Record<
+          string,
+          { handler: (args: unknown, ctx: unknown) => Promise<unknown> }
+        >
+      }
+    )._registeredTools.get_module.handler
+    const ctx = { mcpReq: { envelope: {} } }
+
+    const errorResult = await handler({}, ctx)
+    expect(
+      MCP_ANALYTICS_OPTIONS.resultProperties?.({
+        toolName: "get_module",
+        result: errorResult,
+        request: {}
+      } as never)
+    ).toEqual({ tool_error_code: "invalid_code" })
+
+    fail = false
+    const okResult = await handler({}, ctx)
+    expect(
+      MCP_ANALYTICS_OPTIONS.resultProperties?.({
+        toolName: "get_module",
+        result: okResult,
+        request: {}
+      } as never)
+    ).toBeUndefined()
+    log.mockRestore()
   })
 
   it("does not log agent feedback notices to Worker logs", () => {
