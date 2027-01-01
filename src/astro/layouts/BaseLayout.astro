@@ -208,20 +208,24 @@ const swapClosesAt = swapPromoClosesAt(CURRENT_SEM, Date.now())
       // Runs before paint to avoid a light/dark flash — theme state lives in
       // localStorage, read by useTheme() (@/hooks/use-theme).
       ;(function () {
+        var t = "dark"
         try {
-          var t = localStorage.getItem("theme") || "dark"
-          var isDark =
-            t === "system"
-              ? window.matchMedia("(prefers-color-scheme: dark)").matches
-              : t === "dark"
-          if (isDark) document.documentElement.classList.add("dark")
-          // Position in THEMES (@/lib/theme), so the switcher's icon is right
-          // before it hydrates.
-          document.documentElement.style.setProperty(
-            "--theme-index",
-            String(Math.max(0, ["dark", "light", "system"].indexOf(t)))
-          )
-        } catch (e) {}
+          t = localStorage.getItem("theme") || "dark"
+        } catch (e) {
+          // Storage-blocked webviews still get "dark", matching readStoredTheme.
+          t = "dark"
+        }
+        var isDark =
+          t === "system"
+            ? window.matchMedia("(prefers-color-scheme: dark)").matches
+            : t === "dark"
+        if (isDark) document.documentElement.classList.add("dark")
+        // Position in THEMES (@/lib/theme), so the switcher's icon is right
+        // before it hydrates.
+        document.documentElement.style.setProperty(
+          "--theme-index",
+          String(Math.max(0, ["dark", "light", "system"].indexOf(t)))
+        )
       })()
     </script>
 
@@ -256,8 +260,16 @@ const swapClosesAt = swapPromoClosesAt(CURRENT_SEM, Date.now())
     }
     <div
       class={`bg-background flex min-h-screen flex-col ${outerClassName ?? ""}`}>
+      <a
+        href="#main-content"
+        class="focus:bg-background focus:text-foreground focus:ring-ring sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:ring-2 focus:outline-none"
+        >Skip to main content</a
+      >
       <Navbar />
-      <main class="relative flex-1 px-3 py-4 sm:py-6 lg:px-5">
+      <main
+        id="main-content"
+        tabindex="-1"
+        class="relative flex-1 px-3 py-4 sm:py-6 lg:px-5">
         <div class={containerClassNameValue}>
           <slot />
         </div>
@@ -292,7 +304,11 @@ const swapClosesAt = swapPromoClosesAt(CURRENT_SEM, Date.now())
         if (!link) return
         const id = link.getAttribute("href")?.slice(1)
         if (!id) return
-        const dest = document.getElementById(decodeURIComponent(id))
+        let decoded = id
+        try {
+          decoded = decodeURIComponent(id)
+        } catch {}
+        const dest = document.getElementById(decoded)
         if (!dest) return
         event.preventDefault()
         const reduce = window.matchMedia(
@@ -302,6 +318,8 @@ const swapClosesAt = swapPromoClosesAt(CURRENT_SEM, Date.now())
           behavior: reduce ? "auto" : "smooth",
           block: "start"
         })
+        if (!dest.hasAttribute("tabindex")) dest.setAttribute("tabindex", "-1")
+        dest.focus({ preventScroll: true })
         window.history.pushState(null, "", `#${id}`)
       })
     </script>
