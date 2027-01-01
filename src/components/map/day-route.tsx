@@ -77,6 +77,8 @@ export const useDayRoute = (
   useEffect(() => {
     if (!data) return
     let live = true
+    const tasks: (() => void)[] = []
+    const keys = new Set<string>()
     for (let i = 1; i < stops.length; i++) {
       const a = stops[i - 1]
       const b = stops[i]
@@ -86,22 +88,34 @@ export const useDayRoute = (
       if (!weeksOverlap(a.physicalWeeks, b.physicalWeeks)) continue
       const gap = b.start - a.end
       if (gap < 0 || gap > MAX_GAP) continue
-      void fetchWalk(from, to).then((walk) => {
-        if (!live) return
-        const w = walk ?? estimateWalk(from, to)
-        const walkMin = Math.max(1, Math.ceil(w.seconds / 60))
-        setLegs((prev) => ({
-          ...prev,
-          [`${a.id}>${b.id}`]: {
-            walk: w,
-            estimated: !walk,
-            gap,
-            walkMin,
-            status: legStatus(gap, walkMin)
-          }
-        }))
+      const key = `${a.id}>${b.id}`
+      keys.add(key)
+      tasks.push(() => {
+        void fetchWalk(from, to).then((walk) => {
+          if (!live) return
+          const w = walk ?? estimateWalk(from, to)
+          const walkMin = Math.max(1, Math.ceil(w.seconds / 60))
+          setLegs((prev) => ({
+            ...prev,
+            [key]: {
+              walk: w,
+              estimated: !walk,
+              gap,
+              walkMin,
+              status: legStatus(gap, walkMin)
+            }
+          }))
+        })
       })
     }
+    // Drop legs for stops that are no longer part of the day.
+    setLegs((prev) => {
+      const next: Record<string, Leg> = {}
+      for (const [key, leg] of Object.entries(prev))
+        if (keys.has(key)) next[key] = leg
+      return next
+    })
+    tasks.forEach((run) => run())
     return () => {
       live = false
     }

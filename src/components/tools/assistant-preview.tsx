@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ArrowUp } from "lucide-react"
 
 import { CLAUDE_COLOUR, ClaudeIcon, OpenAIIcon } from "@/components/brand-icons"
@@ -51,6 +51,7 @@ const Reveal = ({
 )
 
 const AssistantPreview = ({ compact = false }: { compact?: boolean }) => {
+  const rootRef = useRef<HTMLDivElement>(null)
   const [items, setItems] = useState<Item[]>([
     { id: 0, n: 0, sent: true, tool: true, answer: true }
   ])
@@ -59,20 +60,50 @@ const AssistantPreview = ({ compact = false }: { compact?: boolean }) => {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
     let live = true
+    let onscreen = true
+    let paused = document.hidden
     const patch = (id: number, p: Partial<Item>) =>
       setItems((list) =>
         list.map((it) => (it.id === id ? { ...it, ...p } : it))
       )
+    const pause = async () => {
+      while (live && paused) await sleep(100)
+    }
+    const wait = async (ms: number) => {
+      await pause()
+      await sleep(ms)
+      await pause()
+    }
+    const updatePaused = () => {
+      paused = document.hidden || !onscreen
+    }
+    const io =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(([entry]) => {
+            onscreen = entry.isIntersecting
+            updatePaused()
+          })
+        : null
+    if (io && rootRef.current) io.observe(rootRef.current)
+    document.addEventListener("visibilitychange", updatePaused)
     const run = async () => {
       setItems([])
       for (let id = 0; live; id++) {
+        await pause()
+        if (!live) return
         const n = id % STEPS.length
         const { q } = STEPS[n]
         for (let c = 1; c <= q.length && live; c++) {
+          if (paused) await pause()
+          if (!live) return
           setTyped(q.slice(0, c))
-          await sleep(45)
+          await wait(45)
+          if (!live) return
         }
-        await sleep(350)
+        await wait(350)
+        if (!live) return
+        if (paused) await pause()
+        if (!live) return
         setTyped(null)
         // Older exchanges stay and scroll up; only the last few are kept.
         setItems((list) =>
@@ -80,23 +111,30 @@ const AssistantPreview = ({ compact = false }: { compact?: boolean }) => {
             -4
           )
         )
-        await sleep(30)
+        await wait(30)
+        if (!live) return
         patch(id, { sent: true })
-        await sleep(600)
+        await wait(600)
+        if (!live) return
         patch(id, { tool: true })
-        await sleep(1000)
+        await wait(1000)
+        if (!live) return
         patch(id, { answer: true })
-        await sleep(2800)
+        await wait(2800)
+        if (!live) return
       }
     }
     run()
     return () => {
       live = false
+      io?.disconnect()
+      document.removeEventListener("visibilitychange", updatePaused)
     }
   }, [])
 
   return (
     <div
+      ref={rootRef}
       className={`flex w-full max-w-md flex-col text-sm ${compact ? "gap-2 text-xs" : "gap-3"}`}
       aria-hidden>
       <div

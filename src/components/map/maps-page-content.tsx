@@ -203,11 +203,25 @@ const project1d = (v: number, rate = 0.998) => ((v / 1000) * rate) / (1 - rate)
 const MapsPageContent = () => {
   const desktop = useMediaQuery("(min-width: 1024px)")
   const [data, setData] = useState<VenueData | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
+    let live = true
+    setFailed(false)
     // A transition, so the data, the places index and the map's own first
     // render yield to the browser instead of landing as one long task.
-    loadVenueData().then((d) => startTransition(() => setData(d)))
-  }, [])
+    loadVenueData().then(
+      (d) => {
+        if (live) startTransition(() => setData(d))
+      },
+      () => {
+        if (live) setFailed(true)
+      }
+    )
+    return () => {
+      live = false
+    }
+  }, [attempt])
   const places = useMemo(() => (data ? buildPlaces(data) : []), [data])
   const byId = useMemo(() => new Map(places.map((p) => [p.id, p])), [places])
 
@@ -990,6 +1004,22 @@ const MapsPageContent = () => {
                 </div>
               </Sheet>
             </>
+          ) : failed ? (
+            <div
+              role="alert"
+              className="bg-muted absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center">
+              <p className="font-medium">The campus map could not load.</p>
+              <p className="text-muted-foreground text-sm">
+                Check your connection and try again.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                className="mt-2"
+                onClick={() => setAttempt((n) => n + 1)}>
+                Try again
+              </Button>
+            </div>
           ) : (
             <MapSkeleton />
           )}
@@ -1112,6 +1142,11 @@ const SearchPill = ({
             placeholder={
               scope ? `Search in ${scope}` : "Search a room, building or place"
             }
+            role="combobox"
+            aria-expanded={showList}
+            aria-controls="map-search-list"
+            aria-haspopup="listbox"
+            aria-autocomplete="list"
             aria-label="Search the campus map"
             className="placeholder:text-muted-foreground h-full min-w-0 flex-1 bg-transparent text-base outline-none lg:text-sm"
           />
@@ -1143,7 +1178,7 @@ const SearchPill = ({
               FLOATING,
               "bg-popover animate-in fade-in-0 zoom-in-95 absolute top-[calc(100%+8px)] right-0 left-0 origin-top overflow-hidden rounded-2xl duration-150 motion-reduce:animate-none"
             )}>
-            <CommandList className="max-h-72">
+            <CommandList id="map-search-list" className="max-h-72">
               {results.length === 0 && !categoryHit && (
                 <CommandEmpty>No matching place.</CommandEmpty>
               )}
@@ -1436,7 +1471,15 @@ const Sheet = ({
               : "none"
         }}>
         <div
+          role="button"
+          tabIndex={0}
+          aria-label="Resize the drawer"
           className="flex h-7 shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing"
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" && e.key !== " ") return
+            e.preventDefault()
+            onDetent((detent + 1) % visible.length)
+          }}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId)
             track.current = {

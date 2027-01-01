@@ -185,7 +185,8 @@ const Month = ({
   return (
     <section
       id={`month-${month}`}
-      aria-label={name}
+      role="tabpanel"
+      aria-labelledby={`month-tab-${month}`}
       data-calendar-card={month}
       data-open={open}
       className={cardVariants({
@@ -390,6 +391,7 @@ const SemesterMonths = ({
             return (
               <TabsTrigger
                 key={month}
+                id={`month-tab-${month}`}
                 value={month}
                 aria-controls={`month-${month}`}
                 aria-label={week ? `${name}, ${week.name}` : name}>

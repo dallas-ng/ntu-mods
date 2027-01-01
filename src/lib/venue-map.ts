@@ -187,16 +187,28 @@ const chunkCache = new Map<number, Promise<BuildingChunk | null>>()
 let venueDataPromise: Promise<VenueData> | null = null
 
 /** One shared load, so it can start before the page has finished hydrating. */
-export const loadVenueData = () =>
-  (venueDataPromise ??= import("@/data/venues/venues.json").then(
-    (m) => m.default as unknown as VenueData
-  ))
+export const loadVenueData = () => {
+  if (!venueDataPromise) {
+    venueDataPromise = import("@/data/venues/venues.json")
+      .then((m) => m.default as unknown as VenueData)
+      .catch((err) => {
+        venueDataPromise = null
+        throw err
+      })
+  }
+  return venueDataPromise
+}
 
 export const loadChunk = (id: number) => {
   let p = chunkCache.get(id)
   if (!p) {
     const load = chunkLoaders[`../data/venues/buildings/${id}.json`]
-    p = load ? load().then((m) => m.default) : Promise.resolve(null)
+    p = (load ? load().then((m) => m.default) : Promise.resolve(null)).catch(
+      (err) => {
+        chunkCache.delete(id)
+        throw err
+      }
+    )
     chunkCache.set(id, p)
   }
   return p
