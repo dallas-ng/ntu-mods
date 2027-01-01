@@ -14,3 +14,4 @@ Astro + Cloudflare Workers site for NTU course data. Package manager: **pnpm**.
 - Index Marketplace operations: [docs/deployment.md](docs/deployment.md#index-marketplace).
 - Never type a count, module list or exam date into an article: use the `{{ }}` placeholders in `src/lib/server/article-data.ts`. `tests/policy/articles.test.ts` checks it.
 - Cloudflare dashboard settings that are not in the repo: [docs/deployment.md](docs/deployment.md).
+- Browser, edge, Worker and deploy caching rules and traps: [docs/caching.md](docs/caching.md).
