@@ -230,7 +230,7 @@ describe("config parity", () => {
     const missing = [
       ...new Set([
         ...configImports,
-        "@posthog/cli",
+        "hog",
         "@resvg/resvg-wasm",
         "satori",
         "tailwindcss",
