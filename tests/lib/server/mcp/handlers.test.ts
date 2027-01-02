@@ -533,7 +533,7 @@ describe("get_module_indexes", () => {
       handlers.get_module_indexes({ code: "AB1000", codes: ["AB1000"] })
     ).rejects.toThrow("Pass either code or codes, not both.")
     await expect(handlers.get_module_indexes({})).rejects.toThrow(
-      "Pass either code or codes, not both."
+      "Pass code (one module) or codes (a list)."
     )
     await expect(
       handlers.get_module_indexes({

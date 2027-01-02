@@ -81,22 +81,6 @@ export const isToolError = (error: unknown): error is Error =>
   error instanceof ToolError ||
   (error as Error | undefined)?.name === "ToolError"
 
-const TOOL_RESULT_ERROR_CODES = new WeakMap<object, ToolErrorCode>()
-
-export const tagToolResultErrorCode = (
-  result: object,
-  code: ToolErrorCode
-): void => {
-  TOOL_RESULT_ERROR_CODES.set(result, code)
-}
-
-export const getToolResultErrorCode = (
-  result: unknown
-): ToolErrorCode | undefined =>
-  result !== null && typeof result === "object"
-    ? TOOL_RESULT_ERROR_CODES.get(result)
-    : undefined
-
 export function getModelContext(): ModelContext | undefined {
   if (typeof window === "undefined") return undefined
   const candidate =

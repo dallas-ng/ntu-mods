@@ -11,7 +11,7 @@ import {
   type McpToolName
 } from "@/lib/mcp/tools"
 
-import { getToolResultErrorCode } from "@/lib/webmcp/core"
+import type { ToolErrorCode } from "@/lib/webmcp/core"
 
 // PostHog MCP Analytics via @posthog/mcp.
 // Privacy: tool arguments, responses and error messages are never sent
@@ -26,6 +26,18 @@ export const MCP_SERVER_VERSION = "1.1.2"
 export const POSTHOG_HOST = "https://us.i.posthog.com"
 
 const MCP_TOOLS_BY_NAME = new Map(MCP_TOOLS.map((tool) => [tool.name, tool]))
+
+// The SDK's Standard Schema wrapper hides `properties` from @posthog/mcp, so
+// `declared` is always false for registered tools; the source JSON schemas
+// still list every argument name a caller can legitimately send.
+const DECLARED_INPUT_KEYS = new Set(
+  MCP_TOOLS.flatMap((tool) => {
+    const properties = (
+      tool.inputSchema as { properties?: Record<string, unknown> }
+    ).properties
+    return properties ? Object.keys(properties) : []
+  })
+)
 
 // Exact known automated crawler and liveness probe identities. Never a broad
 // "bot" match: real assistants can contain "bot" in their names.
@@ -69,7 +81,11 @@ const PROBE_USER_AGENT_PREFIXES = [
   "RankSharkBot/",
   "reliability-bureau-spike/",
   "MCPCheckup-Probe/",
-  "mcp-index/"
+  "mcp-index/",
+  "agent2tool-verify/",
+  "kitscout-free-test/",
+  "reason-catalog-sync",
+  "DvalinAI-connector-verifier/"
 ].map((prefix) => prefix.toLowerCase())
 
 const isProbe = (properties: Record<string, unknown>): boolean => {
@@ -97,65 +113,78 @@ const serverBuild =
     ? rawServerBuild
     : undefined
 
-export const MCP_ANALYTICS_OPTIONS: MCPAnalyticsOptions = {
-  collectFeedback: true,
-  context: true,
-  captureModel: true,
-  enableConversationId: true,
-  captureParameters: false,
-  captureResponses: false,
-  captureErrorMessages: false,
-  enableExceptionAutocapture: false,
-  ...(serverBuild ? { serverBuild } : {}),
-  resolveOriginalTool: (toolName) => {
-    const tool = MCP_TOOLS_BY_NAME.get(toolName as McpToolName)
-    return tool
-      ? { inputSchema: tool.inputSchema as Record<string, unknown> }
-      : undefined
-  },
-  resultProperties: ({ result }) => {
-    const code = getToolResultErrorCode(result)
-    return code ? { tool_error_code: code } : undefined
-  },
-  beforeSend: (event) => {
-    const eventName = event.event
-    if (
-      typeof eventName !== "string" ||
-      !eventName.startsWith("$mcp_") ||
-      !event.properties
-    ) {
-      return event
-    }
-    const properties = event.properties as Record<string, unknown>
-    const additions: Record<string, unknown> = {}
-    if (properties.is_probe !== true && isProbe(properties)) {
-      additions.is_probe = true
-    }
-    if (eventName === "$mcp_tool_call" && !properties.$mcp_tool_category) {
+export function createMcpAnalyticsOptions(
+  takeToolErrorCode?: (toolName: string) => ToolErrorCode | undefined
+): MCPAnalyticsOptions {
+  return {
+    collectFeedback: true,
+    context: true,
+    captureModel: true,
+    enableConversationId: true,
+    captureParameters: false,
+    captureResponses: false,
+    captureErrorMessages: false,
+    enableExceptionAutocapture: false,
+    shouldRecordInputKey: (key, { declared }) =>
+      declared || DECLARED_INPUT_KEYS.has(key),
+    ...(serverBuild ? { serverBuild } : {}),
+    resolveOriginalTool: (toolName) => {
+      const tool = MCP_TOOLS_BY_NAME.get(toolName as McpToolName)
+      return tool
+        ? { inputSchema: tool.inputSchema as Record<string, unknown> }
+        : undefined
+    },
+    resultProperties: ({ toolName, result }) => {
+      if (!takeToolErrorCode) return undefined
+      if (
+        result === null ||
+        typeof result !== "object" ||
+        (result as { isError?: unknown }).isError !== true
+      ) {
+        return undefined
+      }
+      const code = takeToolErrorCode(toolName)
+      return code ? { tool_error_code: code } : undefined
+    },
+    beforeSend: (event) => {
+      const eventName = event.event
+      if (
+        typeof eventName !== "string" ||
+        !eventName.startsWith("$mcp_") ||
+        !event.properties
+      ) {
+        return event
+      }
+      const properties = event.properties as Record<string, unknown>
+      if (isProbe(properties)) return null
+      if (eventName !== "$mcp_tool_call" || properties.$mcp_tool_category) {
+        return event
+      }
       const toolName = properties.$mcp_tool_name
       if (
-        typeof toolName === "string" &&
-        Object.hasOwn(MCP_TOOL_CATEGORIES, toolName)
+        typeof toolName !== "string" ||
+        !Object.hasOwn(MCP_TOOL_CATEGORIES, toolName)
       ) {
-        additions.$mcp_tool_category =
-          MCP_TOOL_CATEGORIES[toolName as McpToolName]
+        return event
       }
-    }
-    if (Object.keys(additions).length === 0) return event
-    return {
-      ...event,
-      properties: {
-        ...properties,
-        ...additions
+      return {
+        ...event,
+        properties: {
+          ...properties,
+          $mcp_tool_category: MCP_TOOL_CATEGORIES[toolName as McpToolName]
+        }
       }
+    },
+    eventOptions: () => ({ process_person_profile: false }),
+    logger: (message) => {
+      if (message.startsWith("Agent feedback reported")) return
+      console.warn("[mcp] analytics", message)
     }
-  },
-  eventOptions: () => ({ process_person_profile: false }),
-  logger: (message) => {
-    if (message.startsWith("Agent feedback reported")) return
-    console.warn("[mcp] analytics", message)
   }
 }
+
+export const MCP_ANALYTICS_OPTIONS: MCPAnalyticsOptions =
+  createMcpAnalyticsOptions()
 
 export function createMcpPostHogClient(token: string): PostHog | undefined {
   try {
@@ -176,10 +205,17 @@ export function createMcpPostHogClient(token: string): PostHog | undefined {
 
 export function instrumentMcpServer(
   server: unknown,
-  posthog: PostHog
+  posthog: PostHog,
+  takeToolErrorCode?: (toolName: string) => ToolErrorCode | undefined
 ): McpAnalytics | undefined {
   try {
-    return instrument(server, posthog, MCP_ANALYTICS_OPTIONS)
+    return instrument(
+      server,
+      posthog,
+      takeToolErrorCode
+        ? createMcpAnalyticsOptions(takeToolErrorCode)
+        : MCP_ANALYTICS_OPTIONS
+    )
   } catch (error) {
     console.error("[mcp] analytics instrument failed", error)
     return undefined

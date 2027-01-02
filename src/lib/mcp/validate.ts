@@ -72,7 +72,13 @@ export function moduleCodes(
   | { mode: "batch"; entries: ModuleCodeEntry[] } {
   const hasCode = args.code !== undefined
   const hasCodes = args.codes !== undefined
-  if (hasCode === hasCodes) {
+  if (!hasCode && !hasCodes) {
+    throw new ToolError(
+      "Pass code (one module) or codes (a list).",
+      "invalid_input"
+    )
+  }
+  if (hasCode && hasCodes) {
     throw new ToolError("Pass either code or codes, not both.", "invalid_input")
   }
   if (hasCode) return { mode: "single", code: moduleCode(args) }

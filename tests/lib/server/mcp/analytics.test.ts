@@ -14,6 +14,7 @@ vi.mock("@posthog/mcp", () => ({
 // Another test file may have loaded the real client already
 vi.resetModules()
 const {
+  createMcpAnalyticsOptions,
   createMcpPostHogClient,
   flushMcpAnalytics,
   instrumentMcpServer,
@@ -112,7 +113,7 @@ describe("instrumentMcpServer", () => {
     })
   })
 
-  it("tags known crawler probes on every $mcp_* event", () => {
+  it("drops known crawler probes on every $mcp_* event", () => {
     const events = [
       "$mcp_tool_call",
       "$mcp_initialize",
@@ -128,16 +129,7 @@ describe("instrumentMcpServer", () => {
           $mcp_client_name: "Toolhub-Crawler"
         }
       }
-      expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(byName as never)).toEqual({
-        ...byName,
-        properties: {
-          ...byName.properties,
-          is_probe: true,
-          ...(eventName === "$mcp_tool_call"
-            ? { $mcp_tool_category: "catalog" }
-            : {})
-        }
-      })
+      expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(byName as never)).toBeNull()
 
       const byUserAgent = {
         event: eventName,
@@ -147,20 +139,32 @@ describe("instrumentMcpServer", () => {
           $mcp_client_user_agent: "BrickBlueBot/2.1 (+https://example.com)"
         }
       }
-      expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(byUserAgent as never)).toEqual({
-        ...byUserAgent,
-        properties: {
-          ...byUserAgent.properties,
-          is_probe: true,
-          ...(eventName === "$mcp_tool_call"
-            ? { $mcp_tool_category: "catalog" }
-            : {})
-        }
-      })
+      expect(
+        MCP_ANALYTICS_OPTIONS.beforeSend?.(byUserAgent as never)
+      ).toBeNull()
     }
   })
 
-  it("does not tag real harnesses or other clients that contain bot", () => {
+  it("drops the newly observed crawler probes by User-Agent prefix", () => {
+    for (const userAgent of [
+      "agent2tool-verify/1.0",
+      "kitscout-free-test/1",
+      "reason-catalog-sync",
+      "DvalinAI-connector-verifier/1.0"
+    ]) {
+      const event = {
+        event: "$mcp_tool_call",
+        distinct_id: "ses_1",
+        properties: {
+          $mcp_tool_name: "get_module",
+          $mcp_client_user_agent: userAgent
+        }
+      }
+      expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(event as never)).toBeNull()
+    }
+  })
+
+  it("does not drop real harnesses or other clients that contain bot", () => {
     for (const clientName of [
       "claude-code",
       "openai-mcp",
@@ -195,46 +199,80 @@ describe("instrumentMcpServer", () => {
     )
   })
 
-  it("reports a fixed tool_error_code from ToolError results", async () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => {})
-    const { createMcpServer } = await import("@/lib/server/mcp/server")
-    const { ToolError } = await import("@/lib/webmcp/core")
-    let fail = true
-    const { server } = createMcpServer({
-      get_module: () => {
-        if (fail) throw new ToolError("bad code", "invalid_code")
-        return { code: "AB1000" }
-      }
-    } as never)
-    const handler = (
-      server as unknown as {
-        _registeredTools: Record<
-          string,
-          { handler: (args: unknown, ctx: unknown) => Promise<unknown> }
-        >
-      }
-    )._registeredTools.get_module.handler
-    const ctx = { mcpReq: { envelope: {} } }
+  it("reports tool_error_code from takeToolErrorCode only on error results", () => {
+    const take = vi.fn(() => "invalid_code" as const)
+    const options = createMcpAnalyticsOptions(take)
 
-    const errorResult = await handler({}, ctx)
     expect(
-      MCP_ANALYTICS_OPTIONS.resultProperties?.({
+      options.resultProperties?.({
         toolName: "get_module",
-        result: errorResult,
+        result: { isError: true },
         request: {}
       } as never)
     ).toEqual({ tool_error_code: "invalid_code" })
+    expect(take).toHaveBeenCalledWith("get_module")
 
-    fail = false
-    const okResult = await handler({}, ctx)
+    for (const result of [
+      { content: [] },
+      { isError: false },
+      "not an object",
+      null
+    ]) {
+      expect(
+        options.resultProperties?.({
+          toolName: "get_module",
+          result,
+          request: {}
+        } as never)
+      ).toBeUndefined()
+    }
+    expect(take).toHaveBeenCalledTimes(1)
+
     expect(
-      MCP_ANALYTICS_OPTIONS.resultProperties?.({
+      createMcpAnalyticsOptions().resultProperties?.({
         toolName: "get_module",
-        result: okResult,
+        result: { isError: true },
         request: {}
       } as never)
     ).toBeUndefined()
-    log.mockRestore()
+  })
+
+  it("passes takeToolErrorCode through instrumentMcpServer", () => {
+    const analytics = { capture: vi.fn(), flush: vi.fn() }
+    mocks.instrument.mockReturnValueOnce(analytics)
+    const posthog = { capture: vi.fn() }
+    const take = vi.fn(() => "not_found" as const)
+
+    expect(instrumentMcpServer({}, posthog as never, take)).toBe(analytics)
+    const options = mocks.instrument.mock.calls[0][2]
+    expect(
+      options.resultProperties?.({
+        toolName: "get_module",
+        result: { isError: true },
+        request: {}
+      } as never)
+    ).toEqual({ tool_error_code: "not_found" })
+    expect(
+      options.resultProperties?.({
+        toolName: "get_module",
+        result: { content: [] },
+        request: {}
+      } as never)
+    ).toBeUndefined()
+    expect(take).toHaveBeenCalledWith("get_module")
+    expect(take).toHaveBeenCalledTimes(1)
+  })
+
+  it("records argument names declared by any MCP tool and redacts others", () => {
+    const record = MCP_ANALYTICS_OPTIONS.shouldRecordInputKey
+    expect(record).toBeTypeOf("function")
+    for (const key of ["code", "codes", "includeVacancies"]) {
+      expect(record?.(key, { declared: false })).toBe(true)
+    }
+    for (const key of ["secret", "module_code"]) {
+      expect(record?.(key, { declared: false })).toBe(false)
+    }
+    expect(record?.("anything", { declared: true })).toBe(true)
   })
 
   it("does not log agent feedback notices to Worker logs", () => {

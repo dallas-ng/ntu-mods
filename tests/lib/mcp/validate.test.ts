@@ -48,16 +48,20 @@ describe("moduleCodes", () => {
     })
   })
 
-  it("rejects both or neither", () => {
-    for (const args of [{}, { code: "SC1003", codes: ["SC1003"] }]) {
+  it("rejects both or neither with distinct messages", () => {
+    for (const [args, message] of [
+      [{}, "Pass code (one module) or codes (a list)."],
+      [
+        { code: "SC1003", codes: ["SC1003"] },
+        "Pass either code or codes, not both."
+      ]
+    ] as const) {
       expect(() => moduleCodes(args)).toThrow(ToolError)
       try {
         moduleCodes(args)
       } catch (error) {
         expect((error as ToolError).code).toBe("invalid_input")
-        expect((error as Error).message).toBe(
-          "Pass either code or codes, not both."
-        )
+        expect((error as Error).message).toBe(message)
       }
     }
   })
