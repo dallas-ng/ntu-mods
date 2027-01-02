@@ -439,8 +439,7 @@ export default defineConfig({
             output: { codeSplitting: { groups: CLIENT_CHUNKS } }
           },
           sourcemap:
-            process.env.POSTHOG_CLI_API_KEY &&
-            process.env.POSTHOG_CLI_PROJECT_ID
+            process.env.HOG_PERSONAL_API_KEY && process.env.HOG_PROJECT_ID
               ? "hidden"
               : false
         }

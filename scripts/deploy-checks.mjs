@@ -11,8 +11,8 @@ const REQUIRED = [
 ]
 const OPTIONAL = {
   SKIP_DEPENDENCY_INSTALL: "dependencies are installed twice",
-  POSTHOG_CLI_API_KEY: "source maps are not uploaded",
-  POSTHOG_CLI_PROJECT_ID: "source maps are not uploaded"
+  HOG_PERSONAL_API_KEY: "source maps are not uploaded",
+  HOG_PROJECT_ID: "source maps are not uploaded"
 }
 
 export function missingVariables(env) {

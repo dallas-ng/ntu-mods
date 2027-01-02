@@ -39,7 +39,7 @@ describe("runDeployChecks", () => {
       runDeployChecks({ env, files, query: applied(...files) })
     ).toThrow(/PUBLIC_POSTHOG_TOKEN.*CACHE_PURGE_TOKEN/)
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining("POSTHOG_CLI_API_KEY")
+      expect.stringContaining("HOG_PERSONAL_API_KEY")
     )
   })
 })

@@ -10,9 +10,8 @@ import { fileURLToPath } from "url"
 // previews) it only deletes them.
 //
 // Credentials are Workers Builds variables:
-//   POSTHOG_CLI_API_KEY     personal API key, scopes: error tracking write,
-//                           organization read
-//   POSTHOG_CLI_PROJECT_ID  the PostHog project ID
+//   HOG_PERSONAL_API_KEY  personal API key, scope: error_tracking:write
+//   HOG_PROJECT_ID        the PostHog project ID
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(__dirname, "..")
 const CLIENT_DIR = path.join(ROOT, "dist", "client")
@@ -51,10 +50,7 @@ const isPreview = branch !== undefined && branch !== "main"
 
 if (isPreview) {
   console.log(`[sourcemaps] Skipping upload: preview build (${branch})`)
-} else if (
-  process.env.POSTHOG_CLI_API_KEY &&
-  process.env.POSTHOG_CLI_PROJECT_ID
-) {
+} else if (process.env.HOG_PERSONAL_API_KEY && process.env.HOG_PROJECT_ID) {
   const version = releaseVersion()
   // symbol-set mode keeps release IDs out of the bundles: injecting them
   // would change a content-hashed file's bytes from one deploy to the next
@@ -62,10 +58,11 @@ if (isPreview) {
   const args = [
     "--host",
     "https://us.posthog.com",
-    "sourcemap",
+    "error-tracking",
     "process",
-    "--directory",
     ASSETS_DIR,
+    "--kind",
+    "js",
     "--release-name",
     "ntu-mods",
     "--release-mode",
@@ -73,11 +70,9 @@ if (isPreview) {
     "--delete-after",
     ...(version ? ["--release-version", version] : [])
   ]
-  const result = spawnSync(
-    path.join(ROOT, "node_modules", ".bin", "posthog-cli"),
-    args,
-    { stdio: "inherit" }
-  )
+  const result = spawnSync(path.join(ROOT, "node_modules", ".bin", "hog"), args, {
+    stdio: "inherit"
+  })
   // A failed upload costs readable stack traces for this deploy, not the
   // deploy itself, so it doesn't fail the build.
   if (result.status !== 0) {
@@ -87,7 +82,7 @@ if (isPreview) {
   }
 } else {
   console.log(
-    "[sourcemaps] Skipping upload: POSTHOG_CLI_API_KEY / POSTHOG_CLI_PROJECT_ID not set"
+    "[sourcemaps] Skipping upload: HOG_PERSONAL_API_KEY / HOG_PROJECT_ID not set"
   )
 }
 
