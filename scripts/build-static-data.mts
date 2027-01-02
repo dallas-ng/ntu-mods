@@ -274,6 +274,13 @@ function buildSemesters() {
 }
 
 async function main() {
+  if (process.argv.includes("--site-changes-only")) {
+    await fs.mkdir(PUBLIC_DATA, { recursive: true })
+    await writeSiteChanges()
+    console.log("Done.")
+    return
+  }
+
   console.log("Building static data from src/data/api...")
 
   const current = CURRENT_SEMESTER
