@@ -27,6 +27,18 @@ export const POSTHOG_HOST = "https://us.i.posthog.com"
 
 const MCP_TOOLS_BY_NAME = new Map(MCP_TOOLS.map((tool) => [tool.name, tool]))
 
+// The SDK's Standard Schema wrapper hides `properties` from @posthog/mcp, so
+// `declared` is always false for registered tools; the source JSON schemas
+// still list every argument name a caller can legitimately send.
+const DECLARED_INPUT_KEYS = new Set(
+  MCP_TOOLS.flatMap((tool) => {
+    const properties = (
+      tool.inputSchema as { properties?: Record<string, unknown> }
+    ).properties
+    return properties ? Object.keys(properties) : []
+  })
+)
+
 // Exact known automated crawler and liveness probe identities. Never a broad
 // "bot" match: real assistants can contain "bot" in their names.
 const PROBE_CLIENT_NAMES = new Set(
@@ -113,6 +125,8 @@ export function createMcpAnalyticsOptions(
     captureResponses: false,
     captureErrorMessages: false,
     enableExceptionAutocapture: false,
+    shouldRecordInputKey: (key, { declared }) =>
+      declared || DECLARED_INPUT_KEYS.has(key),
     ...(serverBuild ? { serverBuild } : {}),
     resolveOriginalTool: (toolName) => {
       const tool = MCP_TOOLS_BY_NAME.get(toolName as McpToolName)

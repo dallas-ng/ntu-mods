@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { createMcpServer } from "@/lib/server/mcp/server"
-import { ToolError } from "@/lib/webmcp/core"
+// Another test file mocks @posthog/mcp and isolate is off, so load the real
+// modules after clearing any earlier mock and module cache.
+vi.doUnmock("@posthog/mcp")
+vi.resetModules()
+const { createMcpServer } = await import("@/lib/server/mcp/server")
+const { ToolError } = await import("@/lib/webmcp/core")
 
 type CaptureCall = {
   event?: string
@@ -75,6 +79,28 @@ describe("MCP analytics tool_error_code", () => {
     )
     expect(event?.properties?.$mcp_is_error).toBe(false)
     expect(event?.properties?.tool_error_code).toBeUndefined()
+  })
+
+  it("records declared argument names in $mcp_input_keys", async () => {
+    const client = fakePostHog()
+    const event = await callTool(
+      client,
+      { get_exam: () => ({ code: "SC1003" }) },
+      "get_exam",
+      { code: "SC1003" }
+    )
+    expect(event?.properties?.$mcp_input_keys).toEqual(["code"])
+  })
+
+  it("redacts undeclared argument names in $mcp_input_keys", async () => {
+    const client = fakePostHog()
+    const event = await callTool(
+      client,
+      { get_exam: () => ({ code: "SC1003" }) },
+      "get_exam",
+      { module_code: "SC1003" }
+    )
+    expect(event?.properties?.$mcp_input_keys).toEqual(["[redacted]"])
   })
 
   it("omits tool_error_code when schema validation fails", async () => {

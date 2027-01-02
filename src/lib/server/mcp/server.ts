@@ -89,6 +89,8 @@ export function createMcpServer(
       instructions: MCP_SERVER_INSTRUCTIONS
     }
   )
+  // One server per stateless request, and batch JSON-RPC is rejected, so at
+  // most one tool call runs per server.
   const errorCodes = new Map<string, ToolErrorCode[]>()
   const takeToolErrorCode = (toolName: string): ToolErrorCode | undefined => {
     const queue = errorCodes.get(toolName)

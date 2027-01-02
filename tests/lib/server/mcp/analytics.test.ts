@@ -263,6 +263,18 @@ describe("instrumentMcpServer", () => {
     expect(take).toHaveBeenCalledTimes(1)
   })
 
+  it("records argument names declared by any MCP tool and redacts others", () => {
+    const record = MCP_ANALYTICS_OPTIONS.shouldRecordInputKey
+    expect(record).toBeTypeOf("function")
+    for (const key of ["code", "codes", "includeVacancies"]) {
+      expect(record?.(key, { declared: false })).toBe(true)
+    }
+    for (const key of ["secret", "module_code"]) {
+      expect(record?.(key, { declared: false })).toBe(false)
+    }
+    expect(record?.("anything", { declared: true })).toBe(true)
+  })
+
   it("does not log agent feedback notices to Worker logs", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     MCP_ANALYTICS_OPTIONS.logger?.(
