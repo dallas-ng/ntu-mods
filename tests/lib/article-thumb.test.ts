@@ -39,7 +39,11 @@ describe("drawArticleThumb", () => {
     ["ntu-fgo-su-option-guide", ">C<"],
     ["custom-courses-timetable-ntu", ">GYM<"],
     ["ntu-timetable-planner-redesign", 'class="walk"'],
-    ["ntu-timetable-planner-guide", ">SEM<"]
+    ["ntu-timetable-planner-guide", ">SEM<"],
+    ["ntu-bell-curve-grading-system", ">A<"],
+    ["ntu-minor-list-requirements", ">15 AU<"],
+    ["ntu-au-overloading-guide", ">+3 AU<"],
+    ["ntu-gem-explorer-course-matching", ">NTU<"]
   ])("draws the right picture for %s", (slug, mark) => {
     expect(drawArticleThumb({ slug, category: "General" })).toContain(mark)
   })
