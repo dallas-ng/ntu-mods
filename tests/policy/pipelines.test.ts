@@ -75,23 +75,6 @@ const OTHER_TABLES = [
   "pipeline_events"
 ]
 
-/**
- * The copy of the course data the site used to read. Nothing reads or writes
- * these now. They can be dropped from production once the site that stopped
- * using them is live.
- */
-const UNUSED_TABLES = [
-  "class_indexes",
-  "class_slots",
-  "exams",
-  "loads",
-  "offering_programmes",
-  "offerings",
-  "prerequisites",
-  "programmes",
-  "semesters"
-]
-
 const WRITERS = [
   "scripts/db/seed-walks.mts",
   // Only prints the SQL that puts a backup back.
@@ -278,16 +261,19 @@ describe("the pipeline registry", () => {
   })
 
   it("lists every table, and every file that writes to one", () => {
-    const listed = [
-      ...owned("tables"),
-      ...OTHER_TABLES,
-      ...UNUSED_TABLES
-    ].sort()
-    const tables = files
+    const listed = [...owned("tables"), ...OTHER_TABLES].sort()
+    const active = new Set<string>()
+    for (const file of files
       .filter((file) => file.startsWith("db/migrations/"))
-      .flatMap((file) => [...read(file).matchAll(/^CREATE TABLE (\w+)/gm)])
-      .map((match) => match[1])
-    expect(tables.sort()).toEqual(listed)
+      .sort()) {
+      for (const [, action, table] of read(file).matchAll(
+        /^(CREATE TABLE|DROP TABLE IF EXISTS) (\w+)/gm
+      )) {
+        if (action === "CREATE TABLE") active.add(table)
+        else active.delete(table)
+      }
+    }
+    expect([...active].sort()).toEqual(listed)
 
     const write =
       /\b(?:(?:INSERT(?: OR \w+)? INTO|REPLACE INTO|DELETE FROM)\s+"?\w+"?\s*(?:\(|WHERE\b|["'`;])|UPDATE\s+"?\w+"?\s+SET\b)/gi
