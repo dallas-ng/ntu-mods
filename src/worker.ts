@@ -3,6 +3,7 @@ import { MODULE_PAGE_PATH } from "@/lib/module-url"
 import { DAILY, lastDue } from "@/lib/pipelines"
 import { SWAP_CRON } from "@/lib/swap/config"
 import { CURRENT_SEM } from "@/lib/semester-terms"
+import { ntuVacancyPageOpen, vacancyMode } from "@/lib/vacancy/schedule"
 import { readBuiltFile } from "@/lib/server/edge/built-file"
 import {
   ARCHIVE_OFFERING_PATH,
@@ -65,10 +66,10 @@ function withNosniff(response: Response): Response {
   })
 }
 
-/** When the refreshes are due, then twice an hour while the page is open. */
+/** When the refreshes are due, then hourly while the page is open. */
 const isWatchdogTime = ({ scheduledTime }: ScheduledController) => {
   const minute = Math.floor(scheduledTime / 60_000)
-  return minute % 30 === 5 || lastDue(DAILY, scheduledTime) === minute * 60_000
+  return minute % 60 === 5 || lastDue(DAILY, scheduledTime) === minute * 60_000
 }
 
 // Built files are immutable for the lifetime of a deployed isolate; cache
@@ -161,6 +162,9 @@ async function clearOldWalks(db: D1Database) {
 }
 
 async function sweepVacancies(db: D1Database, now: number) {
+  // Off-season and overnight ticks do no work, so skip the switch read too.
+  if (vacancyMode(now, CURRENT_SEM) === "off") return
+  if (!ntuVacancyPageOpen(now)) return
   try {
     const [{ isPipelineOn }, { runVacancySweep }] = await Promise.all([
       import("@/lib/server/pipelines/switches"),
@@ -174,7 +178,15 @@ async function sweepVacancies(db: D1Database, now: number) {
     // as an error so it can be filtered and flagged.
     if ("alert" in result && result.alert) console.error(line)
     else if (result.status === "db-busy") console.warn(line)
-    else console.log(line)
+    else if (
+      result.status === "off" ||
+      result.status === "closed" ||
+      result.status === "paused" ||
+      result.status === "switched-off" ||
+      (result.status === "done" && !result.fetched)
+    ) {
+      // Routine no-op: stay quiet.
+    } else console.log(line)
   } catch (error) {
     console.error(
       JSON.stringify({ vacancySweep: "error", error: String(error) })
@@ -270,6 +282,117 @@ export default {
       if (request.method === "POST") {
         return runDirect(async () => {
           const { POST } = await import("@/astro/pages/api/article-views")
+          return POST({ request, url } as unknown as Parameters<typeof POST>[0])
+        })
+      }
+    }
+    if (pathname.startsWith("/api/swaps/") && !pathname.includes("%")) {
+      const method = request.method
+      if (pathname === "/api/swaps/board" && method === "GET") {
+        return runDirect(async () => {
+          const { GET } = await import("@/astro/pages/api/swaps/board")
+          return GET({ request, url } as unknown as Parameters<typeof GET>[0])
+        })
+      }
+      if (pathname === "/api/swaps/me") {
+        if (method === "GET") {
+          return runDirect(async () => {
+            const { GET } = await import("@/astro/pages/api/swaps/me")
+            return GET({ request, url } as unknown as Parameters<typeof GET>[0])
+          })
+        }
+        if (method === "POST") {
+          return runDirect(async () => {
+            const { POST } = await import("@/astro/pages/api/swaps/me")
+            return POST({ request, url } as unknown as Parameters<
+              typeof POST
+            >[0])
+          })
+        }
+      }
+      if (pathname === "/api/swaps/answer" && method === "POST") {
+        return runDirect(async () => {
+          const { POST } = await import("@/astro/pages/api/swaps/answer")
+          return POST({ request, url } as unknown as Parameters<typeof POST>[0])
+        })
+      }
+      if (pathname === "/api/swaps/auth/code" && method === "POST") {
+        return runDirect(async () => {
+          const { POST } = await import("@/astro/pages/api/swaps/auth/code")
+          return POST({ request, url } as unknown as Parameters<typeof POST>[0])
+        })
+      }
+      if (pathname === "/api/swaps/auth/logout" && method === "POST") {
+        return runDirect(async () => {
+          const { POST } = await import("@/astro/pages/api/swaps/auth/logout")
+          return POST({ request, url } as unknown as Parameters<typeof POST>[0])
+        })
+      }
+      if (pathname === "/api/swaps/auth/verify" && method === "POST") {
+        return runDirect(async () => {
+          const { POST } = await import("@/astro/pages/api/swaps/auth/verify")
+          return POST({ request, url } as unknown as Parameters<typeof POST>[0])
+        })
+      }
+      if (pathname === "/api/swaps/requests" && method === "POST") {
+        return runDirect(async () => {
+          const { POST } =
+            await import("@/astro/pages/api/swaps/requests/index")
+          return POST({ request, url } as unknown as Parameters<typeof POST>[0])
+        })
+      }
+      if (pathname.startsWith("/api/swaps/requests/") && method === "POST") {
+        const id = pathname.slice("/api/swaps/requests/".length)
+        if (id && !id.includes("/")) {
+          return runDirect(async () => {
+            const { POST } =
+              await import("@/astro/pages/api/swaps/requests/[id]")
+            return POST({
+              params: { id },
+              request,
+              url
+            } as unknown as Parameters<typeof POST>[0])
+          })
+        }
+      }
+      if (pathname.startsWith("/api/swaps/matches/") && method === "POST") {
+        const id = pathname.slice("/api/swaps/matches/".length)
+        if (id && !id.includes("/")) {
+          return runDirect(async () => {
+            const { POST } =
+              await import("@/astro/pages/api/swaps/matches/[id]")
+            return POST({
+              params: { id },
+              request,
+              url
+            } as unknown as Parameters<typeof POST>[0])
+          })
+        }
+      }
+      if (pathname === "/api/swaps/telegram") {
+        if (method === "POST") {
+          return runDirect(async () => {
+            const { POST } =
+              await import("@/astro/pages/api/swaps/telegram/index")
+            return POST({ request, url } as unknown as Parameters<
+              typeof POST
+            >[0])
+          })
+        }
+        if (method === "DELETE") {
+          return runDirect(async () => {
+            const { DELETE } =
+              await import("@/astro/pages/api/swaps/telegram/index")
+            return DELETE({ request, url } as unknown as Parameters<
+              typeof DELETE
+            >[0])
+          })
+        }
+      }
+      if (pathname === "/api/swaps/telegram/finish" && method === "POST") {
+        return runDirect(async () => {
+          const { POST } =
+            await import("@/astro/pages/api/swaps/telegram/finish")
           return POST({ request, url } as unknown as Parameters<typeof POST>[0])
         })
       }
@@ -424,7 +547,12 @@ export default {
     if (!env.DB || controller.cron === SWAP_CRON) return
     if (isWatchdogTime(controller)) {
       ctx.waitUntil(checkPipelines(env.DB, env, controller.scheduledTime))
-      ctx.waitUntil(clearOldWalks(env.DB))
+      if (
+        lastDue(DAILY, controller.scheduledTime) ===
+        Math.floor(controller.scheduledTime / 60_000) * 60_000
+      ) {
+        ctx.waitUntil(clearOldWalks(env.DB))
+      }
     }
     if (env.VACANCY_SWEEP_DISABLED) return
     ctx.waitUntil(sweepVacancies(env.DB, controller.scheduledTime))
