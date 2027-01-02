@@ -6,7 +6,7 @@ summary: "No single bell curve rule applies. See the 5.0 grade scale and how mod
 date: "2027-01-02"
 updated: "2027-01-02"
 author: "NTUMods"
-category: "GPA & FGO"
+category: "General"
 tags: ["ntu bell curve", "ntu grading system", "ntu grading curve", "ntu grade points", "ntu 5.0 gpa scale", "ntu moderation", "ntu pass no record", "ntu cgpa", "ntu bell curve reddit"]
 related: ["ntu-honours-classification-cgpa-guide", "ntu-fgo-su-option-guide", "ntu-results-release-date-check-gpa"]
 ---

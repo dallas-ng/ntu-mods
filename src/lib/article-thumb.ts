@@ -599,7 +599,15 @@ const PICTURES: [RegExp, Picture][] = [
   [/cee/, stack("building2", "tut")],
   [/eee/, stack("zap", "lec")],
   [/mae/, stack("plane", "lab")],
-  [/humanities/, stack("bookOpen", "cus")]
+  [/humanities/, stack("bookOpen", "cus")],
+  [/ccds/, stack("codeXml", "lec")],
+  [/sbs/, stack("brain", "lab")],
+  [/spms/, stack("compass", "sem")],
+  [/wkwsci/, stack("messageCircle", "cus")],
+  [/bell-curve/, slot("trendingUp", "good")],
+  [/minor-list/, slot("listChecks", "sem")],
+  [/overloading/, slot("plus", "warn")],
+  [/gem-explorer/, slot("plane", "tut")]
 ]
 
 /** For an article that no pattern matches. */
