@@ -249,6 +249,10 @@ const vacancies: Picture = (r) =>
 const allocation: Picture = () =>
   heroRow(rowText("BDE"), rowPill("good", "Allocated", 108))
 
+/** A normal load with the overload on top. */
+const overload: Picture = () =>
+  heroRow(rowText("Normal load"), rowPill("warn", "+3 AU", 84))
+
 const newModule: Picture = () =>
   heroRow(
     rect("ink", 40, 46.5, 92, 9, 4.5),
@@ -401,26 +405,25 @@ const degreeBar: Picture = () =>
   tone("primary", rect("fg", 102, 28, 100, 64, 14)) +
   text("on-primary strong mid", CX, CY, 28, "BDE")
 
-/** A minor's 15 AU, split to scale: letter-graded, then the rest. */
-const minorBar: Picture = () =>
-  tone(
-    "good",
-    rect("fg", 20, 16, 156, 56, 14),
-    rect("bg", 182, 16, 102, 56, 14),
-    text("fg strong mid", 233, 44, 24, "6 AU")
-  ) +
-  text("on-primary strong mid", 98, 44, 24, "9 AU") +
-  text("ink strong mid", CX, 95, 19, "15 AU")
-
-/** A normal load with the overload added on the end. */
-const overload: Picture = () =>
-  rect("row", 20, 36, 152, 48, 12) +
-  text("sub strong mid", 96, CY, 20, "Normal") +
-  tone(
-    "warn",
-    rect("bg", 178, 22, 106, 76, 16),
-    text("fg strong mid", 231, CY, 28, "+3 AU")
-  )
+/** A minor's five 3 AU modules: three letter-graded, two that may be a pass. */
+const minorModules: Picture = () =>
+  ["A", "B+", "A-", "P", "P"]
+    .map((grade, i) => {
+      const graded = grade !== "P"
+      const x = 18 + i * 55
+      return tone(
+        "good",
+        rect(graded ? "fg" : "bg", x, 36, 48, 48, 13),
+        text(
+          `${graded ? "on-primary" : "fg"} strong mid`,
+          x + 24,
+          CY,
+          24,
+          grade
+        )
+      )
+    })
+    .join("")
 
 /** Free slots beside filled ones: the electives are yours to choose. */
 const openSlot: Picture = () =>
@@ -656,7 +659,7 @@ const PICTURES: [RegExp, Picture][] = [
   [/spms/, stack("atom", "warn")],
   [/wkwsci/, stack("megaphone", "cus")],
   [/bell-curve/, bellCurve],
-  [/minor-list/, minorBar],
+  [/minor-list/, minorModules],
   [/overloading/, overload],
   [/gem-explorer/, courseMatch]
 ]
