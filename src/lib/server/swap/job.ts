@@ -66,7 +66,7 @@ const MAX_ATTEMPTS = 3
 const STUDENTS_PER_RUN = 200
 const SEND_CONCURRENCY = 5
 /** Share of the daily cap vacancy email may fill. */
-const VACANCY_SHARE = 0.6
+const VACANCY_SHARE = 0.35
 const PURGE_EVERY_MS = HOUR_MS
 /** From asking whether they swapped until silence counts as a yes. */
 const ANSWER_MS = SWAP_TIMING.answerHours * HOUR_MS
@@ -155,6 +155,9 @@ export async function runSwapJob(
   }
 
   const swap = currentSwap(now)
+  // Off season, run hourly to catch stragglers instead of every minute.
+  if (swap.phase === "closed" && Math.floor(now / 60_000) % 60 !== 0)
+    return result
   let preflight: Preflight | null
   try {
     preflight = await db

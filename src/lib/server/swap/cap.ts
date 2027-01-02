@@ -1,9 +1,13 @@
 import { singaporeToday } from "@/lib/singapore-time"
 
-/** How many emails a Singapore day may use, sign-in codes included. */
-export const SWAP_EMAIL_DAILY_CAP = 1000
+/**
+ * How many emails a Singapore day may use, sign-in codes included. Keeps a
+ * month below Cloudflare Email Service's 3,000 included emails on Workers
+ * Paid.
+ */
+export const SWAP_EMAIL_DAILY_CAP = 500
 /** Codes stop here, so match emails still go out if someone floods sign-in. */
-export const SWAP_CODE_DAILY_CAP = 800
+export const SWAP_CODE_DAILY_CAP = 400
 
 export const emailCountKey = (now: number) =>
   `emails:${singaporeToday(new Date(now))}`
