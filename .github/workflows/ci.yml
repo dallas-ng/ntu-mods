@@ -90,6 +90,31 @@ jobs:
           corepack enable pnpm
           pnpm install --frozen-lockfile --prefer-offline --ignore-scripts
 
+      - name: Restore Node compile cache
+        if: steps.changes.outputs.code == 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/node-compile
+          key: node-compile-${{ runner.os }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml') }}
+
+      - name: Cache static data
+        if: steps.changes.outputs.code == 'true'
+        id: static-data-cache
+        uses: actions/cache@v5
+        with:
+          path: public/data/api
+          key: static-data-${{ hashFiles('src/data/api/**', 'scripts/build-static-data.mts', 'src/lib/server/db/json-source.ts') }}
+
+      - name: Cache tsc build info
+        if: steps.changes.outputs.code == 'true'
+        id: tsc-cache
+        uses: actions/cache@v5
+        with:
+          path: tsconfig.tsbuildinfo
+          key: tsc-buildinfo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            tsc-buildinfo-${{ runner.os }}-
+
       - name: Set up Python 3.12
         if: steps.changes.outputs.scraper == 'true'
         uses: actions/setup-python@v7
@@ -101,8 +126,10 @@ jobs:
         env:
           DIFF_OK: ${{ steps.changes.outputs.diff_ok }}
           SCRAPER: ${{ steps.changes.outputs.scraper }}
+          DATA_HIT: ${{ steps.static-data-cache.outputs.cache-hit }}
         run: |
           export PATH="$PWD/node_modules/.bin:$PATH"
+          export NODE_COMPILE_CACHE="$HOME/.cache/node-compile"
           log_dir="$RUNNER_TEMP/ci-logs"
           mkdir -p "$log_dir"
           names=()
@@ -114,11 +141,9 @@ jobs:
             pids+=($!)
           }
 
-          # Generate static data and .astro/types.d.ts once before checks run in parallel.
-          tsx scripts/build-static-data.mts && astro sync
-
+          # Checks that need neither static data nor Astro types start right away.
           start oxlint oxlint
-          start tsc tsc
+          start tsc bash -c 'astro sync && tsc'
           if [ "$DIFF_OK" = "true" ]; then
             if [ -s "$RUNNER_TEMP/format-files.txt" ]; then
               start format bash -c 'xargs -r prettier --check < "$RUNNER_TEMP/format-files.txt"'
@@ -126,11 +151,8 @@ jobs:
           else
             start format prettier --check "**/*.{ts,tsx,mdx,astro}" package.json --cache
           fi
-          start test vitest run
           # The committed course data, whoever changed it. Standard library only.
           start data python3 scraper/check.py --committed
-          # The files the build above made from it.
-          start built python3 scraper/formats.py --built
           if [ "$SCRAPER" = "true" ]; then
             # Same packages as courses.yml: the tests need nothing else.
             start scraper bash -c '
@@ -144,6 +166,20 @@ jobs:
           fi
 
           failed=()
+          if [ "$DATA_HIT" = "true" ]; then
+            if ! tsx scripts/build-static-data.mts --site-changes-only > "$log_dir/data-build.log" 2>&1; then
+              failed+=(data-build)
+            fi
+          else
+            if ! tsx scripts/build-static-data.mts > "$log_dir/data-build.log" 2>&1; then
+              failed+=(data-build)
+            fi
+          fi
+
+          start test vitest run
+          # The files the build above made from the course data.
+          start built python3 scraper/formats.py --built
+
           for i in "${!pids[@]}"; do
             if ! wait "${pids[$i]}"; then
               failed+=("${names[$i]}")
@@ -202,11 +238,19 @@ jobs:
           corepack enable pnpm
           pnpm install --frozen-lockfile --prefer-offline --ignore-scripts
 
+      - name: Restore Node compile cache
+        if: steps.changes.outputs.code == 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/node-compile
+          key: node-compile-${{ runner.os }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml') }}
+
       - name: Run astro check
         if: steps.changes.outputs.code == 'true'
         run: |
           export PATH="$PWD/node_modules/.bin:$PATH"
-          tsx scripts/build-static-data.mts && astro check
+          export NODE_COMPILE_CACHE="$HOME/.cache/node-compile"
+          astro check --tsconfig tsconfig.astro.json
 
   ci:
     name: E2E SEO tests (Playwright) # required status check; keep the name
