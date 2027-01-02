@@ -3,7 +3,7 @@ title: "NTU Add/Drop Period 2027: Dates, Vacancies and How to Use It"
 description: "NTU add/drop runs in Teaching Weeks 1 and 2. See the Semester 2 dates, check live index vacancies and waitlists, and what to do if a class is full or clashes."
 summary: "Missed a module? Places can reopen in Teaching Weeks 1 and 2."
 date: "2026-08-06"
-updated: "2026-12-06"
+updated: "2027-01-02"
 author: "NTUMods"
 category: "STARS"
 tags: ["ntu add drop period 2026 dates", "ntu add drop reddit", "ntu add drop results", "ntu add drop week", "ntu add drop period", "ntu add/drop period 2026", "add drop period ntu", "add drop ntu 2026", "ntu add drop", "add/drop ntu", "ntu add drop 2027", "ntu add drop vacancy"]
@@ -40,6 +40,12 @@ Seats become available during add/drop for a few consistent reasons:
 - **Prerequisite or programme issues** get caught late, causing administrative drops that free the seat
 
 Because of this, the very first few days of add/drop typically see the most movement. A module that was full at the end of registration can reopen within the first day or two of add/drop as students finalise their real schedules.
+
+## How daily waitlist allocation works during add/drop
+
+When a place opens during add/drop, it is not handed out the moment a student drops. NTU runs waitlist allocation in daily batches: requests added or changed before the day's cut-off are considered together, and places freed that day are allocated against the waitlist. This is why a seat can show as available while your own registration still shows as pending until the next run.
+
+Check your registration status after each day's allocation rather than assuming a vacancy you saw is yours. Your exact cut-off time is set by your school's registration notice, so follow that and keep checking [live index vacancies and waitlists](/articles/ntu-index-vacancies) in the meantime.
 
 ## How to actually use add/drop
 

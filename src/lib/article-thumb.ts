@@ -119,6 +119,13 @@ const ICONS = {
     '<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/>',
   mousePointer2:
     '<path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"/>',
+  terminal: '<path d="M12 19h8"/><path d="m4 17 6-6-6-6"/>',
+  dna: '<path d="m10 16 1.5 1.5"/><path d="m14 8-1.5-1.5"/><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"/><path d="m16.5 10.5 1 1"/><path d="m17 6-2.891-2.891"/><path d="M2 15c6.667-6 13.333 0 20-6"/><path d="m20 9 .891.891"/><path d="M3.109 14.109 4 15"/><path d="m6.5 12.5 1 1"/><path d="m7 18 2.891 2.891"/><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"/>',
+  atom: '<circle cx="12" cy="12" r="1"/><path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5Z"/><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5Z"/>',
+  megaphone:
+    '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+  globe:
+    '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
   graduationCap:
     '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>'
 }
@@ -242,6 +249,10 @@ const vacancies: Picture = (r) =>
 const allocation: Picture = () =>
   heroRow(rowText("BDE"), rowPill("good", "Allocated", 108))
 
+/** A normal load with the overload on top. */
+const overload: Picture = () =>
+  heroRow(rowText("Normal load"), rowPill("warn", "+3 AU", 84))
+
 const newModule: Picture = () =>
   heroRow(
     rect("ink", 40, 46.5, 92, 9, 4.5),
@@ -304,6 +315,14 @@ const transfer: Picture = () =>
     arrow
   )
 
+/** A course abroad, matched to an NTU module. */
+const courseMatch: Picture = () =>
+  pair(
+    tile(20, "tut", (cx) => icon("globe", cx, CY, 50)),
+    tile(180, "primary", tileText("NTU")),
+    arrow
+  )
+
 const swapIndexes: Picture = () =>
   pair(
     tile(20, "primary", tileText("8.30")),
@@ -359,6 +378,21 @@ const honours: Picture = () => {
   )
 }
 
+/** A cohort's spread of marks, with one grade on it. */
+const bellCurve: Picture = () => {
+  // The tails run past both edges, for the wider banner on the article page.
+  const curve = "M-220 102H20C92 102 102 20 152 20S212 102 284 102H540"
+  return (
+    tone(
+      "primary",
+      path("bg", `${curve}V130H-220Z`),
+      // Drawn at half size and doubled, for a line as heavy as a large icon's.
+      `<g class="icon ln" transform="scale(2)">${path("", "M-110 51H10C46 51 51 10 76 10S106 51 142 51H270")}</g>`,
+      circle("fg halo", 205, 62, 21)
+    ) + text("on-primary strong mid", 205, 62, 24, "A")
+  )
+}
+
 const audit: Picture = () =>
   ring("good", 0.78, icon("graduationCap", CX, CY, 38))
 
@@ -370,6 +404,26 @@ const degreeBar: Picture = () =>
   dim(rect("row", 20, 40, 76, 40, 10), rect("row", 208, 40, 76, 40, 10)) +
   tone("primary", rect("fg", 102, 28, 100, 64, 14)) +
   text("on-primary strong mid", CX, CY, 28, "BDE")
+
+/** A minor's five 3 AU modules: three letter-graded, two that may be a pass. */
+const minorModules: Picture = () =>
+  ["A", "B+", "A-", "P", "P"]
+    .map((grade, i) => {
+      const graded = grade !== "P"
+      const x = 18 + i * 55
+      return tone(
+        "good",
+        rect(graded ? "fg" : "bg", x, 36, 48, 48, 13),
+        text(
+          `${graded ? "on-primary" : "fg"} strong mid`,
+          x + 24,
+          CY,
+          24,
+          grade
+        )
+      )
+    })
+    .join("")
 
 /** Free slots beside filled ones: the electives are yours to choose. */
 const openSlot: Picture = () =>
@@ -599,7 +653,15 @@ const PICTURES: [RegExp, Picture][] = [
   [/cee/, stack("building2", "tut")],
   [/eee/, stack("zap", "lec")],
   [/mae/, stack("plane", "lab")],
-  [/humanities/, stack("bookOpen", "cus")]
+  [/humanities/, stack("bookOpen", "cus")],
+  [/ccds/, stack("terminal", "primary")],
+  [/sbs/, stack("dna", "good")],
+  [/spms/, stack("atom", "warn")],
+  [/wkwsci/, stack("megaphone", "cus")],
+  [/bell-curve/, bellCurve],
+  [/minor-list/, minorModules],
+  [/overloading/, overload],
+  [/gem-explorer/, courseMatch]
 ]
 
 /** For an article that no pattern matches. */

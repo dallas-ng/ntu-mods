@@ -3,7 +3,7 @@ title: "NTU Degree Audit Login: Check Your Graduation Requirements"
 description: "Open the official NTU Degree Audit login and check your outstanding Academic Units, BDE and core requirements before you register for modules in STARS."
 summary: "See exactly what you still need to graduate, before you register for anything."
 date: "2026-08-06"
-updated: "2026-12-06"
+updated: "2027-01-02"
 author: "NTUMods"
 category: "Module Planning"
 tags: ["ntu degree audit", "degree audit ntu", "ntu degree audit login", "ntu audit degree", "ntu graduation requirements", "ntu curriculum structure", "ntu au requirements", "ntu student portal", "ntu degree audit results", "ntu degree audit reddit", "download ntu degree audit", "ntu transcript", "ntu intranet", "degree audit", "ntu audit"]
@@ -29,7 +29,7 @@ The degree audit maps every module you have taken, or are currently registered f
 - **PE (Prescribed Electives)**: programme-specific electives, requirements vary by school
 - **Total AU**: your cumulative Academic Units against the AU required for your programme
 
-For each category, the audit shows what is satisfied, what is in progress (registered but not yet graded), and what is still outstanding.
+For each category, the audit shows what is satisfied, what is in progress (registered but not yet graded), and what is still outstanding. You can also total your completed AUs across each bucket from a Degree Audit PDF with the NTUMods [Degree Audit Checker](/tools/degree-audit).
 
 ## How to log in to your degree audit
 
