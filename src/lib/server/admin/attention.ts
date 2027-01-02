@@ -1,7 +1,7 @@
 import type { PipelineStatus } from "@/lib/server/pipelines/status"
 
-/** The checks run from 9am to 10pm, so a night is not a missed check. */
-const LATE_MS = 12 * 3_600_000
+/** The checks run hourly from 9am to 10pm, so a night is not a missed check. */
+const LATE_MS = 13 * 3_600_000
 
 export interface Attention {
   name: string
@@ -50,7 +50,7 @@ export function attention(
   if (state && now - state.at > LATE_MS)
     items.push({
       name: "Pipeline checks",
-      text: "The half-hourly check has stopped, so what is shown here is old.",
+      text: "The hourly check has stopped, so what is shown here is old.",
       broken: true,
       since: state.at
     })

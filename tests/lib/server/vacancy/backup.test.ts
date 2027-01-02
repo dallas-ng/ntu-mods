@@ -233,9 +233,11 @@ describe("the vacancy history backup", () => {
     expect(saved()).toHaveLength(8 + other.length)
   })
 
-  it("leaves legacy whole-history backups alone and never parses them", async () => {
+  it("leaves legacy whole-history backups in R2 untouched", async () => {
     const legacy = "vacancy-history-2030-12-08T1523Z.csv.gz"
-    const bytes = new Uint8Array([1, 2, 3])
+    const bytes = new Uint8Array(
+      gzipSync(`${COLUMNS}\n${CURRENT_SEM},SC1000,10000,1900000000000,0,0\n`)
+    )
     backups.set(legacy, bytes)
     await save()
     expect(backups.get(legacy)).toEqual(bytes)
@@ -435,10 +437,35 @@ describe("the vacancy history backup", () => {
     await expect(save(NOW, NOW)).rejects.toThrow(
       `Rows in ${nameAt(PAST, NOW)} are gone or changed, starting with ${lost}. Nothing was saved.`
     )
+    // Current semester was still backed up even though the old semester failed.
+    expect(saved()).toEqual(
+      [nameAt(PAST, NOW), nameAt(CURRENT_SEM, NOW)].sort()
+    )
     expect(
       sqlite.prepare("SELECT * FROM vacancy_history WHERE sem = ?").all(PAST)
     ).toHaveLength(1)
-    expect(saved()).toEqual([nameAt(PAST, NOW)])
+  })
+
+  it("checks the newest legacy backup on a semester's first per-semester run", async () => {
+    sqlite.exec("DELETE FROM vacancy_history")
+    const legacyKey = "vacancy-history-2026-08-10T0115Z.csv.gz"
+    const lost = `${PAST},SC1000,10000,100,1,0`
+    const currentRow = `${CURRENT_SEM},SC2002,10204,300,5,0`
+    backups.set(legacyKey, gzipSync(`${COLUMNS}\n${lost}\n${currentRow}\n`))
+    const add = sqlite.prepare(
+      "INSERT INTO vacancy_history VALUES (?, ?, ?, ?, ?, ?)"
+    )
+    add.run(PAST, "SC1001", "10001", 200, 2, 0)
+    add.run(CURRENT_SEM, "SC2002", "10204", 300, 5, 0)
+
+    await expect(save(NOW, NOW)).rejects.toThrow(
+      `Rows in ${legacyKey} are gone or changed, starting with ${lost}. Nothing was saved.`
+    )
+    // Current semester still saved, legacy file kept, and PAST was not pruned.
+    expect(saved()).toEqual([legacyKey, nameAt(CURRENT_SEM, NOW)].sort())
+    expect(
+      sqlite.prepare("SELECT * FROM vacancy_history WHERE sem = ?").all(PAST)
+    ).toHaveLength(1)
   })
 
   it("archives new rows of a finished semester before pruning even when a backup is fresh", async () => {

@@ -92,7 +92,11 @@ async function readSystem(db: D1Database): Promise<SystemStats> {
       .all<{ key: string; value: string }>(),
     db
       .prepare(
-        "SELECT slug, COUNT(*) AS views FROM article_views GROUP BY slug ORDER BY views DESC, slug LIMIT 6"
+        `SELECT slug, SUM(n) AS views FROM (
+           SELECT slug, COUNT(*) AS n FROM article_views GROUP BY slug
+           UNION ALL
+           SELECT slug, n FROM article_view_baselines
+         ) GROUP BY slug ORDER BY views DESC, slug LIMIT 6`
       )
       .all<{ slug: string; views: number }>()
   ])

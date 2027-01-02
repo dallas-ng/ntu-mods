@@ -38,7 +38,7 @@ Browser directives go in `Cache-Control`; Cloudflare edge directives go in `Clou
 - **Walking routes (`WALK_CACHE_HEADERS`):** 1 d browser, 1 y edge (`walk`). Deliberately avoids `caches.default` so `Cache-Tag` purges work.
 - **Archived offerings (`ARCHIVE_CACHE_HEADERS`):** 1 h browser, 30 d edge + 1 y SWR/stale-if-error (`archive`). Purged by `scripts/deploy-archive.mjs` after deploying `ntu-mods-archive`.
 - **400/404 misses and junk probes (`MISS_CACHE_HEADERS`):** 5 min browser, 1 h edge (`not-found` for HTML 404).
-- **Swap board (`SWAP_BOARD_CACHE_HEADERS` / `SWAP_BOARD_OFF_SEASON_CACHE_HEADERS`):** 60 s browser / 60 s edge + 5 min SWR while swaps are open (or within 1 h of opening), and 5 min browser / 1 h edge + 1 d SWR off-season (`swap-board`).
+- **Swap board (`SWAP_BOARD_CACHE_HEADERS` / `SWAP_BOARD_OFF_SEASON_CACHE_HEADERS`):** 60 s browser / 60 s edge + 60 s SWR while swaps are open, and 5 min browser / 1 h edge + 1 d SWR off-season (clamped so `max-age + SWR` never crosses `opensAt`, tagged `swap-board`).
 - **Private/mutating routes (`/api/cache-purge`, `/api/swaps/*` except `/api/swaps/board`, `/cmd/*`, `/ingest/*`, `/mcp` errors):** `no-store` (or `private, no-store`).
 
 ## Deploy-time selective purging

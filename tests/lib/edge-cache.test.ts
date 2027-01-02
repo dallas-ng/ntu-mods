@@ -45,7 +45,7 @@ describe("edge cache headers", () => {
     expect(SWAP_BOARD_CACHE_HEADERS).toEqual({
       "Cache-Control": "public, max-age=60",
       "Cloudflare-CDN-Cache-Control":
-        "public, max-age=60, stale-while-revalidate=300, stale-if-error=3600",
+        "public, max-age=60, stale-while-revalidate=60, stale-if-error=3600",
       "Cache-Tag": "swap-board"
     })
     expect(SWAP_BOARD_OFF_SEASON_CACHE_HEADERS).toEqual({

@@ -109,6 +109,17 @@ async function sameHistory(
   }
 }
 
+async function* unpackSemester(
+  input: ReadableStream<Uint8Array> | Uint8Array,
+  sem: string,
+  filterSem: boolean
+): AsyncGenerator<string, undefined> {
+  const prefix = `${sem},`
+  for await (const row of unpack(input)) {
+    if (!filterSem || row.startsWith(prefix)) yield row
+  }
+}
+
 /**
  * Saves each semester's vacancy history to the private bucket when its newest
  * copy is older than `due`, returning when the newest backup was saved.
@@ -133,6 +144,13 @@ export async function backUpHistory(
     throw new Error("The database has no vacancy history.")
   }
   const canPruneFinished = sems.some(({ sem }) => sem === CURRENT_SEM)
+  const newestLegacy = backups.filter((backup) => backup.sem === null).at(-1)
+  // Back up the active semester first so a failure on an older semester never
+  // blocks saving current data.
+  const ordered = [
+    ...sems.filter(({ sem }) => sem === CURRENT_SEM),
+    ...sems.filter(({ sem }) => sem !== CURRENT_SEM)
+  ]
 
   let dropChecked = false
   let accepted = false
@@ -146,70 +164,79 @@ export async function backUpHistory(
   }
 
   let saved = 0
-  for (const { sem } of sems) {
-    const mine = backups
-      .filter((backup) => backup.sem === sem)
-      .sort((a, b) => a.savedAt - b.savedAt || a.key.localeCompare(b.key))
-    const newest = mine.at(-1)
-    if (newest && newest.savedAt >= due) {
-      if (canPruneFinished && sem !== CURRENT_SEM) {
-        const input = await openBackup(bucket, newest.key)
-        if (await sameHistory(db, sem, input)) {
-          await db.prepare(PRUNE_SQL).bind(sem).run()
+  const errors: string[] = []
+  for (const { sem } of ordered) {
+    try {
+      const mine = backups
+        .filter((backup) => backup.sem === sem)
+        .sort((a, b) => a.savedAt - b.savedAt || a.key.localeCompare(b.key))
+      const newest = mine.at(-1)
+      if (newest && newest.savedAt >= due) {
+        if (canPruneFinished && sem !== CURRENT_SEM) {
+          const input = await openBackup(bucket, newest.key)
+          if (await sameHistory(db, sem, input)) {
+            await db.prepare(PRUNE_SQL).bind(sem).run()
+            saved = Math.max(saved, newest.savedAt)
+            continue
+          }
+        } else {
           saved = Math.max(saved, newest.savedAt)
           continue
         }
-      } else {
-        saved = Math.max(saved, newest.savedAt)
-        continue
       }
-    }
 
-    const last = newest ? await openBackup(bucket, newest.key) : undefined
-    const before = last ? unpack(last) : undefined
-    let expected: string | undefined
-    let count = 0
-    const file = packer()
-    let finished = false
-    try {
+      const baseline = newest ?? newestLegacy
+      const last = baseline ? await openBackup(bucket, baseline.key) : undefined
+      const before = last
+        ? unpackSemester(last, sem, baseline?.sem === null)
+        : undefined
+      let expected: string | undefined
+      let count = 0
+      const file = packer()
+      let finished = false
       try {
-        if (before) expected = (await before.next()).value
-        for await (const rows of readHistory(db, sem)) {
-          for (const row of rows)
-            if (row === expected) expected = (await before!.next()).value
-          count += rows.length
-          await file.add(rows)
+        try {
+          if (before) expected = (await before.next()).value
+          for await (const rows of readHistory(db, sem)) {
+            for (const row of rows)
+              if (row === expected) expected = (await before!.next()).value
+            count += rows.length
+            await file.add(rows)
+          }
+        } finally {
+          await before?.return(undefined)
         }
-      } finally {
-        await before?.return(undefined)
-      }
-      if (!count) throw new Error("The database has no vacancy history.")
+        if (!count) throw new Error("The database has no vacancy history.")
 
-      // Used up before saving, needed or not: one left behind would let a later
-      // loss through without a word.
-      const acceptedNow = await isDropAccepted()
-      if (expected !== undefined && !acceptedNow)
-        throw new Error(
-          `Rows in ${newest?.key} are gone or changed, starting with ${expected}. Nothing was saved.`
+        // Used up before saving, needed or not: one left behind would let a later
+        // loss through without a word.
+        const acceptedNow = await isDropAccepted()
+        if (expected !== undefined && !acceptedNow)
+          throw new Error(
+            `Rows in ${baseline?.key} are gone or changed, starting with ${expected}. Nothing was saved.`
+          )
+
+        const name = nameAt(sem, now)
+        finished = true
+        await bucket.put(name, await file.finish())
+        const after = await listBackups(bucket)
+        for (const old of after
+          .filter((backup) => backup.sem === sem)
+          .slice(0, -KEEP))
+          await bucket.delete(old.key)
+        if (canPruneFinished && sem !== CURRENT_SEM)
+          await db.prepare(PRUNE_SQL).bind(sem).run()
+        console.log(
+          JSON.stringify({ vacancyBackup: { file: name, rows: count } })
         )
-
-      const name = nameAt(sem, now)
-      finished = true
-      await bucket.put(name, await file.finish())
-      const after = await listBackups(bucket)
-      for (const old of after
-        .filter((backup) => backup.sem === sem)
-        .slice(0, -KEEP))
-        await bucket.delete(old.key)
-      if (canPruneFinished && sem !== CURRENT_SEM)
-        await db.prepare(PRUNE_SQL).bind(sem).run()
-      console.log(
-        JSON.stringify({ vacancyBackup: { file: name, rows: count } })
-      )
-      saved = Math.max(saved, savedAt(name))
-    } finally {
-      if (!finished) await file.abort()
+        saved = Math.max(saved, savedAt(name))
+      } finally {
+        if (!finished) await file.abort()
+      }
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : String(error))
     }
   }
+  if (errors.length) throw new Error(errors.join(" "))
   return saved
 }

@@ -967,7 +967,7 @@ describe("board route", () => {
     expect(open.status).toBe(200)
     expect(open.headers.get("cache-control")).toBe("public, max-age=60")
     expect(open.headers.get("cloudflare-cdn-cache-control")).toBe(
-      "public, max-age=60, stale-while-revalidate=300, stale-if-error=3600"
+      "public, max-age=60, stale-while-revalidate=60, stale-if-error=3600"
     )
     expect(open.headers.get("cache-tag")).toBe("swap-board")
 

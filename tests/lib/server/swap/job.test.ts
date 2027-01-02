@@ -721,17 +721,17 @@ describe("vacancy emails", () => {
     })
   })
 
-  it("waits 15 minutes after another email and stops at 35% of the cap", async () => {
+  it("waits 15 minutes after another email and stops at 60% of the cap", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {})
     dbs.swaps.exec(`UPDATE students SET last_emailed_at = ${EARLY}`)
     await read(0, EARLY)
     expect((await read(1, EARLY + MIN)).emails_sent).toBe(0)
     dbs.swaps.exec(
-      `INSERT INTO swap_state VALUES ('${emailCountKey(EARLY)}', '175')`
+      `INSERT INTO swap_state VALUES ('${emailCountKey(EARLY)}', '600')`
     )
     expect((await run(EARLY + 20 * MIN)).emails_sent).toBe(0)
     dbs.swaps.exec(
-      `UPDATE swap_state SET value = '174' WHERE key = '${emailCountKey(EARLY)}'`
+      `UPDATE swap_state SET value = '599' WHERE key = '${emailCountKey(EARLY)}'`
     )
     expect((await run(EARLY + 21 * MIN)).emails_sent).toBe(1)
   })
@@ -911,7 +911,7 @@ describe("outbox", () => {
   it("holds email at the daily cap and says so once", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {})
     dbs.swaps.exec(
-      `INSERT INTO swap_state VALUES ('${emailCountKey(ADD_DROP)}', '500')`
+      `INSERT INTO swap_state VALUES ('${emailCountKey(ADD_DROP)}', '1000')`
     )
     expect((await run()).emails_sent).toBe(0)
     expect((await run(ADD_DROP + MIN)).emails_sent).toBe(0)

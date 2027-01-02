@@ -4,7 +4,6 @@ const EVENT = "ntumods:consent"
 export type Consent = "granted" | "denied"
 
 const REGION_KEY = "ntumods-consent-default"
-const REGION_TTL = 7 * 24 * 60 * 60 * 1000
 
 let sessionChoice: Consent | undefined
 // Singapore visitors with no saved choice are on by default. `null` until the
@@ -41,35 +40,20 @@ function resolveRegion(defaultOn: boolean) {
 }
 
 // The pages are prerendered, so the country is only known at the edge. Asked
-// once per visitor per week, and only when the visitor has not chosen. If the
-// lookup fails, they are asked.
+// once per session, and only when the visitor has not chosen. If the lookup
+// fails, they are asked.
 if (typeof window !== "undefined" && getStoredConsent() === null) {
-  let cached: boolean | null = null
+  let cached: string | null = null
   try {
-    const raw = localStorage.getItem(REGION_KEY)
-    const [flag, timestamp, extra] = raw?.split(":") ?? []
-    const age = Date.now() - Number(timestamp)
-    if (
-      extra === undefined &&
-      (flag === "1" || flag === "0") &&
-      Number.isFinite(age) &&
-      age >= 0 &&
-      age < REGION_TTL
-    )
-      cached = flag === "1"
+    cached = sessionStorage.getItem(REGION_KEY)
   } catch {}
-  if (cached !== null) {
-    const defaultOn = cached
-    queueMicrotask(() => resolveRegion(defaultOn))
-  } else
+  if (cached) queueMicrotask(() => resolveRegion(cached === "1"))
+  else
     void fetch("/api/consent-region")
       .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
       .then(({ defaultOn }: { defaultOn?: boolean }) => {
         try {
-          localStorage.setItem(
-            REGION_KEY,
-            `${defaultOn ? "1" : "0"}:${Date.now()}`
-          )
+          sessionStorage.setItem(REGION_KEY, defaultOn ? "1" : "0")
         } catch {}
         resolveRegion(defaultOn === true)
       })

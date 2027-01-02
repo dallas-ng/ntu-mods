@@ -194,7 +194,6 @@ async function sweepVacancies(db: D1Database, now: number) {
     else if (
       result.status === "off" ||
       result.status === "closed" ||
-      result.status === "paused" ||
       result.status === "switched-off" ||
       (result.status === "done" && !result.fetched)
     ) {

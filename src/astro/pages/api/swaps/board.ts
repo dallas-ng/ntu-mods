@@ -3,8 +3,10 @@ import { env } from "cloudflare:workers"
 
 import {
   CACHE_TAGS,
+  edgeCacheHeaders,
   SWAP_BOARD_CACHE_HEADERS,
-  SWAP_BOARD_OFF_SEASON_CACHE_HEADERS
+  SWAP_BOARD_OFF_SEASON_CACHE_HEADERS,
+  withCacheTags
 } from "@/lib/edge-cache"
 import { json, NOINDEX_HEADER } from "@/lib/server/json"
 import { readBoard } from "@/lib/server/swap/board"
@@ -43,15 +45,25 @@ export const GET: APIRoute = async ({ url }) => {
   }
   if (board.semester === null)
     return json(board, 200, { "Cache-Control": "no-store" })
-  const openingSoon =
-    board.opensAt !== null &&
-    board.opensAt > now &&
-    board.opensAt - now <= 3_600_000
-  return json(
-    board,
-    200,
-    isSwapOpen(board.phase) || openingSoon
-      ? SWAP_BOARD_CACHE_HEADERS
-      : SWAP_BOARD_OFF_SEASON_CACHE_HEADERS
-  )
+  if (isSwapOpen(board.phase)) return json(board, 200, SWAP_BOARD_CACHE_HEADERS)
+  if (board.opensAt !== null && board.opensAt > now) {
+    const untilOpen = Math.floor((board.opensAt - now) / 1000)
+    if (untilOpen < 3600 + 86400) {
+      const browserMaxAge = Math.min(300, Math.max(0, untilOpen))
+      const edgeMaxAge = Math.min(3600, Math.max(0, untilOpen))
+      const swr = Math.max(0, untilOpen - edgeMaxAge)
+      return json(
+        board,
+        200,
+        withCacheTags(
+          edgeCacheHeaders(browserMaxAge, edgeMaxAge, {
+            swr,
+            staleIfError: 3600
+          }),
+          CACHE_TAGS.swapBoard
+        )
+      )
+    }
+  }
+  return json(board, 200, SWAP_BOARD_OFF_SEASON_CACHE_HEADERS)
 }
