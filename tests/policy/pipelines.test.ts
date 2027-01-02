@@ -268,9 +268,9 @@ describe("the pipeline registry", () => {
       .filter((file) => file.startsWith("db/migrations/"))
       .sort()) {
       for (const [, action, table] of read(file).matchAll(
-        /^(CREATE TABLE|DROP TABLE IF EXISTS) (\w+)/gm
+        /^(CREATE TABLE(?: IF NOT EXISTS)?|DROP TABLE(?: IF EXISTS)?) (\w+)/gm
       )) {
-        if (action === "CREATE TABLE") active.add(table)
+        if (action.startsWith("CREATE TABLE")) active.add(table)
         else active.delete(table)
       }
     }

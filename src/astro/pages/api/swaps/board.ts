@@ -6,7 +6,7 @@ import {
   SWAP_BOARD_CACHE_HEADERS,
   SWAP_BOARD_OFF_SEASON_CACHE_HEADERS
 } from "@/lib/edge-cache"
-import { json, PUBLIC_API_HEADERS } from "@/lib/server/json"
+import { json, NOINDEX_HEADER } from "@/lib/server/json"
 import { readBoard } from "@/lib/server/swap/board"
 import { isSwapOpen } from "@/lib/swap/phase"
 import type { SwapBoard } from "@/lib/swap/types"
@@ -25,14 +25,15 @@ export const GET: APIRoute = async ({ url }) => {
         Location: url.pathname,
         "Cache-Control": "public, max-age=86400",
         "Cache-Tag": CACHE_TAGS.swapBoard,
-        ...PUBLIC_API_HEADERS
+        ...NOINDEX_HEADER
       }
     })
   }
 
+  const now = Date.now()
   let board: SwapBoard
   try {
-    board = await readBoard(env.SWAPS_DB, Date.now())
+    board = await readBoard(env.SWAPS_DB, now)
   } catch (error) {
     console.error("[api/swaps/board] read failed", error)
     return json({ error: "Temporarily unavailable." }, 503, {
@@ -42,10 +43,14 @@ export const GET: APIRoute = async ({ url }) => {
   }
   if (board.semester === null)
     return json(board, 200, { "Cache-Control": "no-store" })
+  const openingSoon =
+    board.opensAt !== null &&
+    board.opensAt > now &&
+    board.opensAt - now <= 3_600_000
   return json(
     board,
     200,
-    isSwapOpen(board.phase)
+    isSwapOpen(board.phase) || openingSoon
       ? SWAP_BOARD_CACHE_HEADERS
       : SWAP_BOARD_OFF_SEASON_CACHE_HEADERS
   )

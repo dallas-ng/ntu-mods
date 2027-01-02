@@ -15,6 +15,10 @@ export function packer() {
     finish: async () => {
       await writer.close()
       return new Uint8Array(await file)
+    },
+    abort: async () => {
+      await writer.abort().catch(() => {})
+      await file.catch(() => {})
     }
   }
 }

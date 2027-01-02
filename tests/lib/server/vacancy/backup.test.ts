@@ -381,16 +381,42 @@ describe("the vacancy history backup", () => {
     ).toEqual([nameAt(CURRENT_SEM, NOW)])
   })
 
-  it("prunes a finished semester whose backup is already up to date", async () => {
+  it("keeps the last semester in D1 until CURRENT_SEM has rows", async () => {
     sqlite.exec("DELETE FROM vacancy_history")
-    const row = `${PAST},SC1000,10000,100,1,0`
-    backups.set(nameAt(PAST, NOW), gzipSync(`${COLUMNS}\n${row}\n`))
     sqlite
       .prepare("INSERT INTO vacancy_history VALUES (?, ?, ?, ?, ?, ?)")
       .run(PAST, "SC1000", "10000", 100, 1, 0)
 
-    expect(await save(NOW, NOW)).toBe(NOW)
+    await save()
     expect(saved()).toEqual([nameAt(PAST, NOW)])
+    expect(sqlite.prepare("SELECT sem FROM vacancy_history").all()).toEqual([
+      { sem: PAST }
+    ])
+
+    // Next week off-season still succeeds instead of throwing on an empty table.
+    await save(NOW + WEEK)
+    expect(saved()).toEqual([nameAt(PAST, NOW), nameAt(PAST, NOW + WEEK)])
+  })
+
+  it("prunes a finished semester whose backup is already up to date", async () => {
+    sqlite.exec("DELETE FROM vacancy_history")
+    const row = `${PAST},SC1000,10000,100,1,0`
+    const currentRow = `${CURRENT_SEM},SC2002,10204,200,5,0`
+    backups.set(nameAt(PAST, NOW), gzipSync(`${COLUMNS}\n${row}\n`))
+    backups.set(
+      nameAt(CURRENT_SEM, NOW),
+      gzipSync(`${COLUMNS}\n${currentRow}\n`)
+    )
+    const add = sqlite.prepare(
+      "INSERT INTO vacancy_history VALUES (?, ?, ?, ?, ?, ?)"
+    )
+    add.run(PAST, "SC1000", "10000", 100, 1, 0)
+    add.run(CURRENT_SEM, "SC2002", "10204", 200, 5, 0)
+
+    expect(await save(NOW, NOW)).toBe(NOW)
+    expect(saved()).toEqual(
+      [nameAt(PAST, NOW), nameAt(CURRENT_SEM, NOW)].sort()
+    )
     expect(
       sqlite.prepare("SELECT * FROM vacancy_history WHERE sem = ?").all(PAST)
     ).toEqual([])
@@ -400,9 +426,11 @@ describe("the vacancy history backup", () => {
     sqlite.exec("DELETE FROM vacancy_history")
     const lost = `${PAST},SC1000,10000,100,1,0`
     backups.set(nameAt(PAST, NOW), gzipSync(`${COLUMNS}\n${lost}\n`))
-    sqlite
-      .prepare("INSERT INTO vacancy_history VALUES (?, ?, ?, ?, ?, ?)")
-      .run(PAST, "SC1001", "10001", 200, 2, 0)
+    const add = sqlite.prepare(
+      "INSERT INTO vacancy_history VALUES (?, ?, ?, ?, ?, ?)"
+    )
+    add.run(PAST, "SC1001", "10001", 200, 2, 0)
+    add.run(CURRENT_SEM, "SC2002", "10204", 300, 5, 0)
 
     await expect(save(NOW, NOW)).rejects.toThrow(
       `Rows in ${nameAt(PAST, NOW)} are gone or changed, starting with ${lost}. Nothing was saved.`
@@ -418,17 +446,25 @@ describe("the vacancy history backup", () => {
     const before = NOW - 60_000
     const first = `${PAST},SC1000,10000,100,1,0`
     const second = `${PAST},SC1001,10001,200,2,0`
+    const currentRow = `${CURRENT_SEM},SC2002,10204,300,5,0`
     backups.set(nameAt(PAST, before), gzipSync(`${COLUMNS}\n${first}\n`))
+    backups.set(
+      nameAt(CURRENT_SEM, before),
+      gzipSync(`${COLUMNS}\n${currentRow}\n`)
+    )
     const add = sqlite.prepare(
       "INSERT INTO vacancy_history VALUES (?, ?, ?, ?, ?, ?)"
     )
     add.run(PAST, "SC1000", "10000", 100, 1, 0)
     add.run(PAST, "SC1001", "10001", 200, 2, 0)
+    add.run(CURRENT_SEM, "SC2002", "10204", 300, 5, 0)
 
     await save(NOW, before)
 
     const latest = nameAt(PAST, NOW)
-    expect(saved()).toEqual([nameAt(PAST, before), latest])
+    expect(saved()).toEqual(
+      [nameAt(PAST, before), latest, nameAt(CURRENT_SEM, before)].sort()
+    )
     expect(await collect(unpack(backups.get(latest)!))).toEqual([first, second])
     expect(
       sqlite.prepare("SELECT * FROM vacancy_history WHERE sem = ?").all(PAST)

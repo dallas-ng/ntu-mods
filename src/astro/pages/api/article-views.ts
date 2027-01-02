@@ -89,28 +89,27 @@ export const GET: APIRoute = async ({ url }) => {
 }
 
 // Folds views older than `olderThanDays` into article_view_baselines in one
-// batch, so a reader is never counted twice or lost between the two writes.
+// batch using a single UTC cutoff so a second-boundary tick cannot lose views.
 export async function rollupOldArticleViews(
   db: D1Database,
   olderThanDays = 90
 ): Promise<number> {
-  const modifier = `-${olderThanDays} days`
+  const cutoff = new Date(Date.now() - olderThanDays * 86_400_000)
+    .toISOString()
+    .slice(0, 19)
+    .replace("T", " ")
   const [, deleted] = await db.batch([
     db
       .prepare(
         `INSERT INTO article_view_baselines (slug, n)
          SELECT slug, COUNT(*) FROM article_views
-         WHERE first_seen < datetime('now', ?1)
+         WHERE first_seen < ?1
          GROUP BY slug
          ON CONFLICT(slug) DO UPDATE SET
            n = article_view_baselines.n + excluded.n`
       )
-      .bind(modifier),
-    db
-      .prepare(
-        "DELETE FROM article_views WHERE first_seen < datetime('now', ?1)"
-      )
-      .bind(modifier)
+      .bind(cutoff),
+    db.prepare("DELETE FROM article_views WHERE first_seen < ?1").bind(cutoff)
   ])
   return deleted?.meta?.changes ?? 0
 }
