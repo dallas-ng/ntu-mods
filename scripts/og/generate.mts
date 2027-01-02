@@ -456,8 +456,13 @@ if (shard >= 0) {
 } else {
   await mkdir(pagesOnly ? OUT : path.join(OUT, "mods"), { recursive: true })
   const started = performance.now()
-  // Leave cores free: this runs next to other work on a laptop.
-  const count = Math.max(1, Math.min(6, availableParallelism() - 2))
+  // Leave cores free: this runs next to other work on a laptop. OG_WORKERS
+  // overrides the shard count explicitly.
+  const envWorkers = Number(process.env.OG_WORKERS)
+  const count =
+    Number.isInteger(envWorkers) && envWorkers > 0
+      ? envWorkers
+      : Math.max(1, Math.min(6, availableParallelism() - 1))
   const problems =
     cards.length < 50
       ? await draw(cards)

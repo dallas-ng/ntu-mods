@@ -378,7 +378,9 @@ export default defineConfig({
     // (astro/dist/core/build/plugins/plugin-css.js:388-396), so every page
     // inlined BOTH copies. Pin one target so the copies stay byte-identical.
     build: {
-      cssTarget: ["chrome111", "edge111", "firefox114", "safari16.4", "ios16.4"]
+      cssTarget: ["chrome111", "edge111", "firefox114", "safari16.4", "ios16.4"],
+      // Skip gzipping every emitted chunk just to print byte sizes.
+      reportCompressedSize: false
     },
     define: {
       "import.meta.env.PUBLIC_BUILD_ENV": JSON.stringify(BUILD_ENV),
