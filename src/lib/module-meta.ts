@@ -30,6 +30,17 @@ const FACULTY_ARTICLE: Record<string, { href: string; label: string }> = {
   SOH: {
     href: "/articles/ntu-humanities-arts-social-sciences-modules",
     label: "NTU Humanities Modules Guide"
+  },
+  CSC: { href: "/articles/ntu-ccds-modules", label: "NTU CCDS Modules Guide" },
+  CE: { href: "/articles/ntu-ccds-modules", label: "NTU CCDS Modules Guide" },
+  BS: { href: "/articles/ntu-sbs-modules", label: "NTU SBS Modules Guide" },
+  MATH: { href: "/articles/ntu-spms-modules", label: "NTU SPMS Modules Guide" },
+  PHY: { href: "/articles/ntu-spms-modules", label: "NTU SPMS Modules Guide" },
+  CHEM: { href: "/articles/ntu-spms-modules", label: "NTU SPMS Modules Guide" },
+  SPS: { href: "/articles/ntu-spms-modules", label: "NTU SPMS Modules Guide" },
+  CS: {
+    href: "/articles/ntu-wkwsci-modules",
+    label: "NTU WKWSCI Modules Guide"
   }
 }
 

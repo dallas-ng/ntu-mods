@@ -3,7 +3,7 @@ title: "NTU Timetable Planner: How to Build Your Semester Schedule on NTUMods"
 description: "Step-by-step: use the NTUMods timetable planner to pick indexes, spot clashes, and lock in your semester before your STARS registration slot."
 summary: "Fix clashes now, not during your STARS slot. Build your week in the planner."
 date: "2026-06-14"
-updated: "2026-12-06"
+updated: "2027-01-02"
 author: "NTUMods"
 category: "Module Planning"
 tags: ["ntu timetable planner", "ntu planner", "ntu timetable", "ntumods timetable", "ntu module planner", "plan ntu timetable", "ntu course planner", "ntu semester planner", "ntu class schedule", "ntu class timetable", "ntu time table"]
@@ -102,6 +102,21 @@ The timetable planner and STARS do different things:
 
 Use the planner to prepare your shortlist and verify index choices. Then use those verified choices during your STARS registration slot.
 
+## NTU STARS Planner vs NTUMods
+
+| | STARS Planner | NTUMods timetable planner |
+| --- | --- | --- |
+| Purpose | Planning only, inside STARS | Planning only, on NTUMods |
+| Saved plans | Up to 3 timetable plans | Up to 5 plans, each with its own hidden modules |
+| Clash detection | Highlights exam or timetable clashes | Highlights class clashes and generates clash-free index combinations |
+| Live vacancies | Shows class vacancies | Shows vacancies, waitlist counts and fill times for every index, refreshed every 10 minutes during registration and add/drop |
+| Walk-time map | Not included | Map preview with walking times between venues and short-gap warnings |
+| Calendar export | Not included | Save to Calendar downloads an `.ics` file for Google Calendar, Apple Calendar or Outlook |
+
+STARS Planner is the official option if you are already logged in to STARS and want a quick check for a handful of modules. NTUMods goes further for building a full week: it generates clash-free combinations, shows live vacancies and waitlists per index, maps your walking times between classes, and exports your timetable to your calendar.
+
+Both tools are for planning only. Neither registers you for modules: you still enter your chosen indexes in STARS during your registration slot or add/drop.
+
 ## Common planning mistakes
 
 **Skipping the planner and deciding during STARS.** Your registration slot is not the time to figure out which indexes work. Go in with a plan.
@@ -169,3 +184,11 @@ No. A hidden module stays in your plan with its chosen index. It only leaves the
 ### How do I check the NTU class schedule for a module?
 
 Use [NTUMods Module Browser](/mods) or the [Timetable Planner](/timetable): search the module code and every index (timeslot, venue, class type) for the current semester is shown immediately. This mirrors NTU's own Class Schedule portal, but lets you add multiple modules at once and see clashes across your full timetable instead of checking one module at a time.
+
+### Does the STARS Planner detect timetable clashes the same way as NTUMods?
+
+Both highlight clashes between the modules you add. The difference is what happens next: NTUMods also generates clash-free index combinations, shows live vacancies and waitlists per index, and maps walking times between classes so you can see when a gap is too short to walk to the next venue.
+
+### Can I export my STARS Planner timetable to Google Calendar?
+
+Not from STARS Planner, and NTUMods also does not export from STARS. Once your timetable is built on the [NTUMods timetable planner](/timetable), choose **Save to Calendar** to download an `.ics` file with your class times mapped to the current semester's dates, then import it into Google Calendar, Apple Calendar or Outlook.
