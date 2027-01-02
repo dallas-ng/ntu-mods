@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite"
 import { gzipSync } from "node:zlib"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { CURRENT_SEM } from "@/lib/semester-terms"
 import { backUpHistory } from "@/lib/server/vacancy/backup"
 import { COLUMNS, packer, unpack } from "@/lib/vacancy/backup-file"
 
@@ -14,6 +15,18 @@ const NOW = Date.parse("2030-12-08T23:23:00+08:00")
 const WEEK = 7 * 24 * 3_600_000
 const ROWS = 20_005
 const ALL = "SELECT * FROM vacancy_history"
+const PAST = "2020_1"
+
+const nameAt = (sem: string, at: number) => {
+  const time = new Date(at).toISOString()
+  return `vacancy-history-${sem}-${time.slice(0, 13)}${time.slice(14, 16)}Z.csv.gz`
+}
+
+async function collect(rows: AsyncIterable<string>): Promise<string[]> {
+  const result: string[] = []
+  for await (const row of rows) result.push(row)
+  return result
+}
 
 const open = () => {
   const db = new DatabaseSync(":memory:")
@@ -62,7 +75,7 @@ beforeEach(() => {
   // More than two pages, split in the middle of an index.
   sqlite.exec(`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ${ROWS - 1})
     INSERT INTO vacancy_history
-    SELECT '2030_' || (1 + i % 2), 'SC' || (1000 + i % 7), '1000' || (i % 3), 1900000000000 + i, i % 50, i % 9 FROM n`)
+    SELECT '${CURRENT_SEM}', 'SC' || (1000 + i % 7), '1000' || (i % 3), 1900000000000 + i, i % 50, i % 9 FROM n`)
   bucket = fakeBucket()
   vi.spyOn(console, "log").mockImplementation(() => {})
 })
@@ -79,17 +92,18 @@ describe("the vacancy history backup", () => {
   it("puts every row back after the table is lost", async () => {
     await save()
     const [name] = saved()
-    expect(name).toBe("vacancy-history-2030-12-08T1523Z.csv.gz")
+    expect(name).toBe(nameAt(CURRENT_SEM, NOW))
     const file = backups.get(name)!
 
     const restored = open()
     // A row still there keeps its numbers.
-    const [first] = [...unpack(file)]
+    const rows = await collect(unpack(file))
+    const [first] = rows
     const [sem, code, index, at] = first.split(",")
     restored
       .prepare("INSERT INTO vacancy_history VALUES (?, ?, ?, ?, 99, 99)")
       .run(sem, code, index, Number(at))
-    restored.exec(toSql([...unpack(file)]))
+    restored.exec(toSql(rows))
     const [kept, ...rest] = restored.prepare(ALL).all()
     expect(kept).toMatchObject({ vacancies: 99, waitlist: 99 })
     expect(rest).toEqual(sqlite.prepare(ALL).all().slice(1))
@@ -103,6 +117,9 @@ describe("the vacancy history backup", () => {
     expect(names).toHaveLength(8)
     expect(names[0]).toContain("2030-12-22")
     expect(names.at(-1)).toContain("2031-02-09")
+    expect(
+      names.every((name) => name.startsWith(`vacancy-history-${CURRENT_SEM}-`))
+    ).toBe(true)
   })
 
   it("saves nothing when it is not due", async () => {
@@ -118,7 +135,7 @@ describe("the vacancy history backup", () => {
     await save()
     sqlite.exec("DELETE FROM vacancy_history WHERE code = 'SC1003'")
     await expect(save(NOW + WEEK)).rejects.toThrow(
-      /Rows in vacancy-history-2030-12-08T1523Z\.csv\.gz are gone or changed, starting with 2030_\d+,SC1003,.* Nothing was saved\./
+      `Rows in ${nameAt(CURRENT_SEM, NOW)} are gone or changed, starting with ${CURRENT_SEM},SC1003,`
     )
     expect(saved()).toHaveLength(1)
   })
@@ -129,7 +146,7 @@ describe("the vacancy history backup", () => {
       "UPDATE vacancy_history SET vacancies = vacancies + 1 WHERE code = 'SC1000'"
     )
     await expect(save(NOW + WEEK)).rejects.toThrow(
-      /Rows in vacancy-history-2030-12-08T1523Z\.csv\.gz are gone or changed, starting with 2030_\d+,SC1000,.* Nothing was saved\./
+      `Rows in ${nameAt(CURRENT_SEM, NOW)} are gone or changed, starting with ${CURRENT_SEM},SC1000,`
     )
     expect(saved()).toHaveLength(1)
   })
@@ -179,11 +196,13 @@ describe("the vacancy history backup", () => {
     const file = packer()
     await file.add([row])
     const packed = await file.finish()
-    expect(() => [...unpack(packed)]).toThrow("Not a vacancy history backup")
+    await expect(collect(unpack(packed))).rejects.toThrow(
+      "Not a vacancy history backup"
+    )
   })
 
   it("refuses a last backup without rows", async () => {
-    const name = "vacancy-history-2030-12-01T0030Z.csv.gz"
+    const name = nameAt(CURRENT_SEM, Date.parse("2030-12-01T00:30:00Z"))
     backups.set(name, gzipSync(`${COLUMNS}\n`))
     await expect(save()).rejects.toThrow("it has no rows")
     expect(saved()).toEqual([name])
@@ -194,7 +213,9 @@ describe("the vacancy history backup", () => {
     sqlite.exec(`INSERT INTO vacancy_history
       SELECT sem, code, index_key, at + 100000, 1, 1 FROM vacancy_history WHERE at % 5 = 0`)
     await save(NOW + WEEK)
-    const [old, latest] = saved().map((name) => [...unpack(backups.get(name)!)])
+    const [old, latest] = await Promise.all(
+      saved().map(async (name) => collect(unpack(backups.get(name)!)))
+    )
     expect(old).toHaveLength(ROWS)
     expect(latest).toHaveLength(ROWS + ROWS / 5)
   })
@@ -210,6 +231,18 @@ describe("the vacancy history backup", () => {
     }
     expect(saved()).toEqual(expect.arrayContaining(other))
     expect(saved()).toHaveLength(8 + other.length)
+  })
+
+  it("leaves legacy whole-history backups alone and never parses them", async () => {
+    const legacy = "vacancy-history-2030-12-08T1523Z.csv.gz"
+    const bytes = new Uint8Array([1, 2, 3])
+    backups.set(legacy, bytes)
+    await save()
+    expect(backups.get(legacy)).toEqual(bytes)
+    expect(saved()).toEqual(
+      expect.arrayContaining([legacy, nameAt(CURRENT_SEM, NOW)])
+    )
+    expect(saved()).toHaveLength(2)
   })
 
   it("uses the accept-drop marker up even when nothing was lost", async () => {
@@ -237,5 +270,168 @@ describe("the vacancy history backup", () => {
     const db = Object.assign(d1(sqlite), { withSession })
     await backUpHistory(db, bucket, NOW, NOW)
     expect(withSession).not.toHaveBeenCalled()
+  })
+
+  it("unpacks a backup from a stream split between chunks", async () => {
+    const file = packer()
+    await file.add([
+      `${CURRENT_SEM},SC1000,10000,1,2,3`,
+      `${CURRENT_SEM},SC1001,10001,4,5,6`
+    ])
+    const packed = await file.finish()
+    const chunks = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let i = 0; i < packed.length; i += 2)
+          controller.enqueue(packed.slice(i, i + 2))
+        controller.close()
+      }
+    })
+    expect(await collect(unpack(chunks))).toEqual([
+      `${CURRENT_SEM},SC1000,10000,1,2,3`,
+      `${CURRENT_SEM},SC1001,10001,4,5,6`
+    ])
+  })
+
+  it("streams the last backup from R2", async () => {
+    await save()
+    const first = nameAt(CURRENT_SEM, NOW)
+    const file = backups.get(first)!
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let i = 0; i < file.length; i += 3)
+          controller.enqueue(file.slice(i, i + 3))
+        controller.close()
+      }
+    })
+    const streaming = {
+      ...bucket,
+      get: async (key: string) => {
+        gets++
+        if (key !== first) return null
+        return {
+          body: stream,
+          arrayBuffer: async () => {
+            throw new Error("Should stream the backup.")
+          }
+        }
+      }
+    } as unknown as BackupBucket
+    await backUpHistory(d1(sqlite), streaming, NOW + WEEK, NOW + WEEK)
+    expect(saved()).toEqual([first, nameAt(CURRENT_SEM, NOW + WEEK)])
+  })
+
+  it("backs up each semester separately and prunes finished semesters", async () => {
+    sqlite.exec("DELETE FROM vacancy_history")
+    const add = sqlite.prepare(
+      "INSERT INTO vacancy_history VALUES (?, ?, ?, ?, ?, ?)"
+    )
+    add.run(PAST, "SC1000", "10000", 100, 1, 2)
+    add.run(PAST, "SC1001", "10001", 200, 3, 4)
+    add.run(CURRENT_SEM, "SC2002", "10204", 300, 5, 6)
+
+    await save()
+
+    const past = nameAt(PAST, NOW)
+    const current = nameAt(CURRENT_SEM, NOW)
+    expect(saved()).toEqual([past, current].sort())
+    expect(await collect(unpack(backups.get(past)!))).toEqual([
+      `${PAST},SC1000,10000,100,1,2`,
+      `${PAST},SC1001,10001,200,3,4`
+    ])
+    expect(await collect(unpack(backups.get(current)!))).toEqual([
+      `${CURRENT_SEM},SC2002,10204,300,5,6`
+    ])
+    expect(sqlite.prepare("SELECT sem FROM vacancy_history").all()).toEqual([
+      { sem: CURRENT_SEM }
+    ])
+
+    // Next week only the current semester is backed up again.
+    await save(NOW + WEEK)
+    expect(saved()).toHaveLength(3)
+    expect(saved().filter((name) => name.includes(`-${PAST}-`))).toEqual([past])
+  })
+
+  it("keeps the last eight backups for each semester", async () => {
+    sqlite.exec("DELETE FROM vacancy_history")
+    const pastRow = `${PAST},SC1000,10000,100,1,0`
+    for (let week = 9; week >= 1; week--)
+      backups.set(
+        nameAt(PAST, NOW - week * WEEK),
+        gzipSync(`${COLUMNS}\n${pastRow}\n`)
+      )
+    sqlite
+      .prepare("INSERT INTO vacancy_history VALUES (?, ?, ?, ?, ?, ?)")
+      .run(PAST, "SC1000", "10000", 100, 1, 0)
+    sqlite
+      .prepare("INSERT INTO vacancy_history VALUES (?, ?, ?, ?, ?, ?)")
+      .run(CURRENT_SEM, "SC2002", "10204", 300, 5, 6)
+
+    await save()
+
+    const past = saved().filter((name) =>
+      name.startsWith(`vacancy-history-${PAST}-`)
+    )
+    expect(past).toHaveLength(8)
+    expect(past[0]).toBe(nameAt(PAST, NOW - 7 * WEEK))
+    expect(past.at(-1)).toBe(nameAt(PAST, NOW))
+    expect(
+      saved().filter((name) =>
+        name.startsWith(`vacancy-history-${CURRENT_SEM}-`)
+      )
+    ).toEqual([nameAt(CURRENT_SEM, NOW)])
+  })
+
+  it("prunes a finished semester whose backup is already up to date", async () => {
+    sqlite.exec("DELETE FROM vacancy_history")
+    const row = `${PAST},SC1000,10000,100,1,0`
+    backups.set(nameAt(PAST, NOW), gzipSync(`${COLUMNS}\n${row}\n`))
+    sqlite
+      .prepare("INSERT INTO vacancy_history VALUES (?, ?, ?, ?, ?, ?)")
+      .run(PAST, "SC1000", "10000", 100, 1, 0)
+
+    expect(await save(NOW, NOW)).toBe(NOW)
+    expect(saved()).toEqual([nameAt(PAST, NOW)])
+    expect(
+      sqlite.prepare("SELECT * FROM vacancy_history WHERE sem = ?").all(PAST)
+    ).toEqual([])
+  })
+
+  it("does not prune a finished semester whose backup lost rows", async () => {
+    sqlite.exec("DELETE FROM vacancy_history")
+    const lost = `${PAST},SC1000,10000,100,1,0`
+    backups.set(nameAt(PAST, NOW), gzipSync(`${COLUMNS}\n${lost}\n`))
+    sqlite
+      .prepare("INSERT INTO vacancy_history VALUES (?, ?, ?, ?, ?, ?)")
+      .run(PAST, "SC1001", "10001", 200, 2, 0)
+
+    await expect(save(NOW, NOW)).rejects.toThrow(
+      `Rows in ${nameAt(PAST, NOW)} are gone or changed, starting with ${lost}. Nothing was saved.`
+    )
+    expect(
+      sqlite.prepare("SELECT * FROM vacancy_history WHERE sem = ?").all(PAST)
+    ).toHaveLength(1)
+    expect(saved()).toEqual([nameAt(PAST, NOW)])
+  })
+
+  it("archives new rows of a finished semester before pruning even when a backup is fresh", async () => {
+    sqlite.exec("DELETE FROM vacancy_history")
+    const before = NOW - 60_000
+    const first = `${PAST},SC1000,10000,100,1,0`
+    const second = `${PAST},SC1001,10001,200,2,0`
+    backups.set(nameAt(PAST, before), gzipSync(`${COLUMNS}\n${first}\n`))
+    const add = sqlite.prepare(
+      "INSERT INTO vacancy_history VALUES (?, ?, ?, ?, ?, ?)"
+    )
+    add.run(PAST, "SC1000", "10000", 100, 1, 0)
+    add.run(PAST, "SC1001", "10001", 200, 2, 0)
+
+    await save(NOW, before)
+
+    const latest = nameAt(PAST, NOW)
+    expect(saved()).toEqual([nameAt(PAST, before), latest])
+    expect(await collect(unpack(backups.get(latest)!))).toEqual([first, second])
+    expect(
+      sqlite.prepare("SELECT * FROM vacancy_history WHERE sem = ?").all(PAST)
+    ).toEqual([])
   })
 })

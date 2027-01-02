@@ -294,6 +294,27 @@ const PAGE_ROWS = 10_000
 const PAGE_SQL = `SELECT sem, code, index_key, at, vacancies, waitlist
   FROM vacancy_history WHERE (sem, code, index_key, at) > (?1, ?2, ?3, ?4)
   ORDER BY sem, code, index_key, at LIMIT ${PAGE_ROWS}`
+const SEMESTER_PAGE_SQL = `SELECT sem, code, index_key, at, vacancies, waitlist
+  FROM vacancy_history WHERE sem = ?1 AND (code, index_key, at) > (?2, ?3, ?4)
+  ORDER BY code, index_key, at LIMIT ${PAGE_ROWS}`
+
+type HistoryPageRow = {
+  sem: string
+  code: string
+  index_key: string
+} & HistoryRow
+
+const historyRows = (results: HistoryPageRow[]) =>
+  results.map((row) =>
+    [
+      row.sem,
+      row.code,
+      row.index_key,
+      row.at,
+      row.vacancies,
+      row.waitlist
+    ].join(",")
+  )
 
 /**
  * The history after one row, as "sem,code,index,at", with where to go on. Not
@@ -307,22 +328,37 @@ export async function readHistoryPage(
   const { results = [] } = await db
     .prepare(PAGE_SQL)
     .bind(sem, code, index, Number(at) || 0)
-    .all<{ sem: string; code: string; index_key: string } & HistoryRow>()
-  const rows = results.map((row) =>
-    [
-      row.sem,
-      row.code,
-      row.index_key,
-      row.at,
-      row.vacancies,
-      row.waitlist
-    ].join(",")
-  )
+    .all<HistoryPageRow>()
+  const rows = historyRows(results)
   return {
     rows,
     next:
       rows.length === PAGE_ROWS
         ? (rows.at(-1) ?? "").split(",").slice(0, 4).join(",")
+        : null
+  }
+}
+
+/**
+ * One semester's history after one row, as "code,index,at", with where to go
+ * on. Not from a replica: each page could come from a different one.
+ */
+export async function readSemesterHistoryPage(
+  db: D1Database,
+  sem: string,
+  after: string
+): Promise<{ rows: string[]; next: string | null }> {
+  const [code = "", index = "", at] = after.split(",")
+  const { results = [] } = await db
+    .prepare(SEMESTER_PAGE_SQL)
+    .bind(sem, code, index, Number(at) || 0)
+    .all<HistoryPageRow>()
+  const rows = historyRows(results)
+  return {
+    rows,
+    next:
+      rows.length === PAGE_ROWS
+        ? (rows.at(-1) ?? "").split(",").slice(1, 4).join(",")
         : null
   }
 }
