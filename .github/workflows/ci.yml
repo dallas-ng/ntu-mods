@@ -215,10 +215,10 @@ jobs:
     runs-on: ubuntu-24.04 # pinned: ubuntu-latest is migrating to 26, move deliberately
     timeout-minutes: 15
     env:
-      # Prerender an evenly spread subset of module pages (20 codes and 20
-      # offerings); the rest render on demand from the course files through
-      # 404.astro, matching production.
-      PRERENDER_MODULE_LIMIT: 20
+      # Prerender an evenly spread subset of module pages (10 codes and 10
+      # offerings, matching SEO_SAMPLE); the rest render on demand from the
+      # course files through 404.astro, matching production.
+      PRERENDER_MODULE_LIMIT: 10
       # Small fixed sample, so a failing run reproduces locally.
       SEO_SAMPLE: 10
       SEO_SEED: 1
@@ -275,10 +275,32 @@ jobs:
           corepack enable pnpm
           pnpm install --frozen-lockfile --prefer-offline --ignore-scripts
 
+      - name: Restore OG cards cache
+        if: steps.changes.outputs.code == 'true' && github.event_name != 'push'
+        id: og-cache
+        uses: actions/cache@v5
+        with:
+          path: .cache/og
+          key: og-cards-${{ hashFiles('scripts/og/**', 'content/articles/**', 'src/data/api/**', 'public/logo.png', 'public/og/**', 'public/og-image.png') }}
+
+      - name: Restore Node compile cache
+        if: steps.changes.outputs.code == 'true' && github.event_name != 'push'
+        id: node-compile-cache
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/node-compile
+          key: node-compile-${{ runner.os }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml') }}
+
       - name: Build
         if: steps.changes.outputs.code == 'true' && github.event_name != 'push'
         run: |
           export PATH="$PWD/node_modules/.bin:$PATH"
+          export NODE_COMPILE_CACHE="$HOME/.cache/node-compile"
+          export SKIP_SOURCEMAPS=1
+          og_hit="${{ steps.og-cache.outputs.cache-hit }}"
+          if [ "$og_hit" = "true" ]; then
+            export SKIP_OG=1
+          fi
           pids=""
           # Use the runner's pre-installed Chrome to avoid Playwright browser
           # downloads and apt-get install-deps; fall back if absent.
@@ -293,24 +315,38 @@ jobs:
             playwright install --with-deps --only-shell chromium & pids="$pids $!"
           fi
 
-          (tsx scripts/build-static-data.mts && ASTRO_REACT_SSR_CACHE=1 astro build --silent && node scripts/build-post.mjs) & pids="$pids $!"
+          (
+            tsx scripts/build-static-data.mts &&
+              ASTRO_REACT_SSR_CACHE=1 astro build --silent &&
+              if [ "$og_hit" = "true" ]; then
+                mkdir -p dist/client/og
+                cp -a .cache/og/. dist/client/og/
+              fi &&
+              node scripts/build-post.mjs &&
+              if [ "$og_hit" != "true" ]; then
+                mkdir -p .cache
+                rm -rf .cache/og
+                cp -a dist/client/og .cache/og
+              fi
+          ) & pids="$pids $!"
           wrangler d1 migrations apply DB --local & pids="$pids $!"
           for p in $pids; do wait "$p"; done
 
-      # Start one preview server and run HTTP specs (4 workers) alongside the
-      # browser specs (1 worker = 1 Chrome boot with concurrent tabs).
+      # Start one preview server and run HTTP specs (2 workers) alongside the
+      # browser specs (3 workers).
       - name: Run E2E SEO tests
         if: steps.changes.outputs.code == 'true' && github.event_name != 'push'
         run: |
           export PATH="$PWD/node_modules/.bin:$PATH"
+          export NODE_COMPILE_CACHE="$HOME/.cache/node-compile"
           echo "::notice title=E2E sample::SEO_SEED=$SEO_SEED SEO_SAMPLE=$SEO_SAMPLE PRERENDER_MODULE_LIMIT=$PRERENDER_MODULE_LIMIT"
           astro preview --port 4399 > "$RUNNER_TEMP/preview.log" 2>&1 &
           preview_pid=$!
           trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
 
-          for i in $(seq 1 60); do
+          for i in $(seq 1 300); do
             if curl -sf http://localhost:4399/robots.txt > /dev/null; then break; fi
-            sleep 0.5
+            sleep 0.1
           done
 
           E2E_BASE_URL=http://localhost:4399 PLAYWRIGHT_HTML_REPORT=playwright-report/http \
@@ -319,7 +355,7 @@ jobs:
           p_http=$!
 
           E2E_BASE_URL=http://localhost:4399 PLAYWRIGHT_HTML_REPORT=playwright-report/browser \
-            playwright test --workers=1 \
+            playwright test --fully-parallel --workers=3 \
             e2e/changelog.spec.ts e2e/festive.spec.ts e2e/runtime.spec.ts e2e/stale-chunk-reload.spec.ts e2e/transcript.spec.ts &
           p_browser=$!
 

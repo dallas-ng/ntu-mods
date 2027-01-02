@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test"
 test("smaller changes open smoothly every time and leave scrolling alone", async ({
   page
 }) => {
-  await page.goto("/changelog", { waitUntil: "networkidle" })
+  await page.goto("/changelog")
   const details = page.locator("main details").first()
   const summary = details.locator("summary")
   const height = () =>
@@ -19,6 +19,7 @@ test("smaller changes open smoothly every time and leave scrolling alone", async
       while (performance.now() < end) {
         await new Promise(requestAnimationFrame)
         heights.add(el.getBoundingClientRect().height)
+        if (heights.size > 4) break
       }
       return heights.size
     })
