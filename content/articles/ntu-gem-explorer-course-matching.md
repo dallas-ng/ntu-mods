@@ -1,7 +1,7 @@
 ---
 title: "NTU GEM Explorer Course Matching Guide: Coursefinder and New Matches"
 shortTitle: "GEM Course Matching"
-description: "How NTU GEM Explorer course matching works on StudentLink Coursefinder: check previously approved host-university matches, propose new ones with the 80% syllabus rule, map them to Core, Major PE or BDE, and track remaining AU."
+description: "How NTU GEM Explorer course matching works on StudentLink Coursefinder: check previously approved host-university matches, propose new ones using NTU's syllabus similarity guideline, map them to Core, Major PE or BDE, and track remaining AU."
 summary: "Match host courses to NTU modules before you fly."
 date: "2027-01-02"
 updated: "2027-01-02"
@@ -13,7 +13,7 @@ related: ["ntu-degree-audit-guide", "does-bde-count-towards-degree-ntu", "ntu-co
 
 # NTU GEM Explorer Course Matching Guide: Coursefinder and New Matches
 
-GEM Explorer course matching maps a host university course to an NTU module so the credits count after exchange. Use StudentLink Coursefinder to check previously approved matches, then propose new ones through the online course matching system with a full syllabus and at least 80% content overlap. Plan the mapping before you apply.
+GEM Explorer course matching maps a host university course to an NTU module so the credits count after exchange. Use StudentLink Coursefinder to check previously approved matches, then propose new ones through the online course matching system with a full syllabus and roughly 70% or higher content similarity. Plan the mapping before you apply.
 
 > **Quick summary:** Course matching is reviewed by the NTU school that owns the module, not by the host university. Check Coursefinder first, submit a full syllabus and course details for anything new, and confirm which graduation bucket the match fills before you leave.
 
@@ -21,7 +21,7 @@ GEM Explorer course matching maps a host university course to an NTU module so t
 
 Course matching aligns courses taken at a host university under a global programme such as GEM Explorer or GEM Discoverer with NTU courses so they fulfil NTU degree requirements. It is separate from credit transfer: matching happens before or during exchange, while credit transfer happens after you return when you submit your host transcript and formally transfer the credits you passed.
 
-For GEM Explorer, a semester-long exchange, students normally take a load similar to a full NTU semester. Schools cap how much credit you can transfer back, usually around one full semester load: for example, WKWSCI states a maximum of 20 AU can be transferred back, while CCEB lists 24 AU for exchanges in AY2026/27 and earlier and 18 AU from AY2027/28 onwards. Always check your own school's limit and course matching guidelines for your admission year.
+For GEM Explorer, a semester-long exchange, students normally take a load similar to a full NTU semester. Schools cap how much credit you can transfer back, usually around one full semester load: for example, WKWSCI states a maximum of 20 AU can be transferred back. Always check your own school's limit and course matching guidelines for your admission year.
 
 Approved course matching is not the same as successful host registration. The host university decides whether a course runs and whether exchange students get a place, and offerings or host policies can change. Keep a flexible study plan with backup host courses so you can still fill your remaining requirements if one match falls through.
 
@@ -46,11 +46,11 @@ Check four things for every match you find:
 
 If a match was approved for a different NTU programme or admission year, do not assume it applies to you: the school offering the NTU course reviews each request against your programme's rules.
 
-## Proposing a new match and the 80% syllabus overlap rule
+## Proposing a new match and the syllabus overlap guideline
 
-New matches are submitted through the online course matching system or Course Matching Module and reviewed by the NTU school that offers the NTU course. Some schools, such as SCSE, accept matching requests only through the course matching portal; requests sent by email or other unofficial channels are not considered.
+New matches are submitted through the online course matching system or Course Matching Module and reviewed by the NTU school that offers the NTU course. Some schools, such as CCDS (formerly SCSE), accept matching requests only through the course matching portal; requests sent by email or other unofficial channels are not considered.
 
-The working rule for a new match is the **80% syllabus overlap rule**: the host course content should cover at least 80% of the NTU course's content, with comparable depth and assessment. Treat 80% as the target to clear, because school guidelines vary: some publish a content similarity of approximately 70% or judge content and total contact hours together. Meeting the higher 80% standard gives your request the best chance of approval and protects you if the reviewer compares contact hours as well as topics.
+NTU's general GEM Explorer guideline is a content similarity of **approximately 70%** between the host course and the NTU course, with comparable depth, contact hours and assessment. Individual schools can apply stricter checks or look for 75% to 80% overlap on core modules, so matching as closely as possible and submitting complete syllabus details gives your request the best chance of approval.
 
 A match should also be comparable in total contact hours, and NTU schools generally prefer courses with physical contact hours rather than purely online delivery. The course must be assessable: academic credit is not given for courses without assessment. You cannot match a course you have already taken at NTU, and one NTU course can only be matched to one host university course, even if that host course could match several NTU courses. You may match a host course without having fulfilled the NTU prerequisite, but the missing prerequisite can block you from later upper-level NTU modules that require it.
 
@@ -93,7 +93,7 @@ No. Course matching is approved by the NTU school that owns the module. The host
 
 ### How much syllabus overlap do I need for a new match?
 
-Aim for at least 80% syllabus overlap under the 80% rule, with comparable contact hours and assessment. Some schools publish a lower threshold of about 70% or weigh contact hours heavily, so check your school's guideline and submit the full syllabus, contact hours and assessment details.
+NTU's general GEM Explorer guideline is approximately 70% content similarity, with comparable contact hours and assessment. Individual schools can apply stricter thresholds for core or major modules, so check your school's guideline and submit the full syllabus, contact hours and assessment details.
 
 ### Can I match a GEM Explorer course to a Core module or a BDE?
 

@@ -36,9 +36,9 @@ NTUMods has dedicated module guides for some of the larger schools, covering pre
 - [NTU EEE Modules](/articles/ntu-eee-modules): Electrical & Electronic Engineering (EE, IE)
 - [NTU MAE Modules](/articles/ntu-mae-modules): Mechanical & Aerospace Engineering (MA, RE)
 - [NTU CEE Modules](/articles/ntu-cee-modules): Civil & Environmental Engineering (CV)
-- [NTU CCDS Modules](/articles/ntu-ccds-modules): College of Computing & Data Science (SC, DS)
-- [NTU SBS Modules](/articles/ntu-sbs-modules): School of Biological Sciences (BS, BG)
-- [NTU SPMS Modules](/articles/ntu-spms-modules): School of Physical & Mathematical Sciences (MH, PH, CM, SP)
+- [NTU CCDS Modules](/articles/ntu-ccds-modules): College of Computing & Data Science (SC)
+- [NTU SBS Modules](/articles/ntu-sbs-modules): School of Biological Sciences (BS)
+- [NTU SPMS Modules](/articles/ntu-spms-modules): School of Physical & Mathematical Sciences (MH, PH)
 - [NTU WKWSCI Modules](/articles/ntu-wkwsci-modules): Wee Kim Wee School of Communication & Information (CS)
 
 For schools without a dedicated guide, use the [Module Browser](/mods) and filter by faculty using the links in the table above, or search directly by module code prefix.

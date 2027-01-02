@@ -51,7 +51,7 @@ Minors are offered by several schools and can be taken by students from other pr
 | NBS (Nanyang Business School) | Business and management foundations, including accounting, finance, marketing and analytics subjects | Whether the minor is open to non-NBS students, prerequisites, and limited places |
 | CCDS and SCSE | Computing, programming and data science foundations for students outside computing | Programming prerequisites and whether modules are restricted to computing students |
 | HASS (College of Humanities, Arts and Social Sciences) | Humanities, social sciences, communication, languages and interdisciplinary subjects | Required introductory modules and whether modules from your own degree can double-count |
-| SPMS (School of Physical and Mathematical Sciences) | Mathematics, physics, chemistry and related quantitative sciences | Prerequisite maths or science background and lab or timetable constraints |
+| SPMS (School of Physical and Mathematical Sciences) | Mathematics, physics and related quantitative sciences | Prerequisite maths or physics background and lab or timetable constraints |
 
 Other schools, including Engineering and WKWSCI, also host minors. The exact list of minors, required modules and restrictions lives on the OAS minor page and each hosting school's website. Check there for your cohort before you plan a track, because a minor that exists for one intake may change its modules or be withdrawn for another. Use [Browse BDEs](/bde) to see which minor modules run as BDEs in the current semester, and check the module page for prerequisites and exam schedules.
 
