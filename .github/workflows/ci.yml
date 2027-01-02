@@ -90,6 +90,31 @@ jobs:
           corepack enable pnpm
           pnpm install --frozen-lockfile --prefer-offline --ignore-scripts
 
+      - name: Restore Node compile cache
+        if: steps.changes.outputs.code == 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/node-compile
+          key: node-compile-${{ runner.os }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml') }}
+
+      - name: Cache static data
+        if: steps.changes.outputs.code == 'true'
+        id: static-data-cache
+        uses: actions/cache@v5
+        with:
+          path: public/data/api
+          key: static-data-${{ hashFiles('src/data/api/**', 'scripts/build-static-data.mts', 'src/lib/server/db/json-source.ts') }}
+
+      - name: Cache tsc build info
+        if: steps.changes.outputs.code == 'true'
+        id: tsc-cache
+        uses: actions/cache@v5
+        with:
+          path: tsconfig.tsbuildinfo
+          key: tsc-buildinfo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            tsc-buildinfo-${{ runner.os }}-
+
       - name: Set up Python 3.12
         if: steps.changes.outputs.scraper == 'true'
         uses: actions/setup-python@v7
@@ -101,8 +126,10 @@ jobs:
         env:
           DIFF_OK: ${{ steps.changes.outputs.diff_ok }}
           SCRAPER: ${{ steps.changes.outputs.scraper }}
+          DATA_HIT: ${{ steps.static-data-cache.outputs.cache-hit }}
         run: |
           export PATH="$PWD/node_modules/.bin:$PATH"
+          export NODE_COMPILE_CACHE="$HOME/.cache/node-compile"
           log_dir="$RUNNER_TEMP/ci-logs"
           mkdir -p "$log_dir"
           names=()
@@ -114,11 +141,9 @@ jobs:
             pids+=($!)
           }
 
-          # Generate static data and .astro/types.d.ts once before checks run in parallel.
-          tsx scripts/build-static-data.mts && astro sync
-
+          # Checks that need neither static data nor Astro types start right away.
           start oxlint oxlint
-          start tsc tsc
+          start tsc bash -c 'astro sync && tsc'
           if [ "$DIFF_OK" = "true" ]; then
             if [ -s "$RUNNER_TEMP/format-files.txt" ]; then
               start format bash -c 'xargs -r prettier --check < "$RUNNER_TEMP/format-files.txt"'
@@ -126,11 +151,8 @@ jobs:
           else
             start format prettier --check "**/*.{ts,tsx,mdx,astro}" package.json --cache
           fi
-          start test vitest run
           # The committed course data, whoever changed it. Standard library only.
           start data python3 scraper/check.py --committed
-          # The files the build above made from it.
-          start built python3 scraper/formats.py --built
           if [ "$SCRAPER" = "true" ]; then
             # Same packages as courses.yml: the tests need nothing else.
             start scraper bash -c '
@@ -144,6 +166,20 @@ jobs:
           fi
 
           failed=()
+          if [ "$DATA_HIT" = "true" ]; then
+            if ! tsx scripts/build-static-data.mts --site-changes-only > "$log_dir/data-build.log" 2>&1; then
+              failed+=(data-build)
+            fi
+          else
+            if ! tsx scripts/build-static-data.mts > "$log_dir/data-build.log" 2>&1; then
+              failed+=(data-build)
+            fi
+          fi
+
+          start test vitest run
+          # The files the build above made from the course data.
+          start built python3 scraper/formats.py --built
+
           for i in "${!pids[@]}"; do
             if ! wait "${pids[$i]}"; then
               failed+=("${names[$i]}")
@@ -202,11 +238,19 @@ jobs:
           corepack enable pnpm
           pnpm install --frozen-lockfile --prefer-offline --ignore-scripts
 
+      - name: Restore Node compile cache
+        if: steps.changes.outputs.code == 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/node-compile
+          key: node-compile-${{ runner.os }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml') }}
+
       - name: Run astro check
         if: steps.changes.outputs.code == 'true'
         run: |
           export PATH="$PWD/node_modules/.bin:$PATH"
-          tsx scripts/build-static-data.mts && astro check
+          export NODE_COMPILE_CACHE="$HOME/.cache/node-compile"
+          astro check --tsconfig tsconfig.astro.json
 
   ci:
     name: E2E SEO tests (Playwright) # required status check; keep the name
@@ -215,10 +259,10 @@ jobs:
     runs-on: ubuntu-24.04 # pinned: ubuntu-latest is migrating to 26, move deliberately
     timeout-minutes: 15
     env:
-      # Prerender an evenly spread subset of module pages (20 codes and 20
-      # offerings); the rest render on demand from the course files through
-      # 404.astro, matching production.
-      PRERENDER_MODULE_LIMIT: 20
+      # Prerender an evenly spread subset of module pages (10 codes and 10
+      # offerings, matching SEO_SAMPLE); the rest render on demand from the
+      # course files through 404.astro, matching production.
+      PRERENDER_MODULE_LIMIT: 10
       # Small fixed sample, so a failing run reproduces locally.
       SEO_SAMPLE: 10
       SEO_SEED: 1
@@ -275,10 +319,41 @@ jobs:
           corepack enable pnpm
           pnpm install --frozen-lockfile --prefer-offline --ignore-scripts
 
+      - name: Restore OG cards cache
+        if: steps.changes.outputs.code == 'true' && github.event_name != 'push'
+        id: og-cache
+        uses: actions/cache@v5
+        with:
+          path: .cache/og
+          key: og-cards-${{ hashFiles('scripts/og/**', 'content/articles/**', 'src/data/api/**', 'public/logo.png', 'public/og/**', 'public/og-image.png') }}
+
+      - name: Restore Node compile cache
+        if: steps.changes.outputs.code == 'true' && github.event_name != 'push'
+        id: node-compile-cache
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/node-compile
+          key: node-compile-${{ runner.os }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml') }}
+
+      - name: Cache static data
+        if: steps.changes.outputs.code == 'true' && github.event_name != 'push'
+        id: static-data-cache
+        uses: actions/cache@v5
+        with:
+          path: public/data/api
+          key: static-data-${{ hashFiles('src/data/api/**', 'scripts/build-static-data.mts', 'src/lib/server/db/json-source.ts') }}
+
       - name: Build
         if: steps.changes.outputs.code == 'true' && github.event_name != 'push'
         run: |
           export PATH="$PWD/node_modules/.bin:$PATH"
+          export NODE_COMPILE_CACHE="$HOME/.cache/node-compile"
+          export SKIP_SOURCEMAPS=1
+          data_hit="${{ steps.static-data-cache.outputs.cache-hit }}"
+          og_hit="${{ steps.og-cache.outputs.cache-hit }}"
+          if [ "$og_hit" = "true" ]; then
+            export SKIP_OG=1
+          fi
           pids=""
           # Use the runner's pre-installed Chrome to avoid Playwright browser
           # downloads and apt-get install-deps; fall back if absent.
@@ -293,24 +368,52 @@ jobs:
             playwright install --with-deps --only-shell chromium & pids="$pids $!"
           fi
 
-          (tsx scripts/build-static-data.mts && ASTRO_REACT_SSR_CACHE=1 astro build --silent && node scripts/build-post.mjs) & pids="$pids $!"
+          (
+            if [ "$data_hit" = "true" ]; then
+              tsx scripts/build-static-data.mts --site-changes-only
+            else
+              tsx scripts/build-static-data.mts
+            fi &&
+              rm -rf .cache/data-stage &&
+              mkdir -p .cache/data-stage &&
+              mv public/data/api/courses public/data/api/courses-latest .cache/data-stage/ &&
+              ASTRO_REACT_SSR_CACHE=1 astro build --silent &&
+              mkdir -p dist/client/data/api &&
+              if [ "$data_hit" = "true" ]; then
+                mv .cache/data-stage/courses .cache/data-stage/courses-latest dist/client/data/api/
+              else
+                mv .cache/data-stage/courses .cache/data-stage/courses-latest public/data/api/ &&
+                  cp -al public/data/api/courses public/data/api/courses-latest dist/client/data/api/
+              fi &&
+              if [ "$og_hit" = "true" ]; then
+                mkdir -p dist/client/og
+                cp -a .cache/og/. dist/client/og/
+              fi &&
+              node scripts/build-post.mjs &&
+              if [ "$og_hit" != "true" ]; then
+                mkdir -p .cache
+                rm -rf .cache/og
+                cp -a dist/client/og .cache/og
+              fi
+          ) & pids="$pids $!"
           wrangler d1 migrations apply DB --local & pids="$pids $!"
           for p in $pids; do wait "$p"; done
 
-      # Start one preview server and run HTTP specs (4 workers) alongside the
-      # browser specs (1 worker = 1 Chrome boot with concurrent tabs).
+      # Start one preview server and run HTTP specs (2 workers) alongside the
+      # browser specs (2 workers): 4 workers on 4 vCPUs.
       - name: Run E2E SEO tests
         if: steps.changes.outputs.code == 'true' && github.event_name != 'push'
         run: |
           export PATH="$PWD/node_modules/.bin:$PATH"
+          export NODE_COMPILE_CACHE="$HOME/.cache/node-compile"
           echo "::notice title=E2E sample::SEO_SEED=$SEO_SEED SEO_SAMPLE=$SEO_SAMPLE PRERENDER_MODULE_LIMIT=$PRERENDER_MODULE_LIMIT"
           astro preview --port 4399 > "$RUNNER_TEMP/preview.log" 2>&1 &
           preview_pid=$!
           trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
 
-          for i in $(seq 1 60); do
+          for i in $(seq 1 300); do
             if curl -sf http://localhost:4399/robots.txt > /dev/null; then break; fi
-            sleep 0.5
+            sleep 0.1
           done
 
           E2E_BASE_URL=http://localhost:4399 PLAYWRIGHT_HTML_REPORT=playwright-report/http \
@@ -319,7 +422,7 @@ jobs:
           p_http=$!
 
           E2E_BASE_URL=http://localhost:4399 PLAYWRIGHT_HTML_REPORT=playwright-report/browser \
-            playwright test --workers=1 \
+            playwright test --fully-parallel --workers=2 \
             e2e/changelog.spec.ts e2e/festive.spec.ts e2e/runtime.spec.ts e2e/stale-chunk-reload.spec.ts e2e/transcript.spec.ts &
           p_browser=$!
 

@@ -18,14 +18,9 @@ import {
   getModuleMetadata,
   latestOfferings
 } from "../src/lib/server/db/json-source.ts"
-
-import { prepareDocument, renderDocument } from "./markdown/document.mjs"
 import { MODULE_PAGE_PATH } from "../src/lib/module-url.ts"
 import { termNameLong } from "../src/lib/semester-terms.ts"
 import { formatAcademicYear } from "../src/lib/semesters.ts"
-import { renderPage } from "./markdown/pages.mjs"
-import { normaliseMarkdown } from "./markdown/normalise.mjs"
-import { markdownDocument, markdownFile, readHead } from "./markdown/output.mjs"
 
 const assets = "dist/client"
 const site = new URL(process.env.SITE_URL || siteConfig.url)
@@ -126,9 +121,10 @@ for (const [page, source] of pageSources) {
     // The offering shell is consumed and deleted by build-offering-pages.mjs.
     continue
   } else {
-    otherPages.push([page, source])
+    otherPages.push([page, source, lastUpdated.get(page)])
   }
 }
+otherPages.sort(([a], [b]) => a.localeCompare(b))
 
 const requestedWorkers = (() => {
   const raw = process.env.ASTRO_PRERENDER_WORKERS?.trim()
@@ -147,6 +143,13 @@ const workerCount =
 const workerPages = Array.from({ length: workerCount }, (_, worker) =>
   modulePages.filter((_, i) => i % workerCount === worker)
 )
+const pageWorkerCount = Math.min(
+  requestedWorkers ?? availableParallelism(),
+  Math.max(1, Math.ceil(otherPages.length / 20))
+)
+const pageWorkerPages = Array.from({ length: pageWorkerCount }, (_, worker) =>
+  otherPages.filter((_, i) => i % pageWorkerCount === worker)
+)
 
 /** Writes `pages`' Markdown on a worker thread; resolves to how many. */
 function runModuleWorker(pages) {
@@ -164,60 +167,42 @@ function runModuleWorker(pages) {
   })
 }
 
-const moduleWorkers = Promise.all(workerPages.map(runModuleWorker))
-
-for (const [page, source] of otherPages) {
-  // Internal 404 shell served by src/worker.ts with status 404; no Markdown.
-  if (page === "/not-found") continue
-  const url = new URL(page, site)
-  const document = createDocument(await readFile(source, "utf8"))
-  // Astro emits HTML stubs for redirects. Preserve the ordinary redirect path.
-  if (document.querySelector('meta[http-equiv="refresh"]')) continue
-
-  const content = document.querySelector("main") ?? document.body
-  const head = readHead(document, page, url)
-  const title =
-    content.querySelector("h1")?.textContent.trim() || document.title.trim()
-  const structuredData = Array.from(
-    document.querySelectorAll('script[type="application/ld+json"]'),
-    (script) => JSON.parse(script.textContent)
-  )
-  prepareDocument(content)
-  if (
-    new URL(head.canonical, site).href === url.href &&
-    !document.querySelector('head meta[name="robots"][content*="noindex"]')
-  ) {
-    indexPage({
-      url: head.canonical,
-      title,
-      description: head.description,
-      text: content.textContent.replace(/\s+/g, " ").trim()
+/** Writes `pages`' Markdown on a worker thread; resolves to its report. */
+function runPageWorker(pages) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(
+      new URL("./markdown/page-worker.mjs", import.meta.url),
+      {
+        workerData: {
+          pages,
+          site: site.href,
+          navigation: [...navigation],
+          pageSources: [...pageSources]
+        }
+      }
+    )
+    worker.once("message", resolve)
+    worker.once("error", reject)
+    worker.once("exit", (code) => {
+      if (code !== 0)
+        reject(new Error(`Markdown worker exited with code ${code}`))
     })
-  }
-  const append = []
-  const rendered = await renderPage({ page, document, content, url, append })
-  const sections =
-    rendered === undefined
-      ? renderDocument({ document, content, url, navigation, pageSources })
-      : [rendered]
-  const body = normaliseMarkdown(
-    [...sections, ...append].filter(Boolean).join("\n\n")
-  )
-  const markdown = markdownDocument({
-    frontmatter: {
-      title,
-      description: head.description,
-      url: head.canonical,
-      lastUpdated: head.modifiedTime ?? lastUpdated.get(page)
-    },
-    body,
-    structuredData
   })
-  await writeFile(markdownFile(page), markdown, { flag: "wx" })
-  pages++
 }
 
-for (const written of await moduleWorkers) pages += written
+const moduleWorkers = Promise.all(workerPages.map(runModuleWorker))
+const pageWorkers = Promise.all(pageWorkerPages.map(runPageWorker))
+
+const [moduleResults, pageResults] = await Promise.all([
+  moduleWorkers,
+  pageWorkers
+])
+for (const written of moduleResults) pages += written
+for (const result of pageResults) pages += result.written
+const indexed = pageResults
+  .flatMap((result) => result.indexed)
+  .sort((a, b) => a.page.localeCompare(b.page))
+for (const entry of indexed) indexPage(entry)
 
 if (!pages)
   throw new Error("No prerendered pages found for Markdown generation")

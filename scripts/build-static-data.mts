@@ -65,6 +65,26 @@ const PUBLIC_DATA = path.join(ROOT, "public/data/api")
 
 const write = (p: string, value: unknown) => fs.writeFile(p, JSON.stringify(value))
 
+const WRITE_CONCURRENCY = 64
+
+/** Run async work over items with at most `limit` in flight. */
+async function mapConcurrent<T>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T) => Promise<void>
+) {
+  let next = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const item = items[next++]!
+      await fn(item)
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, () => worker())
+  )
+}
+
 /**
  * One entry per module code, taken from its latest offering (the current one
  * when it runs now, else its newest) — the payload behind /mods and the module search.
@@ -254,6 +274,13 @@ function buildSemesters() {
 }
 
 async function main() {
+  if (process.argv.includes("--site-changes-only")) {
+    await fs.mkdir(PUBLIC_DATA, { recursive: true })
+    writeSiteChanges()
+    console.log("Done.")
+    return
+  }
+
   console.log("Building static data from src/data/api...")
 
   const current = CURRENT_SEMESTER
@@ -280,28 +307,35 @@ async function main() {
     await fs.mkdir(path.join(PUBLIC_DATA, folder), { recursive: true })
   }
 
-  for (const sem of allSems) {
+  await mapConcurrent(allSems, WRITE_CONCURRENCY, async (sem) => {
     // Not a straight file copy: src/data/api is space-formatted (Python's
     // json.dump default), but the client fetches these, so re-serializing
     // through JSON.stringify to minify is worth the read.
-    await write(path.join(PUBLIC_DATA, "indexes", `${sem}.json`), json.readIndexes(sem))
-    await write(path.join(PUBLIC_DATA, "exams", `${sem}.json`), json.readExams(sem))
-  }
+    await Promise.all([
+      write(
+        path.join(PUBLIC_DATA, "indexes", `${sem}.json`),
+        json.readIndexes(sem)
+      ),
+      write(path.join(PUBLIC_DATA, "exams", `${sem}.json`), json.readExams(sem))
+    ])
+  })
   console.log(`  Wrote ${allSems.length} indexes/*.json and ${allSems.length} exams/*.json`)
 
   const modules = buildModules()
   await write(path.join(PUBLIC_DATA, "modules.json"), modules)
   console.log(`  Built modules.json (${modules.modules.length} modules)`)
 
-  for (const { code } of modules.modules) {
+  await mapConcurrent(modules.modules, WRITE_CONCURRENCY, async ({ code }) => {
     const course = json.getCourse(code)
-    if (!course) continue
-    await write(path.join(PUBLIC_DATA, "courses", `${code}.json`), course)
-    await write(
-      path.join(PUBLIC_DATA, "courses-latest", `${code}.json`),
-      slimCourse(course)
-    )
-  }
+    if (!course) return
+    await Promise.all([
+      write(path.join(PUBLIC_DATA, "courses", `${code}.json`), course),
+      write(
+        path.join(PUBLIC_DATA, "courses-latest", `${code}.json`),
+        slimCourse(course)
+      )
+    ])
+  })
   console.log(
     `  Wrote ${modules.modules.length} courses/*.json and courses-latest/*.json`
   )
@@ -309,59 +343,95 @@ async function main() {
   // Every course, also one with no classes: NTU's vacancy page can list an
   // index that its class schedule leaves out.
   const vacancyCodes = Object.keys(json.readIndexes(current.sem)).sort()
-  await write(path.join(PUBLIC_DATA, "vacancy-codes.json"), vacancyCodes)
+  const vacancyTask = write(
+    path.join(PUBLIC_DATA, "vacancy-codes.json"),
+    vacancyCodes
+  )
 
   // The academic calendar, as open data (the /calendar page reads it from src).
-  await write(
+  const calendarTask = write(
     path.join(PUBLIC_DATA, "calendar.json"),
     JSON.parse(fsSync.readFileSync(path.join(SRC_DATA, "calendar.json"), "utf-8"))
   )
-  console.log("  Wrote calendar.json")
 
   // Programme AU requirements cohorts, as open data.
   const programmeAuSrcDir = path.join(SRC_DATA, "programme-au")
-  if (fsSync.existsSync(programmeAuSrcDir)) {
+  const programmeAuTask = (async (): Promise<number | null> => {
+    if (!fsSync.existsSync(programmeAuSrcDir)) return null
     const programmeAuFiles = fsSync
       .readdirSync(programmeAuSrcDir)
       .filter((f) => f.endsWith(".json"))
       .sort()
     const programmeAuOutDir = path.join(PUBLIC_DATA, "programme-au")
     await fs.mkdir(programmeAuOutDir, { recursive: true })
-    await Promise.all(
-      programmeAuFiles.map((file) =>
-        write(
-          path.join(programmeAuOutDir, file),
-          JSON.parse(
-            fsSync.readFileSync(path.join(programmeAuSrcDir, file), "utf-8")
-          )
+    await mapConcurrent(programmeAuFiles, WRITE_CONCURRENCY, async (file) => {
+      await write(
+        path.join(programmeAuOutDir, file),
+        JSON.parse(
+          fsSync.readFileSync(path.join(programmeAuSrcDir, file), "utf-8")
         )
       )
-    )
-    console.log(`  Wrote ${programmeAuFiles.length} programme-au/*.json`)
-  }
+    })
+    return programmeAuFiles.length
+  })()
 
-  const searchIndex = buildSearchIndex(current.sem, currentMetadata)
-  const searchBody = JSON.stringify(searchIndex)
-  await fs.writeFile(
-    path.join(PUBLIC_DATA, "search", `${current.sem}.json`),
-    searchBody
-  )
+  const searchTask = (async () => {
+    const searchIndex = buildSearchIndex(current.sem, currentMetadata)
+    const searchBody = JSON.stringify(searchIndex)
+    await fs.writeFile(
+      path.join(PUBLIC_DATA, "search", `${current.sem}.json`),
+      searchBody
+    )
+    return { searchIndex, searchBody }
+  })()
+
+  const samplesTask = (async () => {
+    const samples = buildRandomSamples(current.sem, currentMetadata)
+    await write(path.join(PUBLIC_DATA, "random-samples.json"), samples)
+    return samples
+  })()
+
+  const statusTask = (async () => {
+    const status = buildStatus(current, modules.modules)
+    await write(path.join(PUBLIC_DATA, "status.json"), status)
+    return status
+  })()
+
+  const semesterTask = (async () => {
+    const semesterList = buildSemesters()
+    await write(path.join(SRC_DATA, "semesters.json"), semesterList)
+    return semesterList
+  })()
+
+  const [
+    ,
+    ,
+    programmeAuCount,
+    { searchIndex, searchBody },
+    samples,
+    status,
+    semesterList
+  ] = await Promise.all([
+    vacancyTask,
+    calendarTask,
+    programmeAuTask,
+    searchTask,
+    samplesTask,
+    statusTask,
+    semesterTask
+  ])
+
+  console.log("  Wrote calendar.json")
+  if (programmeAuCount !== null) {
+    console.log(`  Wrote ${programmeAuCount} programme-au/*.json`)
+  }
   console.log(
     `  Built search/${current.sem}.json (${Object.keys(searchIndex.modules).length} modules, ${(Buffer.byteLength(searchBody) / 1024).toFixed(0)} KB)`
   )
-
-  const samples = buildRandomSamples(current.sem, currentMetadata)
-  await write(path.join(PUBLIC_DATA, "random-samples.json"), samples)
   console.log(`  Built random-samples.json (${samples.length} samples)`)
-
-  const status = buildStatus(current, modules.modules)
-  await write(path.join(PUBLIC_DATA, "status.json"), status)
   console.log(
     `  Built status.json (${status.modules} modules, ${status.indexes} indexes, ${status.exams.length} exam semesters)`
   )
-
-  const semesterList = buildSemesters()
-  await write(path.join(SRC_DATA, "semesters.json"), semesterList)
   console.log(
     `  Built semesters.json (${semesterList.length} semesters, latest ${semesterList[0].code})`
   )

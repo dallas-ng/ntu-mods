@@ -13,6 +13,9 @@ const TSX = path.join(
   process.platform === "win32" ? "tsx.cmd" : "tsx"
 )
 
+// Shared across groups so a failure in any one kills every running child.
+const running = new Set()
+
 function runAll(label, steps) {
   return new Promise((resolve, reject) => {
     let done = 0
@@ -22,7 +25,7 @@ function runAll(label, steps) {
     const fail = (error) => {
       if (failed) return
       failed = true
-      for (const child of children) {
+      for (const child of running) {
         if (child.exitCode === null && child.signalCode === null) child.kill()
       }
       reject(error)
@@ -31,10 +34,12 @@ function runAll(label, steps) {
     for (const [name, command, args] of steps) {
       const child = spawn(command, args, { cwd: ROOT, stdio: "inherit" })
       children.push(child)
+      running.add(child)
       child.on("error", (err) =>
         fail(new Error(`${label}: ${name} failed: ${err.message}`))
       )
       child.on("exit", (code, signal) => {
+        running.delete(child)
         if (code === 0) {
           done += 1
           if (done === steps.length) resolve()
@@ -47,25 +52,41 @@ function runAll(label, steps) {
 }
 
 async function main() {
-  await runAll("stage 1", [
-    ["sourcemaps", process.execPath, ["scripts/upload-sourcemaps.mjs"]],
-    ["sitemap", TSX, ["scripts/build-sitemap.mts"]]
-  ])
-  await runAll("stage 2", [
-    ["offering pages", TSX, ["scripts/build-offering-pages.mjs"]],
-    ["markdown", TSX, ["scripts/build-markdown.mjs"]],
-    [
-      "social cards",
-      TSX,
-      [
-        "scripts/og/generate.mts",
-        "--pages",
-        "--fallback",
-        "--out",
-        "dist/client/og"
-      ]
-    ]
-  ])
+  // Social cards do not read the sitemap, so start them alongside stage 1 and
+  // 2 instead of waiting for the sitemap to finish.
+  const tasks = []
+  if (process.env.SKIP_OG !== "1") {
+    tasks.push(
+      runAll("social cards", [
+        [
+          "social cards",
+          TSX,
+          [
+            "scripts/og/generate.mts",
+            "--pages",
+            "--fallback",
+            "--out",
+            "dist/client/og"
+          ]
+        ]
+      ])
+    )
+  }
+  tasks.push(
+    (async () => {
+      const stage1 = []
+      if (process.env.SKIP_SOURCEMAPS !== "1") {
+        stage1.push(["sourcemaps", process.execPath, ["scripts/upload-sourcemaps.mjs"]])
+      }
+      stage1.push(["sitemap", TSX, ["scripts/build-sitemap.mts"]])
+      await runAll("stage 1", stage1)
+      await runAll("stage 2", [
+        ["offering pages", TSX, ["scripts/build-offering-pages.mjs"]],
+        ["markdown", TSX, ["scripts/build-markdown.mjs"]]
+      ])
+    })()
+  )
+  await Promise.all(tasks)
 }
 
 main().catch((error) => {

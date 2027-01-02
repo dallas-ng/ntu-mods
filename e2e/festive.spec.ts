@@ -7,11 +7,14 @@
  * date. Needs: the preview server.
  */
 
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
+
+import { expect, test } from "./fixtures"
+import { BASE_URL } from "./lib/urls"
 
 const open = async (page: Page) => {
   await page.setViewportSize({ width: 1536, height: 900 })
-  await page.goto("/exams#festive-christmas")
+  await page.goto(`${BASE_URL}/exams#festive-christmas`)
   await expect(page.locator("main > [data-festive]")).toHaveCount(2)
 }
 
@@ -28,31 +31,43 @@ const rate = (page: Page) =>
   })
 
 test.describe("festive side art", () => {
-  test("keeps its scroll rate when the page gets shorter", async ({ page }) => {
-    await open(page)
-    await expect.poll(() => rate(page)).toBeCloseTo(0.88, 2)
-    const height = () =>
-      page.evaluate(() => document.documentElement.scrollHeight)
-    const before = await height()
-    await page.getByPlaceholder("Search by module code or name").fill("SC1003")
-    await expect.poll(height).toBeLessThan(before / 2)
-    await expect.poll(() => rate(page)).toBeCloseTo(0.88, 2)
+  test("keeps its scroll rate when the page gets shorter", async ({ dark }) => {
+    const page = await dark.newPage()
+    try {
+      await open(page)
+      await expect.poll(() => rate(page)).toBeCloseTo(0.88, 2)
+      const height = () =>
+        page.evaluate(() => document.documentElement.scrollHeight)
+      const before = await height()
+      await page
+        .getByPlaceholder("Search by module code or name")
+        .fill("SC1003")
+      await expect.poll(height).toBeLessThan(before / 2)
+      await expect.poll(() => rate(page)).toBeCloseTo(0.88, 2)
+    } finally {
+      await page.close()
+    }
   })
 
   test("still moves, without errors, when storage is blocked", async ({
-    page
+    dark
   }) => {
-    const errors: string[] = []
-    page.on("pageerror", (error) => errors.push(error.message))
-    await page.addInitScript(() => {
-      Object.defineProperty(window, "sessionStorage", {
-        get() {
-          throw new DOMException("Blocked", "SecurityError")
-        }
+    const page = await dark.newPage()
+    try {
+      const errors: string[] = []
+      page.on("pageerror", (error) => errors.push(error.message))
+      await page.addInitScript(() => {
+        Object.defineProperty(window, "sessionStorage", {
+          get() {
+            throw new DOMException("Blocked", "SecurityError")
+          }
+        })
       })
-    })
-    await open(page)
-    await expect.poll(() => rate(page)).toBeCloseTo(0.88, 2)
-    expect(errors).toEqual([])
+      await open(page)
+      await expect.poll(() => rate(page)).toBeCloseTo(0.88, 2)
+      expect(errors).toEqual([])
+    } finally {
+      await page.close()
+    }
   })
 })
