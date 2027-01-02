@@ -29,6 +29,7 @@ export const CACHE_TAGS = {
   archive: "archive",
   posthogAssets: "posthog-assets",
   vacancies: "vacancies",
+  swapBoard: "swap-board",
   articleViews: "article-views",
   notFound: "not-found",
   redirects: "redirects"
@@ -82,6 +83,22 @@ export const VACANCY_CACHE_HEADERS = {
   "Cache-Control": VACANCY_CACHE_CONTROL,
   "Cloudflare-CDN-Cache-Control": VACANCY_EDGE_CACHE_CONTROL,
   "Cache-Tag": CACHE_TAGS.vacancies
+} as const
+
+/** The public swap board while swaps are open: refreshed at most once a minute. */
+export const SWAP_BOARD_CACHE_HEADERS = {
+  "Cache-Control": "public, max-age=60",
+  "Cloudflare-CDN-Cache-Control":
+    "public, max-age=60, stale-while-revalidate=300, stale-if-error=3600",
+  "Cache-Tag": CACHE_TAGS.swapBoard
+} as const
+
+/** Off-season swap board: changes rarely, so cache longer in browser and edge. */
+export const SWAP_BOARD_OFF_SEASON_CACHE_HEADERS = {
+  "Cache-Control": "public, max-age=300",
+  "Cloudflare-CDN-Cache-Control":
+    "public, max-age=3600, stale-while-revalidate=86400, stale-if-error=86400",
+  "Cache-Tag": CACHE_TAGS.swapBoard
 } as const
 
 /** Cached 400/404 misses and junk probes on public lookup routes. */

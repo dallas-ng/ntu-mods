@@ -1,3 +1,4 @@
+import { readSession } from "@/lib/server/db/read-session"
 import { DAY_MS } from "@/lib/swap/config"
 import { isSwapOpen, swapWindow } from "@/lib/swap/phase"
 import type { BoardOffer, IndexSwapStats, SwapBoard } from "@/lib/swap/types"
@@ -86,19 +87,20 @@ export async function readBoard(
   }
   const empty = { ...board(current.sem), semester: null }
   if (!db) return empty
+  const reader = readSession(db)
 
   let sem = current.sem
   let read
   try {
-    read = await readSemester(db, sem, now)
+    read = await readSemester(reader, sem, now)
     // Off season, show the last semester that had any swaps.
     if (!read.stats.length && !isSwapOpen(current.phase)) {
-      const last = await db
+      const last = await reader
         .prepare("SELECT MAX(sem) AS sem FROM index_stats")
         .first<{ sem: string | null }>()
       if (last?.sem) {
         sem = last.sem
-        read = await readSemester(db, sem, now)
+        read = await readSemester(reader, sem, now)
       }
     }
   } catch (error) {

@@ -1,19 +1,34 @@
 import type { APIRoute } from "astro"
-import { env, waitUntil } from "cloudflare:workers"
+import { env } from "cloudflare:workers"
 
-import { VACANCY_CACHE_CONTROL } from "@/lib/edge-cache"
-import { json } from "@/lib/server/json"
+import {
+  CACHE_TAGS,
+  SWAP_BOARD_CACHE_HEADERS,
+  SWAP_BOARD_OFF_SEASON_CACHE_HEADERS
+} from "@/lib/edge-cache"
+import { json, PUBLIC_API_HEADERS } from "@/lib/server/json"
 import { readBoard } from "@/lib/server/swap/board"
+import { isSwapOpen } from "@/lib/swap/phase"
 import type { SwapBoard } from "@/lib/swap/types"
 
 export const prerender = false
 
-// One cached response for everyone, like /api/vacancies: a location reads D1 at
-// most once a minute however many people are looking.
+// One cached response for everyone, like /api/vacancies: Workers Cache sits in
+// front with SWR, and Cache-Tag: swap-board is purged on deploys.
 export const GET: APIRoute = async ({ url }) => {
-  const cacheKey = new Request(`${url.origin}/api/swaps/board`)
-  const hit = await caches.default.match(cacheKey)
-  if (hit) return hit
+  // One cache key: arbitrary query strings would bypass Workers Cache and
+  // re-run the D1 queries.
+  if (url.search) {
+    return new Response(null, {
+      status: 308,
+      headers: {
+        Location: url.pathname,
+        "Cache-Control": "public, max-age=86400",
+        "Cache-Tag": CACHE_TAGS.swapBoard,
+        ...PUBLIC_API_HEADERS
+      }
+    })
+  }
 
   let board: SwapBoard
   try {
@@ -25,8 +40,13 @@ export const GET: APIRoute = async ({ url }) => {
       "Retry-After": "30"
     })
   }
-  const response = json(board, 200, { "Cache-Control": VACANCY_CACHE_CONTROL })
-  if (board.semester !== null)
-    waitUntil(caches.default.put(cacheKey, response.clone()))
-  return response
+  if (board.semester === null)
+    return json(board, 200, { "Cache-Control": "no-store" })
+  return json(
+    board,
+    200,
+    isSwapOpen(board.phase)
+      ? SWAP_BOARD_CACHE_HEADERS
+      : SWAP_BOARD_OFF_SEASON_CACHE_HEADERS
+  )
 }
