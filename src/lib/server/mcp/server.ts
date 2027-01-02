@@ -19,11 +19,7 @@ import {
 } from "@/lib/mcp/topics"
 import type { Args } from "@/lib/mcp/validate"
 import { recordApiMetric, uaProduct } from "@/lib/server/metrics"
-import {
-  isToolError,
-  tagToolResultErrorCode,
-  type ToolErrorCode
-} from "@/lib/webmcp/core"
+import { isToolError, type ToolErrorCode } from "@/lib/webmcp/core"
 
 import {
   MCP_SERVER_NAME,
@@ -93,7 +89,16 @@ export function createMcpServer(
       instructions: MCP_SERVER_INSTRUCTIONS
     }
   )
-  const analytics = posthog ? instrumentMcpServer(server, posthog) : undefined
+  const errorCodes = new Map<string, ToolErrorCode[]>()
+  const takeToolErrorCode = (toolName: string): ToolErrorCode | undefined => {
+    const queue = errorCodes.get(toolName)
+    const code = queue?.shift()
+    if (queue?.length === 0) errorCodes.delete(toolName)
+    return code
+  }
+  const analytics = posthog
+    ? instrumentMcpServer(server, posthog, takeToolErrorCode)
+    : undefined
   const schemas = getSchemas()
 
   for (const tool of MCP_TOOLS) {
@@ -145,15 +150,17 @@ export function createMcpServer(
         } catch (error) {
           if (isToolError(error)) {
             finish("tool_error")
-            const result = text(error.message, true)
             const code = (error as { code?: unknown }).code
-            tagToolResultErrorCode(
-              result,
+            const resolved: ToolErrorCode =
               typeof code === "string"
                 ? (code as ToolErrorCode)
                 : "invalid_input"
-            )
-            return result
+            if (analytics) {
+              const queue = errorCodes.get(tool.name)
+              if (queue) queue.push(resolved)
+              else errorCodes.set(tool.name, [resolved])
+            }
+            return text(error.message, true)
           }
           if (reportError) {
             reportError(error, {
