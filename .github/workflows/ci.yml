@@ -291,12 +291,21 @@ jobs:
           path: ~/.cache/node-compile
           key: node-compile-${{ runner.os }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml') }}
 
+      - name: Cache static data
+        if: steps.changes.outputs.code == 'true' && github.event_name != 'push'
+        id: static-data-cache
+        uses: actions/cache@v5
+        with:
+          path: public/data/api
+          key: static-data-${{ hashFiles('src/data/api/**', 'scripts/build-static-data.mts', 'src/lib/server/db/json-source.ts') }}
+
       - name: Build
         if: steps.changes.outputs.code == 'true' && github.event_name != 'push'
         run: |
           export PATH="$PWD/node_modules/.bin:$PATH"
           export NODE_COMPILE_CACHE="$HOME/.cache/node-compile"
           export SKIP_SOURCEMAPS=1
+          data_hit="${{ steps.static-data-cache.outputs.cache-hit }}"
           og_hit="${{ steps.og-cache.outputs.cache-hit }}"
           if [ "$og_hit" = "true" ]; then
             export SKIP_OG=1
@@ -316,8 +325,22 @@ jobs:
           fi
 
           (
-            tsx scripts/build-static-data.mts &&
+            if [ "$data_hit" = "true" ]; then
+              tsx scripts/build-static-data.mts --site-changes-only
+            else
+              tsx scripts/build-static-data.mts
+            fi &&
+              rm -rf .cache/data-stage &&
+              mkdir -p .cache/data-stage &&
+              mv public/data/api/courses public/data/api/courses-latest .cache/data-stage/ &&
               ASTRO_REACT_SSR_CACHE=1 astro build --silent &&
+              mkdir -p dist/client/data/api &&
+              if [ "$data_hit" = "true" ]; then
+                mv .cache/data-stage/courses .cache/data-stage/courses-latest dist/client/data/api/
+              else
+                mv .cache/data-stage/courses .cache/data-stage/courses-latest public/data/api/ &&
+                  cp -al public/data/api/courses public/data/api/courses-latest dist/client/data/api/
+              fi &&
               if [ "$og_hit" = "true" ]; then
                 mkdir -p dist/client/og
                 cp -a .cache/og/. dist/client/og/
@@ -333,7 +356,7 @@ jobs:
           for p in $pids; do wait "$p"; done
 
       # Start one preview server and run HTTP specs (2 workers) alongside the
-      # browser specs (3 workers).
+      # browser specs (2 workers): 4 workers on 4 vCPUs.
       - name: Run E2E SEO tests
         if: steps.changes.outputs.code == 'true' && github.event_name != 'push'
         run: |
@@ -355,7 +378,7 @@ jobs:
           p_http=$!
 
           E2E_BASE_URL=http://localhost:4399 PLAYWRIGHT_HTML_REPORT=playwright-report/browser \
-            playwright test --fully-parallel --workers=3 \
+            playwright test --fully-parallel --workers=2 \
             e2e/changelog.spec.ts e2e/festive.spec.ts e2e/runtime.spec.ts e2e/stale-chunk-reload.spec.ts e2e/transcript.spec.ts &
           p_browser=$!
 
