@@ -83,6 +83,7 @@ const WRITERS = [
   "src/astro/pages/api/walk.ts",
   "src/lib/server/pipelines/switches.ts",
   "src/lib/server/pipelines/watchdog.ts",
+  "src/lib/server/vacancy/backup.ts",
   "src/lib/server/vacancy/sweep.ts",
   "src/lib/server/walks.ts"
 ]

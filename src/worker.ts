@@ -161,6 +161,19 @@ async function clearOldWalks(db: D1Database) {
   }
 }
 
+async function rollupArticleViews(db: D1Database) {
+  try {
+    const { rollupOldArticleViews } =
+      await import("@/astro/pages/api/article-views")
+    const rolled = await rollupOldArticleViews(db)
+    if (rolled) console.log(JSON.stringify({ articleViewsRolledUp: rolled }))
+  } catch (error) {
+    console.error(
+      JSON.stringify({ articleViewsRollup: "error", error: String(error) })
+    )
+  }
+}
+
 async function sweepVacancies(db: D1Database, now: number) {
   // Off-season and overnight ticks do no work, so skip the switch read too.
   if (vacancyMode(now, CURRENT_SEM) === "off") return
@@ -552,6 +565,7 @@ export default {
         Math.floor(controller.scheduledTime / 60_000) * 60_000
       ) {
         ctx.waitUntil(clearOldWalks(env.DB))
+        ctx.waitUntil(rollupArticleViews(env.DB))
       }
     }
     if (env.VACANCY_SWEEP_DISABLED) return

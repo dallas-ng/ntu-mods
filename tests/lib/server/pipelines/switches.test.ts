@@ -82,7 +82,7 @@ async function works(id: string): Promise<boolean> {
     const waiting: Promise<unknown>[] = []
     const ctx = { waitUntil: (p: Promise<unknown>) => waiting.push(p) }
     await worker.scheduled(
-      { scheduledTime: Date.parse("2030-12-04T04:00:00Z") } as never,
+      { scheduledTime: Date.parse("2027-01-12T04:00:00Z") } as never,
       env as never,
       ctx as never
     )
@@ -209,8 +209,9 @@ describe("the cron that starts the refreshes", () => {
     ["01:14", false],
     ["01:15", true],
     ["01:16", false],
+    ["02:05", true],
     ["02:15", false],
-    ["02:35", true]
+    ["02:35", false]
   ])("at %s UTC checks the pipelines: %s", async (time, checked) => {
     const waiting: Promise<unknown>[] = []
     await worker.scheduled(
