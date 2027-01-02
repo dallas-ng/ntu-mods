@@ -113,7 +113,7 @@ describe("instrumentMcpServer", () => {
     })
   })
 
-  it("tags known crawler probes on every $mcp_* event", () => {
+  it("drops known crawler probes on every $mcp_* event", () => {
     const events = [
       "$mcp_tool_call",
       "$mcp_initialize",
@@ -129,16 +129,7 @@ describe("instrumentMcpServer", () => {
           $mcp_client_name: "Toolhub-Crawler"
         }
       }
-      expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(byName as never)).toEqual({
-        ...byName,
-        properties: {
-          ...byName.properties,
-          is_probe: true,
-          ...(eventName === "$mcp_tool_call"
-            ? { $mcp_tool_category: "catalog" }
-            : {})
-        }
-      })
+      expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(byName as never)).toBeNull()
 
       const byUserAgent = {
         event: eventName,
@@ -148,20 +139,13 @@ describe("instrumentMcpServer", () => {
           $mcp_client_user_agent: "BrickBlueBot/2.1 (+https://example.com)"
         }
       }
-      expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(byUserAgent as never)).toEqual({
-        ...byUserAgent,
-        properties: {
-          ...byUserAgent.properties,
-          is_probe: true,
-          ...(eventName === "$mcp_tool_call"
-            ? { $mcp_tool_category: "catalog" }
-            : {})
-        }
-      })
+      expect(
+        MCP_ANALYTICS_OPTIONS.beforeSend?.(byUserAgent as never)
+      ).toBeNull()
     }
   })
 
-  it("tags the newly observed crawler probes by User-Agent prefix", () => {
+  it("drops the newly observed crawler probes by User-Agent prefix", () => {
     for (const userAgent of [
       "agent2tool-verify/1.0",
       "kitscout-free-test/1",
@@ -176,18 +160,11 @@ describe("instrumentMcpServer", () => {
           $mcp_client_user_agent: userAgent
         }
       }
-      expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(event as never)).toEqual({
-        ...event,
-        properties: {
-          ...event.properties,
-          is_probe: true,
-          $mcp_tool_category: "catalog"
-        }
-      })
+      expect(MCP_ANALYTICS_OPTIONS.beforeSend?.(event as never)).toBeNull()
     }
   })
 
-  it("does not tag real harnesses or other clients that contain bot", () => {
+  it("does not drop real harnesses or other clients that contain bot", () => {
     for (const clientName of [
       "claude-code",
       "openai-mcp",

@@ -142,26 +142,22 @@ export function createMcpAnalyticsOptions(
         return event
       }
       const properties = event.properties as Record<string, unknown>
-      const additions: Record<string, unknown> = {}
-      if (properties.is_probe !== true && isProbe(properties)) {
-        additions.is_probe = true
+      if (isProbe(properties)) return null
+      if (eventName !== "$mcp_tool_call" || properties.$mcp_tool_category) {
+        return event
       }
-      if (eventName === "$mcp_tool_call" && !properties.$mcp_tool_category) {
-        const toolName = properties.$mcp_tool_name
-        if (
-          typeof toolName === "string" &&
-          Object.hasOwn(MCP_TOOL_CATEGORIES, toolName)
-        ) {
-          additions.$mcp_tool_category =
-            MCP_TOOL_CATEGORIES[toolName as McpToolName]
-        }
+      const toolName = properties.$mcp_tool_name
+      if (
+        typeof toolName !== "string" ||
+        !Object.hasOwn(MCP_TOOL_CATEGORIES, toolName)
+      ) {
+        return event
       }
-      if (Object.keys(additions).length === 0) return event
       return {
         ...event,
         properties: {
           ...properties,
-          ...additions
+          $mcp_tool_category: MCP_TOOL_CATEGORIES[toolName as McpToolName]
         }
       }
     },
