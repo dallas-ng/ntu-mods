@@ -11,6 +11,7 @@ import {
   freshCourseVacancies,
   readCourseVacancies,
   readCoursesVacancies,
+  readSemesterHistoryPage,
   readVacancyFeed,
   readVacancyFeedResponse
 } from "@/lib/server/vacancy/feed"
@@ -146,6 +147,56 @@ describe("readCoursesVacancies", () => {
     expect(await readCoursesVacancies(bare, ["SC2002"], NOW)).toEqual(EMPTY)
     latest("2026_2", "SC2002", 300, '{"10204":[0,7]}')
     expect(await readCoursesVacancies(db, [], NOW)).toEqual(EMPTY)
+  })
+})
+
+describe("readSemesterHistoryPage", () => {
+  it("reads one semester in order, after a cursor", async () => {
+    history("2026_1", "SC1000", "1", 100, 1)
+    history("2026_2", "SC2002", "10204", 300, 0)
+    history("2026_2", "SC1000", "10000", 200, 2)
+    history("2026_2", "SC1000", "10000", 100, 1)
+    history("2026_2", "SC2002", "10204", 200, 5)
+    expect(await readSemesterHistoryPage(db, "2026_2", "")).toEqual({
+      rows: [
+        "2026_2,SC1000,10000,100,1,0",
+        "2026_2,SC1000,10000,200,2,0",
+        "2026_2,SC2002,10204,200,5,0",
+        "2026_2,SC2002,10204,300,0,0"
+      ],
+      next: null
+    })
+    expect(
+      await readSemesterHistoryPage(db, "2026_2", "SC1000,10000,100")
+    ).toEqual({
+      rows: [
+        "2026_2,SC1000,10000,200,2,0",
+        "2026_2,SC2002,10204,200,5,0",
+        "2026_2,SC2002,10204,300,0,0"
+      ],
+      next: null
+    })
+  })
+
+  it("follows the cursor past more than one page", async () => {
+    sqlite.exec(`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 10004)
+      INSERT INTO vacancy_history
+      SELECT '2026_2', 'SC' || (1000 + i % 5), '1000' || (i % 3), 1900000000000 + i, i, 0 FROM n`)
+    history("2026_1", "SC1000", "10000", 1, 0)
+    let after = ""
+    let pages = 0
+    const rows: string[] = []
+    do {
+      const page = await readSemesterHistoryPage(db, "2026_2", after)
+      if (pages === 0) expect(page.next).not.toBeNull()
+      rows.push(...page.rows)
+      after = page.next ?? ""
+      pages++
+    } while (after)
+    expect(pages).toBe(2)
+    expect(rows).toHaveLength(10005)
+    expect(new Set(rows).size).toBe(10005)
+    expect(rows.every((row) => row.startsWith("2026_2,"))).toBe(true)
   })
 })
 

@@ -1,10 +1,18 @@
 import { env } from "cloudflare:workers"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { readFileSync } from "node:fs"
+import { DatabaseSync } from "node:sqlite"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("astro:content", () => ({ getCollection: vi.fn(async () => []) }))
 
-import { POST as articleViewsPost } from "@/astro/pages/api/article-views"
+import {
+  GET as articleViewsGet,
+  POST as articleViewsPost,
+  rollupOldArticleViews
+} from "@/astro/pages/api/article-views"
 import { POST as feedbackPost } from "@/astro/pages/api/feedback"
+
+import { d1 } from "./swap/d1"
 
 const streamed = (url: string, chunks: Uint8Array[]) =>
   new Request(url, {
@@ -198,5 +206,93 @@ describe("feedback field caps", () => {
       success: false,
       error: "Rate limit exceeded. Retry in a minute."
     })
+  })
+})
+
+describe("article views storage", () => {
+  let sqlite: DatabaseSync
+  let db: D1Database
+
+  beforeEach(() => {
+    sqlite = new DatabaseSync(":memory:")
+    for (const file of [
+      "0002_article_views.sql",
+      "0003_article_view_baselines.sql"
+    ])
+      sqlite.exec(readFileSync(`db/migrations/${file}`, "utf8"))
+    db = d1(sqlite)
+  })
+
+  afterEach(() => {
+    delete env.DB
+    sqlite.close()
+  })
+
+  const addView = (slug: string, visitor: string, ageDays: number) =>
+    sqlite
+      .prepare(
+        "INSERT INTO article_views (slug, visitor_id, first_seen) VALUES (?, ?, datetime('now', ?))"
+      )
+      .run(slug, visitor, `-${ageDays} days`)
+
+  it("rolls views older than 90 days into baselines and keeps recent ones", async () => {
+    addView("old", "v1", 120)
+    addView("old", "v2", 100)
+    addView("both", "v3", 95)
+    addView("both", "v4", 10)
+    addView("recent", "v5", 5)
+    sqlite
+      .prepare("INSERT INTO article_view_baselines (slug, n) VALUES (?, ?)")
+      .run("both", 40)
+
+    expect(await rollupOldArticleViews(db)).toBe(3)
+    expect(
+      sqlite
+        .prepare("SELECT slug, n FROM article_view_baselines ORDER BY slug")
+        .all()
+    ).toEqual([
+      { slug: "both", n: 41 },
+      { slug: "old", n: 2 }
+    ])
+    expect(
+      sqlite
+        .prepare("SELECT slug, visitor_id FROM article_views ORDER BY slug")
+        .all()
+    ).toEqual([
+      { slug: "both", visitor_id: "v4" },
+      { slug: "recent", visitor_id: "v5" }
+    ])
+
+    // Nothing old is left, so a second run changes nothing.
+    expect(await rollupOldArticleViews(db)).toBe(0)
+  })
+
+  it("rolls up only views older than the given number of days", async () => {
+    addView("a", "v1", 20)
+    addView("a", "v2", 10)
+    expect(await rollupOldArticleViews(db, 15)).toBe(1)
+    expect(
+      sqlite.prepare("SELECT slug, n FROM article_view_baselines").all()
+    ).toEqual([{ slug: "a", n: 1 }])
+    expect(
+      sqlite.prepare("SELECT slug, visitor_id FROM article_views").all()
+    ).toEqual([{ slug: "a", visitor_id: "v2" }])
+  })
+
+  it("GET sums views and baselines through a read replica session", async () => {
+    sqlite.exec(`
+      INSERT INTO article_views (slug, visitor_id) VALUES ('a', 'v1'), ('a', 'v2');
+      INSERT INTO article_view_baselines (slug, n) VALUES ('a', 10), ('b', 4);
+    `)
+    const withSession = vi.fn(() => db)
+    env.DB = Object.assign(db, { withSession })
+
+    const res = await articleViewsGet({
+      url: new URL("https://ntumods.com/api/article-views")
+    } as never)
+
+    expect(res.status).toBe(200)
+    expect(withSession).toHaveBeenCalledWith("first-unconstrained")
+    expect(await res.json()).toEqual({ views: { a: 12, b: 4 } })
   })
 })

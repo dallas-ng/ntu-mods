@@ -155,6 +155,9 @@ export async function runSwapJob(
   }
 
   const swap = currentSwap(now)
+  // Off season, run hourly to catch stragglers instead of every minute.
+  if (swap.phase === "closed" && Math.floor(now / 60_000) % 60 !== 0)
+    return result
   let preflight: Preflight | null
   try {
     preflight = await db

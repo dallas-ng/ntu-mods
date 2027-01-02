@@ -2,6 +2,7 @@ import type { APIRoute } from "astro"
 import { env, waitUntil } from "cloudflare:workers"
 
 import { CACHE_TAGS, WALK_CACHE_HEADERS } from "@/lib/edge-cache"
+import { readSession } from "@/lib/server/db/read-session"
 import { rateLimit } from "@/lib/server/guard"
 import { json, jsonError, NOINDEX_HEADER } from "@/lib/server/json"
 import { type MetricContext, withApiMetric } from "@/lib/server/metrics"
@@ -71,9 +72,8 @@ async function serve(url: URL, request: Request, metric: MetricContext) {
 
   // Permanent D1 copy: outlives edge eviction and is shared by every location.
   // A missing table or binding just means no copy.
-  const saved = await env.DB?.prepare(
-    "SELECT route FROM walks WHERE key = ?1 AND v = ?2"
-  )
+  const saved = await (env.DB ? readSession(env.DB) : null)
+    ?.prepare("SELECT route FROM walks WHERE key = ?1 AND v = ?2")
     .bind(key, ROUTE_CACHE_VERSION)
     .first<{ route: string }>()
     .catch(() => null)

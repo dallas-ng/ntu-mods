@@ -9,6 +9,8 @@ import {
   MISS_CACHE_HEADERS,
   ON_DEMAND_CACHE_HEADERS,
   POSTHOG_ASSET_CACHE_HEADERS,
+  SWAP_BOARD_CACHE_HEADERS,
+  SWAP_BOARD_OFF_SEASON_CACHE_HEADERS,
   VACANCY_CACHE_HEADERS,
   VERSIONED_CARD_CACHE_HEADERS,
   WALK_CACHE_HEADERS
@@ -22,6 +24,8 @@ describe("edge cache headers", () => {
     const sets: Record<string, string>[] = [
       ON_DEMAND_CACHE_HEADERS,
       VACANCY_CACHE_HEADERS,
+      SWAP_BOARD_CACHE_HEADERS,
+      SWAP_BOARD_OFF_SEASON_CACHE_HEADERS,
       MISS_CACHE_HEADERS,
       ARCHIVE_CACHE_HEADERS,
       WALK_CACHE_HEADERS,
@@ -35,6 +39,21 @@ describe("edge cache headers", () => {
         expect(value).not.toMatch(/\bs-maxage\b/i)
       }
     }
+  })
+
+  it("sets swap board cache headers for open and off-season phases", () => {
+    expect(SWAP_BOARD_CACHE_HEADERS).toEqual({
+      "Cache-Control": "public, max-age=60",
+      "Cloudflare-CDN-Cache-Control":
+        "public, max-age=60, stale-while-revalidate=60, stale-if-error=3600",
+      "Cache-Tag": "swap-board"
+    })
+    expect(SWAP_BOARD_OFF_SEASON_CACHE_HEADERS).toEqual({
+      "Cache-Control": "public, max-age=300",
+      "Cloudflare-CDN-Cache-Control":
+        "public, max-age=3600, stale-while-revalidate=86400, stale-if-error=86400",
+      "Cache-Tag": "swap-board"
+    })
   })
 
   it("detaches Cloudflare-CDN-Cache-Control whenever public/_headers overrides Cache-Control", () => {

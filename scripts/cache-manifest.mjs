@@ -9,6 +9,8 @@ import {
   MISS_CACHE_HEADERS,
   ON_DEMAND_CACHE_HEADERS,
   POSTHOG_ASSET_CACHE_HEADERS,
+  SWAP_BOARD_CACHE_HEADERS,
+  SWAP_BOARD_OFF_SEASON_CACHE_HEADERS,
   VACANCY_CACHE_HEADERS,
   VERSIONED_CARD_CACHE_HEADERS,
   WALK_CACHE_HEADERS
@@ -165,6 +167,10 @@ export const TAG_SPECS = {
       "src/astro/pages/api/vacancies/[code].ts"
     ],
     headers: [VACANCY_CACHE_HEADERS]
+  },
+  "swap-board": {
+    entries: ["src/astro/pages/api/swaps/board.ts"],
+    headers: [SWAP_BOARD_CACHE_HEADERS, SWAP_BOARD_OFF_SEASON_CACHE_HEADERS]
   },
   "article-views": {
     entries: ["src/astro/pages/api/article-views.ts"],

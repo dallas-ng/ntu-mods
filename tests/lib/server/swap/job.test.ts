@@ -18,6 +18,7 @@ import {
   ADD_DROP,
   one,
   EARLY,
+  ENDED,
   SEM,
   type Dbs
 } from "./d1"
@@ -1099,6 +1100,44 @@ describe("runSwapJob", () => {
         checkVacancies: false
       },
       ADD_DROP + MIN
+    )
+    expect(swapsQueries).toBe(1)
+  })
+
+  it("only runs preflight hourly while swaps are closed", async () => {
+    // Before swaps open for the semester: minute 1 is skipped, minute 0 runs.
+    const closed = Date.parse("2026-12-29T10:01:00+08:00")
+    dbs.swaps.exec(`INSERT INTO swap_state VALUES ('purged_at', '${closed}')`)
+    let swapsQueries = 0
+    const countingDb: D1Database = {
+      prepare: (sql) => {
+        swapsQueries++
+        return dbs.db.prepare(sql)
+      },
+      batch: (statements) => dbs.db.batch(statements)
+    }
+    const deps = { db: countingDb, data: dbs.data, send, secret: "s" }
+    await runSwapJob(deps, closed)
+    expect(swapsQueries).toBe(0)
+    await runSwapJob(deps, closed - MIN)
+    expect(swapsQueries).toBe(1)
+  })
+
+  it("runs every minute once swaps have ended", async () => {
+    dbs.swaps.exec(
+      `INSERT INTO swap_state VALUES ('purged_at', '${ENDED + MIN}')`
+    )
+    let swapsQueries = 0
+    const countingDb: D1Database = {
+      prepare: (sql) => {
+        swapsQueries++
+        return dbs.db.prepare(sql)
+      },
+      batch: (statements) => dbs.db.batch(statements)
+    }
+    await runSwapJob(
+      { db: countingDb, data: dbs.data, send, secret: "s" },
+      ENDED + MIN
     )
     expect(swapsQueries).toBe(1)
   })

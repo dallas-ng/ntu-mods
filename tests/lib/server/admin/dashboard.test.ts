@@ -218,7 +218,7 @@ describe("what needs attention", () => {
 
   it("says so when the check itself has stopped", () => {
     const [item] = attention(
-      { state: state({ at: NOW - 13 * HOUR }), emailError: null, canRun: true },
+      { state: state({ at: NOW - 14 * HOUR }), emailError: null, canRun: true },
       NOW
     )
     expect(item).toMatchObject({ name: "Pipeline checks", broken: true })

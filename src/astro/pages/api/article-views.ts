@@ -3,6 +3,7 @@ import { env, waitUntil } from "cloudflare:workers"
 
 import { ARTICLE_VIEWS_CACHE_HEADERS, CACHE_TAGS } from "@/lib/edge-cache"
 import { reportServerError } from "@/lib/posthog-server"
+import { readSession } from "@/lib/server/db/read-session"
 import {
   bodyTooLarge,
   isCrossSite,
@@ -65,13 +66,15 @@ export const GET: APIRoute = async ({ url }) => {
   // View counts are cosmetic: if the query fails, answer with no counts
   // rather than a 500 in the browser console.
   try {
-    const { results } = await DB.prepare(
-      `SELECT slug, SUM(n) AS n FROM (
-         SELECT slug, COUNT(*) AS n FROM article_views GROUP BY slug
-         UNION ALL
-         SELECT slug, n FROM article_view_baselines
-       ) GROUP BY slug`
-    ).all<{ slug: string; n: number }>()
+    const { results } = await readSession(DB)
+      .prepare(
+        `SELECT slug, SUM(n) AS n FROM (
+           SELECT slug, COUNT(*) AS n FROM article_views GROUP BY slug
+           UNION ALL
+           SELECT slug, n FROM article_view_baselines
+         ) GROUP BY slug`
+      )
+      .all<{ slug: string; n: number }>()
     const views = Object.fromEntries((results ?? []).map((r) => [r.slug, r.n]))
     return json({ views }, 200, ARTICLE_VIEWS_CACHE_HEADERS)
   } catch (e) {
@@ -83,6 +86,32 @@ export const GET: APIRoute = async ({ url }) => {
     )
     return json({ views: {} }, 200, NO_STORE)
   }
+}
+
+// Folds views older than `olderThanDays` into article_view_baselines in one
+// batch using a single UTC cutoff so a second-boundary tick cannot lose views.
+export async function rollupOldArticleViews(
+  db: D1Database,
+  olderThanDays = 90
+): Promise<number> {
+  const cutoff = new Date(Date.now() - olderThanDays * 86_400_000)
+    .toISOString()
+    .slice(0, 19)
+    .replace("T", " ")
+  const [, deleted] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO article_view_baselines (slug, n)
+         SELECT slug, COUNT(*) FROM article_views
+         WHERE first_seen < ?1
+         GROUP BY slug
+         ON CONFLICT(slug) DO UPDATE SET
+           n = article_view_baselines.n + excluded.n`
+      )
+      .bind(cutoff),
+    db.prepare("DELETE FROM article_views WHERE first_seen < ?1").bind(cutoff)
+  ])
+  return deleted?.meta?.changes ?? 0
 }
 
 // Records this visitor (idempotent) and returns the unique-view count,

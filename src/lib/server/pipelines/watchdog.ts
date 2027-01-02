@@ -47,7 +47,7 @@ const PR_WAIT_MS = 24 * HOUR
 const GITHUB_DOWN_MS = 3 * HOUR
 /** The two builds after a merge finish at different times. */
 const MISMATCH_MS = HOUR
-/** One failed start is tried again half an hour later. */
+/** One failed start is tried again an hour later. */
 const START_FAILING_MS = HOUR
 /** Whatever is still open this long after the last email is listed again. */
 const REMIND_MS = 7 * 24 * HOUR
@@ -410,7 +410,7 @@ async function checkWalks(
     const failures = known.failures + 1
     const { lastOkAt } = known
     if (failures === 1) {
-      const detail = `One check failed, so it is checked again in half an hour. ${errorMessage(error)}`
+      const detail = `One check failed, so it is checked again in an hour. ${errorMessage(error)}`
       return { health: { id, state: "unknown", lastOkAt, detail, failures } }
     }
     const text = `New walking routes cannot be worked out. Routes already saved still show. ${errorMessage(error)}`

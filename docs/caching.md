@@ -11,7 +11,7 @@ Code is the source of truth: headers live in [public/_headers](../public/_header
 | Browser HTTP cache                        | `Cache-Control` in `public/_headers` and `src/lib/edge-cache.ts`                                       | Per user                                                                               | `max-age` expiry; HTML uses `max-age=0, must-revalidate`; `/_astro/*` is `immutable` (1 year)                             |
 | Browser Cache Storage (`ntumods-data-v2`) | `src/lib/data-cache.ts`                                                                                | `/data/api/*` JSON (modules, indexes, exams, descriptions, status)                     | `X-Data-Version` match extends skip from 10 min to 24 h; background revalidation updates mounted hooks                    |
 | Workers Cache (edge)                      | `wrangler.jsonc` (`cache.enabled: true`, `cross_version_cache: true`) + `Cloudflare-CDN-Cache-Control` | Static assets and Worker routes                                                        | `POST /api/cache-purge` (`ctx.cache.purge`) driven by `cache-manifest.json` diff on deploy                                |
-| Worker `caches.default`                   | `src/lib/server/vacancy/feed.ts`, `src/astro/pages/api/swaps/board.ts`                                 | Per-PoP sub-caches shared across routes (e.g. `/api/vacancies/[code]` and `POST /mcp`) | Keyed by `VACANCY_CACHE_VERSION` (code deploy auto-rotates); TTL-bound (`caches.default` cannot be purged by `Cache-Tag`) |
+| Worker `caches.default`                   | `src/lib/server/vacancy/feed.ts`                                                                       | Per-PoP sub-caches shared across routes (e.g. `/api/vacancies/[code]` and `POST /mcp`) | Keyed by `VACANCY_CACHE_VERSION` (code deploy auto-rotates); TTL-bound (`caches.default` cannot be purged by `Cache-Tag`) |
 | Isolate memory                            | `src/worker.ts` (`cachedVacancyCodes`, `cachedClassKeys`)                                              | Per isolate lifetime                                                                   | New Worker version / isolate recycle                                                                                      |
 
 ## Header and TTL rules
@@ -38,7 +38,8 @@ Browser directives go in `Cache-Control`; Cloudflare edge directives go in `Clou
 - **Walking routes (`WALK_CACHE_HEADERS`):** 1 d browser, 1 y edge (`walk`). Deliberately avoids `caches.default` so `Cache-Tag` purges work.
 - **Archived offerings (`ARCHIVE_CACHE_HEADERS`):** 1 h browser, 30 d edge + 1 y SWR/stale-if-error (`archive`). Purged by `scripts/deploy-archive.mjs` after deploying `ntu-mods-archive`.
 - **400/404 misses and junk probes (`MISS_CACHE_HEADERS`):** 5 min browser, 1 h edge (`not-found` for HTML 404).
-- **Private/mutating routes (`/api/cache-purge`, `/api/swaps/*`, `/cmd/*`, `/ingest/*`, `/mcp` errors):** `no-store` (or `private, no-store`).
+- **Swap board (`SWAP_BOARD_CACHE_HEADERS` / `SWAP_BOARD_OFF_SEASON_CACHE_HEADERS`):** 60 s browser / 60 s edge + 60 s SWR while swaps are open, and 5 min browser / 1 h edge + 1 d SWR off-season (clamped so `max-age + SWR` never crosses `opensAt`, tagged `swap-board`).
+- **Private/mutating routes (`/api/cache-purge`, `/api/swaps/*` except `/api/swaps/board`, `/cmd/*`, `/ingest/*`, `/mcp` errors):** `no-store` (or `private, no-store`).
 
 ## Deploy-time selective purging
 

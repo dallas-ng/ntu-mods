@@ -1,23 +1,41 @@
 import type { APIRoute } from "astro"
-import { env, waitUntil } from "cloudflare:workers"
+import { env } from "cloudflare:workers"
 
-import { VACANCY_CACHE_CONTROL } from "@/lib/edge-cache"
-import { json } from "@/lib/server/json"
+import {
+  CACHE_TAGS,
+  edgeCacheHeaders,
+  SWAP_BOARD_CACHE_HEADERS,
+  SWAP_BOARD_OFF_SEASON_CACHE_HEADERS,
+  withCacheTags
+} from "@/lib/edge-cache"
+import { json, NOINDEX_HEADER } from "@/lib/server/json"
 import { readBoard } from "@/lib/server/swap/board"
+import { isSwapOpen } from "@/lib/swap/phase"
 import type { SwapBoard } from "@/lib/swap/types"
 
 export const prerender = false
 
-// One cached response for everyone, like /api/vacancies: a location reads D1 at
-// most once a minute however many people are looking.
+// One cached response for everyone, like /api/vacancies: Workers Cache sits in
+// front with SWR, and Cache-Tag: swap-board is purged on deploys.
 export const GET: APIRoute = async ({ url }) => {
-  const cacheKey = new Request(`${url.origin}/api/swaps/board`)
-  const hit = await caches.default.match(cacheKey)
-  if (hit) return hit
+  // One cache key: arbitrary query strings would bypass Workers Cache and
+  // re-run the D1 queries.
+  if (url.search) {
+    return new Response(null, {
+      status: 308,
+      headers: {
+        Location: url.pathname,
+        "Cache-Control": "public, max-age=86400",
+        "Cache-Tag": CACHE_TAGS.swapBoard,
+        ...NOINDEX_HEADER
+      }
+    })
+  }
 
+  const now = Date.now()
   let board: SwapBoard
   try {
-    board = await readBoard(env.SWAPS_DB, Date.now())
+    board = await readBoard(env.SWAPS_DB, now)
   } catch (error) {
     console.error("[api/swaps/board] read failed", error)
     return json({ error: "Temporarily unavailable." }, 503, {
@@ -25,8 +43,27 @@ export const GET: APIRoute = async ({ url }) => {
       "Retry-After": "30"
     })
   }
-  const response = json(board, 200, { "Cache-Control": VACANCY_CACHE_CONTROL })
-  if (board.semester !== null)
-    waitUntil(caches.default.put(cacheKey, response.clone()))
-  return response
+  if (board.semester === null)
+    return json(board, 200, { "Cache-Control": "no-store" })
+  if (isSwapOpen(board.phase)) return json(board, 200, SWAP_BOARD_CACHE_HEADERS)
+  if (board.opensAt !== null && board.opensAt > now) {
+    const untilOpen = Math.floor((board.opensAt - now) / 1000)
+    if (untilOpen < 3600 + 86400) {
+      const browserMaxAge = Math.min(300, Math.max(0, untilOpen))
+      const edgeMaxAge = Math.min(3600, Math.max(0, untilOpen))
+      const swr = Math.max(0, untilOpen - edgeMaxAge)
+      return json(
+        board,
+        200,
+        withCacheTags(
+          edgeCacheHeaders(browserMaxAge, edgeMaxAge, {
+            swr,
+            staleIfError: 3600
+          }),
+          CACHE_TAGS.swapBoard
+        )
+      )
+    }
+  }
+  return json(board, 200, SWAP_BOARD_OFF_SEASON_CACHE_HEADERS)
 }

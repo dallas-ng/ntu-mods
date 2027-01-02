@@ -8,6 +8,7 @@ import { POST as matchRoute } from "@/astro/pages/api/swaps/matches/[id]"
 import { GET, POST as saveMe } from "@/astro/pages/api/swaps/me"
 import { POST as change } from "@/astro/pages/api/swaps/requests/[id]"
 import { POST as post } from "@/astro/pages/api/swaps/requests/index"
+import { GET as getBoard } from "@/astro/pages/api/swaps/board"
 import { makeAnswerToken } from "@/lib/server/swap/answer"
 import { networkOf, UNUSED_CODES_PER_HOUR } from "@/lib/server/swap/auth"
 import {
@@ -946,6 +947,61 @@ describe("outcomes", () => {
     const id = one<{ id: string }>(dbs.swaps, "SELECT id FROM matches").id
     await call(matchRoute, { action: "accept" }, { cookie: a, id })
     expect((await ask(a)).status).toBe(200)
+  })
+})
+
+describe("board route", () => {
+  const callBoard = async (path = "/api/swaps/board") => {
+    const url = new URL(`${ORIGIN}${path}`)
+    return getBoard({ url, request: new Request(url) } as never) as Response
+  }
+
+  it("canonicalises query strings and caches by swap phase", async () => {
+    const redirect = await callBoard("/api/swaps/board?utm=1")
+    expect(redirect.status).toBe(308)
+    expect(redirect.headers.get("location")).toBe("/api/swaps/board")
+    expect(redirect.headers.get("cache-control")).toBe("public, max-age=86400")
+    expect(redirect.headers.get("cache-tag")).toBe("swap-board")
+
+    const open = await callBoard()
+    expect(open.status).toBe(200)
+    expect(open.headers.get("cache-control")).toBe("public, max-age=60")
+    expect(open.headers.get("cloudflare-cdn-cache-control")).toBe(
+      "public, max-age=60, stale-while-revalidate=60, stale-if-error=3600"
+    )
+    expect(open.headers.get("cache-tag")).toBe("swap-board")
+
+    vi.setSystemTime(ENDED)
+    const ended = await callBoard()
+    expect(ended.status).toBe(200)
+    expect(ended.headers.get("cache-control")).toBe("public, max-age=300")
+    expect(ended.headers.get("cloudflare-cdn-cache-control")).toBe(
+      "public, max-age=3600, stale-while-revalidate=86400, stale-if-error=86400"
+    )
+    expect(ended.headers.get("cache-tag")).toBe("swap-board")
+
+    delete (bindings as Partial<WorkerEnv>).SWAPS_DB
+    const empty = await callBoard()
+    expect(empty.status).toBe(200)
+    expect(empty.headers.get("cache-control")).toBe("no-store")
+  })
+
+  it("reads the board through a D1 read session", async () => {
+    const session = {
+      prepare: vi.fn((sql: string) => dbs.db.prepare(sql)),
+      batch: vi.fn((statements: D1PreparedStatement[]) =>
+        dbs.db.batch(statements)
+      )
+    }
+    const withSession = vi.fn(() => session as unknown as D1Database)
+    Object.assign(bindings, {
+      SWAPS_DB: { ...dbs.db, withSession } as unknown as D1Database
+    })
+
+    const res = await callBoard()
+    expect(res.status).toBe(200)
+    expect(withSession).toHaveBeenCalledWith("first-unconstrained")
+    expect(session.batch).toHaveBeenCalled()
   })
 })
 

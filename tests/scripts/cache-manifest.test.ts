@@ -27,6 +27,7 @@ const BASE_TAGS = {
   "og-calendar": "7777777777777777",
   walk: "8888888888888888",
   vacancies: "9999999999999999",
+  "swap-board": "1212121212121212",
   "article-views": "aaaaaaaaaaaaaaaa",
   "posthog-assets": "bbbbbbbbbbbbbbbb",
   "not-found": "cccccccccccccccc",
@@ -106,6 +107,13 @@ describe("extractImportSpecifiers & traceImportGraph", () => {
     const articleViews = await traceTag("article-views")
     expect(articleViews).not.toContain("src/data/data-updates.json")
     expect(articleViews).not.toContain("src/astro/lib/articles.ts")
+
+    expect(TAG_SPECS["swap-board"].entries).toEqual([
+      "src/astro/pages/api/swaps/board.ts"
+    ])
+    const swapBoard = await traceTag("swap-board")
+    expect(swapBoard).toContain("src/lib/server/swap/board.ts")
+    expect(swapBoard).not.toContain("src/lib/edge-cache.ts")
 
     const notFound = await traceTag("not-found")
     expect(notFound).not.toContain("src/data/data-updates.json")

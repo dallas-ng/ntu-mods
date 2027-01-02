@@ -11,6 +11,8 @@ Only what is not in the code.
 - Previews do not inherit production secrets. Add them with `npx wrangler preview base-config secret put <NAME>`.
 - Keep Cloudflare Access on for Preview URLs; it is what keeps them private.
 - Workers Paid is required: the build emits about 69k files.
+- To save Workers Builds minutes, exclude `docs/**`, `tests/**`, `e2e/**`, `scraper/**`, `README.md`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md` in Build Watch Paths (never exclude `*.md`, which also matches `content/articles/*.md`).
+- Set up billing email alerts in the Cloudflare dashboard. Avoid a hard Workers Spending Limit unless you accept downtime: hitting it rejects all Worker requests and crons across the account with error 1103 (and does not cover D1, R2 or Email).
 
 ## Pipelines
 
@@ -23,7 +25,7 @@ Only what is not in the code.
 
 ## Vacancy history backup
 
-Saved by the site each Monday to the private R2 bucket `ntu-mods-backups`; the last 8 are kept.
+Saved by the site each Monday to the private R2 bucket `ntu-mods-backups`, one file per semester (`vacancy-history-<sem>-<timestamp>.csv.gz`); the last 8 per semester are kept (older whole-DB legacy files are left untouched). Finished semesters are pruned from D1 once their backup is verified and the current semester has rows of its own (including after a restore).
 
 - The bucket must exist before a deploy (`npx wrangler r2 bucket create ntu-mods-backups`), and must never get a public address. List its files in the dashboard.
 - To put lost rows back, download a copy (`npx wrangler r2 object get ntu-mods-backups/<file> --remote --file <file>`), then run `npx tsx scripts/vacancy-restore.mts <file> > restore.sql` and `npx wrangler d1 execute DB --remote --file restore.sql`. Rows still there are left alone.
@@ -66,6 +68,7 @@ UPDATE students SET blocked_at = NULL WHERE email = 'x@e.ntu.edu.sg';
 - AI agents or crawlers blocked? The cause is bot handling, not `robots.txt`. Keep Bot Fight Mode and "Block AI bots" off, with no WAF rule challenging `cf.client.bot`.
 - Keep **Speed Brain** off (Speed > Optimization > Content Optimization). Speed Brain injects `Speculation-Rules: "/cdn-cgi/speculation"`, which makes Chrome send `Sec-Purpose: prefetch` on link click, and Cloudflare refuses every one for Workers requests with `503` (`cf-speculation-refused`), stalling or slowing navigations.
 - `Accept: text/markdown` on a page URL is served by two URL Rewrite Rules (`/` to `/index.md`, other pages to `<path>.md`) plus a `Vary: Accept` response header rule. When adding a page with no `.md` file, or a redirect, exclude its path in the second rule.
+- The legacy `MODULE_DATA` KV namespace can be deleted from the dashboard if still present.
 
 ## Public logs
 
