@@ -34,7 +34,7 @@ const STATIC_ISLAND_PAGES = new Set([
   "/tools/fgo-optimiser"
 ])
 
-const CONCURRENCY = 5
+const CONCURRENCY = 3
 const origin = new URL(BASE_URL).origin
 
 // Console/network errors come from the template and its islands, not from
