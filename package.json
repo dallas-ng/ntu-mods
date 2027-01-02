@@ -18,7 +18,7 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,mdx,astro}\" package.json --cache",
     "format:staged": "git diff --cached --name-only --diff-filter=ACMR -z -- '*.ts' '*.tsx' '*.mdx' '*.astro' 'package.json' | xargs -0 -r prettier --write --ignore-unknown",
     "format:write": "prettier --write \"**/*.{ts,tsx,mdx,astro}\" package.json --cache",
-    "lint": "oxlint && astro check && tsc",
+    "lint": "oxlint && astro check --tsconfig tsconfig.astro.json && tsc",
     "lint:fix": "oxlint --fix",
     "og": "tsx scripts/og/generate.mts",
     "pipelines": "node scripts/pipeline.mjs",

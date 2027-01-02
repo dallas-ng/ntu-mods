@@ -276,7 +276,7 @@ function buildSemesters() {
 async function main() {
   if (process.argv.includes("--site-changes-only")) {
     await fs.mkdir(PUBLIC_DATA, { recursive: true })
-    await writeSiteChanges()
+    writeSiteChanges()
     console.log("Done.")
     return
   }
